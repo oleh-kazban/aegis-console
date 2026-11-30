@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { apiClient, ApiError } from '@aegis/api-client';
 import type { SteamDiagnosticsResultDto, SteamSettingsDto } from '@aegis/api-contracts';
@@ -59,16 +59,18 @@ vi.mock('@aegis/api-client', async importOriginal => {
   };
 });
 
+function renderSteamView(client: QueryClient) {
+  return render(
+    <QueryClientProvider client={client}>
+      <SteamSettingsView />
+    </QueryClientProvider>,
+  );
+}
+
 describe('SteamSettingsView (REQ-01, REQ-02, REQ-03, REQ-04, REQ-07)', () => {
   let queryClient: QueryClient;
 
-  function renderView() {
-    return render(
-      <QueryClientProvider client={queryClient}>
-        <SteamSettingsView />
-      </QueryClientProvider>,
-    );
-  }
+  const renderView = () => renderSteamView(queryClient);
 
   beforeEach(() => {
     vi.clearAllMocks();
@@ -727,6 +729,176 @@ describe('SteamSettingsView (REQ-01, REQ-02, REQ-03, REQ-04, REQ-07)', () => {
       // Once diagnostics settles (isBusy: false), Escape closes SteamDiagnosticsModal
       fireEvent.keyDown(window, { key: 'Escape' });
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+  });
+});
+
+class MockEventSource {
+  public static readonly instances: MockEventSource[] = [];
+  public close = vi.fn();
+  private listeners = new Map<string, ((e: MessageEvent) => void)[]>();
+
+  constructor(public url: string) {
+    MockEventSource.instances.push(this);
+  }
+
+  public addEventListener(event: string, cb: (e: MessageEvent) => void) {
+    const existing = this.listeners.get(event) ?? [];
+    existing.push(cb);
+    this.listeners.set(event, existing);
+  }
+
+  public emit(event: string, data: unknown) {
+    const msgEvent = { data: JSON.stringify(data) } as MessageEvent;
+    for (const cb of this.listeners.get(event) ?? []) {
+      cb(msgEvent);
+    }
+  }
+}
+
+describe('SteamSettingsView sign-in failures and working folder (AC-11)', () => {
+  const originalEventSource = globalThis.EventSource;
+  let queryClient: QueryClient;
+
+  const renderView = () => renderSteamView(queryClient);
+
+  async function renderWithStream() {
+    renderView();
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Authenticate Session' })).toBeInTheDocument();
+    });
+    await waitFor(() => expect(MockEventSource.instances).toHaveLength(1));
+    return MockEventSource.instances[0];
+  }
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    MockEventSource.instances.length = 0;
+    globalThis.EventSource = MockEventSource as unknown as typeof EventSource;
+    vi.spyOn(showToast, 'success').mockReturnValue('toast-success-id');
+    vi.spyOn(showToast, 'error').mockReturnValue('toast-error-id');
+    vi.spyOn(showToast, 'info').mockReturnValue('toast-info-id');
+    vi.spyOn(apiClient.client, 'getToken').mockReturnValue('jwt');
+    vi.spyOn(apiClient.realtime, 'createTicket').mockResolvedValue({
+      ticket: 'ticket-1',
+      expiresAt: new Date(Date.now() + 30_000).toISOString(),
+    });
+
+    queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false, gcTime: 0 } },
+    });
+
+    vi.mocked(apiClient.steam.getSettings).mockResolvedValue({
+      ...mockDefaultSettings,
+      authMode: 'account',
+      steamUsername: 'dayz_operator',
+      hasPassword: true,
+      sessionStatus: 'UNAUTHENTICATED',
+    });
+    vi.mocked(apiClient.steam.loginSession).mockResolvedValue({
+      success: true,
+      message: 'Initiated',
+    });
+  });
+
+  afterEach(() => {
+    globalThis.EventSource = originalEventSource;
+  });
+
+  it('labels the meta path as the SteamCMD working folder and says session files are not kept there (R-WEB-2)', async () => {
+    renderView();
+
+    await waitFor(() => {
+      expect(screen.getByText('SteamCMD Working Folder')).toBeInTheDocument();
+    });
+    expect(
+      screen.getByText(
+        'Folder where SteamCMD runs are started. Session files are kept by SteamCMD next to its program, not here.',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByText('SteamCMD Metadata & Cache Path')).not.toBeInTheDocument();
+    expect(screen.queryByText(/authentication session tokens/i)).not.toBeInTheDocument();
+  });
+
+  it('shows no failure message before any failure', async () => {
+    await renderWithStream();
+
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('shows the reason inline and a red toast for STEAM_PASSWORD_REJECTED', async () => {
+    const es = await renderWithStream();
+
+    act(() => {
+      es.emit('steam.auth.failed', { code: 'STEAM_PASSWORD_REJECTED' });
+    });
+
+    expect(showToast.error).toHaveBeenCalledTimes(1);
+    expect(showToast.error).toHaveBeenCalledWith(
+      'Steam Password Rejected',
+      'Steam did not accept the stored password. Update the password and sign in again.',
+      undefined,
+    );
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Steam did not accept the stored password. Update the password and sign in again.',
+    );
+  });
+
+  it.each(['STEAM_LOGIN_PROMPT_TIMEOUT', 'VALIDATION_FAILED'])(
+    'shows no failure message and no toast for the retired code %s',
+    async code => {
+      const es = await renderWithStream();
+
+      act(() => {
+        es.emit('steam.auth.failed', { code });
+      });
+
+      expect(showToast.error).not.toHaveBeenCalled();
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    },
+  );
+
+  it('shows the SteamCMD reason inline and in the toast for STEAM_LOGIN_FAILED', async () => {
+    const es = await renderWithStream();
+
+    act(() => {
+      es.emit('steam.auth.failed', { code: 'STEAM_LOGIN_FAILED', reason: 'Rate Limit Exceeded' });
+    });
+
+    expect(showToast.error).toHaveBeenCalledTimes(1);
+    const [title, description] = vi.mocked(showToast.error).mock.calls[0] ?? [];
+    expect(title).toBe('Steam Sign-in Failed');
+    expect(description).toContain('Rate Limit Exceeded');
+    expect(screen.getByRole('alert')).toHaveTextContent('Rate Limit Exceeded');
+  });
+
+  it('removes the message when the operator starts a new sign-in', async () => {
+    const es = await renderWithStream();
+    act(() => {
+      es.emit('steam.auth.failed', { code: 'STEAM_PASSWORD_REJECTED' });
+    });
+    expect(screen.getByRole('alert')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Authenticate Session' }));
+
+    await waitFor(() => {
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    });
+  });
+
+  it('removes the message when the session becomes AUTHENTICATED', async () => {
+    const es = await renderWithStream();
+    act(() => {
+      es.emit('steam.auth.failed', { code: 'STEAM_PASSWORD_REJECTED' });
+    });
+    expect(screen.getByRole('alert')).toBeInTheDocument();
+
+    act(() => {
+      es.emit('steam.auth.status', { status: 'AUTHENTICATED' });
+    });
+
+    await waitFor(() => {
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     });
   });
 });

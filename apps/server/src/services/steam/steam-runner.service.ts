@@ -1,22 +1,29 @@
-import { type ChildProcess, spawn } from 'node:child_process';
+import type { ChildProcess } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 
-import type { SteamChallengeType, SteamDiagnosticsResultDto } from '@aegis/api-contracts';
+import type {
+  SteamAuthFailedEventDto,
+  SteamChallengeType,
+  SteamDiagnosticsResultDto,
+  SteamSignInFailureCode,
+} from '@aegis/api-contracts';
 import { decryptVaultSecret, type SteamSettings } from '@aegis/database';
 
 import { type SseHub, sseHub } from '../realtime/sse-hub';
 
 import { type SteamPathService, steamPathService } from './steam-path.service';
+import { clearSteamSessionFiles, getSteamSessionDirs, hasSteamSession } from './steam-session-dir';
+import {
+  runSteamCmdSignIn,
+  type SignInOptions,
+  type SignInResult,
+  type SignInRun,
+} from './steamcmd-signin';
 
 export type SteamSessionStatusType =
   'UNAUTHENTICATED' | 'AUTHENTICATED' | 'CHALLENGE_REQUIRED' | 'EXPIRED';
-
-const OTP_PROMPT_REGEX = /(?:Enter your Steam Guard code|Steam Guard code):/i;
-const MOBILE_PUSH_REGEX =
-  /(?:Waiting for confirmation in your Steam Mobile App|Steam Mobile Confirmation)/i;
-const SUCCESS_LOGIN_REGEX = /(?:Logged in OK|Waiting for user info\.\.\.OK)/i;
 
 export interface ActiveChallenge {
   challengeId: string;
@@ -27,13 +34,12 @@ export interface ActiveChallenge {
   timeoutSeconds: number;
 }
 
-interface ChildProbeOptions {
-  binaryPath: string;
-  args: string[];
-  cwd?: string;
-  logs: string[];
-  onStatusChange?: (status: SteamSessionStatusType) => void;
-}
+type StartSignInOptions = Pick<
+  SignInOptions,
+  'binaryPath' | 'args' | 'cwd' | 'logs' | 'getPassword' | 'accountSignIn'
+> & { onStatusChange?: (status: SteamSessionStatusType) => void };
+
+const UNUSABLE_PASSWORD_REASON = 'The stored Steam password could not be decrypted';
 
 export class SteamRunnerService {
   private activeChallenges = new Map<string, ActiveChallenge>();
@@ -100,167 +106,123 @@ export class SteamRunnerService {
     };
   }
 
-  private hasCachedSessionTicket(metaPath: string, sessionStatus: string): boolean {
-    if (sessionStatus === 'AUTHENTICATED') {
-      return true;
-    }
-    if (!metaPath || !fs.existsSync(metaPath)) {
-      return false;
-    }
-    try {
-      const files = fs.readdirSync(metaPath);
-      return files.some(file => file.startsWith('ssfn'));
-    } catch {
-      return false;
-    }
+  private passwordGetter(settings: SteamSettings, vaultKey?: Buffer): () => string | null {
+    return () => {
+      if (!settings.steamPasswordEncrypted || !vaultKey) {
+        return null;
+      }
+      try {
+        const password = decryptVaultSecret(settings.steamPasswordEncrypted, vaultKey);
+        // A line break would put the rest of the password on standard input as a second line.
+        return /[\r\n]/.test(password) ? null : password;
+      } catch {
+        return null;
+      }
+    };
   }
 
-  private checkChallengePrompt(text: string): SteamChallengeType | null {
-    if (OTP_PROMPT_REGEX.test(text)) {
-      return 'OTP_CODE';
-    }
-    if (MOBILE_PUSH_REGEX.test(text)) {
-      return 'MOBILE_PUSH';
-    }
-    return null;
-  }
-
-  private resolveAccountProbePassword(
+  /** Refuses an account sign-in that must send a stored password that cannot be sent. */
+  private rejectUnusablePassword(
     settings: SteamSettings,
     vaultKey: Buffer | undefined,
-    logs: string[],
-  ): string {
-    if (!settings.steamPasswordEncrypted || !vaultKey) {
-      return '';
+    onStatusChange?: (status: SteamSessionStatusType) => void,
+  ): boolean {
+    if (this.passwordGetter(settings, vaultKey)()) {
+      return false;
     }
-    try {
-      return decryptVaultSecret(settings.steamPasswordEncrypted, vaultKey);
-    } catch {
-      logs.push(`[${new Date().toISOString()}] Warning: Failed to decrypt Steam credentials.`);
-      return '';
-    }
+    this.handleSignInFailure('STEAM_LOGIN_FAILED', UNUSABLE_PASSWORD_REASON, '', onStatusChange);
+    this.releaseOperation();
+    return true;
   }
 
-  private buildProbeArgs(
-    settings: SteamSettings,
-    vaultKey: Buffer | undefined,
-    logs: string[],
-  ): string[] {
-    const args: string[] = [];
-    if (settings.steamMetaPath && fs.existsSync(settings.steamMetaPath)) {
-      args.push('+@ShutdownOnFailedCommand', '1', '+@NoPromptForPassword', '1');
+  private buildProbeArgs(settings: SteamSettings, hasPassword: boolean): string[] {
+    const args: string[] = ['+@ShutdownOnFailedCommand', '1'];
+    if (!hasPassword) {
+      args.push('+@NoPromptForPassword', '1');
     }
-
     if (settings.authMode !== 'account' || !settings.steamUsername) {
       args.push('+login', 'anonymous', '+quit');
-      return args;
-    }
-
-    if (this.hasCachedSessionTicket(settings.steamMetaPath, settings.sessionStatus)) {
-      logs.push(
-        `[${new Date().toISOString()}] Prioritizing cached session tickets for '${settings.steamUsername}'`,
-      );
-      args.push('+login', settings.steamUsername, '+quit');
-      return args;
-    }
-
-    const password = this.resolveAccountProbePassword(settings, vaultKey, logs);
-    if (password) {
-      args.push('+login', settings.steamUsername, password, '+quit');
     } else {
       args.push('+login', settings.steamUsername, '+quit');
     }
-
     return args;
   }
 
-  private handleProbeStdoutChunk(
-    text: string,
-    state: { challengeId: string; challengeActive: boolean; extendTimeout: () => void },
-    child: ChildProcess,
-    onStatusChange: ((status: SteamSessionStatusType) => void) | undefined,
-  ) {
-    if (SUCCESS_LOGIN_REGEX.test(text)) {
-      onStatusChange?.('AUTHENTICATED');
-      this.hub.broadcast('steam.auth.status', { status: 'AUTHENTICATED' });
-      this.cleanupChallenge(state.challengeId);
+  private startSignIn(options: StartSignInOptions): { run: SignInRun; challengeId: string } {
+    const { onStatusChange, ...driverOptions } = options;
+    const challengeId = crypto.randomUUID();
+    let run: SignInRun;
+    try {
+      run = this.spawnSignIn(driverOptions, challengeId, onStatusChange);
+    } catch (err) {
+      this.releaseOperation();
+      throw err;
     }
+    // The busy flag is released when SteamCMD has really ended, not when a result is reported.
+    run.child.once('close', () => this.releaseOperation());
+    run.child.once('error', () => this.releaseOperation());
+    return { run, challengeId };
+  }
 
-    const challengeType = this.checkChallengePrompt(text);
-    if (challengeType && !state.challengeActive) {
-      state.challengeActive = true;
-      state.extendTimeout();
-      this.handleChallengeDetected(state.challengeId, challengeType, child, onStatusChange);
+  private releaseOperation(): void {
+    this.activeDiagnosticProcess = null;
+    this.isRunningOperation = false;
+  }
+
+  private spawnSignIn(
+    driverOptions: Omit<StartSignInOptions, 'onStatusChange'>,
+    challengeId: string,
+    onStatusChange?: (status: SteamSessionStatusType) => void,
+  ): SignInRun {
+    const run: SignInRun = runSteamCmdSignIn({
+      ...driverOptions,
+      onSuccess: () => {
+        onStatusChange?.('AUTHENTICATED');
+        this.hub.broadcast('steam.auth.status', { status: 'AUTHENTICATED' });
+        this.cleanupChallenge(challengeId);
+      },
+      onChallenge: type => {
+        run.extendTimeout();
+        this.handleChallengeDetected(challengeId, type, run.child, onStatusChange);
+      },
+      onFailure: (code, reason) => {
+        // An anonymous probe reports only in its result logs.
+        if (driverOptions.accountSignIn) {
+          this.handleSignInFailure(code, reason, challengeId, onStatusChange);
+        }
+      },
+    });
+    return run;
+  }
+
+  private handleSignInFailure(
+    code: SteamSignInFailureCode,
+    reason: string | undefined,
+    challengeId: string,
+    onStatusChange?: (status: SteamSessionStatusType) => void,
+  ): void {
+    onStatusChange?.('UNAUTHENTICATED');
+    this.hub.broadcast('steam.auth.status', { status: 'UNAUTHENTICATED' });
+    const event: SteamAuthFailedEventDto = reason ? { code, reason } : { code };
+    this.hub.broadcast('steam.auth.failed', event);
+    this.cleanupChallenge(challengeId);
+  }
+
+  private async executeChildProbe(options: StartSignInOptions): Promise<SignInResult> {
+    const { run, challengeId } = this.startSignIn(options);
+    this.activeDiagnosticProcess = run.child;
+    try {
+      return await run.done;
+    } finally {
+      this.cleanupChallenge(challengeId);
     }
   }
 
-  private async executeChildProbe(
-    options: ChildProbeOptions,
-  ): Promise<{ code: number | null; output: string }> {
-    return new Promise<{ code: number | null; output: string }>((resolve, reject) => {
-      const { binaryPath, args, cwd, logs, onStatusChange } = options;
-      const child = spawn(binaryPath, args, {
-        windowsHide: true,
-        stdio: ['pipe', 'pipe', 'pipe'],
-        cwd,
-      });
-
-      this.activeDiagnosticProcess = child;
-      let stdoutAcc = '';
-      let stderrAcc = '';
-
-      let timer = setTimeout(() => {
-        try {
-          child.kill('SIGTERM');
-        } catch {
-          // Ignore
-        }
-        reject(new Error('SteamCMD diagnostics timed out after 30 seconds'));
-      }, 30_000);
-
-      const extendTimeout = () => {
-        clearTimeout(timer);
-        timer = setTimeout(() => {
-          try {
-            child.kill('SIGTERM');
-          } catch {
-            // Ignore
-          }
-          reject(new Error('SteamCMD diagnostics timed out after 90 seconds'));
-        }, 90_000);
-      };
-
-      const state = {
-        challengeId: crypto.randomUUID(),
-        challengeActive: false,
-        extendTimeout,
-      };
-
-      child.stdout.on('data', chunk => {
-        const text = chunk.toString();
-        stdoutAcc += text;
-        logs.push(`[STDOUT] ${text.trimEnd()}`);
-        this.handleProbeStdoutChunk(text, state, child, onStatusChange);
-      });
-
-      child.stderr.on('data', chunk => {
-        const text = chunk.toString();
-        stderrAcc += text;
-        logs.push(`[STDERR] ${text.trimEnd()}`);
-      });
-
-      child.on('error', err => {
-        clearTimeout(timer);
-        this.cleanupChallenge(state.challengeId);
-        reject(err);
-      });
-
-      child.on('close', code => {
-        clearTimeout(timer);
-        this.cleanupChallenge(state.challengeId);
-        resolve({ code, output: `${stdoutAcc}\n${stderrAcc}` });
-      });
-    });
+  private describeFailure(result: SignInResult): string {
+    if (result.failure === 'STEAM_LOGIN_FAILED') {
+      return `Sign-in failed: STEAM_LOGIN_FAILED (${result.reason ?? ''})`;
+    }
+    return `Sign-in failed: ${result.failure}`;
   }
 
   /**
@@ -303,19 +265,37 @@ export class SteamRunnerService {
     let latencyMs: number | undefined;
     let steamCmdVersion: string | undefined;
 
-    const args = this.buildProbeArgs(settings, vaultKey, logs);
+    const hasPassword = Boolean(settings.steamPasswordEncrypted && vaultKey);
+    const args = this.buildProbeArgs(settings, hasPassword);
+    const accountSignIn = settings.authMode === 'account' && Boolean(settings.steamUsername);
+    const hasSession = hasSteamSession(
+      getSteamSessionDirs(binaryPath),
+      settings.steamUsername ?? '',
+    );
+    logs.push(`[${new Date().toISOString()}] Saved session found: ${hasSession ? 'yes' : 'no'}`);
     logs.push(
       `[${new Date().toISOString()}] Executing probe: ${binaryPath} +login [mode=${settings.authMode}] +quit`,
     );
 
     const startTime = Date.now();
     try {
+      if (
+        accountSignIn &&
+        !hasSession &&
+        settings.steamPasswordEncrypted &&
+        this.rejectUnusablePassword(settings, vaultKey, onStatusChange)
+      ) {
+        throw new Error(UNUSABLE_PASSWORD_REASON);
+      }
       const cwd = fs.existsSync(settings.steamMetaPath) ? settings.steamMetaPath : undefined;
       const execResult = await this.executeChildProbe({
         binaryPath,
         args,
         cwd,
         logs,
+        getPassword:
+          accountSignIn && !hasSession ? this.passwordGetter(settings, vaultKey) : undefined,
+        accountSignIn,
         onStatusChange,
       });
 
@@ -331,7 +311,9 @@ export class SteamRunnerService {
         steamCmdVersion = versionMatch[1];
       }
 
-      if (
+      if (execResult.failure) {
+        logs.push(`[${new Date().toISOString()}] ${this.describeFailure(execResult)}`);
+      } else if (
         execResult.output.includes('Waiting for user info...OK') ||
         execResult.output.includes('Logged in OK') ||
         execResult.output.includes('Connecting anonymously to Steam Public...OK') ||
@@ -341,9 +323,6 @@ export class SteamRunnerService {
       }
     } catch (err) {
       logs.push(`[${new Date().toISOString()}] Diagnostics error: ${(err as Error).message}`);
-    } finally {
-      this.activeDiagnosticProcess = null;
-      this.isRunningOperation = false;
     }
 
     return {
@@ -381,46 +360,43 @@ export class SteamRunnerService {
 
     this.isRunningOperation = true;
     const binaryPath = this.resolveBinaryPath(settings.steamCmdPath);
-
-    let password = '';
-    if (settings.steamPasswordEncrypted) {
-      password = decryptVaultSecret(settings.steamPasswordEncrypted, vaultKey);
+    const hasSession = hasSteamSession(
+      getSteamSessionDirs(binaryPath),
+      settings.steamUsername ?? '',
+    );
+    if (
+      !hasSession &&
+      settings.steamPasswordEncrypted &&
+      this.rejectUnusablePassword(settings, vaultKey, onStatusChange)
+    ) {
+      return;
+    }
+    const args = ['+login', settings.steamUsername || '', '+quit'];
+    if (!settings.steamPasswordEncrypted) {
+      args.unshift('+@NoPromptForPassword', '1');
     }
 
-    const args: string[] = ['+login', settings.steamUsername || '', password, '+quit'];
-
-    const child = spawn(binaryPath, args, {
-      windowsHide: true,
-      stdio: ['pipe', 'pipe', 'pipe'],
+    const { run, challengeId } = this.startSignIn({
+      binaryPath,
+      args,
       cwd: fs.existsSync(settings.steamMetaPath) ? settings.steamMetaPath : undefined,
+      logs: [],
+      getPassword: hasSession ? undefined : this.passwordGetter(settings, vaultKey),
+      accountSignIn: true,
+      onStatusChange,
     });
 
-    const challengeId = crypto.randomUUID();
-
-    child.stdout.on('data', chunk => {
-      const text = chunk.toString();
-
-      if (SUCCESS_LOGIN_REGEX.test(text)) {
-        if (onStatusChange) onStatusChange('AUTHENTICATED');
-        this.hub.broadcast('steam.auth.status', { status: 'AUTHENTICATED' });
-        this.cleanupChallenge(challengeId);
-      }
-
-      const challengeType = this.checkChallengePrompt(text);
-      if (challengeType) {
-        this.handleChallengeDetected(challengeId, challengeType, child, onStatusChange);
-      }
-    });
-
-    child.on('close', () => {
-      this.cleanupChallenge(challengeId);
-      this.isRunningOperation = false;
-    });
-
-    child.on('error', () => {
-      this.cleanupChallenge(challengeId);
-      this.isRunningOperation = false;
-    });
+    void run.done.then(
+      () => this.cleanupChallenge(challengeId),
+      () => {
+        this.handleSignInFailure(
+          'STEAM_LOGIN_FAILED',
+          'SteamCMD could not be started',
+          challengeId,
+          onStatusChange,
+        );
+      },
+    );
   }
 
   private handleChallengeDetected(
@@ -522,45 +498,17 @@ export class SteamRunnerService {
       clearTimeout(challenge.timeoutTimer);
       this.activeChallenges.delete(challengeId);
     }
-    this.isRunningOperation = false;
   }
 
-  public clearSessionTokens(metaPath: string): { success: boolean; clearedCount: number } {
-    if (!fs.existsSync(metaPath)) {
-      return { success: true, clearedCount: 0 };
-    }
-
-    let clearedCount = 0;
+  public clearSessionTokens(steamCmdPath: string): { success: boolean; clearedCount: number } {
+    const dirs = getSteamSessionDirs(this.resolveBinaryPath(steamCmdPath));
     try {
-      const entries = fs.readdirSync(metaPath, { withFileTypes: true });
-      for (const entry of entries) {
-        if (entry.isFile() && entry.name.startsWith('ssfn')) {
-          const filePath = path.join(metaPath, entry.name);
-          fs.unlinkSync(filePath);
-          clearedCount++;
-        }
-      }
-
-      const configDir = path.join(metaPath, 'config');
-      if (fs.existsSync(configDir)) {
-        const vdfFile = path.join(configDir, 'config.vdf');
-        if (fs.existsSync(vdfFile)) {
-          fs.unlinkSync(vdfFile);
-          clearedCount++;
-        }
-        const vdfBak = path.join(configDir, 'config.vdf.bak');
-        if (fs.existsSync(vdfBak)) {
-          fs.unlinkSync(vdfBak);
-          clearedCount++;
-        }
-      }
+      return { success: true, clearedCount: clearSteamSessionFiles(dirs) };
     } catch (err) {
       const error = new Error(`Failed to clear session tokens: ${(err as Error).message}`);
       (error as unknown as { errorCode: string }).errorCode = 'SESSION_CLEAR_FAILED';
       throw error;
     }
-
-    return { success: true, clearedCount };
   }
 }
 

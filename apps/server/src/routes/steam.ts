@@ -363,8 +363,9 @@ export const registerSteamRoutes: FastifyPluginAsync = async fastify => {
     },
     async (request, reply) => {
       const current = getOrCreateDefaultSettings(fastify);
+      let clearedCount: number;
       try {
-        steamRunnerService.clearSessionTokens(current.steamMetaPath);
+        ({ clearedCount } = steamRunnerService.clearSessionTokens(current.steamCmdPath));
       } catch (err) {
         return sendApiError(reply, 409, 'SESSION_CLEAR_FAILED', {
           message: (err as Error).message,
@@ -382,7 +383,10 @@ export const registerSteamRoutes: FastifyPluginAsync = async fastify => {
 
       fastify.sseHub.broadcast('steam.auth.status', { status: 'UNAUTHENTICATED' });
 
-      return reply.send({ success: true, message: 'Session tokens cleared successfully.' });
+      return reply.send({
+        success: true,
+        message: `Session tokens cleared successfully (${clearedCount} ${clearedCount === 1 ? 'file' : 'files'} removed).`,
+      });
     },
   );
 

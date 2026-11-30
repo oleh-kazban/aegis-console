@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
+import { apiErrorCodeSchema } from './error.contract';
 import {
   STEAM_APP_IDS,
+  STEAM_SIGNIN_FAILURE_CODES,
+  steamAuthFailedEventSchema,
   steamAuthModeSchema,
   steamChallengeAbortSchema,
   steamChallengeEventSchema,
@@ -10,6 +13,7 @@ import {
   steamDiagnosticsResultSchema,
   steamSessionStatusSchema,
   steamSettingsSchema,
+  steamSignInFailureCodeSchema,
   storageCapacitySchema,
   storageStatsSchema,
   updateSteamSettingsSchema,
@@ -227,6 +231,96 @@ describe('Steam Contracts (libs/api-contracts)', () => {
       ).toBe('A'.repeat(128));
       expect(updateSteamSettingsSchema.parse({ steamWebApiKey: null }).steamWebApiKey).toBeNull();
       expect(() => updateSteamSettingsSchema.parse({ steamWebApiKey: 'A'.repeat(129) })).toThrow();
+    });
+  });
+
+  describe('steamPassword line breaks (AC-4)', () => {
+    it.each(['pass\nword', 'pass\rword', 'pass\r\nword', 'password\n'])(
+      'rejects a steamPassword with a line break (%j) and reports the field',
+      steamPassword => {
+        const result = updateSteamSettingsSchema.safeParse({ steamPassword });
+        expect(result.success).toBe(false);
+        if (!result.success) {
+          expect(result.error.issues[0]?.path).toEqual(['steamPassword']);
+          expect(result.error.issues[0]?.message).toBe('The password cannot contain a line break.');
+        }
+      },
+    );
+
+    it('accepts a steamPassword with spaces and symbols but no line break', () => {
+      const password = 'a b!"#$%&\'\\';
+      expect(updateSteamSettingsSchema.parse({ steamPassword: password }).steamPassword).toBe(
+        password,
+      );
+    });
+  });
+
+  describe('sign-in failure codes and steam.auth.failed event (AC-9, AC-10, AC-12)', () => {
+    it('lists exactly the two failure codes', () => {
+      expect([...STEAM_SIGNIN_FAILURE_CODES]).toEqual([
+        'STEAM_PASSWORD_REJECTED',
+        'STEAM_LOGIN_FAILED',
+      ]);
+    });
+
+    it.each(['STEAM_LOGIN_PROMPT_TIMEOUT', 'VALIDATION_FAILED'])(
+      'no longer accepts %s as a sign-in failure code or event code',
+      code => {
+        expect(steamSignInFailureCodeSchema.safeParse(code).success).toBe(false);
+        expect(steamAuthFailedEventSchema.safeParse({ code }).success).toBe(false);
+      },
+    );
+
+    it('accepts each failure code and rejects others', () => {
+      for (const code of STEAM_SIGNIN_FAILURE_CODES) {
+        expect(steamSignInFailureCodeSchema.parse(code)).toBe(code);
+      }
+      expect(() => steamSignInFailureCodeSchema.parse('SESSION_CLEAR_FAILED')).toThrow();
+    });
+
+    it('registers the new codes as API error codes', () => {
+      for (const code of ['STEAM_PASSWORD_REJECTED', 'STEAM_LOGIN_FAILED']) {
+        expect(apiErrorCodeSchema.parse(code)).toBe(code);
+      }
+    });
+
+    it('has no STEAM_LOGIN_PROMPT_TIMEOUT API error code', () => {
+      expect(apiErrorCodeSchema.safeParse('STEAM_LOGIN_PROMPT_TIMEOUT').success).toBe(false);
+    });
+
+    it('parses an event with only a code', () => {
+      expect(steamAuthFailedEventSchema.parse({ code: 'STEAM_PASSWORD_REJECTED' })).toEqual({
+        code: 'STEAM_PASSWORD_REJECTED',
+      });
+    });
+
+    it('parses STEAM_LOGIN_FAILED with a reason', () => {
+      expect(
+        steamAuthFailedEventSchema.parse({
+          code: 'STEAM_LOGIN_FAILED',
+          reason: 'Rate Limit Exceeded',
+        }),
+      ).toEqual({ code: 'STEAM_LOGIN_FAILED', reason: 'Rate Limit Exceeded' });
+    });
+
+    it('accepts a reason of 200 characters and rejects 201', () => {
+      expect(
+        steamAuthFailedEventSchema.safeParse({
+          code: 'STEAM_LOGIN_FAILED',
+          reason: 'a'.repeat(200),
+        }).success,
+      ).toBe(true);
+      expect(
+        steamAuthFailedEventSchema.safeParse({
+          code: 'STEAM_LOGIN_FAILED',
+          reason: 'a'.repeat(201),
+        }).success,
+      ).toBe(false);
+    });
+
+    it('rejects an unknown code and a missing code', () => {
+      expect(steamAuthFailedEventSchema.safeParse({ code: 'NOPE' }).success).toBe(false);
+      expect(steamAuthFailedEventSchema.safeParse({}).success).toBe(false);
     });
   });
 

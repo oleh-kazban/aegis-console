@@ -1,17 +1,31 @@
 import { useEffect, useState } from 'react';
 
 import { apiClient } from '@aegis/api-client';
-import type { SteamChallengeEventDto } from '@aegis/api-contracts';
+import {
+  type SteamAuthFailedEventDto,
+  steamAuthFailedEventSchema,
+  type SteamChallengeEventDto,
+} from '@aegis/api-contracts';
 
+import { resolveApiErrorMessage } from '../../../core/i18n/i18n';
 import { notifyApiError, notifyInfo, notifySuccess } from '../../../core/notifications/notify';
 import { REALTIME_SSE_PATH } from '../../../core/realtime/realtime-connection';
 import { requestSseTicket } from '../../../core/realtime/sse-ticket';
 
 import { useInvalidateSteamSettings } from './useInvalidateSteamSettings';
 
+function failureError(failure: SteamAuthFailedEventDto) {
+  return { errorCode: failure.code, params: { reason: failure.reason ?? 'unknown' } };
+}
+
+export function resolveAuthFailureMessage(failure: SteamAuthFailedEventDto): string {
+  return resolveApiErrorMessage(failureError(failure)).description;
+}
+
 export function useSteamAuthChallenge() {
   const invalidateSteamSettings = useInvalidateSteamSettings();
   const [activeChallenge, setActiveChallenge] = useState<SteamChallengeEventDto | null>(null);
+  const [authFailure, setAuthFailure] = useState<SteamAuthFailedEventDto | null>(null);
 
   useEffect(() => {
     let eventSource: EventSource | null = null;
@@ -61,9 +75,27 @@ export function useSteamAuthChallenge() {
             setActiveChallenge(null);
             notifySuccess('STEAM_AUTH_SUCCESS');
           }
+          if (payload.status === 'AUTHENTICATED' || payload.status === 'CHALLENGE_REQUIRED') {
+            setAuthFailure(null);
+          }
           invalidateSteamSettings();
         } catch {
           // Ignore
+        }
+      });
+
+      eventSource.addEventListener('steam.auth.failed', (e: MessageEvent) => {
+        try {
+          const parsed = steamAuthFailedEventSchema.safeParse(JSON.parse(e.data));
+          if (!parsed.success) {
+            return;
+          }
+          setActiveChallenge(null);
+          setAuthFailure(parsed.data);
+          notifyApiError(failureError(parsed.data));
+          invalidateSteamSettings();
+        } catch {
+          // Ignore parse errors
         }
       });
     };
@@ -110,6 +142,8 @@ export function useSteamAuthChallenge() {
 
   return {
     activeChallenge,
+    authFailure,
+    clearAuthFailure: () => setAuthFailure(null),
     isModalOpen: activeChallenge !== null,
     respondToChallenge,
     abortChallenge,

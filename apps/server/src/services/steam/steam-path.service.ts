@@ -139,7 +139,7 @@ export class SteamPathService {
     const randomSuffix = crypto.randomBytes(4).toString('hex');
     const probeFile = path.join(probeDir, `.dsm_probe_${Date.now()}_${randomSuffix}.tmp`);
     try {
-      fs.writeFileSync(probeFile, 'DSM_WRITE_PROBE');
+      fs.writeFileSync(probeFile, 'DSM_WRITE_PROBE', { flag: 'wx', mode: 0o600 });
       fs.unlinkSync(probeFile);
     } catch (err) {
       return {

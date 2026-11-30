@@ -59,7 +59,12 @@ export const updateSteamSettingsSchema = z.object({
   steamMetaPath: safePathSchema.optional(),
   authMode: steamAuthModeSchema.optional(),
   steamUsername: z.string().nullable().optional(),
-  steamPassword: z.string().optional(),
+  steamPassword: z
+    .string()
+    .refine(value => !/[\r\n]/.test(value), {
+      message: 'The password cannot contain a line break.',
+    })
+    .optional(),
   gameServerAppId: z
     .number()
     .int()
@@ -86,6 +91,19 @@ export const steamChallengeEventSchema = z.object({
   createdAt: z.string().datetime(),
 });
 export type SteamChallengeEventDto = z.infer<typeof steamChallengeEventSchema>;
+
+export const STEAM_SIGNIN_FAILURE_CODES = [
+  'STEAM_PASSWORD_REJECTED',
+  'STEAM_LOGIN_FAILED',
+] as const;
+export const steamSignInFailureCodeSchema = z.enum(STEAM_SIGNIN_FAILURE_CODES);
+export type SteamSignInFailureCode = z.infer<typeof steamSignInFailureCodeSchema>;
+
+export const steamAuthFailedEventSchema = z.object({
+  code: steamSignInFailureCodeSchema,
+  reason: z.string().max(200).optional(),
+});
+export type SteamAuthFailedEventDto = z.infer<typeof steamAuthFailedEventSchema>;
 
 export const steamChallengeResponseSchema = z.object({
   challengeId: z.string().uuid(),

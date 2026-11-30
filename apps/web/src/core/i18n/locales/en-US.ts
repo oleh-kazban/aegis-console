@@ -204,6 +204,15 @@ export const enUSTranslations: TranslationCatalog = {
       description:
         'Could not remove cached session tokens due to a filesystem lock or permission issue.',
     },
+    STEAM_PASSWORD_REJECTED: {
+      title: 'Steam Password Rejected',
+      description:
+        'Steam did not accept the stored password. Update the password and sign in again.',
+    },
+    STEAM_LOGIN_FAILED: {
+      title: 'Steam Sign-in Failed',
+      description: 'Steam refused the sign-in. Reason: {{reason}}',
+    },
     CHALLENGE_NOT_FOUND_OR_EXPIRED: {
       title: 'Challenge Expired',
       description: 'The Steam Guard challenge session was not found or has timed out.',

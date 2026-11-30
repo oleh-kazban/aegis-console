@@ -190,4 +190,150 @@ describe('useSteamAuthChallenge (QA-04)', () => {
     });
     expect(showToast.success).toHaveBeenCalled();
   });
+
+  describe('steam.auth.failed (AC-9, AC-10, AC-11, AC-12)', () => {
+    const setup = async () => {
+      vi.spyOn(apiClient.client, 'getToken').mockReturnValue('jwt-f');
+      mockTicket();
+      const hook = renderHook(() => useSteamAuthChallenge(), { wrapper });
+      await waitFor(() => expect(MockEventSource.instances).toHaveLength(1));
+      return { ...hook, es: MockEventSource.instances[0] };
+    };
+
+    it('shows a red toast with the catalog text for STEAM_PASSWORD_REJECTED and stores the failure', async () => {
+      const { result, es } = await setup();
+
+      act(() => {
+        es.emit('steam.auth.failed', { code: 'STEAM_PASSWORD_REJECTED' });
+      });
+
+      expect(showToast.error).toHaveBeenCalledTimes(1);
+      expect(showToast.error).toHaveBeenCalledWith(
+        'Steam Password Rejected',
+        'Steam did not accept the stored password. Update the password and sign in again.',
+        undefined,
+      );
+      expect(result.current.authFailure).toEqual(
+        expect.objectContaining({ code: 'STEAM_PASSWORD_REJECTED' }),
+      );
+    });
+
+    it.each(['STEAM_LOGIN_PROMPT_TIMEOUT', 'VALIDATION_FAILED'])(
+      'ignores the retired code %s: no toast, no state',
+      async code => {
+        const { result, es } = await setup();
+
+        act(() => {
+          es.emit('steam.auth.failed', { code });
+        });
+
+        expect(showToast.error).not.toHaveBeenCalled();
+        expect(result.current.authFailure).toBeNull();
+      },
+    );
+
+    it('shows the reason in the red toast and in the state for STEAM_LOGIN_FAILED', async () => {
+      const { result, es } = await setup();
+
+      act(() => {
+        es.emit('steam.auth.failed', { code: 'STEAM_LOGIN_FAILED', reason: 'Rate Limit Exceeded' });
+      });
+
+      expect(showToast.error).toHaveBeenCalledTimes(1);
+      const [title, description] = vi.mocked(showToast.error).mock.calls[0] ?? [];
+      expect(title).toBe('Steam Sign-in Failed');
+      expect(description).toContain('Rate Limit Exceeded');
+      expect(result.current.authFailure).toEqual({
+        code: 'STEAM_LOGIN_FAILED',
+        reason: 'Rate Limit Exceeded',
+      });
+    });
+
+    it('closes an open challenge when the sign-in fails', async () => {
+      const { result, es } = await setup();
+      act(() => {
+        es.emit('steam.auth.challenge', {
+          challengeId: 'ch-9',
+          type: 'OTP_CODE',
+          timeoutSeconds: 90,
+          createdAt: new Date().toISOString(),
+        });
+      });
+      expect(result.current.isModalOpen).toBe(true);
+
+      act(() => {
+        es.emit('steam.auth.failed', { code: 'STEAM_LOGIN_FAILED', reason: 'Access Denied' });
+      });
+
+      expect(result.current.activeChallenge).toBeNull();
+      expect(result.current.isModalOpen).toBe(false);
+    });
+
+    it('refreshes the settings query when the sign-in fails', async () => {
+      const { es } = await setup();
+      const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
+
+      act(() => {
+        es.emit('steam.auth.failed', { code: 'STEAM_PASSWORD_REJECTED' });
+      });
+
+      expect(invalidate).toHaveBeenCalled();
+    });
+
+    it('ignores a malformed or unknown payload: no toast, no state', async () => {
+      const { result, es } = await setup();
+
+      act(() => {
+        es.emit('steam.auth.failed', 'not json');
+        es.emit('steam.auth.failed', { code: 'SOMETHING_ELSE' });
+        es.emit('steam.auth.failed', {});
+      });
+
+      expect(showToast.error).not.toHaveBeenCalled();
+      expect(result.current.authFailure).toBeNull();
+    });
+
+    it('clearAuthFailure resets the failure', async () => {
+      const { result, es } = await setup();
+      act(() => {
+        es.emit('steam.auth.failed', { code: 'STEAM_PASSWORD_REJECTED' });
+      });
+      expect(result.current.authFailure).not.toBeNull();
+
+      act(() => {
+        result.current.clearAuthFailure();
+      });
+
+      expect(result.current.authFailure).toBeNull();
+    });
+
+    it.each(['AUTHENTICATED', 'CHALLENGE_REQUIRED'])(
+      'clears the failure when steam.auth.status is %s',
+      async status => {
+        const { result, es } = await setup();
+        act(() => {
+          es.emit('steam.auth.failed', { code: 'STEAM_PASSWORD_REJECTED' });
+        });
+
+        act(() => {
+          es.emit('steam.auth.status', { status });
+        });
+
+        expect(result.current.authFailure).toBeNull();
+      },
+    );
+
+    it('keeps the failure when steam.auth.status is UNAUTHENTICATED', async () => {
+      const { result, es } = await setup();
+      act(() => {
+        es.emit('steam.auth.failed', { code: 'STEAM_PASSWORD_REJECTED' });
+      });
+
+      act(() => {
+        es.emit('steam.auth.status', { status: 'UNAUTHENTICATED' });
+      });
+
+      expect(result.current.authFailure?.code).toBe('STEAM_PASSWORD_REJECTED');
+    });
+  });
 });

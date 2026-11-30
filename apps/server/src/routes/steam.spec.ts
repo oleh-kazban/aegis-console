@@ -362,6 +362,38 @@ describe('Steam Routes (/api/v1/settings/steam)', () => {
       });
     });
 
+    it.each(['pass\nword', 'pass\rword', 'pass\r\nword'])(
+      'refuses a steamPassword with a line break (%j) with fieldErrors.steamPassword and keeps the stored password (AC-4)',
+      async steamPassword => {
+        vi.spyOn(steamPathService, 'validateSteamCmdPath').mockReturnValue({ valid: true });
+        vi.spyOn(steamPathService, 'validateStoragePath').mockReturnValue({ valid: true });
+        const rowBefore = dbInstance.db
+          .select()
+          .from(steamSettings)
+          .where(eq(steamSettings.id, 'default'))
+          .get()!;
+
+        const res = await app.inject({
+          method: 'PATCH',
+          url: '/api/v1/settings/steam',
+          headers: { authorization: `Bearer ${adminToken}` },
+          payload: { steamPassword },
+        });
+
+        expect(res.statusCode).toBe(400);
+        const body = res.json();
+        expect(body.errorCode).toBe('VALIDATION_FAILED');
+        expect(body.fieldErrors).toHaveProperty('steamPassword');
+
+        const rowAfter = dbInstance.db
+          .select()
+          .from(steamSettings)
+          .where(eq(steamSettings.id, 'default'))
+          .get()!;
+        expect(rowAfter.steamPasswordEncrypted).toBe(rowBefore.steamPasswordEncrypted);
+      },
+    );
+
     it('encrypts steamWebApiKey at rest, preserves when omitted, and clears when null or empty string', async () => {
       const saveRes = await app.inject({
         method: 'PATCH',
@@ -448,7 +480,15 @@ describe('Steam Routes (/api/v1/settings/steam)', () => {
       expect(res.statusCode).toBe(200);
       const body = res.json();
       expect(body.success).toBe(true);
-      expect(clearSpy).toHaveBeenCalled();
+      expect(body.message).toContain('3');
+      expect(body).not.toHaveProperty('clearedCount');
+      const settingsRow = dbInstance.db
+        .select()
+        .from(steamSettings)
+        .where(eq(steamSettings.id, 'default'))
+        .get()!;
+      expect(clearSpy).toHaveBeenCalledTimes(1);
+      expect(clearSpy).toHaveBeenCalledWith(settingsRow.steamCmdPath);
 
       const row = dbInstance.db
         .select()
@@ -456,6 +496,27 @@ describe('Steam Routes (/api/v1/settings/steam)', () => {
         .where(eq(steamSettings.id, 'default'))
         .get()!;
       expect(row.sessionStatus).toBe('UNAUTHENTICATED');
+    });
+
+    it.each([
+      [0, '0 files removed'],
+      [1, '1 file removed'],
+      [4, '4 files removed'],
+    ])('words the removed count %i as "%s" (CR-7)', async (clearedCount, expected) => {
+      vi.spyOn(steamRunnerService, 'clearSessionTokens').mockReturnValue({
+        success: true,
+        clearedCount,
+      });
+
+      const res = await app.inject({
+        method: 'POST',
+        url: '/api/v1/settings/steam/session/clear',
+        headers: { authorization: `Bearer ${adminToken}` },
+      });
+
+      expect(res.statusCode).toBe(200);
+      expect(res.json().message).toContain(expected);
+      if (clearedCount === 1) expect(res.json().message).not.toContain('1 files');
     });
 
     it('returns 409 SESSION_CLEAR_FAILED if filesystem locks prevent clearing', async () => {

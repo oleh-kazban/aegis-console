@@ -29,7 +29,7 @@ import { notifyApiError, notifyInfo, notifySuccess, useEditableForm } from '../.
 import { SteamDiagnosticsModal } from './components/SteamDiagnosticsModal';
 import { SteamGuardChallengeModal } from './components/SteamGuardChallengeModal';
 import { useInvalidateSteamSettings } from './hooks/useInvalidateSteamSettings';
-import { useSteamAuthChallenge } from './hooks/useSteamAuthChallenge';
+import { resolveAuthFailureMessage, useSteamAuthChallenge } from './hooks/useSteamAuthChallenge';
 
 const AUTH_MODE_OPTIONS: SelectOption[] = [
   { value: 'anonymous', label: 'Anonymous (Public installations)' },
@@ -352,6 +352,7 @@ interface SteamSettingsFormProps {
   isLoggingIn: boolean;
   onRunDiagnostics: () => void;
   isRunningDiagnostics: boolean;
+  failureMessage: string | null;
 }
 
 function SteamSettingsForm({
@@ -362,6 +363,7 @@ function SteamSettingsForm({
   isLoggingIn,
   onRunDiagnostics,
   isRunningDiagnostics,
+  failureMessage,
 }: SteamSettingsFormProps) {
   const queryClient = useQueryClient();
 
@@ -538,6 +540,15 @@ function SteamSettingsForm({
         </div>
       </div>
 
+      {failureMessage && (
+        <p
+          role="alert"
+          className="text-sm px-4 py-3 rounded-xl border border-[var(--color-status-danger-border)] bg-[var(--color-status-danger-light)] text-[var(--color-status-danger)]"
+        >
+          {failureMessage}
+        </p>
+      )}
+
       {/* Form Grid: 3 Cards */}
       <form
         ref={registerForm}
@@ -694,7 +705,7 @@ function SteamSettingsForm({
 
             <div className="space-y-1">
               <Input
-                label="SteamCMD Metadata & Cache Path"
+                label="SteamCMD Working Folder"
                 placeholder="e.g. C:\DayZServer\steamapps"
                 value={steamMetaPath}
                 error={fieldErrors.steamMetaPath}
@@ -703,8 +714,8 @@ function SteamSettingsForm({
                 }}
               />
               <p className="text-xs text-[var(--color-text-muted)]">
-                Directory storing app manifests, Steam cache, and authentication session tokens
-                (ssfn / VDF).
+                Folder where SteamCMD runs are started. Session files are kept by SteamCMD next to
+                its program, not here.
               </p>
             </div>
           </div>
@@ -819,7 +830,8 @@ function SteamSettingsForm({
 export function SteamSettingsView() {
   const invalidateSteamSettings = useInvalidateSteamSettings();
 
-  const { activeChallenge, respondToChallenge, abortChallenge } = useSteamAuthChallenge();
+  const { activeChallenge, authFailure, clearAuthFailure, respondToChallenge, abortChallenge } =
+    useSteamAuthChallenge();
 
   const [isDiagOpen, setIsDiagOpen] = useState(false);
   const [diagResult, setDiagResult] = useState<SteamDiagnosticsResultDto | null>(null);
@@ -902,6 +914,7 @@ export function SteamSettingsView() {
   const handleLoginSession = () => {
     if (loginSessionMutation.isPending || loginSessionInFlightRef.current) return;
     loginSessionInFlightRef.current = true;
+    clearAuthFailure();
     loginSessionMutation.mutate();
   };
 
@@ -923,6 +936,7 @@ export function SteamSettingsView() {
           isLoggingIn={loginSessionMutation.isPending}
           onRunDiagnostics={handleRunDiagnostics}
           isRunningDiagnostics={diagMutation.isPending}
+          failureMessage={authFailure ? resolveAuthFailureMessage(authFailure) : null}
         />
       ) : (
         <div className="py-12 flex justify-center text-sm text-[var(--color-text-muted)]">

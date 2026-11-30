@@ -1,0 +1,210 @@
+import { type ChildProcess, spawn } from 'node:child_process';
+
+import type { SteamChallengeType, SteamSignInFailureCode } from '@aegis/api-contracts';
+
+const OTP_PROMPT_REGEX = /(?:Enter your Steam Guard code|Steam Guard code):/i;
+const MOBILE_PUSH_REGEX =
+  /(?:Waiting for confirmation in your Steam Mobile App|Steam Mobile Confirmation)/i;
+const SUCCESS_LOGIN_REGEX = /(?:Logged in OK|Waiting for user info\.\.\.OK)/i;
+const INVALID_PASSWORD_REGEX = /Invalid Password/i;
+const ERROR_LINE_REGEX = /ERROR \(([^)\r\n]*)\)/;
+const FAILURE_TAIL_LENGTH = 400;
+const REASON_MAX_LENGTH = 200;
+const DEFAULT_TIMEOUT_MS = 30_000;
+const CHALLENGE_TIMEOUT_MS = 90_000;
+const NOT_FINISHED_REASON =
+  'SteamCMD did not finish signing in. If a saved session exists, clear it and sign in again.';
+
+export interface SignInResult {
+  code: number | null;
+  output: string;
+  failure?: SteamSignInFailureCode;
+  reason?: string;
+}
+
+export interface SignInOptions {
+  binaryPath: string;
+  /** Never contains the password; it goes to standard input right after spawn. */
+  args: string[];
+  cwd?: string;
+  /** Given only when the password must be sent. Called once, right after spawn. */
+  getPassword?: () => string | null;
+  /** False for an anonymous probe, which may end without a sign-in. */
+  accountSignIn: boolean;
+  /** Receives redacted output lines. Lines that follow the password are added when the process ends. */
+  logs: string[];
+  /** Default 30 s; `extendTimeout` replaces it with 90 s. */
+  overallTimeoutMs?: number;
+  onSuccess: () => void;
+  onChallenge: (type: SteamChallengeType) => void;
+  onFailure: (code: SteamSignInFailureCode, reason?: string) => void;
+}
+
+export interface SignInRun {
+  child: ChildProcess;
+  done: Promise<SignInResult>;
+  /** Replaces the overall timeout after a Steam Guard challenge. */
+  extendTimeout: () => void;
+}
+
+function redact(text: string, secret: string): string {
+  return secret ? text.split(secret).join('***') : text;
+}
+
+function detectChallenge(text: string): SteamChallengeType | null {
+  if (OTP_PROMPT_REGEX.test(text)) return 'OTP_CODE';
+  if (MOBILE_PUSH_REGEX.test(text)) return 'MOBILE_PUSH';
+  return null;
+}
+
+/**
+ * Starts SteamCMD. Over a pipe SteamCMD prints no password prompt until it has read input,
+ * so the password is written once right after spawn when the caller gives `getPassword`.
+ */
+export function runSteamCmdSignIn(options: SignInOptions): SignInRun {
+  const { binaryPath, args, cwd, getPassword, logs, onSuccess, onChallenge, onFailure } = options;
+  const child = spawn(binaryPath, args, {
+    windowsHide: true,
+    stdio: ['pipe', 'pipe', 'pipe'],
+    cwd,
+  });
+  // A write to an exited process fails here; the exit itself is reported by 'close'.
+  child.stdin?.on('error', () => undefined);
+
+  let secret = '';
+  let failureTail = '';
+  let stdoutAcc = '';
+  let stderrAcc = '';
+  let afterWriteOut = '';
+  let afterWriteErr = '';
+  let succeeded = false;
+  let challenged = false;
+  let closed = false;
+  let failure: SteamSignInFailureCode | undefined;
+  let failureReason: string | undefined;
+  let overallTimer: NodeJS.Timeout | undefined;
+
+  const killQuietly = () => {
+    try {
+      child.kill('SIGTERM');
+    } catch {
+      // The process is already gone.
+    }
+  };
+
+  const fail = (code: SteamSignInFailureCode, reason?: string) => {
+    if (failure) return;
+    failure = code;
+    failureReason = reason;
+    if (!closed) killQuietly();
+    onFailure(code, reason);
+  };
+
+  // Output after the write is logged once the process ends, so a password split over chunks is redacted whole.
+  const flushAfterWrite = () => {
+    if (afterWriteOut) logs.push(`[STDOUT] ${redact(afterWriteOut, secret).trimEnd()}`);
+    if (afterWriteErr) logs.push(`[STDERR] ${redact(afterWriteErr, secret).trimEnd()}`);
+    afterWriteOut = '';
+    afterWriteErr = '';
+  };
+
+  const armOverallTimer = (ms: number) => {
+    clearTimeout(overallTimer);
+    overallTimer = setTimeout(() => {
+      // After a challenge the caller owns the expiry and its events.
+      if (succeeded || failure || challenged) {
+        killQuietly();
+        return;
+      }
+      fail('STEAM_LOGIN_FAILED', NOT_FINISHED_REASON);
+    }, ms);
+  };
+  armOverallTimer(options.overallTimeoutMs ?? DEFAULT_TIMEOUT_MS);
+
+  const password = getPassword?.();
+  if (password && child.stdin?.writable) {
+    secret = password;
+    child.stdin.write(`${password}\n`);
+  }
+
+  // Runs on raw text so a failure line cut between two chunks is found; only the reason leaves, redacted.
+  const handleFailureText = (text: string): boolean => {
+    if (INVALID_PASSWORD_REGEX.test(text)) {
+      fail('STEAM_PASSWORD_REJECTED');
+      return true;
+    }
+    const reason = ERROR_LINE_REGEX.exec(text)?.[1];
+    if (reason === undefined) return false;
+    fail('STEAM_LOGIN_FAILED', redact(reason, secret).trim().slice(0, REASON_MAX_LENGTH));
+    return true;
+  };
+
+  const handleStdout = (chunk: Buffer | string) => {
+    const text = chunk.toString();
+    stdoutAcc += text;
+    if (secret) {
+      afterWriteOut += text;
+    } else {
+      logs.push(`[STDOUT] ${text.trimEnd()}`);
+    }
+    if (failure) return;
+
+    if (!succeeded) {
+      const scan = failureTail + text;
+      if (handleFailureText(scan)) return;
+      failureTail = scan.slice(-FAILURE_TAIL_LENGTH);
+    }
+
+    if (!succeeded && SUCCESS_LOGIN_REGEX.test(text)) {
+      succeeded = true;
+      onSuccess();
+    }
+
+    const challengeType = detectChallenge(text);
+    if (challengeType && !challenged) {
+      challenged = true;
+      onChallenge(challengeType);
+    }
+  };
+
+  child.stdout?.on('data', handleStdout);
+  child.stderr?.on('data', (chunk: Buffer | string) => {
+    const text = chunk.toString();
+    stderrAcc += text;
+    if (secret) {
+      afterWriteErr += text;
+    } else {
+      logs.push(`[STDERR] ${text.trimEnd()}`);
+    }
+  });
+
+  const done = new Promise<SignInResult>((resolve, reject) => {
+    const stop = () => {
+      clearTimeout(overallTimer);
+      flushAfterWrite();
+    };
+    child.on('error', error => {
+      stop();
+      reject(error);
+    });
+    child.on('close', code => {
+      closed = true;
+      clearTimeout(overallTimer);
+      if (options.accountSignIn && !succeeded && !challenged) {
+        fail(
+          'STEAM_LOGIN_FAILED',
+          `SteamCMD ended without signing in (exit code ${code ?? 'unknown'})`,
+        );
+      }
+      flushAfterWrite();
+      resolve({
+        code,
+        output: redact(`${stdoutAcc}\n${stderrAcc}`, secret),
+        failure,
+        reason: failureReason,
+      });
+    });
+  });
+
+  return { child, done, extendTimeout: () => armOverallTimer(CHALLENGE_TIMEOUT_MS) };
+}

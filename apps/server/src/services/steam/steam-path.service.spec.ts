@@ -199,6 +199,21 @@ describe('SteamPathService (apps/server/src/services/steam)', () => {
       }
     });
 
+    it('creates the write probe exclusively and readable by the owner only', () => {
+      const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'dsm-probe-mode-'));
+      try {
+        const write = vi.spyOn(fs, 'writeFileSync');
+
+        service.validateStoragePath(tempDir);
+
+        expect(write).toHaveBeenCalledTimes(1);
+        expect(write.mock.calls[0][2]).toEqual({ flag: 'wx', mode: 0o600 });
+        expect(fs.readdirSync(tempDir)).toEqual([]);
+      } finally {
+        fs.rmSync(tempDir, { recursive: true, force: true });
+      }
+    });
+
     it('returns INSUFFICIENT_STORAGE_SPACE when free space is under 1 GB (GUARD-01)', () => {
       const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'dsm-space-fail-'));
       try {
