@@ -104,6 +104,14 @@ export const enUSTranslations: TranslationCatalog = {
       title: 'Username already taken',
       description: 'Choose a different username.',
     },
+    AUTH_TOO_MANY_ATTEMPTS: {
+      title: 'Too many sign-in attempts',
+      description: 'Too many failed attempts. Try again in {{retryAfterSeconds}} s.',
+    },
+    AUTH_EMAIL_TAKEN: {
+      title: 'Email already in use',
+      description: 'Use a different email address.',
+    },
     AUTH_RATE_LIMIT_EXCEEDED: {
       title: 'Too Many Requests',
       description: 'Too many attempts detected. Please wait a moment before trying again.',
@@ -381,6 +389,7 @@ export const enUSTranslations: TranslationCatalog = {
     INSUFFICIENT_STORAGE_SPACE: '{{message}}',
     AUTH_PASSWORD_MISMATCH: 'Current password is incorrect.',
     AUTH_USERNAME_TAKEN: 'This username is already taken',
+    AUTH_EMAIL_TAKEN: 'This email is already used by another account',
   },
   notifications: {
     SERVER_CREATED: {

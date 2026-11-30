@@ -27,6 +27,29 @@ export function verifyPassword(password: string, storedHash: string): boolean {
   return crypto.timingSafeEqual(keyBuffer, derivedKey);
 }
 
+let dummyHash: string | undefined;
+
+function dummyPasswordHash(): string {
+  dummyHash ??= hashPassword(crypto.randomBytes(32).toString('hex'));
+  return dummyHash;
+}
+
+/** Derives the dummy hash now, so the first unknown login does not pay for it. */
+export function warmPasswordWork(): void {
+  dummyPasswordHash();
+}
+
+/**
+ * Like `verifyPassword`, but every call runs exactly one scrypt: an unknown login (undefined),
+ * a locked account or a malformed hash is checked against a dummy hash and answers false.
+ */
+export function verifyPasswordEqualWork(password: string, storedHash: string | undefined): boolean {
+  const [salt, key] = storedHash?.split(':') ?? [];
+  if (storedHash !== undefined && salt && key) return verifyPassword(password, storedHash);
+  verifyPassword(password, dummyPasswordHash());
+  return false;
+}
+
 export function deriveVaultKey(secret: string): Buffer {
   return crypto.scryptSync(secret, 'dsm-vault-salt-v1', 32);
 }

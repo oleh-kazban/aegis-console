@@ -34,7 +34,12 @@ describe('client address of a session (AC-11, AC-13)', () => {
   };
 
   const login = (
-    options: { remoteAddress?: string; forwardedFor?: string | string[]; password?: string } = {},
+    options: {
+      remoteAddress?: string;
+      forwardedFor?: string | string[];
+      password?: string;
+      username?: string;
+    } = {},
   ) =>
     app.inject({
       method: 'POST',
@@ -42,7 +47,10 @@ describe('client address of a session (AC-11, AC-13)', () => {
       remoteAddress: options.remoteAddress,
       headers:
         options.forwardedFor === undefined ? {} : { 'x-forwarded-for': options.forwardedFor },
-      payload: { ...user.credentials, password: options.password ?? user.password },
+      payload: {
+        usernameOrEmail: options.username ?? user.username,
+        password: options.password ?? user.password,
+      },
     });
 
   const storedIp = (accessToken: string) => {
@@ -157,13 +165,19 @@ describe('client address of a session (AC-11, AC-13)', () => {
     it('gives each forwarded client its own sign-in rate-limit bucket', async () => {
       await start({ TRUST_PROXY: PEER });
       for (let i = 0; i < 10; i++) {
-        await login({ remoteAddress: PEER, forwardedFor: CLIENT, password: 'wrong-pass' });
+        await login({
+          remoteAddress: PEER,
+          forwardedFor: CLIENT,
+          username: `unknown-${i}`,
+          password: 'wrong-pass',
+        });
       }
 
       const blocked = await login({ remoteAddress: PEER, forwardedFor: CLIENT });
       const other = await login({ remoteAddress: PEER, forwardedFor: OTHER_CLIENT });
 
       expect(blocked.statusCode).toBe(429);
+      expect(blocked.json().errorCode).toBe('AUTH_RATE_LIMIT_EXCEEDED');
       expect(other.statusCode).toBe(200);
     });
   });

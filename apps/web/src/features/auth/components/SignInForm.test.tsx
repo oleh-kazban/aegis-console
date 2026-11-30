@@ -229,4 +229,41 @@ describe('SignInForm', () => {
 
     expect(mockNavigate).not.toHaveBeenCalled();
   });
+
+  it('shows the seconds to wait in the inline alert and a red toast for a delayed attempt', async () => {
+    const user = userEvent.setup();
+
+    vi.spyOn(apiClient.auth, 'login').mockRejectedValue(
+      new ApiError('Too many failed sign-in attempts', 429, {
+        statusCode: 429,
+        error: 'Too Many Requests',
+        errorCode: 'AUTH_TOO_MANY_ATTEMPTS',
+        message: 'Too many failed sign-in attempts',
+        params: { retryAfterSeconds: 12 },
+      }),
+    );
+
+    render(
+      <AuthProvider>
+        <SignInForm />
+      </AuthProvider>,
+    );
+
+    await user.type(screen.getByLabelText(/Username or email/i), 'adminuser');
+    await user.type(screen.getByPlaceholderText('Enter your password'), 'WrongPassword123');
+    await user.click(screen.getByRole('button', { name: /Sign in/i }));
+
+    await waitFor(() => {
+      expect(screen.getByRole('alert')).toHaveTextContent(
+        'Too many failed attempts. Try again in 12 s.',
+      );
+      expect(showToast.error).toHaveBeenCalledWith(
+        'Too many sign-in attempts',
+        'Too many failed attempts. Try again in 12 s.',
+        undefined,
+      );
+    });
+
+    expect(mockNavigate).not.toHaveBeenCalled();
+  });
 });

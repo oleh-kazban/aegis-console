@@ -1,11 +1,51 @@
-import { eq } from 'drizzle-orm';
-import type { FastifyPluginAsync } from 'fastify';
+import { and, eq, ne, sql } from 'drizzle-orm';
+import type { FastifyInstance, FastifyPluginAsync } from 'fastify';
 
 import { changePasswordSchema, updateProfileSchema } from '@aegis/api-contracts';
 import { hashPassword, users, verifyPassword } from '@aegis/database';
 
+import { normalizeEmail } from '../services/identity/login-name';
 import { revokeSessions } from '../services/identity/sessions';
 import { formatZodFieldErrors, sendApiError } from '../utils/api-error';
+
+const normalizedOrNull = (value: string | null | undefined) =>
+  value ? normalizeEmail(value) || null : null;
+
+/** The email to store, or undefined when none was sent or it equals the stored one after normalization. */
+function changedEmail(
+  sent: string | null | undefined,
+  stored: string | null,
+): string | null | undefined {
+  if (sent === undefined) {
+    return undefined;
+  }
+  const next = normalizedOrNull(sent);
+  return next === normalizedOrNull(stored) ? undefined : next;
+}
+
+/** Writes the update in one transaction; false (nothing written) when another account holds the email. */
+function saveProfile(
+  fastify: FastifyInstance,
+  userId: string,
+  updates: Partial<typeof users.$inferInsert>,
+): boolean {
+  return fastify.sqlite
+    .transaction(() => {
+      const taken =
+        updates.email &&
+        fastify.db
+          .select({ id: users.id })
+          .from(users)
+          .where(and(sql`lower(trim(${users.email})) = ${updates.email}`, ne(users.id, userId)))
+          .get();
+      if (taken) {
+        return false;
+      }
+      fastify.db.update(users).set(updates).where(eq(users.id, userId)).run();
+      return true;
+    })
+    .immediate();
+}
 
 export const registerProfileRoutes: FastifyPluginAsync = async fastify => {
   fastify.get(
@@ -73,8 +113,10 @@ export const registerProfileRoutes: FastifyPluginAsync = async fastify => {
       if (displayName !== undefined) {
         updates.displayName = displayName;
       }
-      if (email !== undefined) {
-        updates.email = email === '' ? null : email;
+      // An email that is the same after normalization is neither rewritten nor rechecked.
+      const newEmail = changedEmail(email, user.email);
+      if (newEmail !== undefined) {
+        updates.email = newEmail;
       }
       if (timezone !== undefined) {
         updates.timezone = timezone;
@@ -83,8 +125,12 @@ export const registerProfileRoutes: FastifyPluginAsync = async fastify => {
         updates.timeFormat = timeFormat;
       }
 
-      if (Object.keys(updates).length > 0) {
-        fastify.db.update(users).set(updates).where(eq(users.id, user.id)).run();
+      if (Object.keys(updates).length > 0 && !saveProfile(fastify, user.id, updates)) {
+        const message = 'This email is already used by another account';
+        return sendApiError(reply, 409, 'AUTH_EMAIL_TAKEN', {
+          message,
+          fieldErrors: { email: { code: 'AUTH_EMAIL_TAKEN', message } },
+        });
       }
 
       const updated = fastify.db.select().from(users).where(eq(users.id, user.id)).get();
@@ -109,7 +155,7 @@ export const registerProfileRoutes: FastifyPluginAsync = async fastify => {
   fastify.post(
     '/change-password',
     {
-      onRequest: [fastify.authenticate],
+      onRequest: [fastify.authenticate, fastify.changePasswordLimit],
     },
     async (request, reply) => {
       const parseResult = changePasswordSchema.safeParse(request.body);

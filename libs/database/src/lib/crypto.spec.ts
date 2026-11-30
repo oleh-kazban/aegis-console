@@ -1,6 +1,7 @@
+import nodeCrypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
   decryptVaultSecret,
@@ -10,6 +11,7 @@ import {
   resolveVaultKey,
   UNUSABLE_PASSWORD_HASH,
   verifyPassword,
+  verifyPasswordEqualWork,
   verifyVaultKey,
 } from './crypto';
 
@@ -279,5 +281,96 @@ describe('resolveVaultKey (File & Env Fallback)', () => {
 
     const key = resolveVaultKey(testDir);
     expect(key).toHaveLength(32);
+  });
+});
+
+describe('verifyPasswordEqualWork (equal password work, AC-1)', () => {
+  beforeAll(() => {
+    // The dummy hash is derived on first use; counting starts after that.
+    verifyPasswordEqualWork('warm-up', undefined);
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  const scryptCalls = () => vi.spyOn(nodeCrypto, 'scryptSync');
+
+  it.each([
+    ['undefined (unknown login)', undefined],
+    ['the unusable hash', UNUSABLE_PASSWORD_HASH],
+    ['an empty string', ''],
+    ['a missing key part', 'abc:'],
+    ['a missing salt part', ':abc'],
+    ['no separator', 'malformed'],
+  ])('runs one scrypt and returns false for %s', (_label, stored) => {
+    const spy = scryptCalls();
+
+    expect(verifyPasswordEqualWork('some-password', stored)).toBe(false);
+
+    expect(spy).toHaveBeenCalledTimes(1);
+  });
+
+  it('runs one scrypt with the 64 byte key length of real hashes for an unknown login', () => {
+    const spy = scryptCalls();
+
+    verifyPasswordEqualWork('some-password', undefined);
+
+    expect(spy).toHaveBeenCalledWith('some-password', expect.any(String), 64);
+  });
+
+  it('runs one scrypt for a wrong password against a real hash', () => {
+    const hash = hashPassword('correct');
+    const spy = scryptCalls();
+
+    expect(verifyPasswordEqualWork('wrong', hash)).toBe(false);
+
+    expect(spy).toHaveBeenCalledTimes(1);
+  });
+
+  it('verifies a correct password against a real hash with one scrypt', () => {
+    const hash = hashPassword('correct');
+    const spy = scryptCalls();
+
+    expect(verifyPasswordEqualWork('correct', hash)).toBe(true);
+
+    expect(spy).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(['', '!', 'password', 'Test-Pass-123!', UNUSABLE_PASSWORD_HASH])(
+    'never accepts %j for an unknown login',
+    password => {
+      expect(verifyPasswordEqualWork(password, undefined)).toBe(false);
+    },
+  );
+
+  it('derives the dummy hash once and reuses it afterwards', async () => {
+    vi.resetModules();
+    const fresh = await import('./crypto');
+    const spy = scryptCalls();
+
+    fresh.warmPasswordWork();
+    expect(spy.mock.calls.length).toBeGreaterThan(0);
+    spy.mockClear();
+
+    fresh.warmPasswordWork();
+    expect(spy).not.toHaveBeenCalled();
+
+    expect(fresh.verifyPasswordEqualWork('x', undefined)).toBe(false);
+    expect(spy).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('verifyPassword stays unchanged for the unusable hash', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('returns false without any scrypt call', () => {
+    const spy = vi.spyOn(nodeCrypto, 'scryptSync');
+
+    expect(verifyPassword('x', UNUSABLE_PASSWORD_HASH)).toBe(false);
+
+    expect(spy).not.toHaveBeenCalled();
   });
 });

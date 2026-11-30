@@ -8,6 +8,7 @@ import {
 } from '@aegis/api-contracts';
 
 import { decryptVaultSecret, encryptVaultSecret, resolveVaultKey, verifyVaultKey } from './crypto';
+import { ensureUserEmailIndex } from './user-email-index';
 
 export interface MigrationOptions {
   vaultKeyDir?: string;
@@ -479,6 +480,14 @@ export const migrations: DsmMigration[] = [
       }
       // Rows without an identifier can never match a refresh token.
       sqlite.exec('DELETE FROM sessions WHERE refresh_jti IS NULL;');
+    },
+  },
+  {
+    id: '0014_user_email_unique',
+    name: 'Keep one account per email address',
+    // Duplicates leave the index out and the start going; prepareIdentity reports and retries.
+    up: sqlite => {
+      ensureUserEmailIndex(sqlite);
     },
   },
 ];

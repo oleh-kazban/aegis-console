@@ -28,6 +28,40 @@ describe('Error Contracts (@aegis/api-contracts)', () => {
       },
     );
 
+    it.each(['AUTH_TOO_MANY_ATTEMPTS', 'AUTH_EMAIL_TAKEN'])(
+      'includes the sign-in protection error code %s',
+      code => {
+        expect(apiErrorCodeSchema.options).toContain(code);
+      },
+    );
+
+    it('validates a delayed sign-in response that carries retryAfterSeconds', () => {
+      const parsed = apiErrorResponseSchema.safeParse({
+        statusCode: 429,
+        error: 'Too Many Requests',
+        errorCode: 'AUTH_TOO_MANY_ATTEMPTS',
+        message: 'Too many failed sign-in attempts',
+        params: { retryAfterSeconds: 12 },
+      });
+      expect(parsed.success).toBe(true);
+    });
+
+    it('validates an email conflict response with the email field error', () => {
+      const parsed = apiErrorResponseSchema.safeParse({
+        statusCode: 409,
+        error: 'Conflict',
+        errorCode: 'AUTH_EMAIL_TAKEN',
+        message: 'This email is already used by another account',
+        fieldErrors: {
+          email: {
+            code: 'AUTH_EMAIL_TAKEN',
+            message: 'This email is already used by another account',
+          },
+        },
+      });
+      expect(parsed.success).toBe(true);
+    });
+
     it('includes server config storage and BattlEye sync error codes', () => {
       expect(apiErrorCodeSchema.options).toEqual(
         expect.arrayContaining([

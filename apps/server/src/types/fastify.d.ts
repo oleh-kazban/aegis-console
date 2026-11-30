@@ -1,8 +1,9 @@
-import type { FastifyReply, FastifyRequest } from 'fastify';
+import type { FastifyReply, FastifyRequest, preHandlerAsyncHookHandler } from 'fastify';
 
 import type { UserRole } from '@aegis/api-contracts';
 import type { DatabaseInstance, DsmDatabase } from '@aegis/database';
 
+import type { LoginAttemptGuard } from '../services/identity/attempt-guard';
 import type { SseHub } from '../services/realtime/sse-hub';
 import type { SseTicketStore } from '../services/realtime/sse-ticket-store';
 import type { ServerLifecycleService } from '../services/server/server-lifecycle.service';
@@ -20,6 +21,10 @@ declare module 'fastify' {
     sseHub: SseHub;
     /** Single-use SSE tickets (DSM-00348). */
     sseTickets: SseTicketStore;
+    /** Failed sign-in counters, in memory. */
+    loginGuard: LoginAttemptGuard;
+    /** One shared limiter for both change-password paths, keyed by user id. */
+    changePasswordLimit: preHandlerAsyncHookHandler;
     /** Whether a session exists and has not expired; records activity. */
     isSessionActive: (sid: string) => boolean;
     lifecycle: ServerLifecycleService;

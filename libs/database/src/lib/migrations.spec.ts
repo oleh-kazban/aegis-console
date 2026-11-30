@@ -347,6 +347,7 @@ const MIGRATION_0010_ID = '0010_server_runtime_state';
 const MIGRATION_0011_ID = '0011_server_pending_stop';
 const MIGRATION_0012_ID = '0012_server_restart_requested';
 const MIGRATION_0013_ID = '0013_session_refresh_rotation';
+const MIGRATION_0014_ID = '0014_user_email_unique';
 
 function findMigration(id: string) {
   const migration = migrations.find(m => m.id === id);
@@ -684,6 +685,7 @@ describe('Database Migrations — 0007_server_config_editor', () => {
           MIGRATION_0011_ID,
           MIGRATION_0012_ID,
           MIGRATION_0013_ID,
+          MIGRATION_0014_ID,
         ]);
 
         expect(
@@ -1316,6 +1318,122 @@ describe('Database Migrations — 0013_session_refresh_rotation (AC-4, AC-5, AC-
       expect(row?.refreshJti).toBe('jti-current');
       expect(row?.previousRefreshJti).toBe('jti-previous');
       expect(row?.refreshRotatedAt?.getTime()).toBe(1_763_400_000_123);
+    } finally {
+      instance.close();
+    }
+  });
+});
+
+describe('Database Migrations — 0014_user_email_unique (AC-5, AC-6)', () => {
+  const INDEX = 'idx_users_email_normalized';
+
+  function seedPre0014(): Database.Database {
+    const sqlite = new Database(':memory:');
+    sqlite.pragma('foreign_keys = ON');
+    sqlite.exec(`
+      CREATE TABLE IF NOT EXISTS _dsm_migrations (
+        id TEXT PRIMARY KEY,
+        name TEXT NOT NULL,
+        applied_at INTEGER NOT NULL
+      );
+    `);
+    const insertMigration = sqlite.prepare(
+      'INSERT INTO _dsm_migrations (id, name, applied_at) VALUES (?, ?, ?)',
+    );
+    for (const migration of migrations.filter(m => m.id < MIGRATION_0014_ID)) {
+      migration.up(sqlite);
+      insertMigration.run(migration.id, migration.name, 1_700_000_000_000);
+    }
+    return sqlite;
+  }
+
+  const addUser = (sqlite: Database.Database, username: string, email: string | null) =>
+    sqlite
+      .prepare(
+        `INSERT INTO users (id, username, email, password_hash, role, created_at)
+         VALUES (?, ?, ?, 'x', 'admin', 1)`,
+      )
+      .run(`id-${username}`, username, email);
+  const indexExists = (sqlite: Database.Database) =>
+    sqlite
+      .prepare("SELECT name FROM sqlite_master WHERE type = 'index' AND name = ?")
+      .get(INDEX) !== undefined;
+
+  it('is registered last, after 0013, with a name', () => {
+    const migration = findMigration(MIGRATION_0014_ID);
+
+    expect(migration.name).toBeTruthy();
+    expect(migrations[migrations.length - 1]?.id).toBe(MIGRATION_0014_ID);
+  });
+
+  it('creates the unique index on the normalized email and rejects a case or space variant', () => {
+    const sqlite = seedPre0014();
+    try {
+      addUser(sqlite, 'alice', 'alice@example.com');
+
+      runMigrations(sqlite);
+
+      expect(indexExists(sqlite)).toBe(true);
+      expect(() => addUser(sqlite, 'bob', ' ALICE@example.com ')).toThrow(/UNIQUE/);
+    } finally {
+      sqlite.close();
+    }
+  });
+
+  it('allows any number of accounts without an email', () => {
+    const sqlite = seedPre0014();
+    try {
+      runMigrations(sqlite);
+
+      addUser(sqlite, 'one', null);
+      addUser(sqlite, 'two', null);
+      addUser(sqlite, 'three', null);
+
+      expect(sqlite.prepare('SELECT count(*) AS n FROM users WHERE email IS NULL').get()).toEqual({
+        n: 3,
+      });
+    } finally {
+      sqlite.close();
+    }
+  });
+
+  it('completes without an index, records itself and rewrites no row when emails are duplicated', () => {
+    const sqlite = seedPre0014();
+    try {
+      addUser(sqlite, 'alice', 'X@y.com');
+      addUser(sqlite, 'bob', 'x@y.com');
+
+      expect(() => runMigrations(sqlite)).not.toThrow();
+
+      expect(indexExists(sqlite)).toBe(false);
+      expect(
+        sqlite.prepare('SELECT id FROM _dsm_migrations WHERE id = ?').get(MIGRATION_0014_ID),
+      ).toBeDefined();
+      expect(sqlite.prepare('SELECT username, email FROM users ORDER BY username').all()).toEqual([
+        { username: 'alice', email: 'X@y.com' },
+        { username: 'bob', email: 'x@y.com' },
+      ]);
+    } finally {
+      sqlite.close();
+    }
+  });
+
+  it('is idempotent when run again', () => {
+    const sqlite = seedPre0014();
+    try {
+      runMigrations(sqlite);
+
+      expect(() => findMigration(MIGRATION_0014_ID).up(sqlite)).not.toThrow();
+      expect(indexExists(sqlite)).toBe(true);
+    } finally {
+      sqlite.close();
+    }
+  });
+
+  it('is present on a fresh database', () => {
+    const instance = initDatabase({ dbPath: ':memory:' });
+    try {
+      expect(indexExists(instance.sqlite)).toBe(true);
     } finally {
       instance.close();
     }

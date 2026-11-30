@@ -23,7 +23,7 @@ import {
   verifyPassword,
 } from '@aegis/database';
 
-import { insertUser } from '../../__fixtures__/users';
+import { dropEmailIndex, insertUser } from '../../__fixtures__/users';
 import { buildApp } from '../../app/app';
 import { loadEnv } from '../../config/env';
 
@@ -362,6 +362,109 @@ describe('prepareIdentity', () => {
       prepareIdentity(deps());
 
       expect(idsLeft()).toEqual(['admin-live']);
+    });
+  });
+
+  describe('password work warm-up (AC-1)', () => {
+    it('derives the dummy hash at start so the first unknown login costs one scrypt', async () => {
+      vi.resetModules();
+      const freshStartup = await import('./startup');
+      // Same fresh module graph as startup; a static import would share the warmed instance.
+      const databaseModule = '@aegis/database';
+      const freshDb = (await import(/* @vite-ignore */ databaseModule)) as {
+        verifyPasswordEqualWork: (password: string, hash: string | undefined) => boolean;
+      };
+      const spy = vi.spyOn(crypto, 'scryptSync');
+      try {
+        freshStartup.prepareIdentity(deps());
+        spy.mockClear();
+
+        expect(freshDb.verifyPasswordEqualWork('some-password', undefined)).toBe(false);
+
+        expect(spy).toHaveBeenCalledTimes(1);
+      } finally {
+        spy.mockRestore();
+      }
+    });
+  });
+
+  describe('unique email index at start (AC-5)', () => {
+    const INDEX = 'idx_users_email_normalized';
+    const indexExists = () =>
+      dbi.sqlite
+        .prepare("SELECT name FROM sqlite_master WHERE type = 'index' AND name = ?")
+        .get(INDEX) !== undefined;
+    const addDuplicates = () => {
+      dropEmailIndex(dbi);
+      insertUser(dbi, { username: 'alice', email: 'Shared@Example.com' });
+      insertUser(dbi, { username: 'bob', email: 'shared@example.com' });
+    };
+    const emailLogs = () => messages.filter(message => /shar|index|email/i.test(message));
+
+    it('creates the index at start when no email is shared', () => {
+      dropEmailIndex(dbi);
+      insertUser(dbi, { username: 'alice', email: 'alice@example.com' });
+
+      prepareIdentity(deps());
+
+      expect(indexExists()).toBe(true);
+    });
+
+    it('continues, creates no index and warns with both usernames when emails are shared', () => {
+      addDuplicates();
+
+      const result = prepareIdentity(deps());
+
+      expect(result.setup).toBeDefined();
+      expect(indexExists()).toBe(false);
+      const warning = messages.find(m => m.startsWith('warn: ') && m.includes('alice'));
+      expect(warning).toContain('bob');
+    });
+
+    it('keeps every email address out of the log', () => {
+      addDuplicates();
+
+      prepareIdentity(deps());
+
+      const text = messages.join('\n').toLowerCase();
+      expect(text).not.toContain('shared@example.com');
+      expect(text).not.toContain('example.com');
+      expect(consoleCalls().flat().join('\n').toLowerCase()).not.toContain('example.com');
+    });
+
+    it('tries again at every start and creates the index at the first start after the fix', () => {
+      addDuplicates();
+      prepareIdentity(deps());
+      expect(indexExists()).toBe(false);
+
+      dbi.sqlite.prepare("UPDATE users SET email = 'bob@example.com' WHERE username = 'bob'").run();
+      messages.length = 0;
+      prepareIdentity(deps());
+
+      expect(indexExists()).toBe(true);
+      expect(messages.some(m => m.includes('alice'))).toBe(false);
+      expect(() => insertUser(dbi, { username: 'carol', email: ' BOB@example.com' })).toThrow(
+        /UNIQUE/,
+      );
+    });
+
+    it('warns again at the next start while the duplicates remain', () => {
+      addDuplicates();
+      prepareIdentity(deps());
+      messages.length = 0;
+
+      prepareIdentity(deps());
+
+      expect(emailLogs().some(m => m.includes('alice') && m.includes('bob'))).toBe(true);
+      expect(indexExists()).toBe(false);
+    });
+
+    it('logs nothing about emails when the index can be created', () => {
+      insertUser(dbi, { username: 'alice', email: 'alice@example.com' });
+
+      prepareIdentity(deps());
+
+      expect(messages.some(m => m.includes('alice'))).toBe(false);
     });
   });
 

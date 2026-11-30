@@ -206,6 +206,46 @@ describe('ProfileIdentityCard', () => {
     expect(screen.queryByText('Invalid IANA timezone identifier')).not.toBeInTheDocument();
   });
 
+  it('shows the AUTH_EMAIL_TAKEN field error under the email input AND fires a red toast (AC-4)', () => {
+    render(<ProfileIdentityCard profile={mockAdminProfile} />);
+
+    fireEvent.change(screen.getByLabelText('Notification Email'), {
+      target: { value: 'taken@dayz.local' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Save Preferences' }));
+    const options = mockMutate.mock.calls[0][1];
+
+    act(() => {
+      options.onError(
+        new ApiError('This email is already used by another account', 409, {
+          statusCode: 409,
+          error: 'Conflict',
+          errorCode: 'AUTH_EMAIL_TAKEN',
+          message: 'This email is already used by another account',
+          fieldErrors: {
+            email: {
+              code: 'AUTH_EMAIL_TAKEN',
+              message: 'This email is already used by another account',
+            },
+          },
+        }),
+      );
+    });
+
+    expect(screen.getByText('This email is already used by another account')).toBeInTheDocument();
+    expect(screen.getByLabelText('Notification Email')).toHaveAttribute('aria-invalid', 'true');
+    expect(showToast.error).toHaveBeenCalledTimes(1);
+    expect(showToast.success).not.toHaveBeenCalled();
+
+    // Editing the highlighted field clears its error
+    fireEvent.change(screen.getByLabelText('Notification Email'), {
+      target: { value: 'free@dayz.local' },
+    });
+    expect(
+      screen.queryByText('This email is already used by another account'),
+    ).not.toBeInTheDocument();
+  });
+
   it('keeps Save Preferences inert until something changes and focuses an invalid email on save (DSM-00137)', () => {
     render(<ProfileIdentityCard profile={mockAdminProfile} />);
     const submitBtn = screen.getByRole('button', { name: 'Save Preferences' });

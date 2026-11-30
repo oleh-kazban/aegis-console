@@ -1,4 +1,4 @@
-import { and, eq, or } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import type { FastifyPluginAsync } from 'fastify';
 import { randomUUID } from 'node:crypto';
 
@@ -9,8 +9,9 @@ import {
   signInRequestSchema,
   USER_ROLE_VALUES,
 } from '@aegis/api-contracts';
-import { sessions, users, verifyPassword } from '@aegis/database';
+import { sessions, users } from '@aegis/database';
 
+import { checkLogin } from '../services/identity/login-attempt';
 import { rotateRefreshToken } from '../services/identity/refresh-rotation';
 import { revokeSessions } from '../services/identity/sessions';
 import { isSetupExpired } from '../services/identity/setup-account';
@@ -70,15 +71,25 @@ export const registerAuthRoutes: FastifyPluginAsync = async fastify => {
       }
 
       const { usernameOrEmail, password } = parseResult.data;
-      const user = fastify.db
-        .select()
-        .from(users)
-        .where(or(eq(users.username, usernameOrEmail), eq(users.email, usernameOrEmail)))
-        .get();
-
-      if (!user || !verifyPassword(password, user.passwordHash)) {
+      const result = checkLogin(
+        { db: fastify.db, guard: fastify.loginGuard },
+        {
+          usernameOrEmail,
+          password,
+        },
+      );
+      if (result.kind === 'delayed') {
+        const seconds = result.retryAfterSeconds;
+        reply.header('retry-after', String(seconds));
+        return sendApiError(reply, 429, 'AUTH_TOO_MANY_ATTEMPTS', {
+          message: 'Too many failed sign-in attempts',
+          params: { retryAfterSeconds: seconds },
+        });
+      }
+      if (result.kind === 'invalid') {
         return sendApiError(reply, 401, 'AUTH_INVALID_CREDENTIALS', 'Invalid username or password');
       }
+      const { user } = result;
 
       const ctx = signInContext(request, Boolean(parseResult.data.rememberMe));
       if (user.role === 'setup' && isSetupExpired(user.createdAt, ctx.now)) {

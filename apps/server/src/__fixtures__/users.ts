@@ -24,6 +24,11 @@ export interface InsertedUser {
   credentials: { usernameOrEmail: string; password: string };
 }
 
+/** Drops the unique email index so a spec can hold legacy duplicate emails. Test-only. */
+export function dropEmailIndex(target: { sqlite: { exec(sql: string): unknown } }): void {
+  target.sqlite.exec('DROP INDEX IF EXISTS idx_users_email_normalized');
+}
+
 /** Inserts a user row (default role admin) and returns what a login needs. Test-only. */
 export function insertUser(
   target: { db: DsmDatabase },

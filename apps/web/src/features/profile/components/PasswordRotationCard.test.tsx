@@ -267,4 +267,42 @@ describe('PasswordRotationCard', () => {
       undefined,
     );
   });
+
+  it('shows the rate-limit message in a red toast and changes nothing else on a 429 (R-WEB-2)', () => {
+    render(<PasswordRotationCard />);
+    const currentInput = screen.getByLabelText('Current Password');
+    const newInput = screen.getByLabelText('New Password');
+    const confirmInput = screen.getByLabelText('Confirm New Password');
+    fireEvent.change(currentInput, { target: { value: 'currentPass1!' } });
+    fireEvent.change(newInput, { target: { value: 'brandNewPass2@' } });
+    fireEvent.change(confirmInput, { target: { value: 'brandNewPass2@' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Rotate Credentials' }));
+    const options = mockMutate.mock.calls[0][1];
+
+    act(() => {
+      options.onError(
+        new ApiError('Rate limit exceeded, retry in 1 minute', 429, {
+          statusCode: 429,
+          error: 'Too Many Requests',
+          errorCode: 'AUTH_RATE_LIMIT_EXCEEDED',
+          message: 'Rate limit exceeded, retry in 1 minute',
+        }),
+      );
+    });
+
+    expect(showToast.error).toHaveBeenCalledTimes(1);
+    expect(showToast.error).toHaveBeenCalledWith(
+      'Too Many Requests',
+      'Too many attempts detected. Please wait a moment before trying again.',
+      undefined,
+    );
+    expect(showToast.success).not.toHaveBeenCalled();
+    expect(currentInput).toHaveValue('currentPass1!');
+    expect(newInput).toHaveValue('brandNewPass2@');
+    expect(confirmInput).toHaveValue('brandNewPass2@');
+    expect(currentInput).not.toHaveAttribute('aria-invalid', 'true');
+    expect(newInput).not.toHaveAttribute('aria-invalid', 'true');
+    expect(confirmInput).not.toHaveAttribute('aria-invalid', 'true');
+    expect(screen.queryByText('Current password is incorrect.')).not.toBeInTheDocument();
+  });
 });
