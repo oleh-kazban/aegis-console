@@ -240,9 +240,11 @@ function StrategyOption({
         onChange={() => onChange(mode)}
         className="mt-0.5 text-[var(--color-primary)] focus:ring-[var(--color-primary)]"
       />
-      <div className="text-left space-y-0.5">
-        <span className="text-xs font-medium text-[var(--color-text-main)] block">{title}</span>
-        <span className="text-[11px] text-[var(--color-text-muted)] block">{description}</span>
+      <div className="text-left text-xs font-medium text-[var(--color-text-main)]">
+        {title}
+        <span className="text-[11px] font-normal leading-normal text-[var(--color-text-muted)] block mt-0.5">
+          {description}
+        </span>
       </div>
     </label>
   );
