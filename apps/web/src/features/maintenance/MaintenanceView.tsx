@@ -21,7 +21,12 @@ export function MaintenanceView() {
   if (servers.length === 0 || !activeServer) {
     return (
       <PageContainer>
-        <EmptyServersState onAddServer={() => void navigate({ to: '/settings/server' })} />
+        <div className="space-y-6">
+          <h1 className="text-2xl font-bold tracking-tight text-[var(--color-text-main)]">
+            Maintenance &amp; Lifecycle
+          </h1>
+          <EmptyServersState onAddServer={() => void navigate({ to: '/settings/server' })} />
+        </div>
       </PageContainer>
     );
   }

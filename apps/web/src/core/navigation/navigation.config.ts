@@ -64,6 +64,12 @@ export function isUserRoute(pathname: string): boolean {
   return USER_ROUTE_PREFIXES.some(route => pathname === route || pathname.startsWith(`${route}/`));
 }
 
+/** True when the path is one of the app's routes (a trailing slash is ignored). */
+export function isKnownRoute(pathname: string): boolean {
+  const path = pathname.length > 1 && pathname.endsWith('/') ? pathname.slice(0, -1) : pathname;
+  return Object.hasOwn(ROUTE_BREADCRUMBS, path);
+}
+
 export function isServerRoute(pathname: string): boolean {
   return !isApplianceRoute(pathname) && !isUserRoute(pathname);
 }

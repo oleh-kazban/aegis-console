@@ -5,7 +5,7 @@ import { useLocation, useNavigate, useSearch } from '@tanstack/react-router';
 
 import type { ServerSummaryDto } from '@aegis/api-contracts';
 
-import { isServerRoute } from '../navigation';
+import { isKnownRoute, isServerRoute } from '../navigation';
 
 import { serverQueries } from './server.queries';
 
@@ -52,7 +52,8 @@ export function useActiveServer(): UseActiveServerResult {
   // Synchronize URL search params when servers change or if serverId is invalid/missing.
   // These replace-navigations only normalise the URL, so they never trigger the unsaved-changes guard.
   useEffect(() => {
-    if (isLoading) return;
+    // An unknown path shows the not-found page: leave its URL as typed.
+    if (isLoading || !isKnownRoute(pathname)) return;
 
     if (!isServer) {
       if (searchServerId) {
@@ -89,7 +90,7 @@ export function useActiveServer(): UseActiveServerResult {
         ignoreBlocker: true,
       });
     }
-  }, [isLoading, isServer, activeServer, searchServerId, navigate]);
+  }, [isLoading, isServer, pathname, activeServer, searchServerId, navigate]);
 
   const setActiveServerId = (id: string, options: SetActiveServerOptions = {}) => {
     void navigate({

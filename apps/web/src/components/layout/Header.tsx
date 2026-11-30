@@ -1,7 +1,7 @@
 import { useContext, useEffect, useRef } from 'react';
 
 import { Link, useLocation, useMatches } from '@tanstack/react-router';
-import { Bell, ChevronRight, HelpCircle, Menu, Search, Settings } from 'lucide-react';
+import { Bell, ChevronRight, HelpCircle, Menu, Settings } from 'lucide-react';
 
 import { NotificationMenu } from '@aegis/ui';
 import {
@@ -285,17 +285,8 @@ export function Header() {
           </nav>
         </div>
 
-        {/* Header Controls: Search, Notifications, Appliance Settings, Theme, Help */}
+        {/* Header Controls: Notifications, Appliance Settings, Theme, Help */}
         <div className="flex items-center gap-1.5 shrink-0">
-          {/* Search Input Box */}
-          <div className="hidden sm:flex items-center gap-2 w-48 md:w-56 px-3 py-1.5 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-subtle)] text-xs text-[var(--color-text-muted)] focus-within:border-[var(--color-primary)] transition-colors">
-            <Search className="w-3.5 h-3.5 shrink-0" />
-            <span className="flex-1 truncate">Search anything…</span>
-            <kbd className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-[var(--color-surface)] border border-[var(--color-border)] text-[var(--color-text-secondary)]">
-              ⌘ K
-            </kbd>
-          </div>
-
           {/* Notification Bell */}
           <NotificationMenu
             notifications={notifications}

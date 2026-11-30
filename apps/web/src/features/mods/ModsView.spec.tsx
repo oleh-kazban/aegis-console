@@ -212,7 +212,12 @@ describe('ModsView', () => {
     mockServersList = [];
     mockActiveServer = null;
     const { unmount } = renderView();
-    expect(screen.getByText('No DayZ Servers Registered')).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { level: 2, name: 'No DayZ Servers Registered' }),
+    ).toBeInTheDocument();
+    const h1s = screen.getAllByRole('heading', { level: 1 });
+    expect(h1s).toHaveLength(1);
+    expect(h1s[0]).toHaveTextContent(/mods/i);
     fireEvent.click(screen.getByRole('button', { name: 'Add DayZ Server' }));
     expect(screen.getByRole('heading', { name: 'Create DayZ Server' })).toBeInTheDocument();
     unmount();

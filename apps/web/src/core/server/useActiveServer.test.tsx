@@ -152,6 +152,18 @@ describe('useActiveServer', () => {
     );
   });
 
+  it('leaves the URL alone on a path that matches no route (the not-found page keeps its URL)', async () => {
+    mockLocation.pathname = '/no-such-page';
+
+    const { result } = renderHook(() => useActiveServer(), { wrapper });
+
+    await vi.waitFor(() => {
+      expect(result.current.isLoading).toBe(false);
+    });
+
+    expect(navigateMock).not.toHaveBeenCalled();
+  });
+
   it('strips serverId from URL search params when mounted on an appliance route', async () => {
     mockLocation.pathname = '/settings/steam';
     vi.mocked(useSearch).mockReturnValue({ serverId: '11111111-1111-1111-1111-111111111111' });

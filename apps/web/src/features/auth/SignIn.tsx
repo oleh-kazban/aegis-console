@@ -1,6 +1,18 @@
+import { useEffect } from 'react';
+
+import { buildDocumentTitle } from '@aegis/web/core';
+
 import { SignInForm, SignInHero } from './components';
 
 export function SignIn() {
+  useEffect(() => {
+    const previous = document.title;
+    document.title = buildDocumentTitle({ page: 'Sign in' });
+    return () => {
+      document.title = previous;
+    };
+  }, []);
+
   return (
     <div className="min-h-screen min-w-[320px] flex flex-col justify-between bg-[var(--color-canvas)] text-[var(--color-text-main)] select-none">
       <main className="flex-1 flex flex-col items-center justify-center p-3 sm:p-6 lg:py-16 w-full">

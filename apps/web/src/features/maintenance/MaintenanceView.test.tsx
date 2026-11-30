@@ -124,6 +124,17 @@ describe('MaintenanceView', () => {
     expect(screen.queryByText('Server lifecycle')).not.toBeInTheDocument();
   });
 
+  it('has exactly one h1, the page name, above the empty state when no server exists', () => {
+    activeServer({});
+    renderView();
+    const h1s = screen.getAllByRole('heading', { level: 1 });
+    expect(h1s).toHaveLength(1);
+    expect(h1s[0]).toHaveTextContent(/maintenance/i);
+    expect(
+      screen.getByRole('heading', { level: 2, name: 'No DayZ Servers Registered' }),
+    ).toBeInTheDocument();
+  });
+
   it('sends the operator to server settings to add a server', () => {
     activeServer({});
     renderView();

@@ -59,7 +59,7 @@ describe('Dashboard Component', () => {
     vi.restoreAllMocks();
     vi.mocked(apiClient.health.get).mockResolvedValue({
       status: 'ok',
-      uptime: 125,
+      uptime: 8040,
       timestamp: new Date().toISOString(),
     });
   });
@@ -82,7 +82,12 @@ describe('Dashboard Component', () => {
 
     expect(screen.getByRole('heading', { name: /dashboard/i })).toBeInTheDocument();
     expect(screen.getByTestId('zero-state-banner')).toBeInTheDocument();
-    expect(screen.getByText('No DayZ Servers Registered')).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { level: 2, name: 'No DayZ Servers Registered' }),
+    ).toBeInTheDocument();
+    expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
+    expect(screen.queryByText(/Session User ID/i)).not.toBeInTheDocument();
+    expect(screen.queryByText('usr-456')).not.toBeInTheDocument();
 
     const addBtn = screen.getByRole('button', { name: /add dayz server/i });
     expect(addBtn).toBeInTheDocument();
@@ -124,13 +129,17 @@ describe('Dashboard Component', () => {
     expect(screen.getAllByText('admin').length).toBeGreaterThan(0);
     expect(screen.getByText('Authentication Status')).toBeInTheDocument();
     expect(screen.getByText('Backend Connectivity')).toBeInTheDocument();
-    expect(screen.getByText('usr-456')).toBeInTheDocument();
+    expect(screen.queryByText('usr-456')).not.toBeInTheDocument();
+    expect(screen.queryByText(/Session User ID/i)).not.toBeInTheDocument();
+    expect(screen.getByText(/Role:/)).toBeInTheDocument();
     expect(screen.getByText(/DayZ Chernarus/)).toBeInTheDocument();
+    expect(screen.getByText(/running/)).toBeInTheDocument();
     expect(screen.queryByTestId('zero-state-banner')).not.toBeInTheDocument();
 
     await waitFor(() => {
-      expect(screen.getByText('125s')).toBeInTheDocument();
+      expect(screen.getByText('2h 14m')).toBeInTheDocument();
     });
+    expect(screen.queryByText('8040s')).not.toBeInTheDocument();
 
     const headerAddBtn = screen.getByRole('button', { name: /add dayz server/i });
     fireEvent.click(headerAddBtn);

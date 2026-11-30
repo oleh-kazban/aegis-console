@@ -13,12 +13,14 @@ import {
   RootErrorFallback,
   RootLayout,
   RootLoader,
+  RouteErrorFallback,
 } from '@aegis/web/components';
 
 import { type AuthContextValue, Setup, SignIn } from './features/auth';
 import { Dashboard } from './features/dashboard';
 import { MaintenanceView } from './features/maintenance';
 import { ModsView } from './features/mods';
+import { RootNotFound } from './features/not-found';
 import { ProfileView } from './features/profile';
 import { ServerSettingsView } from './features/server-settings';
 import { SteamSettingsView } from './features/steam';
@@ -68,6 +70,7 @@ export const rootSearchSchema = z.object({
 const rootRoute = createRootRouteWithContext<RouterContext>()({
   validateSearch: (search: Record<string, unknown>): RootSearch => rootSearchSchema.parse(search),
   component: RootLayout,
+  notFoundComponent: RootNotFound,
   errorComponent: RootErrorFallback,
   pendingComponent: RootLoader,
 });
@@ -475,7 +478,7 @@ export function createAppRouter(history?: RouterHistory) {
     },
     defaultPreload: 'intent',
     defaultPendingComponent: RootLoader,
-    defaultErrorComponent: RootErrorFallback,
+    defaultErrorComponent: RouteErrorFallback,
   });
 }
 

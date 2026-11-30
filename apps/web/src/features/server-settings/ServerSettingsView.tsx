@@ -617,6 +617,9 @@ export function ServerSettingsView() {
     return (
       <PageContainer>
         <div className="space-y-6">
+          <h1 className="text-2xl font-bold tracking-tight text-[var(--color-text-main)]">
+            Server Settings
+          </h1>
           <EmptyServersState onAddServer={() => setIsCreateModalOpen(true)} />
           <CreateServerModal
             isOpen={isCreateModalOpen}

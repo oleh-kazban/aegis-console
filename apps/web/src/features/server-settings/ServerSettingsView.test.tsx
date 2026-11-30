@@ -552,9 +552,14 @@ describe('ServerSettingsView', () => {
     renderView();
 
     await waitFor(() => {
-      expect(screen.getByText(/No DayZ Servers Registered/i)).toBeInTheDocument();
+      expect(
+        screen.getByRole('heading', { level: 2, name: /No DayZ Servers Registered/i }),
+      ).toBeInTheDocument();
       expect(screen.getByRole('button', { name: /Add DayZ Server/i })).toBeInTheDocument();
     });
+    const h1s = screen.getAllByRole('heading', { level: 1 });
+    expect(h1s).toHaveLength(1);
+    expect(h1s[0]).toHaveTextContent(/server settings/i);
 
     const addServerBtn = screen.getByRole('button', { name: /Add DayZ Server/i });
     fireEvent.click(addServerBtn);

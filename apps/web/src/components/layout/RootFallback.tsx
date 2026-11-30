@@ -1,4 +1,10 @@
+import { useEffect } from 'react';
+
 import type { ErrorComponentProps } from '@tanstack/react-router';
+import { RefreshCw, RotateCcw, TriangleAlert } from 'lucide-react';
+
+import { ErrorPage } from './ErrorPage';
+import { PageContainer } from './PageContainer';
 
 export function RootLoader() {
   return (
@@ -13,38 +19,62 @@ export function RootLoader() {
 
 export interface RootErrorFallbackProps extends Partial<ErrorComponentProps> {
   error?: unknown;
+  /** 'inline' renders inside the app shell (a route crash); 'screen' takes the whole window. */
+  variant?: 'inline' | 'screen';
 }
 
-export function RootErrorFallback({ error, reset }: RootErrorFallbackProps) {
-  const errorMessage =
-    error instanceof Error
-      ? error.message
-      : String(error ?? 'An unexpected routing error occurred.');
+const DEFAULT_ERROR_TEXT = 'An unexpected routing error occurred.';
 
-  return (
-    <div className="min-h-screen flex items-center justify-center p-6 bg-[var(--color-canvas)]">
-      <div className="max-w-md w-full p-6 rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] shadow-[var(--shadow-card)] space-y-4">
-        <h2 className="text-lg font-semibold text-[var(--color-text-main)]">Application Error</h2>
-        <p className="text-xs text-[var(--color-text-muted)] leading-relaxed">{errorMessage}</p>
-        <div className="flex gap-2">
-          {reset && (
-            <button
-              type="button"
-              onClick={() => reset()}
-              className="px-3.5 py-1.5 rounded-lg bg-[var(--color-primary)] text-[var(--color-primary-fg)] text-xs font-medium hover:opacity-90 transition-opacity"
-            >
-              Retry
-            </button>
-          )}
-          <button
-            type="button"
-            onClick={() => window.location.reload()}
-            className="px-3.5 py-1.5 rounded-lg border border-[var(--color-border)] text-xs font-medium text-[var(--color-text-secondary)] hover:bg-[var(--color-surface-hover)] transition-colors"
-          >
-            Reload Console
-          </button>
-        </div>
-      </div>
-    </div>
+/** Technical text for support: the error, the route and the time. No request data, no stack. */
+function describeError(error: unknown): string {
+  const text =
+    error instanceof Error
+      ? `${error.name}: ${error.message}`
+      : String(error ?? DEFAULT_ERROR_TEXT);
+  return [text, `Route: ${window.location.pathname}`, `Time: ${new Date().toISOString()}`].join(
+    '\n',
   );
+}
+
+export function RootErrorFallback({ error, reset, variant = 'screen' }: RootErrorFallbackProps) {
+  useEffect(() => {
+    const previous = document.title;
+    document.title = 'Something went wrong · Aegis';
+    return () => {
+      document.title = previous;
+    };
+  }, []);
+
+  const reload = {
+    label: 'Reload console',
+    icon: RefreshCw,
+    onClick: () => window.location.reload(),
+  };
+  const retry = reset ? { label: 'Try again', icon: RotateCcw, onClick: () => reset() } : undefined;
+
+  const page = (
+    <ErrorPage
+      variant={variant}
+      tone="danger"
+      icon={TriangleAlert}
+      label="ERROR"
+      title="Something went wrong"
+      description={
+        retry
+          ? 'The console hit an unexpected problem. Try again, or reload the console.'
+          : 'The console hit an unexpected problem. Reload the console to continue.'
+      }
+      primaryAction={retry ?? reload}
+      secondaryAction={retry ? reload : undefined}
+      hint="If the problem continues, contact your administrator."
+      details={describeError(error)}
+    />
+  );
+
+  return variant === 'inline' ? <PageContainer>{page}</PageContainer> : page;
+}
+
+/** The router's default error component: a crash in one route keeps the app shell. */
+export function RouteErrorFallback(props: RootErrorFallbackProps) {
+  return <RootErrorFallback {...props} variant="inline" />;
 }

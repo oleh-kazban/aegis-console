@@ -9,7 +9,9 @@ describe('EmptyServersState', () => {
     render(<EmptyServersState onAddServer={handleAdd} />);
 
     expect(screen.getByTestId('zero-state-banner')).toBeInTheDocument();
-    expect(screen.getByText('No DayZ Servers Registered')).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { level: 2, name: 'No DayZ Servers Registered' }),
+    ).toBeInTheDocument();
     expect(
       screen.getByText(/Your DayZ Server Manager control plane is initialized with zero servers/i),
     ).toBeInTheDocument();
@@ -18,5 +20,12 @@ describe('EmptyServersState', () => {
     expect(button).toBeInTheDocument();
     fireEvent.click(button);
     expect(handleAdd).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not add an h1 or h3 of its own', () => {
+    render(<EmptyServersState onAddServer={vi.fn()} />);
+
+    expect(screen.queryByRole('heading', { level: 1 })).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { level: 3 })).not.toBeInTheDocument();
   });
 });

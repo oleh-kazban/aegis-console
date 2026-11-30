@@ -60,8 +60,11 @@ describe('App Root Component', () => {
       </AppErrorBoundary>,
     );
 
-    expect(screen.getByText('Application Error')).toBeInTheDocument();
-    expect(screen.getByText('Explosive test render failure')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /retry/i })).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'Something went wrong' }),
+    ).toBeInTheDocument();
+    // The raw error text sits in the closed "Technical details" section.
+    expect(screen.getByText(/Explosive test render failure/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /reload console/i })).toBeInTheDocument();
   });
 });

@@ -11,6 +11,8 @@ import { useActiveServer } from '@aegis/web/core';
 import { useAuth } from '../auth';
 import { CreateServerModal } from '../server-settings';
 
+import { formatUptime } from './format-uptime';
+
 export function Dashboard() {
   const { user } = useAuth();
   const [health, setHealth] = useState<HealthResponseDto | null>(null);
@@ -58,9 +60,6 @@ export function Dashboard() {
             <p className="text-xs text-[var(--color-text-secondary)]">
               Role: <span className="font-mono font-medium">{user?.role}</span>
             </p>
-            <p className="text-xs text-[var(--color-text-secondary)]">
-              Session User ID: <span className="font-mono text-[11px]">{user?.id}</span>
-            </p>
           </div>
 
           <div className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] p-5 shadow-[var(--shadow-card)] space-y-3">
@@ -76,7 +75,7 @@ export function Dashboard() {
             </p>
             <p className="text-xs text-[var(--color-text-secondary)]">
               Server Uptime:{' '}
-              <span className="font-mono">{health ? `${Math.floor(health.uptime)}s` : '—'}</span>
+              <span className="font-mono">{health ? formatUptime(health.uptime) : '—'}</span>
             </p>
             {activeServer && (
               <p className="text-xs text-[var(--color-text-secondary)]">

@@ -62,4 +62,24 @@ describe('AppShell', () => {
     expect(screen.getByRole('navigation', { name: 'Breadcrumb' })).toBeInTheDocument();
     expect(screen.getByTestId('dashboard-content')).toBeInTheDocument();
   });
+
+  it('shows the faint brand mark behind every page, hidden from assistive technology', () => {
+    render(
+      <QueryClientProvider client={queryClient}>
+        <ThemeProvider>
+          <AuthProvider>
+            <FeatureFlagsProvider>
+              <AppShell>
+                <div>Page</div>
+              </AppShell>
+            </FeatureFlagsProvider>
+          </AuthProvider>
+        </ThemeProvider>
+      </QueryClientProvider>,
+    );
+
+    const mark = screen.getByTestId('background-mark');
+    expect(mark).toHaveAttribute('aria-hidden', 'true');
+    expect(mark.getAttribute('class')).toContain('pointer-events-none');
+  });
 });

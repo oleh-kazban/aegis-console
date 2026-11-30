@@ -7,6 +7,7 @@ import { apiClient } from '@aegis/api-client';
 import {
   DEFAULT_MODULE_FLAGS,
   FeatureFlagsProvider,
+  isServerRoute,
   queryClient,
   ROUTE_BREADCRUMBS,
 } from '@aegis/web/core';
@@ -251,6 +252,92 @@ describe('Router Topology & Navigation', () => {
       Boolean(route.options?.staticData?.breadcrumb),
     );
     expect(leafRoutes).toHaveLength(Object.keys(ROUTE_BREADCRUMBS).length);
+  });
+
+  describe('tab title and unknown URLs', () => {
+    const server = {
+      id: '11111111-1111-4111-a111-111111111111',
+      name: 'Chernarus Live',
+      description: null,
+      status: 'stopped' as const,
+      gamePort: 2302,
+      queryPort: 27016,
+      rconPort: 2310,
+      isDefault: true,
+      lastExit: null,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    };
+
+    beforeEach(() => {
+      document.title = '';
+    });
+
+    it.each(Object.entries(ROUTE_BREADCRUMBS))(
+      'titles %s with its breadcrumb label and the active server',
+      async (path, label) => {
+        vi.spyOn(apiClient.servers, 'list').mockResolvedValue([server]);
+        renderRoute(path, mockAdminAuth);
+
+        const expected = isServerRoute(path)
+          ? `${label} · ${server.name} · Aegis`
+          : `${label} · Aegis`;
+        await waitFor(() => {
+          expect(document.title).toBe(expected);
+        });
+      },
+    );
+
+    it('omits the server name when no server is registered', async () => {
+      vi.spyOn(apiClient.servers, 'list').mockResolvedValue([]);
+      renderRoute('/dashboard', mockAdminAuth);
+
+      await waitFor(() => {
+        expect(document.title).toBe('Dashboard · Aegis');
+      });
+    });
+
+    it('titles the sign-in page "Sign in · Aegis"', async () => {
+      renderRoute('/sign-in', mockGuestAuth);
+
+      await waitFor(() => {
+        expect(document.title).toBe('Sign in · Aegis');
+      });
+    });
+
+    it('registers a notFoundComponent on the root route', () => {
+      const router = createAppRouter();
+      expect(router.routeTree.options.notFoundComponent).toBeDefined();
+    });
+
+    it('shows the Page not found page inside the shell for a signed-in user', async () => {
+      vi.spyOn(apiClient.servers, 'list').mockResolvedValue([server]);
+      const { history } = renderRoute('/no-such-page', mockAdminAuth);
+
+      expect(
+        await screen.findByRole('heading', { level: 1, name: 'Page not found' }),
+      ).toBeVisible();
+      expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
+      expect(screen.getByRole('navigation', { name: 'Breadcrumb' })).toBeInTheDocument();
+      await waitFor(() => {
+        expect(document.title).toBe('Page not found · Aegis');
+      });
+      // The server list arrives after the first render: neither the title nor the URL may change.
+      await waitFor(() => expect(apiClient.servers.list).toHaveBeenCalled());
+      await new Promise(resolve => setTimeout(resolve, 100));
+      expect(document.title).toBe('Page not found · Aegis');
+      expect(history.location.pathname).toBe('/no-such-page');
+      expect(history.location.search).toBe('');
+    });
+
+    it('sends a signed-out visitor from an unknown URL to /sign-in', async () => {
+      const { history } = renderRoute('/no-such-page', mockGuestAuth);
+
+      await waitFor(() => {
+        expect(history.location.pathname).toBe('/sign-in');
+      });
+      expect(screen.getByRole('heading', { name: /welcome back/i })).toBeInTheDocument();
+    });
   });
 
   describe('first-time setup route', () => {

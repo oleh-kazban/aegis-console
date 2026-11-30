@@ -160,6 +160,15 @@ describe('Header', () => {
     expect(leaf).toHaveAttribute('aria-current', 'page');
   });
 
+  it('shows no search box and no keyboard hint', () => {
+    renderHeader();
+
+    expect(screen.queryByText(/search anything/i)).not.toBeInTheDocument();
+    expect(screen.queryByText('⌘ K')).not.toBeInTheDocument();
+    expect(screen.queryByRole('searchbox')).not.toBeInTheDocument();
+    expect(document.querySelector('kbd')).toBeNull();
+  });
+
   it('renders skeleton placeholder while server details are loading', () => {
     mockUseActiveServer.mockReturnValue({
       activeServer: null,

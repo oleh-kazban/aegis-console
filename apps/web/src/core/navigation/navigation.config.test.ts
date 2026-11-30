@@ -8,6 +8,7 @@ import {
   getNavigationScope,
   getNavigationSections,
   isApplianceRoute,
+  isKnownRoute,
   isServerRoute,
   isUserRoute,
   NAVIGATION_SECTIONS,
@@ -107,6 +108,12 @@ describe('Navigation & Breadcrumb Manifest (ARCH-01 Zero Drift)', () => {
     expect(isServerRoute('/settings/server')).toBe(true);
     expect(isServerRoute('/settings/steam')).toBe(false);
     expect(isServerRoute('/profile')).toBe(false);
+
+    expect(isKnownRoute('/dashboard')).toBe(true);
+    expect(isKnownRoute('/settings/steam')).toBe(true);
+    expect(isKnownRoute('/mods/')).toBe(true);
+    expect(isKnownRoute('/no-such-page')).toBe(false);
+    expect(isKnownRoute('/mods/unknown')).toBe(false);
 
     expect(getNavigationScope('/settings/steam')).toBe('appliance');
     expect(getNavigationScope('/profile')).toBe('user');
