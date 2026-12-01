@@ -2,6 +2,8 @@ import { z } from 'zod';
 
 import {
   type CreateServerDto,
+  type CreateServerResponseDto,
+  createServerResponseSchema,
   type LaunchCommandPreviewDto,
   launchCommandPreviewSchema,
   type ServerDetailDto,
@@ -30,8 +32,8 @@ export function createServersEndpoint(client: HttpClient) {
     get: (id: string): Promise<ServerDetailDto> =>
       client.get(`/api/v1/servers/${id}`, serverDetailSchema),
 
-    create: (dto: CreateServerDto): Promise<ServerDetailDto> =>
-      client.post('/api/v1/servers', serverDetailSchema, dto),
+    create: (dto: CreateServerDto): Promise<CreateServerResponseDto> =>
+      client.post('/api/v1/servers', createServerResponseSchema, dto),
 
     update: (id: string, dto: UpdateServerDto): Promise<ServerDetailDto> =>
       client.patch(`/api/v1/servers/${id}`, serverDetailSchema, dto),

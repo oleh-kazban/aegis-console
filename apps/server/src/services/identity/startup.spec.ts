@@ -474,9 +474,9 @@ describe('prepareIdentity', () => {
         config: loadEnv({
           SESSION_SECRET: 'test-session-secret-at-least-32-chars-long!',
           LOG_LEVEL: 'silent',
+          DSM_DATA_DIR: dataDir,
         }),
         db: dbi,
-        setupFileDir: dataDir,
       });
       await app.ready();
       await app.close();

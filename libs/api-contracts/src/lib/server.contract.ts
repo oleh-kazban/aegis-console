@@ -225,6 +225,26 @@ export const serverDetailSchema = serverSummarySchema.extend({
 });
 export type ServerDetailDto = z.infer<typeof serverDetailSchema>;
 
+export const SERVER_WARNING_CODE = {
+  INSTALL_PATH_MISSING: 'INSTALL_PATH_MISSING',
+  SERVER_EXECUTABLE_MISSING: 'SERVER_EXECUTABLE_MISSING',
+} as const;
+
+export const serverWarningSchema = z.object({
+  code: z.enum([
+    SERVER_WARNING_CODE.INSTALL_PATH_MISSING,
+    SERVER_WARNING_CODE.SERVER_EXECUTABLE_MISSING,
+  ]),
+  message: z.string(),
+});
+export type ServerWarningDto = z.infer<typeof serverWarningSchema>;
+
+/** The 201 body of `POST /servers`: the saved server plus problems that do not block creation. */
+export const createServerResponseSchema = serverDetailSchema.extend({
+  warnings: z.array(serverWarningSchema),
+});
+export type CreateServerResponseDto = z.infer<typeof createServerResponseSchema>;
+
 /** SSE `server.status.changed` payload, broadcast on every lifecycle transition. */
 export const SERVER_STATUS_CHANGED_EVENT = 'server.status.changed';
 export const serverStatusChangedEventSchema = z.object({

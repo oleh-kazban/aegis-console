@@ -6,6 +6,7 @@ import {
   type ApiErrorCode,
   type ApiErrorParams,
   type ApiFieldErrorsMap,
+  createServerResponseSchema,
   createServerSchema,
   DEFAULT_LAUNCH_OPTIONS,
   isServerActiveStatus,
@@ -13,6 +14,7 @@ import {
   serverDetailSchema,
   serverIdParamSchema,
   serverSummarySchema,
+  type ServerWarningDto,
   type UpdateServerDto,
   updateServerSchema,
   type ValidateServerPathsRequestDto,
@@ -32,6 +34,7 @@ import {
   type BattlEyeSyncLogger,
 } from '../services/server/battleye-config.service';
 import { ConfigStorageError } from '../services/server/config-atomic-writer';
+import { detectInstallPathWarnings } from '../services/server/install-path-warnings';
 import {
   areLaunchOptionsEqual,
   readLaunchOptions,
@@ -50,6 +53,7 @@ import {
   toServerPendingStop,
   toServerRuntime,
 } from '../services/server/server-lifecycle.service';
+import { isHostAbsolutePath } from '../services/server/server-path-safety';
 import {
   decryptServerSecrets,
   resolveEncryptedServerSecrets,
@@ -186,6 +190,14 @@ const EMPTY_DISK_DEFAULTS: DiskCreationDefaults = {
   discoveredMissionPath: null,
 };
 
+function sendRelativeInstallPathError(reply: FastifyReply) {
+  const message = 'Install path must be an absolute path';
+  return sendApiError(reply, 400, 'VALIDATION_FAILED', {
+    message,
+    fieldErrors: { installPath: { code: 'VALIDATION_FAILED', message } },
+  });
+}
+
 /**
  * Best-effort read of an existing installation so a new server adopts its serverDZ.cfg values.
  * Any unsafe or unreadable path simply yields no defaults; creation itself never fails here.
@@ -305,7 +317,11 @@ function checkRunningMutationViolation(existing: Server, data: UpdateServerDto):
   return LOCKED_CONFIG_KEYS.some(key => data[key] !== undefined && data[key] !== existing[key]);
 }
 
-function tryBestEffortBattlEyeSync(saved: Server, logger: BattlEyeSyncLogger): void {
+function tryBestEffortBattlEyeSync(
+  saved: Server,
+  logger: BattlEyeSyncLogger,
+  backupRootDir: string,
+): void {
   if (isServerActiveStatus(saved.status)) {
     return;
   }
@@ -319,7 +335,10 @@ function tryBestEffortBattlEyeSync(saved: Server, logger: BattlEyeSyncLogger): v
     return;
   }
 
-  battlEyeConfigService.tryAutoSyncOnSave(saved, decrypted.secrets.rconPassword, { logger });
+  battlEyeConfigService.tryAutoSyncOnSave(saved, decrypted.secrets.rconPassword, {
+    logger,
+    backupRootDir,
+  });
 }
 
 function hasRconSettingsChanged(existing: Server, data: UpdateServerDto): boolean {
@@ -330,44 +349,59 @@ function hasRconSettingsChanged(existing: Server, data: UpdateServerDto): boolea
   );
 }
 
-export function sendServerDetail(reply: FastifyReply, s: Server, statusCode: 200 | 201 = 200) {
+export function sendServerDetail(
+  reply: FastifyReply,
+  s: Server,
+  statusCode: 200 | 201 = 200,
+  warnings?: ServerWarningDto[],
+) {
   const decrypted = decryptServerSecrets(s);
   if (!decrypted.ok) {
     return sendApiError(reply, 500, decrypted.errorCode, decrypted.message);
   }
 
-  return reply.status(statusCode).send(
-    serverDetailSchema.parse({
-      id: s.id,
-      name: s.name,
-      description: s.description,
-      status: s.status,
-      gamePort: s.gamePort,
-      queryPort: s.queryPort,
-      rconPort: s.rconPort,
-      rconIp: s.rconIp,
-      maxPlayers: s.maxPlayers,
-      rconPassword: decrypted.secrets.rconPassword,
-      isDefault: s.isDefault,
-      installPath: s.installPath,
-      profilePath: s.profilePath,
-      missionPath: s.missionPath,
-      launchOptions: readLaunchOptions(s),
-      runtime: toServerRuntime(s),
-      pendingStop: toServerPendingStop(s),
-      restartRequested: s.restartRequested,
-      lastExit: toServerLastExit(s),
-      createdAt: s.createdAt.toISOString(),
-      updatedAt: s.updatedAt.toISOString(),
-    }),
-  );
+  const detail = {
+    id: s.id,
+    name: s.name,
+    description: s.description,
+    status: s.status,
+    gamePort: s.gamePort,
+    queryPort: s.queryPort,
+    rconPort: s.rconPort,
+    rconIp: s.rconIp,
+    maxPlayers: s.maxPlayers,
+    rconPassword: decrypted.secrets.rconPassword,
+    isDefault: s.isDefault,
+    installPath: s.installPath,
+    profilePath: s.profilePath,
+    missionPath: s.missionPath,
+    launchOptions: readLaunchOptions(s),
+    runtime: toServerRuntime(s),
+    pendingStop: toServerPendingStop(s),
+    restartRequested: s.restartRequested,
+    lastExit: toServerLastExit(s),
+    createdAt: s.createdAt.toISOString(),
+    updatedAt: s.updatedAt.toISOString(),
+  };
+  return reply
+    .status(statusCode)
+    .send(
+      warnings
+        ? createServerResponseSchema.parse({ ...detail, warnings })
+        : serverDetailSchema.parse(detail),
+    );
 }
 
 function sendSavedServer(
   fastify: FastifyInstance,
   reply: FastifyReply,
   serverId: string,
-  options: { statusCode: 200 | 201; syncBattlEye: boolean; logger: BattlEyeSyncLogger },
+  options: {
+    statusCode: 200 | 201;
+    syncBattlEye: boolean;
+    logger: BattlEyeSyncLogger;
+    warnings?: ServerWarningDto[];
+  },
 ) {
   const saved = fastify.db.select().from(servers).where(eq(servers.id, serverId)).get();
   if (!saved) {
@@ -379,9 +413,9 @@ function sendSavedServer(
     );
   }
   if (options.syncBattlEye) {
-    tryBestEffortBattlEyeSync(saved, options.logger);
+    tryBestEffortBattlEyeSync(saved, options.logger, fastify.dataPaths.configBackups);
   }
-  return sendServerDetail(reply, saved, options.statusCode);
+  return sendServerDetail(reply, saved, options.statusCode, options.warnings);
 }
 
 export function resolveServerByIdOrSendError(
@@ -474,6 +508,9 @@ export const registerServersRoutes: FastifyPluginAsync = async fastify => {
       }
 
       const data = parseResult.data;
+      if (!isHostAbsolutePath(data.installPath.trim(), process.platform)) {
+        return sendRelativeInstallPathError(reply);
+      }
       const disk = readDiskCreationDefaults(data.installPath);
 
       const secretOutcome = resolveEncryptedServerSecrets(
@@ -560,6 +597,7 @@ export const registerServersRoutes: FastifyPluginAsync = async fastify => {
         statusCode: 201,
         logger: request.log,
         syncBattlEye: Boolean(data.rconPassword),
+        warnings: detectInstallPathWarnings(data.installPath, process.platform),
       });
     },
   );
@@ -586,6 +624,10 @@ export const registerServersRoutes: FastifyPluginAsync = async fastify => {
       }
 
       const data: UpdateServerDto = parseResult.data;
+
+      if (data.installPath && !isHostAbsolutePath(data.installPath.trim(), process.platform)) {
+        return sendRelativeInstallPathError(reply);
+      }
 
       // GUARD-SRV-03: Running Configuration Mutation Guard
       if (checkRunningMutationViolation(existing, data)) {

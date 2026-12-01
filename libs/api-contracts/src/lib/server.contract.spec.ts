@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { EMPTY_LAUNCH_OPTIONS } from './launch.contract';
 import {
   ACTIVE_SERVER_STATUSES,
+  createServerResponseSchema,
   createServerSchema,
   defaultRestartWarning,
   defaultStopWarning,
@@ -25,6 +26,7 @@ import {
   SERVER_STATUS,
   SERVER_STATUS_VALUES,
   SERVER_STOP_FAILED_EVENT,
+  SERVER_WARNING_CODE,
   serverDetailSchema,
   serverFsCheckStatusSchema,
   serverFsDiagnosticIssueSchema,
@@ -43,6 +45,7 @@ import {
   serverStatusSchema,
   serverStopFailedEventSchema,
   serverSummarySchema,
+  serverWarningSchema,
   STOP_DELAY_MAX_SEC,
   STOP_DELAY_PRESETS_SEC,
   STOP_MESSAGE_MAX_LENGTH,
@@ -1031,5 +1034,77 @@ describe('restart contracts (DSM-00168)', () => {
         pendingStop: null,
       }).success,
     ).toBe(false);
+  });
+});
+
+describe('create server response contracts', () => {
+  const detail = {
+    id: 'a1b2c3d4-e5f6-4a1b-8c2d-3e4f5a6b7c8d',
+    name: 'DayZ Test Server',
+    description: null,
+    status: SERVER_STATUS.STOPPED,
+    gamePort: 2302,
+    queryPort: 27016,
+    rconPort: 2310,
+    isDefault: false,
+    createdAt: '2026-11-01T12:00:00.000Z',
+    updatedAt: '2026-11-02T15:30:00.000Z',
+    installPath: 'C:/DayZServer',
+    profilePath: 'profiles',
+    missionPath: 'mpmissions/dayzOffline.chernarusplus',
+    launchOptions: EMPTY_LAUNCH_OPTIONS,
+    runtime: null,
+    pendingStop: null,
+    restartRequested: false,
+    lastExit: null,
+    maxPlayers: 60,
+    rconIp: '127.0.0.1',
+    rconPassword: null,
+  };
+
+  it('names the two warning codes', () => {
+    expect(SERVER_WARNING_CODE).toEqual({
+      INSTALL_PATH_MISSING: 'INSTALL_PATH_MISSING',
+      SERVER_EXECUTABLE_MISSING: 'SERVER_EXECUTABLE_MISSING',
+    });
+  });
+
+  it.each(['INSTALL_PATH_MISSING', 'SERVER_EXECUTABLE_MISSING'])(
+    'accepts the warning code %s',
+    code => {
+      expect(serverWarningSchema.safeParse({ code, message: 'text' }).success).toBe(true);
+    },
+  );
+
+  it('rejects an unknown warning code and a missing message', () => {
+    expect(serverWarningSchema.safeParse({ code: 'OTHER', message: 'text' }).success).toBe(false);
+    expect(serverWarningSchema.safeParse({ code: 'INSTALL_PATH_MISSING' }).success).toBe(false);
+  });
+
+  it('accepts a server detail with an empty warnings list', () => {
+    expect(createServerResponseSchema.safeParse({ ...detail, warnings: [] }).success).toBe(true);
+  });
+
+  it('accepts a server detail with a warning', () => {
+    const res = createServerResponseSchema.safeParse({
+      ...detail,
+      warnings: [{ code: 'INSTALL_PATH_MISSING', message: 'The folder does not exist yet.' }],
+    });
+
+    expect(res.success).toBe(true);
+    if (res.success) expect(res.data.warnings).toHaveLength(1);
+  });
+
+  it('requires the warnings list', () => {
+    expect(createServerResponseSchema.safeParse(detail).success).toBe(false);
+  });
+
+  it('still requires the server detail fields', () => {
+    const withoutName: Partial<typeof detail> = { ...detail };
+    delete withoutName.name;
+
+    expect(createServerResponseSchema.safeParse({ ...withoutName, warnings: [] }).success).toBe(
+      false,
+    );
   });
 });

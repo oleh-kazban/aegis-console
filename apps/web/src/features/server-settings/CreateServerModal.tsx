@@ -9,17 +9,27 @@ import {
   rconPasswordSchema,
   serverNameSchema,
   type ServerSummaryDto,
+  type ServerWarningDto,
 } from '@aegis/api-contracts';
 import { Button, Input, PasswordInput, Toggle } from '@aegis/ui';
 import {
+  type NotificationCode,
   notifyApiError,
   notifySuccess,
+  notifyWarning,
   serverQueryKeys,
   useActiveServer,
   useEditableForm,
   useInvalidateServerList,
   useModalDialog,
 } from '@aegis/web/core';
+
+type ServerWarningCode = ServerWarningDto['code'];
+
+const WARNING_NOTIFICATION = {
+  INSTALL_PATH_MISSING: 'SERVER_INSTALL_PATH_MISSING',
+  SERVER_EXECUTABLE_MISSING: 'SERVER_EXECUTABLE_MISSING',
+} as const satisfies Record<ServerWarningCode, NotificationCode>;
 
 export interface CreateServerModalProps {
   isOpen: boolean;
@@ -110,6 +120,10 @@ function CreateServerDialog({ onClose }: { onClose: () => void }) {
       releaseUnsavedChanges();
       setActiveServerId(newServer.id);
       notifySuccess('SERVER_CREATED', { name: newServer.name });
+      const [warning] = newServer.warnings;
+      if (warning) {
+        notifyWarning(WARNING_NOTIFICATION[warning.code], { path: newServer.installPath });
+      }
       onClose();
     },
     onError: (err: Error) => {

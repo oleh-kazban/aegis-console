@@ -17,6 +17,16 @@ export function notifySuccess(
   return showToast.success(title, description, duration);
 }
 
+export function notifyWarning(
+  code: NotificationCode,
+  params?: ApiErrorParams,
+  duration?: number,
+): string {
+  const { title, description } = resolveNotificationMessage(code, params);
+  useNotificationStore.getState().addNotification({ title, description, severity: 'warning' });
+  return showToast.warning(title, description, duration);
+}
+
 export function notifyInfo(title: string, description?: string, duration?: number): string {
   useNotificationStore.getState().addNotification({ title, description, severity: 'info' });
   return showToast.info(title, description, duration);

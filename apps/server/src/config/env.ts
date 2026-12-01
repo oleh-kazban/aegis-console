@@ -1,3 +1,4 @@
+import path from 'node:path';
 import { z } from 'zod';
 
 import { parseTrustProxy } from './trust-proxy';
@@ -24,7 +25,12 @@ export const envSchema = z.object({
       })
       .optional(),
   ),
-  DATABASE_PATH: z.string().optional(),
+  DSM_DATA_DIR: z
+    .preprocess(
+      value => (typeof value === 'string' && value.trim() === '' ? undefined : value),
+      z.string().trim().min(1).default('manager-data'),
+    )
+    .transform(value => path.resolve(value)),
   TRUST_PROXY: z
     .string()
     .optional()
@@ -45,7 +51,16 @@ export const envSchema = z.object({
 
 export type EnvConfig = z.infer<typeof envSchema>;
 
+const REMOVED_VARIABLES = ['DATABASE_PATH', 'DSM_BACKUP_DIR'] as const;
+
 export function loadEnv(env: Record<string, string | undefined> = process.env): EnvConfig {
+  const removed = REMOVED_VARIABLES.filter(name => env[name]?.trim()).map(
+    name =>
+      `${name} is no longer supported. Use DSM_DATA_DIR (the folder that holds the database, keys, setup file and config backups).`,
+  );
+  if (removed.length > 0) {
+    throw new Error(removed.join('\n'));
+  }
   const result = envSchema.safeParse(env);
   if (!result.success) {
     const errorDetails = result.error.issues

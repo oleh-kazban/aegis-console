@@ -23,11 +23,6 @@ export interface SetupCredentials {
   password: string;
 }
 
-/** Same default as the session key directory (`config/session-secret.ts`). */
-export function defaultDataDir(): string {
-  return path.resolve(process.cwd(), 'manager-data');
-}
-
 function isErrno(error: unknown, code: string): boolean {
   return (error as NodeJS.ErrnoException | undefined)?.code === code;
 }

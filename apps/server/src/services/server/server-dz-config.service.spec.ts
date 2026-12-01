@@ -139,7 +139,7 @@ describe('ServerDzConfigService', () => {
 
   const lockAndLoad = (actor = alice) => {
     locks.acquire(SERVER_ID, 'server_dz', actor);
-    return service.load(getServer(), actor);
+    return service.sync(getServer(), actor);
   };
 
   beforeEach(() => {
@@ -202,12 +202,279 @@ describe('ServerDzConfigService', () => {
     fs.rmSync(tempReal, { recursive: true, force: true });
   });
 
-  describe('load', () => {
+  describe('load (read-only)', () => {
+    const driftedText = () =>
+      ORIGINAL_LF.replace('steamQueryPort = 27016;', 'steamQueryPort = 2305;').replace(
+        'maxPlayers = 40;',
+        'maxPlayers = 60;',
+      );
+
+    it('returns the file content without inserting a revision', () => {
+      const bytes = encodeCfg(ORIGINAL_LF);
+      writeDisk(bytes);
+
+      const result = service.load(getServer(), { userId: ALICE.id });
+
+      expect(result.exists).toBe(true);
+      expect(result.content).toBe(ORIGINAL_LF);
+      expect(result.contentHash).toBe(sha256(bytes));
+      expect(result.latestRevision).toBeNull();
+      expect(revisionRows()).toHaveLength(0);
+    });
+
+    it('leaves servers.queryPort, maxPlayers and updatedAt untouched when the file drifted', () => {
+      updateServer({ queryPort: 27016, maxPlayers: 30 });
+      writeDisk(encodeCfg(driftedText()));
+      now = T0 + 5_000;
+      const before = snapshot();
+
+      const result = service.load(getServer(), alice);
+
+      expect(result.projection).toMatchObject({ steamQueryPort: 2305, maxPlayers: 60 });
+      expect(getServer()).toMatchObject({ queryPort: 27016, maxPlayers: 30 });
+      expectZeroMutation(before);
+    });
+
+    it('stays free of writes when repeated', () => {
+      writeDisk(encodeCfg(driftedText()));
+      const before = snapshot();
+
+      service.load(getServer(), alice);
+      service.load(getServer(), alice);
+      service.load(getServer(), alice);
+
+      expect(revisionRows()).toHaveLength(0);
+      expectZeroMutation(before);
+    });
+
+    it('reports the stored latest revision, which can lag the file', () => {
+      writeDisk(encodeCfg(ORIGINAL_LF));
+      const stored = service.sync(getServer(), alice);
+      writeDisk(encodeCfg(driftedText()));
+
+      const result = service.load(getServer(), alice);
+
+      expect(result.latestRevision?.id).toBe(stored.latestRevision?.id);
+      expect(result.contentHash).toBe(sha256(readDisk()));
+      expect(result.contentHash).not.toBe(stored.contentHash);
+      expect(revisionRows()).toHaveLength(1);
+    });
+
+    it('reports exists:false with a null latest revision when nothing was ever stored', () => {
+      const result = service.load(getServer(), { userId: ALICE.id });
+
+      expect(result).toMatchObject({ exists: false, content: null, latestRevision: null });
+      expect(revisionRows()).toHaveLength(0);
+    });
+  });
+
+  describe('recordExternalChange', () => {
+    it('inserts one external revision for a file that differs from the stored one', () => {
+      writeDisk(encodeCfg(ORIGINAL_LF));
+
+      service.recordExternalChange(getServer());
+
+      const rows = revisionRows();
+      expect(rows).toHaveLength(1);
+      expect(rows[0]).toMatchObject({ source: 'external', userId: null });
+      expect(rows[0].contentHash).toBe(sha256(readDisk()));
+    });
+
+    it('inserts nothing when the file matches the latest stored revision', () => {
+      writeDisk(encodeCfg(ORIGINAL_LF));
+      service.recordExternalChange(getServer());
+
+      service.recordExternalChange(getServer());
+
+      expect(revisionRows()).toHaveLength(1);
+    });
+
+    it('does nothing when the file is missing', () => {
+      const before = snapshot();
+
+      expect(() => service.recordExternalChange(getServer())).not.toThrow();
+
+      expectZeroMutation(before);
+    });
+
+    it('throws CONFIG_PATH_INVALID for an unusable installation path', () => {
+      const err = expectStorageError(
+        () =>
+          service.recordExternalChange({
+            ...getServer(),
+            installPath: path.join(tempReal, 'nope'),
+          }),
+        'CONFIG_PATH_INVALID',
+      );
+
+      expect(err.statusCode).toBe(400);
+      expect(revisionRows()).toHaveLength(0);
+    });
+
+    it('throws CONFIG_FILE_TOO_LARGE for an oversized file and records nothing', () => {
+      writeDisk(Buffer.alloc(SERVER_CONFIG_MAX_BYTES + 1, 0x20));
+
+      expectStorageError(() => service.recordExternalChange(getServer()), 'CONFIG_FILE_TOO_LARGE');
+
+      expect(revisionRows()).toHaveLength(0);
+    });
+
+    it('updates queryPort and maxPlayers from the drifted file', () => {
+      updateServer({ queryPort: 27016, maxPlayers: 30 });
+      writeDisk(
+        encodeCfg(
+          ORIGINAL_LF.replace('steamQueryPort = 27016;', 'steamQueryPort = 2305;').replace(
+            'maxPlayers = 40;',
+            'maxPlayers = 60;',
+          ),
+        ),
+      );
+
+      service.recordExternalChange(getServer());
+
+      expect(getServer()).toMatchObject({ queryPort: 2305, maxPlayers: 60 });
+    });
+  });
+
+  describe('sync: concurrent callers', () => {
+    it('inserts one revision for two parallel sync calls on the same drifted file', async () => {
+      writeDisk(encodeCfg(ORIGINAL_LF));
+
+      await Promise.all([
+        Promise.resolve().then(() => service.sync(getServer(), alice)),
+        Promise.resolve().then(() => service.sync(getServer(), alice)),
+      ]);
+
+      expect(revisionRows()).toHaveLength(1);
+    });
+
+    it('inserts one revision when two services share one database file', () => {
+      const dbFile = path.join(tempReal, 'shared.sqlite');
+      const first = initDatabase({ dbPath: dbFile });
+      const second = initDatabase({ dbPath: dbFile });
+      try {
+        const row = getServer();
+        first.db.insert(servers).values(row).run();
+        writeDisk(encodeCfg(ORIGINAL_LF));
+        const make = (conn: DatabaseInstance) =>
+          new ServerDzConfigService({
+            db: conn.db,
+            sqlite: conn.sqlite,
+            locks: new ConfigEditLockService(conn.db, conn.sqlite, () => now),
+            clock: () => now,
+            platform: process.platform,
+            backupRootDir,
+          });
+
+        make(first).sync(row, alice);
+        make(second).sync(row, alice);
+
+        const count = second.sqlite
+          .prepare('SELECT COUNT(*) AS n FROM server_config_revisions WHERE server_id = ?')
+          .get(SERVER_ID) as { n: number };
+        expect(count.n).toBe(1);
+      } finally {
+        first.close();
+        second.close();
+      }
+    });
+  });
+
+  describe('sync: changes between the file read and the transaction', () => {
+    const changedText = () => ORIGINAL_LF.replace('maxPlayers = 40;', 'maxPlayers = 60;');
+
+    /** Runs `hook` once, right before the first write transaction opens. */
+    const beforeFirstTransaction = (hook: () => void) => {
+      const original = dbi.sqlite.transaction.bind(dbi.sqlite);
+      let fired = false;
+      vi.spyOn(dbi.sqlite, 'transaction').mockImplementation(((fn: never) => {
+        if (!fired) {
+          fired = true;
+          hook();
+        }
+        return original(fn);
+      }) as unknown as typeof dbi.sqlite.transaction);
+    };
+
+    it('does not record a stale revision when the file changed and was recorded after it was read', () => {
+      writeDisk(encodeCfg(ORIGINAL_LF));
+      const fresh = encodeCfg(changedText());
+      beforeFirstTransaction(() => {
+        writeDisk(fresh);
+        service.recordExternalChange(getServer());
+      });
+
+      service.sync(getServer(), alice);
+
+      const rows = revisionRows();
+      expect(rows.map(row => row.contentHash)).toEqual([sha256(fresh)]);
+      expect(getServer().maxPlayers).toBe(60);
+    });
+
+    it('records the current file when it changed after it was read and nothing else recorded it', () => {
+      writeDisk(encodeCfg(ORIGINAL_LF));
+      const fresh = encodeCfg(changedText());
+      beforeFirstTransaction(() => writeDisk(fresh));
+
+      service.sync(getServer(), alice);
+
+      expect(revisionRows().some(row => row.contentHash === sha256(fresh))).toBe(true);
+      expect(getServer().maxPlayers).toBe(60);
+    });
+
+    it('does not rewrite the server row from a stale server snapshot when the row already matches the file', () => {
+      const bytes = encodeCfg(ORIGINAL_LF);
+      writeDisk(bytes);
+      service.sync(getServer(), alice);
+      const settled = getServer();
+      const stale = { ...settled, queryPort: 1111, maxPlayers: 5 };
+      now = T0 + 60_000;
+
+      service.sync(stale, alice);
+
+      expect(getServer()).toEqual(settled);
+    });
+
+    it('records nothing and does not throw when the server row is deleted before the transaction', () => {
+      writeDisk(encodeCfg(changedText()));
+      const snapshotServer = getServer();
+      beforeFirstTransaction(() => {
+        dbi.db.delete(servers).where(eq(servers.id, SERVER_ID)).run();
+      });
+
+      expect(() => service.recordExternalChange(snapshotServer)).not.toThrow();
+
+      expect(revisionRows()).toEqual([]);
+    });
+
+    it('skips recording while another session holds the edit lock', () => {
+      writeDisk(encodeCfg(changedText()));
+      locks.acquire(SERVER_ID, 'server_dz', { userId: BOB.id, sessionToken: TAB_2 });
+      const before = snapshot();
+
+      const result = service.sync(getServer(), alice);
+
+      expect(result.exists).toBe(true);
+      expect(result.lock?.heldByYou).toBe(false);
+      expectZeroMutation(before);
+    });
+
+    it('still records drift when the viewer holds the lock itself', () => {
+      writeDisk(encodeCfg(ORIGINAL_LF));
+      locks.acquire(SERVER_ID, 'server_dz', alice);
+
+      service.sync(getServer(), alice);
+
+      expect(revisionRows()).toHaveLength(1);
+    });
+  });
+
+  describe('sync', () => {
     it('returns plaintext content and reports hash, encoding, projection, and an external revision', () => {
       const bytes = encodeCfg(ORIGINAL_LF, { bom: true, crlf: true });
       writeDisk(bytes);
 
-      const result = service.load(getServer(), { userId: ALICE.id });
+      const result = service.sync(getServer(), { userId: ALICE.id });
 
       expect(result.exists).toBe(true);
       expect(result.content).toBe(ORIGINAL_LF);
@@ -238,13 +505,13 @@ describe('ServerDzConfigService', () => {
 
     it('records one external revision per distinct on-disk version, never duplicating on reload', () => {
       writeDisk(encodeCfg(ORIGINAL_LF));
-      service.load(getServer(), { userId: ALICE.id });
-      service.load(getServer(), { userId: ALICE.id });
+      service.sync(getServer(), { userId: ALICE.id });
+      service.sync(getServer(), { userId: ALICE.id });
       expect(revisionRows()).toHaveLength(1);
 
       writeDisk(encodeCfg(ORIGINAL_LF.replace('maxPlayers = 40', 'maxPlayers = 41')));
-      const drifted = service.load(getServer(), { userId: ALICE.id });
-      service.load(getServer(), { userId: ALICE.id });
+      const drifted = service.sync(getServer(), { userId: ALICE.id });
+      service.sync(getServer(), { userId: ALICE.id });
 
       const rows = revisionRows();
       expect(rows).toHaveLength(2);
@@ -266,7 +533,7 @@ describe('ServerDzConfigService', () => {
       writeDisk(encodeCfg(driftedText));
       now = T0 + 5_000;
 
-      const result = service.load(getServer(), alice);
+      const result = service.sync(getServer(), alice);
 
       expect(result.projection).toEqual({
         steamQueryPort: 2305,
@@ -294,7 +561,7 @@ describe('ServerDzConfigService', () => {
         .replace('dayzOffline.chernarusplus', 'dayzOffline.enoch');
       writeDisk(encodeCfg(driftedText));
 
-      const initial = service.load(getServer(), alice);
+      const initial = service.sync(getServer(), alice);
       expect(revisionRows()).toHaveLength(1);
 
       updateServer({
@@ -305,7 +572,7 @@ describe('ServerDzConfigService', () => {
       });
       now = T0 + 10_000;
 
-      const healed = service.load(getServer(), alice);
+      const healed = service.sync(getServer(), alice);
 
       expect(healed.latestRevision?.id).toBe(initial.latestRevision?.id);
       expect(revisionRows()).toHaveLength(1);
@@ -318,7 +585,7 @@ describe('ServerDzConfigService', () => {
 
       // Subsequent load when hash, queryPort, and maxPlayers match is a DB no-op (even if missionPath differs from cfg)
       now = T0 + 20_000;
-      service.load(getServer(), alice);
+      service.sync(getServer(), alice);
       expect(getServer().updatedAt).toEqual(new Date(T0 + 10_000));
     });
 
@@ -337,7 +604,7 @@ describe('ServerDzConfigService', () => {
       writeDisk(encodeCfg(conflictingText));
       now = T0 + 7_000;
 
-      const result = service.load(getServer(), alice);
+      const result = service.sync(getServer(), alice);
 
       expect(result.projection.steamQueryPort).toBe(27116);
       expect(getServer()).toMatchObject({
@@ -348,7 +615,7 @@ describe('ServerDzConfigService', () => {
     });
 
     it('reports exists:false with the latest revision when the file is missing', () => {
-      const missing = service.load(getServer(), { userId: ALICE.id });
+      const missing = service.sync(getServer(), { userId: ALICE.id });
       expect(missing).toEqual({
         exists: false,
         content: null,
@@ -364,9 +631,9 @@ describe('ServerDzConfigService', () => {
       expect(revisionRows()).toHaveLength(0);
 
       writeDisk(encodeCfg(ORIGINAL_LF));
-      const loaded = service.load(getServer(), { userId: ALICE.id });
+      const loaded = service.sync(getServer(), { userId: ALICE.id });
       fs.rmSync(cfgPath);
-      const afterDelete = service.load(getServer(), { userId: ALICE.id });
+      const afterDelete = service.sync(getServer(), { userId: ALICE.id });
       expect(afterDelete.exists).toBe(false);
       expect(afterDelete.latestRevision).toEqual(loaded.latestRevision);
     });
@@ -396,10 +663,10 @@ describe('ServerDzConfigService', () => {
       locks.acquire(SERVER_ID, 'server_dz', alice);
       updateServer({ status: 'running' });
 
-      const mine = service.load(getServer(), alice);
-      const otherTab = service.load(getServer(), { userId: ALICE.id, sessionToken: TAB_2 });
-      const noToken = service.load(getServer(), { userId: ALICE.id });
-      const otherUser = service.load(getServer(), { userId: BOB.id, sessionToken: TAB_1 });
+      const mine = service.sync(getServer(), alice);
+      const otherTab = service.sync(getServer(), { userId: ALICE.id, sessionToken: TAB_2 });
+      const noToken = service.sync(getServer(), { userId: ALICE.id });
+      const otherUser = service.sync(getServer(), { userId: BOB.id, sessionToken: TAB_1 });
 
       expect(mine.serverRunning).toBe(true);
       expect(mine.lock).toMatchObject({ holderName: 'Alice A.', heldByYou: true });
@@ -419,7 +686,7 @@ describe('ServerDzConfigService', () => {
         fileInstall,
       ]) {
         const err = expectStorageError(
-          () => service.load({ ...getServer(), installPath }, { userId: ALICE.id }),
+          () => service.sync({ ...getServer(), installPath }, { userId: ALICE.id }),
           'CONFIG_PATH_INVALID',
         );
         expect(err.statusCode).toBe(400);
@@ -435,7 +702,7 @@ describe('ServerDzConfigService', () => {
       fs.symlinkSync(outside, cfgPath, LINK_TYPE);
       let before = snapshot();
       expectStorageError(
-        () => service.load(getServer(), { userId: ALICE.id }),
+        () => service.sync(getServer(), { userId: ALICE.id }),
         'CONFIG_PATH_INVALID',
       );
       expectZeroMutation(before);
@@ -444,7 +711,7 @@ describe('ServerDzConfigService', () => {
       fs.mkdirSync(cfgPath);
       before = snapshot();
       expectStorageError(
-        () => service.load(getServer(), { userId: ALICE.id }),
+        () => service.sync(getServer(), { userId: ALICE.id }),
         'CONFIG_PATH_INVALID',
       );
       expectZeroMutation(before);
@@ -460,7 +727,7 @@ describe('ServerDzConfigService', () => {
             ? path.join(outside, 'serverDZ.cfg')
             : realRealpath(p, ...rest)) as typeof fs.realpathSync);
       expectStorageError(
-        () => service.load(getServer(), { userId: ALICE.id }),
+        () => service.sync(getServer(), { userId: ALICE.id }),
         'CONFIG_PATH_INVALID',
       );
       spy.mockImplementation(((p: fs.PathLike, ...rest: []) => {
@@ -468,7 +735,7 @@ describe('ServerDzConfigService', () => {
         return realRealpath(p, ...rest);
       }) as typeof fs.realpathSync);
       expectStorageError(
-        () => service.load(getServer(), { userId: ALICE.id }),
+        () => service.sync(getServer(), { userId: ALICE.id }),
         'CONFIG_PATH_INVALID',
       );
       expectZeroMutation(before);
@@ -481,7 +748,7 @@ describe('ServerDzConfigService', () => {
       const before = snapshot();
       readSpy.mockClear();
       const err = expectStorageError(
-        () => service.load(getServer(), { userId: ALICE.id }),
+        () => service.sync(getServer(), { userId: ALICE.id }),
         'CONFIG_FILE_TOO_LARGE',
       );
       expect(err.statusCode).toBe(413);
@@ -501,7 +768,7 @@ describe('ServerDzConfigService', () => {
             ? Buffer.alloc(SERVER_CONFIG_MAX_BYTES + 1)
             : realRead(p, ...rest)) as typeof fs.readFileSync);
       expectStorageError(
-        () => service.load(getServer(), { userId: ALICE.id }),
+        () => service.sync(getServer(), { userId: ALICE.id }),
         'CONFIG_FILE_TOO_LARGE',
       );
 
@@ -510,7 +777,7 @@ describe('ServerDzConfigService', () => {
         return realRead(p, ...rest);
       }) as typeof fs.readFileSync);
       const busy = expectStorageError(
-        () => service.load(getServer(), { userId: ALICE.id }),
+        () => service.sync(getServer(), { userId: ALICE.id }),
         'CONFIG_PATH_INVALID',
       );
       expect(busy.message).toBe('Failed to read serverDZ.cfg: EBUSY locked');
@@ -520,7 +787,7 @@ describe('ServerDzConfigService', () => {
         return realRead(p, ...rest);
       }) as typeof fs.readFileSync);
       const raw = expectStorageError(
-        () => service.load(getServer(), { userId: ALICE.id }),
+        () => service.sync(getServer(), { userId: ALICE.id }),
         'CONFIG_PATH_INVALID',
       );
       expect(raw.message).toBe('Failed to read serverDZ.cfg: Unknown read error');
@@ -790,6 +1057,48 @@ describe('ServerDzConfigService', () => {
       expect(listed[0].id).toBe(second.revision.id);
       expect(listed[1].id).toBe(first.revision.id);
       expect(listed[2].source).toBe('external');
+    });
+
+    it('records the external revision first when the disk differs from the stored one, then fails a stale base hash', () => {
+      writeDisk(encodeCfg(ORIGINAL_LF));
+      const loaded = lockAndLoad();
+      writeDisk(encodeCfg(ORIGINAL_LF.replace('maxPlayers = 40', 'maxPlayers = 77')));
+      const editedOutside = sha256(readDisk());
+
+      expectStorageError(
+        () =>
+          service.save(getServer(), alice, {
+            baseHash: loaded.contentHash!,
+            content: loaded.content!.replace('maxPlayers = 40', 'maxPlayers = 41'),
+          }),
+        'CONFIG_HASH_MISMATCH',
+      );
+
+      const rows = revisionRows();
+      expect(rows).toHaveLength(2);
+      expect(rows.filter(row => row.source === 'external').map(row => row.contentHash)).toContain(
+        editedOutside,
+      );
+      expect(getServer().maxPlayers).toBe(77);
+      expect(sha256(readDisk())).toBe(editedOutside);
+    });
+
+    it('saves from the current file: an unsynced external edit is recorded before the editor revision', () => {
+      writeDisk(encodeCfg(ORIGINAL_LF));
+      locks.acquire(SERVER_ID, 'server_dz', alice);
+      const current = service.load(getServer(), alice);
+      expect(revisionRows()).toHaveLength(0);
+      now = T0 + 1_000;
+
+      service.save(getServer(), alice, {
+        baseHash: current.contentHash!,
+        content: current.content!.replace('maxPlayers = 40', 'maxPlayers = 41'),
+      });
+
+      const sources = revisionRows()
+        .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime())
+        .map(row => row.source);
+      expect(sources).toEqual(['external', 'editor']);
     });
 
     describe('guards refuse with zero mutation', () => {
@@ -1194,7 +1503,7 @@ describe('ServerDzConfigService', () => {
 
     it('refuses revisions of another server or unknown ids', () => {
       writeDisk(encodeCfg(ORIGINAL_LF));
-      const loaded = service.load(getServer(), { userId: ALICE.id });
+      const loaded = service.sync(getServer(), { userId: ALICE.id });
       const err = expectStorageError(
         () => service.getRevision(OTHER_SERVER_ID, loaded.latestRevision!.id),
         'CONFIG_REVISION_NOT_FOUND',
@@ -1207,7 +1516,7 @@ describe('ServerDzConfigService', () => {
     writeDisk(encodeCfg(ORIGINAL_LF));
     const hostService = new ServerDzConfigService({ db: dbi.db, sqlite: dbi.sqlite, locks });
     const before = Date.now();
-    const result = hostService.load(getServer(), { userId: ALICE.id });
+    const result = hostService.sync(getServer(), { userId: ALICE.id });
     expect(new Date(result.latestRevision!.createdAt).getTime()).toBeGreaterThanOrEqual(before);
     fs.rmSync(cfgPath);
     expect(hostService.load(getServer(), { userId: ALICE.id }).eol).toBe(HOST_EOL);

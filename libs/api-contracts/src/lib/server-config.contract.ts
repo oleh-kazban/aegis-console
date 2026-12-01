@@ -233,6 +233,11 @@ export type BootstrapServerDzConfigRequestDto = z.infer<
   typeof bootstrapServerDzConfigRequestSchema
 >;
 
+export const syncServerDzConfigRequestSchema = z.object({
+  sessionToken: configSessionTokenSchema.optional(),
+});
+export type SyncServerDzConfigRequestDto = z.infer<typeof syncServerDzConfigRequestSchema>;
+
 export const syncBattlEyeConfigResponseSchema = z.object({
   serverId: z.string().uuid(),
   syncedAt: z.string().datetime(),

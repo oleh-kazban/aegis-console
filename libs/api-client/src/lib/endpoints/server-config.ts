@@ -51,6 +51,17 @@ export function createServerConfigEndpoint(client: HttpClient) {
     ): Promise<SaveServerDzConfigResponseDto> =>
       client.put(serverDzPath(serverId), saveServerDzConfigResponseSchema, dto),
 
+    /** Brings the database in step with a `serverDZ.cfg` edited outside Aegis; same body as `get`. */
+    syncServerDzConfig: (
+      serverId: string,
+      sessionToken?: string,
+    ): Promise<ServerDzConfigResponseDto> =>
+      client.post(
+        `${serverDzPath(serverId)}/sync`,
+        serverDzConfigResponseSchema,
+        sessionToken ? { sessionToken } : undefined,
+      ),
+
     bootstrapServerDzConfig: (
       serverId: string,
       dto: BootstrapServerDzConfigRequestDto,

@@ -73,9 +73,9 @@ describe('POST /api/v1/setup/root', () => {
       config: loadEnv({
         SESSION_SECRET: 'test-session-secret-at-least-32-chars-long!',
         LOG_LEVEL: 'info',
+        DSM_DATA_DIR: dir,
       }),
       db: dbi,
-      setupFileDir: dir,
       logStream: { write: line => logLines.push(line) },
     });
     await app.ready();

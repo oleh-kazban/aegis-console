@@ -1,4 +1,6 @@
 /* eslint-disable sonarjs/no-hardcoded-ip -- address literals are test data */
+import path from 'node:path';
+
 import { FORMER_PUBLIC_SESSION_SECRETS, loadEnv } from './env';
 
 describe('loadEnv', () => {
@@ -130,6 +132,61 @@ describe('loadEnv', () => {
 
     it('reports no TRUST_PROXY issue for a valid value next to another invalid variable', () => {
       expect(() => loadEnv({ TRUST_PROXY: '127.0.0.1', PORT: 'x' })).not.toThrow(/TRUST_PROXY/);
+    });
+  });
+
+  describe('DSM_DATA_DIR', () => {
+    it('defaults to manager-data resolved against the working directory', () => {
+      expect(loadEnv({}).DSM_DATA_DIR).toBe(path.resolve('manager-data'));
+    });
+
+    it('resolves a relative value against the working directory once, at load', () => {
+      expect(loadEnv({ DSM_DATA_DIR: 'my-data' }).DSM_DATA_DIR).toBe(path.resolve('my-data'));
+    });
+
+    it('keeps an absolute value', () => {
+      const absolute = path.resolve('some', 'absolute', 'data');
+
+      expect(loadEnv({ DSM_DATA_DIR: absolute }).DSM_DATA_DIR).toBe(absolute);
+    });
+
+    it.each(['', '   '])('falls back to the default for %j', value => {
+      expect(loadEnv({ DSM_DATA_DIR: value }).DSM_DATA_DIR).toBe(path.resolve('manager-data'));
+    });
+  });
+
+  describe('removed variables', () => {
+    it.each(['DATABASE_PATH', 'DSM_BACKUP_DIR'])('rejects %s and names DSM_DATA_DIR', name => {
+      expect(() => loadEnv({ [name]: 'secret-folder/x' })).toThrow(
+        new RegExp(`${name} is no longer supported.*DSM_DATA_DIR`),
+      );
+    });
+
+    it.each(['DATABASE_PATH', 'DSM_BACKUP_DIR'])('does not echo the value of %s', name => {
+      let message = '';
+      try {
+        loadEnv({ [name]: 'secret-folder/x' });
+      } catch (error) {
+        message = (error as Error).message;
+      }
+
+      expect(message).not.toBe('');
+      expect(message).not.toContain('secret-folder');
+    });
+
+    it('reports both variables when both are set', () => {
+      expect(() => loadEnv({ DATABASE_PATH: 'a', DSM_BACKUP_DIR: 'b' })).toThrow(
+        /DATABASE_PATH[\s\S]*DSM_BACKUP_DIR/,
+      );
+    });
+
+    it.each(['DATABASE_PATH', 'DSM_BACKUP_DIR'])('treats an empty %s as unset', name => {
+      expect(() => loadEnv({ [name]: '' })).not.toThrow();
+      expect(() => loadEnv({ [name]: '  ' })).not.toThrow();
+    });
+
+    it('no longer exposes DATABASE_PATH in the loaded config', () => {
+      expect(loadEnv({})).not.toHaveProperty('DATABASE_PATH');
     });
   });
 

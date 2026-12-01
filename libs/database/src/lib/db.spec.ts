@@ -1,6 +1,7 @@
 import Database from 'better-sqlite3';
 import { eq } from 'drizzle-orm';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -250,6 +251,24 @@ describe('Database Initialization (no seed)', () => {
       if (fs.existsSync(tempDir)) {
         fs.rmSync(tempDir, { recursive: true, force: true });
       }
+    }
+  });
+
+  it('has no working-directory default for the database file: dbPath is required', () => {
+    const fakeCwd = fs.mkdtempSync(path.join(os.tmpdir(), 'aegis-db-cwd-'));
+    const cwdSpy = vi.spyOn(process, 'cwd').mockReturnValue(fakeCwd);
+    try {
+      try {
+        // @ts-expect-error dbPath is required
+        initDatabase({ vaultKeyDir: fakeCwd }).close();
+      } catch {
+        // Throwing for the missing path is allowed.
+      }
+
+      expect(fs.existsSync(path.join(fakeCwd, 'manager-data'))).toBe(false);
+    } finally {
+      cwdSpy.mockRestore();
+      fs.rmSync(fakeCwd, { recursive: true, force: true });
     }
   });
 

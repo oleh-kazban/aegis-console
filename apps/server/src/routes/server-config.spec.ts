@@ -66,6 +66,7 @@ type Method = 'GET' | 'POST' | 'PUT';
 const ENDPOINTS: { method: Method; url: (id: string, rev?: string) => string }[] = [
   { method: 'GET', url: id => `/api/v1/servers/${id}/config/server-dz` },
   { method: 'POST', url: id => `/api/v1/servers/${id}/config/server-dz/validate` },
+  { method: 'POST', url: id => `/api/v1/servers/${id}/config/server-dz/sync` },
   { method: 'PUT', url: id => `/api/v1/servers/${id}/config/server-dz` },
   { method: 'POST', url: id => `/api/v1/servers/${id}/config/server-dz/bootstrap` },
   { method: 'POST', url: id => `/api/v1/servers/${id}/config/server-dz/lock` },
@@ -130,7 +131,8 @@ describe('Server config routes (/api/v1/servers/:id/config)', () => {
   };
   const lockAndLoad = async (sessionToken = TAB_1) => {
     expect((await call('POST', `${base}/lock`, { body: { sessionToken } })).statusCode).toBe(200);
-    const loaded = await call('GET', `${base}?sessionToken=${sessionToken}`);
+    const loaded = await call('POST', `${base}/sync`, { body: { sessionToken } });
+    expect(loaded.statusCode).toBe(200);
     return serverDzConfigResponseSchema.parse(loaded.json());
   };
 
@@ -138,12 +140,10 @@ describe('Server config routes (/api/v1/servers/:id/config)', () => {
     saved = {
       DSM_VAULT_KEY: process.env.DSM_VAULT_KEY,
       STEAM_VAULT_KEY: process.env.STEAM_VAULT_KEY,
-      DSM_BACKUP_DIR: process.env.DSM_BACKUP_DIR,
     };
     delete process.env.STEAM_VAULT_KEY;
     process.env.DSM_VAULT_KEY = 'c3'.repeat(32);
     tempRoot = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'dsm-config-route-')));
-    process.env.DSM_BACKUP_DIR = path.join(tempRoot, 'backups');
 
     dbi = initDatabase({ dbPath: ':memory:' });
     for (const user of [ADMIN, OTHER_ADMIN]) {
@@ -156,6 +156,7 @@ describe('Server config routes (/api/v1/servers/:id/config)', () => {
       config: loadEnv({
         SESSION_SECRET: 'test-session-secret-at-least-32-chars-long!',
         LOG_LEVEL: 'silent',
+        DSM_DATA_DIR: tempRoot,
       }),
       db: dbi,
     });
@@ -296,6 +297,153 @@ describe('Server config routes (/api/v1/servers/:id/config)', () => {
         throw new Error('unexpected');
       });
       expectApiError(await call('GET', base), 500, 'INTERNAL_SERVER_ERROR');
+    });
+  });
+
+  describe('GET /server-dz is read-only', () => {
+    it('never inserts a revision or touches queryPort and maxPlayers, however often it is called', async () => {
+      fs.writeFileSync(
+        cfgPath,
+        CFG_LF.replace('maxPlayers = 30', 'maxPlayers = 61').replace(
+          'steamQueryPort = 27016',
+          'steamQueryPort = 27050',
+        ),
+      );
+      const before = serverRow();
+
+      for (let i = 0; i < 3; i += 1) {
+        const response = await call('GET', base);
+        expect(response.statusCode).toBe(200);
+        expect(serverDzConfigResponseSchema.parse(response.json()).latestRevision).toBeNull();
+      }
+
+      expect(revisionRows()).toHaveLength(0);
+      expect(serverRow()).toEqual(before);
+    });
+  });
+
+  describe('POST /server-dz/sync', () => {
+    const sync = (options: { token?: string | null; body?: unknown } = {}) =>
+      call('POST', `${base}/sync`, options);
+
+    it('records one external revision for a file edited outside Aegis and returns the GET body', async () => {
+      fs.writeFileSync(cfgPath, CFG_LF.replace('maxPlayers = 30', 'maxPlayers = 61'));
+
+      const response = await sync({ body: { sessionToken: TAB_1 } });
+
+      expect(response.statusCode).toBe(200);
+      const body = serverDzConfigResponseSchema.parse(response.json());
+      expect(body.content).toContain('maxPlayers = 61;');
+      expect(body.latestRevision).toMatchObject({ source: 'external' });
+      const rows = revisionRows();
+      expect(rows).toHaveLength(1);
+      expect(rows[0]).toMatchObject({ source: 'external', userId: null });
+      expect(serverRow().maxPlayers).toBe(61);
+
+      const read = await call('GET', `${base}?sessionToken=${TAB_1}`);
+      expect(read.json()).toEqual(body);
+    });
+
+    it('accepts an empty body', async () => {
+      const response = await call('POST', `${base}/sync`);
+
+      expect(response.statusCode).toBe(200);
+      expect(revisionRows()).toHaveLength(1);
+    });
+
+    it('reports the lock viewer for the given session token', async () => {
+      expect(
+        (await call('POST', `${base}/lock`, { body: { sessionToken: TAB_1 } })).statusCode,
+      ).toBe(200);
+
+      const mine = await sync({ body: { sessionToken: TAB_1 } });
+      const theirs = await sync({ body: { sessionToken: TAB_2 } });
+
+      expect(mine.json().lock.heldByYou).toBe(true);
+      expect(theirs.json().lock.heldByYou).toBe(false);
+    });
+
+    it('changes nothing when the file matches the latest revision', async () => {
+      await sync();
+      const before = { rows: revisionRows(), server: serverRow() };
+
+      await sync();
+      await sync();
+
+      expect({ rows: revisionRows(), server: serverRow() }).toEqual(before);
+    });
+
+    it('inserts exactly one revision for two parallel calls on a drifted file', async () => {
+      fs.writeFileSync(cfgPath, CFG_LF.replace('maxPlayers = 30', 'maxPlayers = 62'));
+
+      const [first, second] = await Promise.all([sync(), sync()]);
+
+      expect(first.statusCode).toBe(200);
+      expect(second.statusCode).toBe(200);
+      expect(revisionRows()).toHaveLength(1);
+    });
+
+    it('returns exists:false and writes nothing when the file is missing', async () => {
+      fs.rmSync(cfgPath);
+
+      const response = await sync();
+
+      expect(response.statusCode).toBe(200);
+      expect(response.json()).toMatchObject({ exists: false, content: null });
+      expect(revisionRows()).toHaveLength(0);
+    });
+
+    it('returns 400 VALIDATION_FAILED for a malformed session token', async () => {
+      const res = await sync({ body: { sessionToken: 'nope' } });
+      expect(res.statusCode).toBe(400);
+      expectApiError(res, 400, 'VALIDATION_FAILED');
+    });
+
+    it('maps storage errors: CONFIG_PATH_INVALID for a non-file target', async () => {
+      fs.rmSync(cfgPath);
+      fs.mkdirSync(cfgPath);
+
+      const res = await sync();
+      expect(res.statusCode).toBe(400);
+      expectApiError(res, 400, 'CONFIG_PATH_INVALID');
+      expect(revisionRows()).toHaveLength(0);
+    });
+
+    it('maps CONFIG_FILE_TOO_LARGE for an oversized file', async () => {
+      fs.writeFileSync(cfgPath, Buffer.alloc(SERVER_CONFIG_MAX_BYTES + 1, 0x20));
+
+      const res = await sync();
+      expect(res.statusCode).toBe(413);
+      expectApiError(res, 413, 'CONFIG_FILE_TOO_LARGE');
+      expect(revisionRows()).toHaveLength(0);
+    });
+
+    it('returns 500 for an unexpected failure', async () => {
+      vi.spyOn(ServerDzConfigService.prototype, 'sync').mockImplementationOnce(() => {
+        throw new Error('unexpected');
+      });
+
+      const res = await sync();
+      expect(res.statusCode).toBe(500);
+      expectApiError(res, 500, 'INTERNAL_SERVER_ERROR');
+    });
+  });
+
+  describe('backups live under DSM_DATA_DIR', () => {
+    it('writes the save backup below <data dir>/backups/configs', async () => {
+      const loaded = await lockAndLoad();
+
+      const save = await call('PUT', base, {
+        body: {
+          sessionToken: TAB_1,
+          baseHash: loaded.contentHash,
+          content: loaded.content!.replace('maxPlayers = 30', 'maxPlayers = 36'),
+        },
+      });
+
+      expect(save.statusCode).toBe(200);
+      const serverBackups = path.join(tempRoot, 'backups', 'configs', SERVER_ID);
+      expect(fs.readdirSync(serverBackups).length).toBeGreaterThan(0);
     });
   });
 

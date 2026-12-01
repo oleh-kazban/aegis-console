@@ -14,6 +14,7 @@ import {
   saveServerDzConfigRequestSchema,
   SERVER_CONFIG_MAX_BYTES,
   serverIdParamSchema,
+  syncServerDzConfigRequestSchema,
   validateServerDzConfigRequestSchema,
 } from '@aegis/api-contracts';
 import { type Server, servers } from '@aegis/database';
@@ -22,7 +23,6 @@ import { requireAdmin } from '../app/role-guards';
 import { battlEyeConfigService } from '../services/server/battleye-config.service';
 import { ConfigStorageError } from '../services/server/config-atomic-writer';
 import { ConfigEditLockService } from '../services/server/config-edit-lock.service';
-import { ServerDzConfigService } from '../services/server/server-dz-config.service';
 import { decryptServerSecrets } from '../services/server/server-secrets';
 import { formatZodFieldErrors, sendApiError } from '../utils/api-error';
 
@@ -98,7 +98,7 @@ function sendServiceError(reply: FastifyReply, err: unknown) {
 
 export const registerServerConfigRoutes: FastifyPluginAsync = async fastify => {
   const locks = new ConfigEditLockService(fastify.db, fastify.sqlite);
-  const serverDz = new ServerDzConfigService({ db: fastify.db, sqlite: fastify.sqlite, locks });
+  const serverDz = fastify.serverDzConfig;
   const routeOptions = {
     onRequest: [fastify.authenticate, requireAdmin],
     bodyLimit: CONFIG_ROUTE_BODY_LIMIT,
@@ -125,6 +125,22 @@ export const registerServerConfigRoutes: FastifyPluginAsync = async fastify => {
     try {
       return reply.send(
         serverDz.load(server, { userId: request.user.sub, sessionToken: query.sessionToken }),
+      );
+    } catch (err) {
+      return sendServiceError(reply, err);
+    }
+  });
+
+  fastify.post<IdParams>('/:id/config/server-dz/sync', routeOptions, async (request, reply) => {
+    const server = resolveServerOrSendError(fastify, request.params, reply);
+    const body =
+      server && parseOrSendError(syncServerDzConfigRequestSchema, request.body ?? {}, reply);
+    if (!server || !body) {
+      return;
+    }
+    try {
+      return reply.send(
+        serverDz.sync(server, { userId: request.user.sub, sessionToken: body.sessionToken }),
       );
     } catch (err) {
       return sendServiceError(reply, err);
@@ -306,6 +322,7 @@ export const registerServerConfigRoutes: FastifyPluginAsync = async fastify => {
       return reply.send(
         battlEyeConfigService.syncBattlEyeConfig(server, decrypted.secrets.rconPassword, {
           logger: request.log,
+          backupRootDir: fastify.dataPaths.configBackups,
         }),
       );
     } catch (err) {

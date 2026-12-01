@@ -119,6 +119,8 @@ export interface ServerLifecycleDeps {
   locks: EditLockGuard;
   /** Defaults to a real BattlEye RCON client. */
   rcon?: RconSessionFactory;
+  /** Records a `serverDZ.cfg` edited outside Aegis before a start (R-SYNC-5). */
+  configSync?: { recordExternalChange(server: Server): void };
 }
 
 /** RCON bound to all interfaces is reached through loopback (DSM runs on the game host). */
@@ -241,12 +243,14 @@ export class ServerLifecycleService {
   private readonly processes: ProcessManager;
   private readonly locks: EditLockGuard;
   private readonly rcon: RconSessionFactory;
+  private readonly configSync: ServerLifecycleDeps['configSync'];
 
   constructor(
     deps: ServerLifecycleDeps,
     private readonly options: ServerLifecycleOptions = {},
   ) {
     ({ db: this.db, sqlite: this.sqlite, processes: this.processes, locks: this.locks } = deps);
+    this.configSync = deps.configSync;
     this.rcon = deps.rcon ?? (target => new BattlEyeRconClient(target));
     this.startupWindowMs = options.startupWindowMs ?? DEFAULT_STARTUP_WINDOW_MS;
     this.stopTimeoutMs = options.stopTimeoutMs ?? DEFAULT_STOP_TIMEOUT_MS;
@@ -255,8 +259,21 @@ export class ServerLifecycleService {
     this.clock = options.clock ?? Date.now;
   }
 
+  private syncConfigBeforeStart(serverId: string): void {
+    const row = this.requireServer(serverId);
+    if (!this.configSync || !STARTABLE.includes(row.status)) {
+      return;
+    }
+    try {
+      this.configSync.recordExternalChange(row);
+    } catch (err) {
+      this.options.logger?.warn({ serverId, err }, 'serverDZ.cfg sync skipped before start');
+    }
+  }
+
   /** REQ-01: validates, marks `starting`, spawns the launch command and tracks the process. */
   async start(serverId: string): Promise<Server> {
+    this.syncConfigBeforeStart(serverId);
     const { server, command } = this.sqlite
       .transaction(() => {
         const current = this.requireServer(serverId);

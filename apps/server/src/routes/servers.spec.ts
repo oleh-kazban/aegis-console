@@ -18,6 +18,7 @@ vi.mock('@aegis/database', async importOriginal => {
 
 import {
   apiErrorResponseSchema,
+  createServerResponseSchema,
   DEFAULT_LAUNCH_OPTIONS,
   EMPTY_LAUNCH_OPTIONS,
   validateServerPathsResponseSchema,
@@ -47,21 +48,19 @@ describe('Servers Routes (/api/v1/servers)', () => {
   let routeTempRoot: string;
   let savedDsmVaultKey: string | undefined;
   let savedSteamVaultKey: string | undefined;
-  let savedDsmBackupDir: string | undefined;
 
   beforeAll(async () => {
     savedDsmVaultKey = process.env.DSM_VAULT_KEY;
     savedSteamVaultKey = process.env.STEAM_VAULT_KEY;
-    savedDsmBackupDir = process.env.DSM_BACKUP_DIR;
     delete process.env.STEAM_VAULT_KEY;
     process.env.DSM_VAULT_KEY = '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef';
     routeTempRoot = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'dsm-servers-route-')));
-    process.env.DSM_BACKUP_DIR = path.join(routeTempRoot, 'backups');
 
     dbInstance = initDatabase({ dbPath: ':memory:' });
     const config = loadEnv({
       SESSION_SECRET: 'test-session-secret-at-least-32-chars-long!',
       LOG_LEVEL: 'silent',
+      DSM_DATA_DIR: routeTempRoot,
     });
 
     app = buildApp({
@@ -111,11 +110,6 @@ describe('Servers Routes (/api/v1/servers)', () => {
       process.env.STEAM_VAULT_KEY = savedSteamVaultKey;
     } else {
       delete process.env.STEAM_VAULT_KEY;
-    }
-    if (savedDsmBackupDir !== undefined) {
-      process.env.DSM_BACKUP_DIR = savedDsmBackupDir;
-    } else {
-      delete process.env.DSM_BACKUP_DIR;
     }
     fs.rmSync(routeTempRoot, { recursive: true, force: true });
   });
@@ -471,6 +465,92 @@ describe('Servers Routes (/api/v1/servers)', () => {
     });
   });
 
+  describe('POST /api/v1/servers: install path warnings', () => {
+    const EXE = process.platform === 'win32' ? 'DayZServer_x64.exe' : 'DayZServer';
+    let nextOffset = 0;
+
+    const create = async (installPath: string) => {
+      nextOffset += 1;
+      const response = await app.inject({
+        method: 'POST',
+        url: '/api/v1/servers',
+        headers: { authorization: `Bearer ${adminToken}` },
+        payload: {
+          name: `Warning Server ${nextOffset}`,
+          installPath,
+          profilePath: 'profiles',
+          missionPath: 'mpmissions/dayzOffline.chernarusplus',
+          gamePort: 3000 + nextOffset * 10,
+          queryPort: 28000 + nextOffset,
+          rconPort: 3500 + nextOffset,
+        },
+      });
+      if (response.statusCode === 201) {
+        dbInstance.db.delete(servers).where(eq(servers.id, response.json().id)).run();
+      }
+      return response;
+    };
+
+    it('creates the server and warns INSTALL_PATH_MISSING when the folder does not exist', async () => {
+      const response = await create(path.join(routeTempRoot, 'definitely', 'not', 'here'));
+
+      expect(response.statusCode).toBe(201);
+      const body = createServerResponseSchema.parse(response.json());
+      expect(body.warnings.map(w => w.code)).toEqual(['INSTALL_PATH_MISSING']);
+      expect(body.warnings[0].message).not.toBe('');
+    });
+
+    it('warns SERVER_EXECUTABLE_MISSING when the folder has no server executable', async () => {
+      const folder = fs.mkdtempSync(path.join(routeTempRoot, 'no-exe-'));
+
+      const response = await create(folder);
+
+      expect(response.statusCode).toBe(201);
+      expect(createServerResponseSchema.parse(response.json()).warnings.map(w => w.code)).toEqual([
+        'SERVER_EXECUTABLE_MISSING',
+      ]);
+    });
+
+    it('warns SERVER_EXECUTABLE_MISSING when the executable name is a folder', async () => {
+      const folder = fs.mkdtempSync(path.join(routeTempRoot, 'exe-dir-'));
+      fs.mkdirSync(path.join(folder, EXE));
+
+      const response = await create(folder);
+
+      expect(createServerResponseSchema.parse(response.json()).warnings.map(w => w.code)).toEqual([
+        'SERVER_EXECUTABLE_MISSING',
+      ]);
+    });
+
+    it('returns an empty warnings list when the folder and the executable exist', async () => {
+      const folder = fs.mkdtempSync(path.join(routeTempRoot, 'ready-'));
+      fs.writeFileSync(path.join(folder, EXE), '');
+
+      const response = await create(folder);
+
+      expect(response.statusCode).toBe(201);
+      expect(response.json().warnings).toEqual([]);
+    });
+
+    it('still refuses a relative install path with 400 and no warnings body', async () => {
+      const response = await create('relative/install');
+
+      expect(response.statusCode).toBe(400);
+      expect(response.json().errorCode).toBe('VALIDATION_FAILED');
+      expect(response.json()).not.toHaveProperty('warnings');
+    });
+
+    it('does not add warnings to the GET detail response', async () => {
+      const response = await app.inject({
+        method: 'GET',
+        url: `/api/v1/servers/${defaultServerId}`,
+        headers: { authorization: `Bearer ${adminToken}` },
+      });
+
+      expect(response.json()).not.toHaveProperty('warnings');
+    });
+  });
+
   describe('PATCH /api/v1/servers/:id', () => {
     let secondServerId: string;
 
@@ -655,20 +735,21 @@ describe('Servers Routes (/api/v1/servers)', () => {
         .where(eq(servers.id, secondServerId))
         .run();
 
+      const updatedInstallPath = path.resolve(os.tmpdir(), 'dayz-server-updated');
       const response = await app.inject({
         method: 'PATCH',
         url: `/api/v1/servers/${secondServerId}`,
         headers: { authorization: `Bearer ${adminToken}` },
         payload: {
           gamePort: 2502,
-          installPath: 'C:\\DayZServerUpdated',
+          installPath: updatedInstallPath,
         },
       });
 
       expect(response.statusCode).toBe(200);
       const updated = response.json();
       expect(updated.gamePort).toBe(2502);
-      expect(updated.installPath).toBe('C:\\DayZServerUpdated');
+      expect(updated.installPath).toBe(updatedInstallPath);
 
       // Reset port, installPath, and status to stopped for subsequent tests
       dbInstance.db
@@ -678,6 +759,80 @@ describe('Servers Routes (/api/v1/servers)', () => {
           gamePort: 2402,
           installPath: '/opt/dayz-livonia',
         })
+        .where(eq(servers.id, secondServerId))
+        .run();
+    });
+
+    it('refuses a relative installPath with 400 VALIDATION_FAILED and an installPath field error, leaving the row unchanged', async () => {
+      const before = dbInstance.db
+        .select()
+        .from(servers)
+        .where(eq(servers.id, secondServerId))
+        .get();
+
+      const response = await app.inject({
+        method: 'PATCH',
+        url: `/api/v1/servers/${secondServerId}`,
+        headers: { authorization: `Bearer ${adminToken}` },
+        payload: { installPath: 'relative/install' },
+      });
+
+      expect(response.statusCode).toBe(400);
+      const body = response.json();
+      expect(apiErrorResponseSchema.safeParse(body).success).toBe(true);
+      expect(body.errorCode).toBe('VALIDATION_FAILED');
+      expect(body.fieldErrors?.installPath).toBeDefined();
+      const after = dbInstance.db
+        .select()
+        .from(servers)
+        .where(eq(servers.id, secondServerId))
+        .get();
+      expect(after!.installPath).toBe(before!.installPath);
+    });
+
+    it('gives PATCH a relative-path refusal in the same shape as POST', async () => {
+      const post = await app.inject({
+        method: 'POST',
+        url: '/api/v1/servers',
+        headers: { authorization: `Bearer ${adminToken}` },
+        payload: {
+          name: 'Relative Shape Server',
+          installPath: 'relative/install',
+          profilePath: 'profiles',
+          missionPath: 'mpmissions/dayzOffline.chernarusplus',
+          gamePort: 2902,
+          rconPort: 2910,
+        },
+      });
+      const patch = await app.inject({
+        method: 'PATCH',
+        url: `/api/v1/servers/${secondServerId}`,
+        headers: { authorization: `Bearer ${adminToken}` },
+        payload: { installPath: 'relative/install' },
+      });
+
+      expect(patch.statusCode).toBe(post.statusCode);
+      expect(patch.json().errorCode).toBe(post.json().errorCode);
+      expect(patch.json().fieldErrors?.installPath?.code).toBe(
+        post.json().fieldErrors?.installPath?.code,
+      );
+    });
+
+    it('still accepts an absolute installPath on PATCH', async () => {
+      const absolute = path.resolve(os.tmpdir(), 'dsm-patch-absolute');
+
+      const response = await app.inject({
+        method: 'PATCH',
+        url: `/api/v1/servers/${secondServerId}`,
+        headers: { authorization: `Bearer ${adminToken}` },
+        payload: { installPath: absolute },
+      });
+
+      expect(response.statusCode).toBe(200);
+      expect(response.json().installPath).toBe(absolute);
+      dbInstance.db
+        .update(servers)
+        .set({ installPath: '/opt/dayz-livonia' })
         .where(eq(servers.id, secondServerId))
         .run();
     });
@@ -1677,7 +1832,7 @@ describe('Servers Routes (/api/v1/servers)', () => {
 
     it('handles vault errors on create and patch', async () => {
       const payload = {
-        installPath: 'C:\\MissingInstall',
+        installPath: path.resolve(os.tmpdir(), 'dayz-missing-install'),
         gamePort: 2902,
         queryPort: 29016,
         rconPort: 2910,
@@ -1760,7 +1915,7 @@ describe('Servers Routes (/api/v1/servers)', () => {
       );
       const created = await create({
         name: 'Vanishing',
-        installPath: 'C:\\Nowhere',
+        installPath: path.resolve(os.tmpdir(), 'dayz-nowhere'),
         gamePort: 2892,
         queryPort: 28916,
         rconPort: 2890,

@@ -77,6 +77,33 @@ describe('resolveSessionSecret', () => {
     });
   });
 
+  describe('data directory', () => {
+    it('never reads the working directory when dir is given', () => {
+      const cwdSpy = vi.spyOn(process, 'cwd');
+
+      resolveSessionSecret({ dir });
+
+      expect(cwdSpy).not.toHaveBeenCalled();
+      cwdSpy.mockRestore();
+    });
+
+    it('has no manager-data default: a missing dir creates nothing under the working directory', () => {
+      const cwd = mkdtempSync(path.join(tmpdir(), 'aegis-session-cwd-'));
+      const cwdSpy = vi.spyOn(process, 'cwd').mockReturnValue(cwd);
+      try {
+        // @ts-expect-error dir is required
+        resolveSessionSecret({});
+      } catch {
+        // Throwing for the missing dir is allowed.
+      } finally {
+        cwdSpy.mockRestore();
+      }
+
+      expect(readdirSync(cwd)).toEqual([]);
+      rmSync(cwd, { recursive: true, force: true });
+    });
+  });
+
   describe('with a configured secret', () => {
     it('returns it unchanged and creates no key file', () => {
       const configured = 'configured-secret-of-at-least-32-characters';

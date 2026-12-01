@@ -149,6 +149,72 @@ describe('Server Config Endpoint', () => {
     });
   });
 
+  describe('syncServerDzConfig', () => {
+    it('POSTs to /sync with the session token and parses the config body', async () => {
+      const fetchSpy = mockFetch(loadResponse);
+
+      await expect(endpoint.syncServerDzConfig(SERVER_ID, SESSION_TOKEN)).resolves.toEqual(
+        loadResponse,
+      );
+
+      const { url, init } = lastRequest(fetchSpy);
+      expect(url).toBe(`${CONFIG_PATH}/sync`);
+      expect(init).toMatchObject({
+        method: 'POST',
+        body: JSON.stringify({ sessionToken: SESSION_TOKEN }),
+      });
+    });
+
+    it('POSTs to /sync without a body when no session token is given', async () => {
+      const fetchSpy = mockFetch(loadResponse);
+
+      await endpoint.syncServerDzConfig(SERVER_ID);
+
+      const { url, init } = lastRequest(fetchSpy);
+      expect(url).toBe(`${CONFIG_PATH}/sync`);
+      expect(init.method).toBe('POST');
+      expect(init.body).toBeUndefined();
+    });
+
+    it('parses the missing-file response', async () => {
+      const missing = {
+        ...loadResponse,
+        exists: false,
+        content: null,
+        contentHash: null,
+        projection: null,
+        lock: null,
+        latestRevision: null,
+        sizeBytes: 0,
+      };
+      mockFetch(missing);
+
+      await expect(endpoint.syncServerDzConfig(SERVER_ID)).resolves.toEqual(missing);
+    });
+
+    it('throws ValidationError when the response violates the contract', async () => {
+      mockFetch({ ...loadResponse, contentHash: 'not-a-sha' });
+
+      await expect(endpoint.syncServerDzConfig(SERVER_ID)).rejects.toBeInstanceOf(ValidationError);
+    });
+
+    it('surfaces an API error with its code', async () => {
+      mockFetch(
+        {
+          statusCode: 400,
+          error: 'Bad Request',
+          errorCode: 'CONFIG_PATH_INVALID',
+          message: 'bad path',
+        },
+        400,
+      );
+
+      await expect(endpoint.syncServerDzConfig(SERVER_ID)).rejects.toMatchObject({
+        errorCode: 'CONFIG_PATH_INVALID',
+      });
+    });
+  });
+
   it('POSTs content to /validate and parses diagnostics', async () => {
     const response = { valid: false, diagnostics: saveResponse.diagnostics };
     const fetchSpy = mockFetch(response);

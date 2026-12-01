@@ -1,6 +1,7 @@
 import { queryOptions } from '@tanstack/react-query';
 
 import { apiClient } from '@aegis/api-client';
+import { notifyApiError } from '@aegis/web/core';
 
 export const serverConfigQueryKeys = {
   all: ['server-config'] as const,
@@ -16,7 +17,17 @@ export const serverConfigQueries = {
   serverDz: (serverId: string, getSessionToken: () => string) =>
     queryOptions({
       queryKey: serverConfigQueryKeys.serverDz(serverId),
-      queryFn: () => apiClient.serverConfig.getServerDzConfig(serverId, getSessionToken()),
+      // The sync brings the database in step with the file and answers like the read-only GET.
+      queryFn: async () => {
+        try {
+          return await apiClient.serverConfig.syncServerDzConfig(serverId, getSessionToken());
+        } catch (syncError) {
+          notifyApiError(syncError, 'Could not sync serverDZ.cfg');
+          return await apiClient.serverConfig.getServerDzConfig(serverId, getSessionToken());
+        }
+      },
+      // A retry would run the sync again and show a second sync toast.
+      retry: false,
       refetchOnWindowFocus: false,
       // The config card shows its own error text.
       meta: { suppressErrorToast: true },

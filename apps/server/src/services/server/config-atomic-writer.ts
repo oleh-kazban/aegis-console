@@ -69,7 +69,7 @@ export interface BackupFileOptions {
   targetPath: string;
   serverId: string;
   fileName: string;
-  backupRootDir?: string;
+  backupRootDir: string;
   platform?: NodeJS.Platform;
 }
 
@@ -78,7 +78,7 @@ export interface AtomicWriteOptions {
   content: string | Buffer;
   serverId: string;
   fileName: string;
-  backupRootDir?: string;
+  backupRootDir: string;
   platform?: NodeJS.Platform;
   mode?: number;
 }
@@ -98,13 +98,7 @@ function assertSafeIdentifier(
   }
 }
 
-function resolveBackupRoot(backupRootDir: string | undefined, platform: NodeJS.Platform): string {
-  const pathImpl = getPlatformPathImpl(platform);
-  const configuredRoot =
-    backupRootDir ??
-    process.env.DSM_BACKUP_DIR ??
-    pathImpl.resolve(process.cwd(), 'manager-data', 'backups', 'configs');
-
+function resolveBackupRoot(configuredRoot: string): string {
   const rootStat = safeStat(configuredRoot);
   if (!rootStat.exists) {
     fs.mkdirSync(configuredRoot, { recursive: true });
@@ -121,12 +115,12 @@ function resolveBackupRoot(backupRootDir: string | undefined, platform: NodeJS.P
 
 function ensureServerBackupDir(
   serverId: string,
-  backupRootDir: string | undefined,
+  backupRootDir: string,
   platform: NodeJS.Platform,
 ): string {
   assertSafeIdentifier(serverId, 'Server identifier', 'CONFIG_BACKUP_FAILED');
   const pathImpl = getPlatformPathImpl(platform);
-  const backupRootReal = resolveBackupRoot(backupRootDir, platform);
+  const backupRootReal = resolveBackupRoot(backupRootDir);
   const serverDirCandidate = pathImpl.join(backupRootReal, serverId);
 
   const serverDirLstat = safeLstat(serverDirCandidate);

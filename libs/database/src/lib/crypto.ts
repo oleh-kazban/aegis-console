@@ -135,11 +135,19 @@ function isNodeErrorWithCode(err: unknown, code: string): boolean {
   );
 }
 
+let configuredKeyDir: string | undefined;
+
+/** Sets the folder that holds `.vault.key`; called once at start. */
+export function configureVaultKeyDir(dir: string): void {
+  configuredKeyDir = dir;
+}
+
 export function resolveVaultKey(customKeyDir?: string): Buffer {
   const envKey = resolveEnvVaultKey();
   if (envKey) return envKey;
 
-  const dir = customKeyDir ?? path.resolve(process.cwd(), 'manager-data');
+  const dir = customKeyDir ?? configuredKeyDir;
+  if (!dir) throw new Error('Vault key directory is not configured');
   const keyPath = path.join(dir, '.vault.key');
 
   const existing = readExistingKeyFile(keyPath);

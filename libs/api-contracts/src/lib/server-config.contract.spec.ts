@@ -29,6 +29,7 @@ import {
   serverDzConfigResponseSchema,
   serverDzProjectionSchema,
   syncBattlEyeConfigResponseSchema,
+  syncServerDzConfigRequestSchema,
   validateServerDzConfigRequestSchema,
   validateServerDzConfigResponseSchema,
 } from './server-config.contract';
@@ -430,5 +431,22 @@ describe('syncBattlEyeConfigResponseSchema', () => {
     expect(syncBattlEyeConfigResponseSchema.safeParse({ ...sync, syncedAt: 'now' }).success).toBe(
       false,
     );
+  });
+});
+
+describe('syncServerDzConfigRequestSchema', () => {
+  it('accepts an empty body', () => {
+    expect(syncServerDzConfigRequestSchema.safeParse({}).success).toBe(true);
+  });
+
+  it('accepts a session token', () => {
+    const res = syncServerDzConfigRequestSchema.safeParse({ sessionToken: SESSION_TOKEN });
+
+    expect(res.success).toBe(true);
+    if (res.success) expect(res.data.sessionToken).toBe(SESSION_TOKEN);
+  });
+
+  it('rejects a malformed session token', () => {
+    expect(syncServerDzConfigRequestSchema.safeParse({ sessionToken: 'nope' }).success).toBe(false);
   });
 });

@@ -45,7 +45,7 @@ export interface BattlEyeSyncLogger {
 
 export interface BattlEyeSyncOptions {
   platform?: NodeJS.Platform;
-  backupRootDir?: string;
+  backupRootDir: string;
   logger?: BattlEyeSyncLogger;
 }
 
@@ -320,7 +320,7 @@ function executeValidatedSync(
   server: BattlEyeConfigSource,
   content: string,
   targets: ValidatedBattlEyeTargets,
-  backupRootDir: string | undefined,
+  backupRootDir: string,
 ): SyncBattlEyeConfigResponseDto {
   const backupPaths: string[] = [];
   const staleActiveFilesRemoved: string[] = [];
@@ -380,7 +380,7 @@ export class BattlEyeConfigService {
   syncBattlEyeConfig(
     server: BattlEyeConfigSource,
     rconPassword: string | null,
-    options: BattlEyeSyncOptions = {},
+    options: BattlEyeSyncOptions,
   ): SyncBattlEyeConfigResponseDto {
     if (isServerActiveStatus(server.status)) {
       throw new ConfigStorageError(
@@ -403,7 +403,7 @@ export class BattlEyeConfigService {
   tryAutoSyncOnSave(
     server: BattlEyeConfigSource,
     rconPassword: string | null,
-    options: BattlEyeSyncOptions = {},
+    options: BattlEyeSyncOptions,
   ): SyncBattlEyeConfigResponseDto | null {
     if (isServerActiveStatus(server.status) || rconPassword === null || rconPassword === '') {
       return null;

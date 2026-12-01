@@ -127,6 +127,7 @@ describe('Servers Endpoint', () => {
       ...serverDetailDefaults,
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
+      warnings: [],
     };
 
     vi.spyOn(globalThis, 'fetch').mockImplementation(() =>
@@ -144,6 +145,69 @@ describe('Servers Endpoint', () => {
       'https://test-server/api/v1/servers',
       expect.objectContaining({ method: 'POST', body: JSON.stringify(createDto) }),
     );
+  });
+
+  describe('create warnings', () => {
+    const createDto = {
+      name: 'New Server',
+      installPath: '/definitely/not/here',
+      profilePath: 'profiles',
+      missionPath: 'mpmissions/dayzOffline.chernarusplus',
+    };
+    const detail = {
+      id: validUuid,
+      ...createDto,
+      description: null,
+      status: 'stopped',
+      gamePort: 2302,
+      queryPort: 27016,
+      rconPort: 2310,
+      isDefault: false,
+      launchOptions: EMPTY_LAUNCH_OPTIONS,
+      runtime: null,
+      pendingStop: null,
+      restartRequested: false,
+      lastExit: null,
+      ...serverDetailDefaults,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    };
+    const respond = (body: unknown) =>
+      vi.spyOn(globalThis, 'fetch').mockImplementation(() =>
+        Promise.resolve(
+          new Response(JSON.stringify(body), {
+            status: 201,
+            headers: { 'Content-Type': 'application/json' },
+          }),
+        ),
+      );
+
+    it('returns the warnings from the create response', async () => {
+      const warning = { code: 'INSTALL_PATH_MISSING', message: 'The folder does not exist yet.' };
+      respond({ ...detail, warnings: [warning] });
+
+      const result = await servers.create(createDto);
+
+      expect(result.warnings).toEqual([warning]);
+    });
+
+    it('returns an empty warnings list', async () => {
+      respond({ ...detail, warnings: [] });
+
+      await expect(servers.create(createDto)).resolves.toMatchObject({ warnings: [] });
+    });
+
+    it('throws ValidationError when the response has no warnings list', async () => {
+      respond(detail);
+
+      await expect(servers.create(createDto)).rejects.toBeInstanceOf(ValidationError);
+    });
+
+    it('throws ValidationError for an unknown warning code', async () => {
+      respond({ ...detail, warnings: [{ code: 'OTHER', message: 'x' }] });
+
+      await expect(servers.create(createDto)).rejects.toBeInstanceOf(ValidationError);
+    });
   });
 
   it('updates an existing server', async () => {

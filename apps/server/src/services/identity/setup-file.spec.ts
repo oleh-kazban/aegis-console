@@ -13,13 +13,8 @@ import {
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
-import {
-  defaultDataDir,
-  readSetupFile,
-  removeSetupFile,
-  SETUP_FILE_NAME,
-  writeSetupFile,
-} from './setup-file';
+import * as setupFileModule from './setup-file';
+import { readSetupFile, removeSetupFile, SETUP_FILE_NAME, writeSetupFile } from './setup-file';
 
 const NOTICE =
   '# Aegis first-time setup. Sign in with these credentials, then create the root account. Anyone who can read this file can sign in until it expires or is deleted.';
@@ -40,9 +35,21 @@ describe('setup credentials file', () => {
     rmSync(dir, { recursive: true, force: true });
   });
 
-  it('is named setup-credentials.txt and defaults to manager-data under the cwd', () => {
+  it('is named setup-credentials.txt', () => {
     expect(SETUP_FILE_NAME).toBe('setup-credentials.txt');
-    expect(defaultDataDir()).toBe(path.resolve(process.cwd(), 'manager-data'));
+  });
+
+  it('has no default data directory: the caller always names it', () => {
+    expect(setupFileModule).not.toHaveProperty('defaultDataDir');
+  });
+
+  it('writes under the given dir without reading the working directory', () => {
+    const cwdSpy = vi.spyOn(process, 'cwd');
+
+    writeSetupFile(dir, PAIR, EXPIRES);
+
+    expect(cwdSpy).not.toHaveBeenCalled();
+    cwdSpy.mockRestore();
   });
 
   describe('writeSetupFile', () => {

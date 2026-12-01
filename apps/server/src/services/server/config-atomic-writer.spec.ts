@@ -136,7 +136,7 @@ describe('config-atomic-writer', () => {
     expect(new ConfigStorageError('CONFIG_HASH_MISMATCH', 'x').params).toBeUndefined();
   });
 
-  it('handles POSIX chmod branch, DSM_BACKUP_DIR fallback, and partial fs.writeSync chunks', () => {
+  it('handles POSIX chmod branch, ignores DSM_BACKUP_DIR, and partial fs.writeSync chunks', () => {
     const targetPath = path.join(targetDir, 'beserver_x64.cfg');
     const chmodSpy = vi.spyOn(fs, 'chmodSync').mockImplementation(() => undefined);
 
@@ -162,17 +162,19 @@ describe('config-atomic-writer', () => {
     expect(chmodSpy).toHaveBeenCalledWith(expect.any(String), 0o600);
     expect(fs.readFileSync(targetPath, 'utf8')).toBe('RConPassword Secret!1\n');
 
-    // Update without explicit backupRootDir exercises process.env.DSM_BACKUP_DIR creation branch
+    // The environment never names the backup root: only the option does.
     const freshBackupRoot = path.join(tempReal, 'env-backups', 'nested');
-    process.env.DSM_BACKUP_DIR = freshBackupRoot;
+    process.env.DSM_BACKUP_DIR = path.join(tempReal, 'ignored-env-backups');
     const res2 = writeFileAtomically({
       targetPath,
       content: 'RConPassword Secret!2\n',
       serverId,
       fileName: 'beserver_x64.cfg',
+      backupRootDir: freshBackupRoot,
     });
     expect(res2.written).toBe(true);
     expect(res2.backupPath).toContain(fs.realpathSync(freshBackupRoot));
+    expect(fs.existsSync(path.join(tempReal, 'ignored-env-backups'))).toBe(false);
   });
 
   it('prunes backups beyond 15 snapshots while ignoring non-matching files and directories', () => {
@@ -439,9 +441,9 @@ describe('config-atomic-writer', () => {
     ).toThrowError(expect.objectContaining({ errorCode: 'CONFIG_PATH_INVALID' }));
   });
 
-  it('falls back to <cwd>/manager-data/backups/configs when neither option nor env names a root', () => {
-    delete process.env.DSM_BACKUP_DIR;
-    vi.spyOn(process, 'cwd').mockReturnValue(tempReal);
+  it('never reads the working directory or DSM_BACKUP_DIR for the backup root', () => {
+    process.env.DSM_BACKUP_DIR = path.join(tempReal, 'ignored-env-backups');
+    const cwdSpy = vi.spyOn(process, 'cwd').mockReturnValue(path.join(tempReal, 'cwd-never'));
     const targetPath = path.join(targetDir, 'serverDZ.cfg');
     fs.writeFileSync(targetPath, 'v1', 'utf8');
 
@@ -450,12 +452,14 @@ describe('config-atomic-writer', () => {
       content: 'v2',
       serverId,
       fileName: 'serverDZ.cfg',
+      backupRootDir,
     });
 
     expect(path.dirname(result.backupPath as string)).toBe(
-      path.join(tempReal, 'manager-data', 'backups', 'configs', serverId),
+      path.join(fs.realpathSync(backupRootDir), serverId),
     );
-    expect(fs.readFileSync(result.backupPath as string, 'utf8')).toBe('v1');
+    expect(cwdSpy).not.toHaveBeenCalled();
+    expect(fs.existsSync(path.join(tempReal, 'cwd-never'))).toBe(false);
   });
 
   it('wraps non-Error throws from backup and unlink with generic reasons', () => {

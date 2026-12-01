@@ -540,7 +540,9 @@ describe('BattlEyeConfigService', () => {
       );
 
       expect(
-        battlEyeConfigService.tryAutoSyncOnSave(baseServer({ profilePath: '/abs' }), RCON_SECRET),
+        battlEyeConfigService.tryAutoSyncOnSave(baseServer({ profilePath: '/abs' }), RCON_SECRET, {
+          backupRootDir,
+        }),
       ).toBeNull();
     });
   });

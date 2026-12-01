@@ -100,7 +100,7 @@ Built from the ground up as a modern, high-throughput monorepo:
 
 ### Prerequisites
 
-- **Node.js:** the latest LTS release (currently 26)
+- **Node.js:** 26 (the latest LTS). `.nvmrc` and `engines` pin it. After a Node upgrade run `pnpm rebuild better-sqlite3`.
 - **pnpm:** `pnpm@12.10.1` (run `corepack enable` to get it)
 
 ### Install and run

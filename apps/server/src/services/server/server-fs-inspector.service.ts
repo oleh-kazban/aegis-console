@@ -85,6 +85,10 @@ function inspectLexicalPath(
   return { valid: true, configuredPath, trimmed: lexical.trimmed };
 }
 
+export function serverExecutableName(platform: NodeJS.Platform): string {
+  return platform === 'win32' ? 'DayZServer_x64.exe' : 'DayZServer';
+}
+
 function compareMissionNames(a: DiscoveredMissionDto, b: DiscoveredMissionDto): number {
   return (
     a.name.localeCompare(b.name, 'en', { sensitivity: 'base' }) ||
@@ -96,7 +100,7 @@ function inspectExecutable(
   resolvedInstall: string,
   ctx: InspectionContext,
 ): { executablePath: string; executablePresent: boolean; executableRunnable: boolean } {
-  const expectedExeName = ctx.platform === 'win32' ? 'DayZServer_x64.exe' : 'DayZServer';
+  const expectedExeName = serverExecutableName(ctx.platform);
   const executablePath = ctx.pathImpl.join(resolvedInstall, expectedExeName);
   const exeStat = safeStat(executablePath);
 
@@ -187,7 +191,7 @@ function inspectInstallPath(
   }
 
   const candidateInstall = ctx.pathImpl.resolve(lexical.trimmed);
-  const expectedExeName = ctx.platform === 'win32' ? 'DayZServer_x64.exe' : 'DayZServer';
+  const expectedExeName = serverExecutableName(ctx.platform);
   const installStat = safeStat(candidateInstall);
 
   if (!installStat.exists) {

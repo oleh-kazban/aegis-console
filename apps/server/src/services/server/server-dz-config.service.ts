@@ -19,7 +19,6 @@ import {
   SERVER_CONFIG_MAX_BYTES,
   type ServerDzConfigResponseDto,
   serverDzConfigResponseSchema,
-  type ServerDzProjectionDto,
   type ValidateServerDzConfigResponseDto,
   validateServerDzConfigResponseSchema,
 } from '@aegis/api-contracts';
@@ -79,7 +78,7 @@ export interface ServerDzConfigServiceOptions {
   locks: ConfigEditLockService;
   clock?: Clock;
   platform?: NodeJS.Platform;
-  backupRootDir?: string;
+  backupRootDir: string;
 }
 
 export interface DecodedConfigFile {
@@ -283,7 +282,7 @@ export class ServerDzConfigService {
   private readonly locks: ConfigEditLockService;
   private readonly clock: Clock;
   private readonly platform: NodeJS.Platform;
-  private readonly backupRootDir: string | undefined;
+  private readonly backupRootDir: string;
 
   constructor(options: ServerDzConfigServiceOptions) {
     this.db = options.db;
@@ -323,7 +322,7 @@ export class ServerDzConfigService {
     const decoded = decodeConfigBuffer(buffer);
     const content = decoded.lf;
     const projection = extractProjection(analyzeServerConfig(content).document);
-    const latest = this.recordExternalDriftIfNeeded(server, content, contentHash, projection);
+    const latest = this.latestRevision(server.id);
 
     return serverDzConfigResponseSchema.parse({
       ...base,
@@ -334,8 +333,26 @@ export class ServerDzConfigService {
       hasBom: decoded.hasBom,
       sizeBytes: buffer.length,
       projection,
-      latestRevision: toRevisionSummary(latest),
+      latestRevision: latest ? toRevisionSummary(latest) : null,
     });
+  }
+
+  /**
+   * Records a revision (source `external`) when `serverDZ.cfg` was edited outside Aegis and
+   * brings `queryPort` and `maxPlayers` in step. Does nothing when the file is missing.
+   */
+  recordExternalChange(server: Server, viewer?: ConfigLockViewer): void {
+    const installReal = resolveInstallRoot(server.installPath, this.platform);
+    const targetPath = resolveExistingTarget(installReal, this.platform);
+    if (!targetPath) {
+      return;
+    }
+    this.recordDriftFromBuffer(server, () => readTarget(targetPath), viewer);
+  }
+
+  sync(server: Server, viewer: ConfigLockViewer): ServerDzConfigResponseDto {
+    this.recordExternalChange(server, viewer);
+    return this.load(server, viewer);
   }
 
   validate(server: Server, content: string): ValidateServerDzConfigResponseDto {
@@ -482,6 +499,8 @@ export class ServerDzConfigService {
     }
 
     const diskBuffer = readTarget(targetPath);
+    const disk = decodeConfigBuffer(diskBuffer);
+    this.recordDriftFromBuffer(server, () => diskBuffer);
     if (configVersionHash(diskBuffer) !== baseHash) {
       throw new ConfigStorageError(
         'CONFIG_HASH_MISMATCH',
@@ -489,7 +508,6 @@ export class ServerDzConfigService {
       );
     }
 
-    const disk = decodeConfigBuffer(diskBuffer);
     const lf = toLf(stripLeadingBomChar(content));
     const { document, diagnostics } = this.analyze(server, installReal, lf);
     const errors = diagnostics.filter(diagnostic => diagnostic.severity === 'error');
@@ -704,20 +722,40 @@ export class ServerDzConfigService {
     return this.platform === 'win32' ? 'crlf' : 'lf';
   }
 
-  private recordExternalDriftIfNeeded(
+  /**
+   * Records external drift. `readBuffer` runs inside the immediate transaction, and the server
+   * row and the latest revision are read there too, so a concurrent writer is never overwritten
+   * with a stale snapshot. With a `viewer`, nothing is recorded while another session holds the
+   * edit lock.
+   */
+  private recordDriftFromBuffer(
     server: Server,
-    content: string,
-    contentHash: string,
-    projection: ServerDzProjectionDto,
-  ): RevisionRow {
+    readBuffer: () => Buffer | null,
+    viewer?: ConfigLockViewer,
+  ): void {
     const run = this.sqlite.transaction(() => {
+      if (viewer) {
+        const lock = this.locks.getActive(server.id, FILE_KIND);
+        if (lock && !this.locks.toResponse(lock, viewer).heldByYou) {
+          return;
+        }
+      }
+      const buffer = readBuffer();
+      const current = this.db.select().from(servers).where(eq(servers.id, server.id)).get();
+      if (!buffer || !current) {
+        return;
+      }
+      const decoded = decodeConfigBuffer(buffer);
+      const projection = extractProjection(analyzeServerConfig(decoded.lf).document);
+      const contentHash = configVersionHash(buffer);
+
       const queryPortCollides =
-        projection.steamQueryPort !== server.queryPort &&
-        this.findQueryPortConflict(server, projection.steamQueryPort) !== null;
-      const nextQueryPort = queryPortCollides ? server.queryPort : projection.steamQueryPort;
+        projection.steamQueryPort !== current.queryPort &&
+        this.findQueryPortConflict(current, projection.steamQueryPort) !== null;
+      const nextQueryPort = queryPortCollides ? current.queryPort : projection.steamQueryPort;
       const nextMaxPlayers = projection.maxPlayers;
       const projectionOutOfSync =
-        nextQueryPort !== server.queryPort || nextMaxPlayers !== server.maxPlayers;
+        nextQueryPort !== current.queryPort || nextMaxPlayers !== current.maxPlayers;
 
       const latest = this.latestRevision(server.id);
       const drifted = !latest || latest.contentHash !== contentHash;
@@ -734,20 +772,17 @@ export class ServerDzConfigService {
           .run();
       }
 
-      if (latest && !drifted) {
-        return latest;
+      if (drifted) {
+        this.insertRevision({
+          serverId: server.id,
+          content: decoded.lf,
+          contentHash,
+          source: CONFIG_REVISION_SOURCE.EXTERNAL,
+          userId: null,
+        });
       }
-
-      const revisionId = this.insertRevision({
-        serverId: server.id,
-        content,
-        contentHash,
-        source: CONFIG_REVISION_SOURCE.EXTERNAL,
-        userId: null,
-      });
-      return this.findRevisionRow(server.id, revisionId);
     });
-    return run.immediate();
+    run.immediate();
   }
 
   private insertRevision(revision: NewRevision): string {

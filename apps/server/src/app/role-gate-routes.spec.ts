@@ -35,6 +35,7 @@ const ADMIN_GUARDED_ROUTES = [
   'POST /api/v1/servers/:id/config/server-dz/lock/heartbeat',
   'POST /api/v1/servers/:id/config/server-dz/lock/release',
   'POST /api/v1/servers/:id/config/server-dz/revisions/:revisionId/restore',
+  'POST /api/v1/servers/:id/config/server-dz/sync',
   'POST /api/v1/servers/:id/config/server-dz/validate',
   'POST /api/v1/servers/:id/force-stop',
   'POST /api/v1/servers/:id/mods',
@@ -184,7 +185,7 @@ describe('role gate over every registered route', () => {
     expect(guarded.sort()).toEqual([...ADMIN_GUARDED_ROUTES].sort());
   });
 
-  it('uses the shared requireAdmin on exactly 37 routes, after an auth hook (AC-9)', () => {
+  it('uses the shared requireAdmin on exactly 38 routes, after an auth hook (AC-9)', () => {
     const guarded = routes.filter(isAdminGuarded);
     expect(guarded).toHaveLength(ADMIN_GUARDED_ROUTE_COUNT);
     for (const route of guarded) {

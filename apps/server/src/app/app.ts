@@ -10,9 +10,10 @@ import Fastify, {
 } from 'fastify';
 
 import { type UserRole } from '@aegis/api-contracts';
-import { type DatabaseInstance, initDatabase } from '@aegis/database';
+import { configureVaultKeyDir, type DatabaseInstance, initDatabase } from '@aegis/database';
 import { createProcessManager, type ProcessManager } from '@aegis/platform';
 
+import { dataPaths } from '../config/data-dir';
 import { type EnvConfig } from '../config/env';
 import { listenWarning } from '../config/network';
 import { resolveSessionSecret } from '../config/session-secret';
@@ -32,10 +33,10 @@ import { registerSteamRoutes } from '../routes/steam';
 import { registerWorkshopRoutes } from '../routes/workshop';
 import { LoginAttemptGuard } from '../services/identity/attempt-guard';
 import { findLiveSession, touchSession } from '../services/identity/sessions';
-import { defaultDataDir } from '../services/identity/setup-file';
 import { sseHub } from '../services/realtime/sse-hub';
 import { SseTicketStore } from '../services/realtime/sse-ticket-store';
 import { ConfigEditLockService } from '../services/server/config-edit-lock.service';
+import { ServerDzConfigService } from '../services/server/server-dz-config.service';
 import {
   type RconSessionFactory,
   ServerLifecycleService,
@@ -48,8 +49,6 @@ import { registerSecurityHeaders } from './security-headers';
 
 export interface BuildAppOptions {
   config: EnvConfig;
-  /** Directory for `.session.key` when SESSION_SECRET is not set; defaults to `manager-data`. */
-  sessionKeyDir?: string;
   serverOptions?: FastifyServerOptions;
   db?: DatabaseInstance;
   /** OS process adapter; defaults to the platform implementation (DSM-00160). */
@@ -62,8 +61,6 @@ export interface BuildAppOptions {
   loginGuard?: LoginAttemptGuard;
   /** Log destination (tests assert on log output); defaults to stdout. */
   logStream?: { write: (line: string) => void };
-  /** Directory of `setup-credentials.txt`; specs pass a temp dir; defaults to `manager-data`. */
-  setupFileDir?: string;
 }
 
 export function buildApp(options: BuildAppOptions): FastifyInstance {
@@ -78,7 +75,11 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
     ...options.serverOptions,
   });
 
-  const dbInstance = options.db ?? initDatabase({ dbPath: options.config.DATABASE_PATH });
+  const paths = dataPaths(options.config.DSM_DATA_DIR);
+  configureVaultKeyDir(paths.dataDir);
+  const dbInstance =
+    options.db ?? initDatabase({ dbPath: paths.database, vaultKeyDir: paths.dataDir });
+  app.decorate('dataPaths', paths);
   app.decorate('db', dbInstance.db);
   app.decorate('sqlite', dbInstance.sqlite);
   app.decorate('closeDb', () => dbInstance.close());
@@ -90,12 +91,22 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
   app.decorate('sseTickets', new SseTicketStore());
   app.decorate('loginGuard', options.loginGuard ?? new LoginAttemptGuard());
 
+  const locks = new ConfigEditLockService(dbInstance.db, dbInstance.sqlite);
+  const serverDzConfig = new ServerDzConfigService({
+    db: dbInstance.db,
+    sqlite: dbInstance.sqlite,
+    locks,
+    backupRootDir: paths.configBackups,
+  });
+  app.decorate('serverDzConfig', serverDzConfig);
+
   const lifecycle = new ServerLifecycleService(
     {
       db: dbInstance.db,
       sqlite: dbInstance.sqlite,
       processes: options.processManager ?? createProcessManager(),
-      locks: new ConfigEditLockService(dbInstance.db, dbInstance.sqlite),
+      locks,
+      configSync: serverDzConfig,
       rcon: options.rconSessionFactory,
     },
     {
@@ -172,7 +183,7 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
   app.register(jwt, {
     secret: resolveSessionSecret({
       configured: options.config.SESSION_SECRET,
-      dir: options.sessionKeyDir,
+      dir: paths.dataDir,
     }),
   });
 
@@ -281,7 +292,7 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
   app.register(registerSessionsRoutes, { prefix: '/api/v1/auth/sessions' });
   app.register(registerSetupRoutes, {
     prefix: '/api/v1/setup',
-    setupFileDir: options.setupFileDir ?? defaultDataDir(),
+    setupFileDir: paths.dataDir,
   });
   app.register(registerServersRoutes, { prefix: '/api/v1/servers' });
   app.register(registerServerModsRoutes, { prefix: '/api/v1/servers' });

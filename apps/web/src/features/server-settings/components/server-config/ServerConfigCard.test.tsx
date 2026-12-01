@@ -73,6 +73,7 @@ vi.mock('@aegis/api-client', async importOriginal => {
       ...actual.apiClient,
       serverConfig: {
         getServerDzConfig: vi.fn(),
+        syncServerDzConfig: vi.fn(),
         validateServerDzConfig: vi.fn(),
         saveServerDzConfig: vi.fn(),
         bootstrapServerDzConfig: vi.fn(),
@@ -246,6 +247,10 @@ describe('ServerConfigCard', () => {
     });
 
     vi.mocked(apiClient.serverConfig.getServerDzConfig).mockResolvedValue(buildConfigResponse());
+    // The editor loads through the sync; by default it answers like the read-only GET.
+    vi.mocked(apiClient.serverConfig.syncServerDzConfig).mockImplementation((id, token) =>
+      apiClient.serverConfig.getServerDzConfig(id, token),
+    );
     vi.mocked(apiClient.serverConfig.acquireConfigLock).mockResolvedValue({
       holderUserId: 'usr-1',
       holderName: 'admin',
@@ -285,6 +290,9 @@ describe('ServerConfigCard', () => {
 
   it('renders loading skeleton and handles load failure with Retry', async () => {
     let rejectFirstLoad!: (err: Error) => void;
+    vi.mocked(apiClient.serverConfig.syncServerDzConfig).mockRejectedValueOnce(
+      new Error('Sync failed'),
+    );
     vi.mocked(apiClient.serverConfig.getServerDzConfig)
       .mockReturnValueOnce(
         new Promise((_resolve, reject) => {
@@ -307,6 +315,49 @@ describe('ServerConfigCard', () => {
 
     expect(await screen.findByLabelText('serverDZ.cfg contents')).toBeInTheDocument();
     expect(apiClient.serverConfig.getServerDzConfig).toHaveBeenCalledTimes(2);
+  });
+
+  it('loads the editor through the sync call with the session token (AC-1)', async () => {
+    renderCard(queryClient);
+
+    expect(await screen.findByLabelText('serverDZ.cfg contents')).toBeInTheDocument();
+    expect(apiClient.serverConfig.syncServerDzConfig).toHaveBeenCalledWith(
+      SERVER_ID,
+      expect.any(String),
+    );
+  });
+
+  it('shows the file as read and a red toast when the sync fails (R-SYNC-4)', async () => {
+    vi.mocked(apiClient.serverConfig.syncServerDzConfig).mockRejectedValueOnce(
+      new Error('disk busy'),
+    );
+    vi.mocked(apiClient.serverConfig.getServerDzConfig).mockReset();
+    vi.mocked(apiClient.serverConfig.getServerDzConfig).mockResolvedValue(
+      buildConfigResponse({ content: CFG_WITHOUT_SECRETS }),
+    );
+
+    renderCard(queryClient);
+
+    const editor = (await screen.findByLabelText('serverDZ.cfg contents')) as HTMLTextAreaElement;
+    expect(editor.value).toBe(CFG_WITHOUT_SECRETS);
+    expect(apiClient.serverConfig.getServerDzConfig).toHaveBeenCalledTimes(1);
+    expect(showToast.error).toHaveBeenCalledWith(
+      'Could not sync serverDZ.cfg',
+      expect.any(String),
+      undefined,
+    );
+  });
+
+  it('shows the card error, with one red toast for the sync, when sync and GET both fail', async () => {
+    vi.mocked(apiClient.serverConfig.syncServerDzConfig).mockRejectedValue(new Error('sync down'));
+    vi.mocked(apiClient.serverConfig.getServerDzConfig).mockReset();
+    vi.mocked(apiClient.serverConfig.getServerDzConfig).mockRejectedValue(new Error('read down'));
+
+    renderCard(queryClient);
+
+    expect(await screen.findByText('Unable to load serverDZ.cfg')).toBeInTheDocument();
+    expect(screen.getByText('read down')).toBeInTheDocument();
+    expect(showToast.error).toHaveBeenCalledTimes(1);
   });
 
   it('handles missing file state, server-running guard, and Create from template bootstrap flow', async () => {

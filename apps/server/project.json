@@ -15,7 +15,7 @@
       "executor": "nx:run-commands",
       "outputs": ["{workspaceRoot}/dist/apps/server"],
       "options": {
-        "command": "esbuild apps/server/src/main.ts --bundle --platform=node --target=node20 --format=esm --packages=external --outfile=dist/apps/server/main.js"
+        "command": "esbuild apps/server/src/main.ts --bundle --platform=node --target=node26 --format=esm --packages=external --outfile=dist/apps/server/main.js"
       }
     },
     "lint": {

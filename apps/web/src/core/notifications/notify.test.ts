@@ -9,7 +9,7 @@ import {
   resetConnectionOutage,
 } from './connection-outage';
 import { useNotificationStore } from './notification.store';
-import { notifyApiError, notifyInfo, notifySuccess } from './notify';
+import { notifyApiError, notifyInfo, notifySuccess, notifyWarning } from './notify';
 
 vi.mock('@aegis/ui', async importOriginal => {
   const actual = await importOriginal<typeof import('@aegis/ui')>();
@@ -19,6 +19,7 @@ vi.mock('@aegis/ui', async importOriginal => {
       ...actual.showToast,
       success: vi.fn(() => 'toast-success-id'),
       info: vi.fn(() => 'toast-info-id'),
+      warning: vi.fn(() => 'toast-warning-id'),
       error: vi.fn(() => 'toast-error-id'),
     },
   };
@@ -48,6 +49,36 @@ describe('notify bridge', () => {
       severity: 'success',
       read: false,
     });
+  });
+
+  it('notifyWarning dispatches showToast.warning with the resolved copy and records an unread warning notification (AC-5)', () => {
+    const toastId = notifyWarning('SERVER_INSTALL_PATH_MISSING', { path: '/srv/dayz' }, 7000);
+
+    expect(toastId).toBe('toast-warning-id');
+    expect(showToast.warning).toHaveBeenCalledWith(
+      'Install folder not found',
+      'The folder "/srv/dayz" does not exist yet. The server is saved; prepare it later.',
+      7000,
+    );
+    expect(showToast.success).not.toHaveBeenCalled();
+    expect(showToast.error).not.toHaveBeenCalled();
+    expect(useNotificationStore.getState().notifications[0]).toMatchObject({
+      title: 'Install folder not found',
+      description:
+        'The folder "/srv/dayz" does not exist yet. The server is saved; prepare it later.',
+      severity: 'warning',
+      read: false,
+    });
+  });
+
+  it('notifyWarning resolves SERVER_EXECUTABLE_MISSING copy without a duration', () => {
+    notifyWarning('SERVER_EXECUTABLE_MISSING', { path: '/srv/dayz' });
+
+    expect(showToast.warning).toHaveBeenCalledWith(
+      'Server files not found',
+      '"/srv/dayz" has no DayZ server executable yet. The server is saved; install the server files later.',
+      undefined,
+    );
   });
 
   it('notifyInfo dispatches showToast.info and records unread info notification with or without description (REQ-03)', () => {

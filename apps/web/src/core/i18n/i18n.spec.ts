@@ -418,6 +418,34 @@ describe('i18n Error & Notification Resolution', () => {
     });
   });
 
+  describe('install path warning notifications (AC-5)', () => {
+    it('describes SERVER_INSTALL_PATH_MISSING with the path', () => {
+      expect(
+        resolveNotificationMessage('SERVER_INSTALL_PATH_MISSING', { path: 'D:/dayz' }),
+      ).toEqual({
+        title: 'Install folder not found',
+        description:
+          'The folder "D:/dayz" does not exist yet. The server is saved; prepare it later.',
+      });
+    });
+
+    it('describes SERVER_EXECUTABLE_MISSING with the path', () => {
+      expect(resolveNotificationMessage('SERVER_EXECUTABLE_MISSING', { path: 'D:/dayz' })).toEqual({
+        title: 'Server files not found',
+        description:
+          '"D:/dayz" has no DayZ server executable yet. The server is saved; install the server files later.',
+      });
+    });
+
+    it('has a notification entry for every server warning code the API can return', () => {
+      for (const code of ['SERVER_INSTALL_PATH_MISSING', 'SERVER_EXECUTABLE_MISSING'] as const) {
+        const entry = enUSTranslations.notifications[code];
+        expect(entry.title.trim().length).toBeGreaterThan(0);
+        expect(entry.description.trim().length).toBeGreaterThan(0);
+      }
+    });
+  });
+
   describe('resolveNotificationMessage, notifySuccess, and notifyApiError', () => {
     it('resolves CRUD notification messages and invokes showToast.success', () => {
       expect(resolveNotificationMessage('SERVER_CREATED', { name: 'Livonia 1PP' })).toEqual({

@@ -139,6 +139,93 @@ describe('ServerLifecycleService', () => {
       expect(processes.spawnCalls).toEqual([]);
     });
 
+    describe('serverDZ.cfg sync before start', () => {
+      let configSync: { recordExternalChange: ReturnType<typeof vi.fn> };
+      let syncedService: ServerLifecycleService;
+
+      beforeEach(() => {
+        configSync = { recordExternalChange: vi.fn() };
+        syncedService = new ServerLifecycleService(
+          { db: dbInstance.db, sqlite: dbInstance.sqlite, processes, locks, configSync },
+          {
+            startupWindowMs: WINDOW,
+            pollIntervalMs: POLL,
+            platform: 'linux',
+            clock: () => 9_000,
+            logger,
+            broadcast,
+          },
+        );
+      });
+
+      afterEach(() => {
+        syncedService.close();
+      });
+
+      it('records external changes for the server being started', async () => {
+        await syncedService.start(SERVER_ID);
+
+        expect(configSync.recordExternalChange).toHaveBeenCalledTimes(1);
+        expect(configSync.recordExternalChange).toHaveBeenCalledWith(
+          expect.objectContaining({ id: SERVER_ID, installPath: '/opt/dayz' }),
+        );
+      });
+
+      it('syncs before the process is spawned', async () => {
+        configSync.recordExternalChange.mockImplementation(() => {
+          expect(processes.spawnCalls).toEqual([]);
+        });
+
+        await syncedService.start(SERVER_ID);
+
+        expect(configSync.recordExternalChange).toHaveBeenCalledTimes(1);
+        expect(processes.spawnCalls).toHaveLength(1);
+      });
+
+      it('syncs a failed server before restarting it', async () => {
+        setRow({ status: 'failed' });
+
+        await syncedService.start(SERVER_ID);
+
+        expect(configSync.recordExternalChange).toHaveBeenCalledTimes(1);
+      });
+
+      it.each<ServerStatus>(['running', 'starting', 'stopping'])(
+        'does not sync a %s server',
+        async status => {
+          setRow({ status });
+
+          await syncedService.start(SERVER_ID).catch(() => undefined);
+
+          expect(configSync.recordExternalChange).not.toHaveBeenCalled();
+        },
+      );
+
+      it('logs a warning and still starts when the sync throws', async () => {
+        const failure = new ConfigStorageError('CONFIG_PATH_INVALID', 'bad path');
+        configSync.recordExternalChange.mockImplementation(() => {
+          throw failure;
+        });
+
+        const started = await syncedService.start(SERVER_ID);
+
+        expect(started.status).toBe('starting');
+        expect(processes.spawnCalls).toHaveLength(1);
+        expect(logger.warn).toHaveBeenCalledWith(
+          expect.objectContaining({ serverId: SERVER_ID, err: failure }),
+          'serverDZ.cfg sync skipped before start',
+        );
+      });
+
+      it('does not sync an unknown server', async () => {
+        await expect(
+          syncedService.start('22222222-2222-4222-a222-222222222222'),
+        ).rejects.toMatchObject({ errorCode: 'SERVER_NOT_FOUND' });
+
+        expect(configSync.recordExternalChange).not.toHaveBeenCalled();
+      });
+    });
+
     it('refuses while a serverDZ.cfg edit lock is held', async () => {
       locks.assertNoActiveEditLock.mockImplementation(() => {
         throw new ConfigStorageError('SERVER_CONFIG_EDIT_IN_PROGRESS', 'locked', {

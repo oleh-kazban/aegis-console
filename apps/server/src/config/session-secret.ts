@@ -38,11 +38,11 @@ function readKey(file: string): string {
   return content;
 }
 
-export function resolveSessionSecret(options: { configured?: string; dir?: string } = {}): string {
+export function resolveSessionSecret(options: { configured?: string; dir: string }): string {
   if (options.configured) {
     return options.configured;
   }
-  const dir = options.dir ?? path.resolve(process.cwd(), 'manager-data');
+  const { dir } = options;
   const file = path.join(dir, KEY_FILE_NAME);
   mkdirSync(dir, { recursive: true });
   const key = randomBytes(32).toString('hex');

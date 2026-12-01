@@ -1,17 +1,30 @@
 import { buildApp } from './app/app';
 import { loadEnv } from './config/env';
-import { defaultDataDir } from './services/identity/setup-file';
+import { nativeModuleLoadMessage } from './config/native-module';
 import { prepareIdentity } from './services/identity/startup';
 
 async function bootstrap() {
-  const config = loadEnv();
-  const app = buildApp({ config });
+  let config: ReturnType<typeof loadEnv>;
+  let app: ReturnType<typeof buildApp>;
+  try {
+    config = loadEnv();
+    app = buildApp({ config });
+  } catch (error) {
+    const message =
+      nativeModuleLoadMessage(error) ?? (error instanceof Error ? error.message : String(error));
+    process.stderr.write(`${message}
+`);
+    process.exitCode = 1;
+    return;
+  }
+
+  app.log.info({ dataDir: config.DSM_DATA_DIR }, `Data directory: ${config.DSM_DATA_DIR}`);
 
   try {
     prepareIdentity({
       db: app.db,
       sqlite: app.sqlite,
-      dataDir: defaultDataDir(),
+      dataDir: config.DSM_DATA_DIR,
       log: app.log,
     });
   } catch (err) {

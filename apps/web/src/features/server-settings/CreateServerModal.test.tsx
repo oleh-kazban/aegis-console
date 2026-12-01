@@ -3,7 +3,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { apiClient, ApiError } from '@aegis/api-client';
-import { DEFAULT_LAUNCH_OPTIONS } from '@aegis/api-contracts';
+import { DEFAULT_LAUNCH_OPTIONS, type ServerWarningDto } from '@aegis/api-contracts';
 import { showToast } from '@aegis/ui';
 import { serverQueryKeys, UnsavedChangesScope } from '@aegis/web/core';
 
@@ -48,6 +48,7 @@ describe('CreateServerModal', () => {
     vi.clearAllMocks();
     vi.spyOn(showToast, 'success').mockReturnValue('toast-success-id');
     vi.spyOn(showToast, 'error').mockReturnValue('toast-error-id');
+    vi.spyOn(showToast, 'warning').mockReturnValue('toast-warning-id');
     queryClient = new QueryClient({
       defaultOptions: {
         queries: { retry: false },
@@ -72,6 +73,7 @@ describe('CreateServerModal', () => {
     maxPlayers: 60,
     rconIp: '127.0.0.1',
     rconPassword: 'secretpass' as string | null,
+    warnings: [] as ServerWarningDto[],
   };
 
   it('renders modal elements and handles form input modification and submission', async () => {
@@ -151,6 +153,102 @@ describe('CreateServerModal', () => {
       );
       expect(mockSetActiveServerId).toHaveBeenCalledWith('srv-123');
       expect(mockOnClose).toHaveBeenCalled();
+    });
+  });
+
+  describe('install path warnings (AC-5)', () => {
+    const createdServer = (warnings: ServerWarningDto[]) => ({
+      id: 'srv-warn',
+      name: 'Namalsk',
+      description: null,
+      status: 'stopped' as const,
+      gamePort: 2302,
+      queryPort: 27016,
+      rconPort: 2310,
+      installPath: '/srv/definitely/not/here',
+      profilePath: 'profiles',
+      missionPath: 'mpmissions/dayzOffline.chernarusplus',
+      launchOptions: DEFAULT_LAUNCH_OPTIONS,
+      runtime: null,
+      pendingStop: null,
+      restartRequested: false,
+      lastExit: null,
+      isDefault: false,
+      ...serverDetailDefaults,
+      warnings,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    });
+
+    const submit = async () => {
+      renderModal(true);
+      fireEvent.change(screen.getByLabelText(/Server Name/i), { target: { value: 'Namalsk' } });
+      fireEvent.click(screen.getByRole('button', { name: /^Create Server$/i }));
+      await waitFor(() => expect(mockOnClose).toHaveBeenCalledTimes(1));
+    };
+
+    it('shows the green toast and one amber toast for INSTALL_PATH_MISSING', async () => {
+      vi.mocked(apiClient.servers.create).mockResolvedValue(
+        createdServer([{ code: 'INSTALL_PATH_MISSING', message: 'missing' }]),
+      );
+
+      await submit();
+
+      expect(showToast.success).toHaveBeenCalledTimes(1);
+      expect(showToast.success).toHaveBeenCalledWith(
+        'Server Created',
+        expect.stringContaining('Namalsk'),
+        undefined,
+      );
+      expect(showToast.warning).toHaveBeenCalledTimes(1);
+      expect(showToast.warning).toHaveBeenCalledWith(
+        'Install folder not found',
+        'The folder "/srv/definitely/not/here" does not exist yet. The server is saved; prepare it later.',
+        undefined,
+      );
+      expect(showToast.error).not.toHaveBeenCalled();
+    });
+
+    it('shows one amber toast for SERVER_EXECUTABLE_MISSING', async () => {
+      vi.mocked(apiClient.servers.create).mockResolvedValue(
+        createdServer([{ code: 'SERVER_EXECUTABLE_MISSING', message: 'no exe' }]),
+      );
+
+      await submit();
+
+      expect(showToast.warning).toHaveBeenCalledTimes(1);
+      expect(showToast.warning).toHaveBeenCalledWith(
+        'Server files not found',
+        '"/srv/definitely/not/here" has no DayZ server executable yet. The server is saved; install the server files later.',
+        undefined,
+      );
+    });
+
+    it('names only the first warning when several come back', async () => {
+      vi.mocked(apiClient.servers.create).mockResolvedValue(
+        createdServer([
+          { code: 'INSTALL_PATH_MISSING', message: 'missing' },
+          { code: 'SERVER_EXECUTABLE_MISSING', message: 'no exe' },
+        ]),
+      );
+
+      await submit();
+
+      expect(showToast.warning).toHaveBeenCalledTimes(1);
+      expect(showToast.warning).toHaveBeenCalledWith(
+        'Install folder not found',
+        expect.any(String),
+        undefined,
+      );
+    });
+
+    it('shows only the green toast when there are no warnings', async () => {
+      vi.mocked(apiClient.servers.create).mockResolvedValue(createdServer([]));
+
+      await submit();
+
+      expect(showToast.success).toHaveBeenCalledTimes(1);
+      expect(showToast.warning).not.toHaveBeenCalled();
     });
   });
 

@@ -10,6 +10,8 @@ export type ClientErrorCode = 'CONNECTION_LOST' | 'REQUEST_TIMED_OUT' | 'UNEXPEC
 export type NotificationCode =
   | 'CONNECTION_RESTORED'
   | 'SERVER_CREATED'
+  | 'SERVER_INSTALL_PATH_MISSING'
+  | 'SERVER_EXECUTABLE_MISSING'
   | 'SERVER_UPDATED'
   | 'SERVER_DELETED'
   | 'SERVER_START_REQUESTED'
@@ -428,6 +430,16 @@ export const enUSTranslations: TranslationCatalog = {
     SERVER_CREATED: {
       title: 'Server Created',
       description: 'Server "{{name}}" has been created successfully.',
+    },
+    SERVER_INSTALL_PATH_MISSING: {
+      title: 'Install folder not found',
+      description:
+        'The folder "{{path}}" does not exist yet. The server is saved; prepare it later.',
+    },
+    SERVER_EXECUTABLE_MISSING: {
+      title: 'Server files not found',
+      description:
+        '"{{path}}" has no DayZ server executable yet. The server is saved; install the server files later.',
     },
     SERVER_UPDATED: {
       title: 'Settings Saved',

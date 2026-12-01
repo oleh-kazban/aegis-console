@@ -7,7 +7,7 @@ import { runMigrations } from './migrations';
 import * as schema from './schema';
 
 export interface DatabaseOptions {
-  dbPath?: string;
+  dbPath: string;
   vaultKeyDir?: string;
 }
 
@@ -19,9 +19,8 @@ export interface DatabaseInstance {
   close: () => void;
 }
 
-export function initDatabase(options: DatabaseOptions = {}): DatabaseInstance {
-  const dbPath =
-    options.dbPath || path.resolve(process.cwd(), 'manager-data/database/manager.sqlite');
+export function initDatabase(options: DatabaseOptions): DatabaseInstance {
+  const { dbPath } = options;
 
   if (dbPath !== ':memory:') {
     const dir = path.dirname(dbPath);
