@@ -185,14 +185,6 @@ export const enUSTranslations: TranslationCatalog = {
       title: 'Insufficient Disk Space',
       description: 'The target volume has less than the minimum required storage capacity.',
     },
-    INVALID_APP_ID: {
-      title: 'Invalid App ID',
-      description: 'The provided Steam App ID is invalid or not recognized.',
-    },
-    INVALID_BRANCH_NAME: {
-      title: 'Invalid Branch Name',
-      description: 'Branch name contains disallowed characters or formatting.',
-    },
     STEAM_USERNAME_REQUIRED: {
       title: 'Username Required',
       description: 'A Steam username must be provided when Dedicated Account mode is selected.',
@@ -226,10 +218,6 @@ export const enUSTranslations: TranslationCatalog = {
     CHALLENGE_PROCESS_INVALID: {
       title: 'SteamCMD Process Inactive',
       description: 'The underlying SteamCMD process has terminated or cannot receive input.',
-    },
-    STEAMCMD_PROCESS_TERMINATED: {
-      title: 'Process Terminated',
-      description: 'The SteamCMD process was terminated before authentication could finish.',
     },
     TASK_CONCURRENCY_CONFLICT: {
       title: 'Task Conflict',

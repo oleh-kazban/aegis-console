@@ -1025,6 +1025,24 @@ describe('SteamRunnerService (apps/server/src/services/steam)', () => {
     });
 
     describe('diagnostics probe', () => {
+      it('reports null free space, and logs it, when the volume cannot be measured', async () => {
+        const unknownSpacePaths = {
+          validateSteamCmdPath: vi.fn().mockReturnValue({ valid: true }),
+          validateStoragePath: vi.fn().mockReturnValue({ valid: true }),
+          getAvailableDiskSpace: vi.fn().mockReturnValue(undefined),
+          validateLexicalPath: vi.fn().mockReturnValue({ valid: true }),
+        } as unknown as SteamPathService;
+        const unknownRunner = new SteamRunnerService(mockHub, unknownSpacePaths);
+
+        const diag = unknownRunner.runDiagnostics(baseSettings(), vaultKey);
+        mockProc.emit('close', 0);
+        const result = await diag;
+
+        expect(result.workshopFreeBytes).toBeNull();
+        expect(result.metaFreeBytes).toBeNull();
+        expect(result.logs.some(line => line.includes('free space unknown'))).toBe(true);
+      });
+
       it('starts SteamCMD without the password in the arguments (AC-1)', async () => {
         const diag = runner.runDiagnostics(baseSettings(), vaultKey);
 

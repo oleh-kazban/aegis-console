@@ -148,6 +148,10 @@ describe('compileLaunchCommand', () => {
     );
   });
 
+  it('accepts ".." inside a folder name of the install path', () => {
+    expect(compileLaunchCommand(input({ installPath: 'C:\\DayZ\\my..server' })).ready).toBe(true);
+  });
+
   it.each([
     ['empty', ''],
     ['relative', 'DayZServer'],

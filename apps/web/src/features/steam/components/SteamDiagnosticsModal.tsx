@@ -1,6 +1,9 @@
 import { CheckCircle2, Terminal, X, XCircle } from 'lucide-react';
 
-import type { SteamDiagnosticsResultDto } from '@aegis/api-contracts';
+import {
+  STEAM_STORAGE_WARNING_FREE_BYTES,
+  type SteamDiagnosticsResultDto,
+} from '@aegis/api-contracts';
 import { Button, StatusTag, Tag } from '@aegis/ui';
 import { useModalDialog } from '@aegis/web/core';
 
@@ -11,9 +14,15 @@ export interface SteamDiagnosticsModalProps {
   onClose: () => void;
 }
 
-function formatBytes(bytes: number) {
-  const gb = bytes / (1024 * 1024 * 1024);
-  return `${gb.toFixed(2)} GB`;
+function formatFree(bytes: number | null) {
+  if (bytes === null) return 'Unknown';
+  const gb = bytes / 1024 ** 3;
+  return `${gb.toFixed(2)} GB Free`;
+}
+
+function describeWorkshopSpace(freeBytes: number | null): string {
+  if (freeBytes === null) return 'Free space unknown';
+  return freeBytes < STEAM_STORAGE_WARNING_FREE_BYTES ? 'Storage capacity low' : 'Healthy space';
 }
 
 function DiagnosticMetricCard({
@@ -51,7 +60,7 @@ function StorageMetricCard({
 }: {
   title: string;
   isWritable: boolean;
-  freeBytes: number;
+  freeBytes: number | null;
   description: string;
 }) {
   return (
@@ -62,9 +71,7 @@ function StorageMetricCard({
           {isWritable ? 'Writable' : 'Locked'}
         </Tag>
       </div>
-      <p className="text-sm font-medium text-[var(--color-text-main)]">
-        {formatBytes(freeBytes)} Free
-      </p>
+      <p className="text-sm font-medium text-[var(--color-text-main)]">{formatFree(freeBytes)}</p>
       <p className="text-xs text-[var(--color-text-muted)]">{description}</p>
     </div>
   );
@@ -181,11 +188,7 @@ function SteamDiagnosticsDialog({
                 title="Workshop Storage"
                 isWritable={result.workshopPathWritable}
                 freeBytes={result.workshopFreeBytes}
-                description={
-                  result.workshopFreeBytes < 20 * 1024 * 1024 * 1024
-                    ? 'Storage capacity low'
-                    : 'Healthy space'
-                }
+                description={describeWorkshopSpace(result.workshopFreeBytes)}
               />
 
               <StorageMetricCard

@@ -3,7 +3,11 @@ import { describe, expect, it } from 'vitest';
 import { apiErrorCodeSchema } from './error.contract';
 import {
   STEAM_APP_IDS,
+  STEAM_GUARD_TIMEOUT_SECONDS,
   STEAM_SIGNIN_FAILURE_CODES,
+  STEAM_STORAGE_DANGER_FREE_BYTES,
+  STEAM_STORAGE_MIN_FREE_BYTES,
+  STEAM_STORAGE_WARNING_FREE_BYTES,
   steamAuthFailedEventSchema,
   steamAuthModeSchema,
   steamChallengeAbortSchema,
@@ -433,6 +437,28 @@ describe('Steam Contracts (libs/api-contracts)', () => {
       expect(parsed.latencyMs).toBe(142);
       expect(parsed.logs).toHaveLength(2);
       expect(parsed.workshopFreeBytes).toBe(150000000000);
+    });
+
+    it('accepts null free space when the volume could not be measured', () => {
+      const parsed = steamDiagnosticsResultSchema.parse({
+        success: true,
+        steamCmdValid: true,
+        workshopPathWritable: true,
+        workshopFreeBytes: null,
+        metaPathWritable: true,
+        metaFreeBytes: null,
+        connectionSuccess: true,
+        logs: [],
+        timestamp: '2026-11-09T18:00:00.200Z',
+      });
+      expect(parsed.workshopFreeBytes).toBeNull();
+      expect(parsed.metaFreeBytes).toBeNull();
+    });
+
+    it('keeps the storage thresholds ordered and the Steam Guard timeout at 90 seconds', () => {
+      expect(STEAM_STORAGE_MIN_FREE_BYTES).toBeLessThan(STEAM_STORAGE_DANGER_FREE_BYTES);
+      expect(STEAM_STORAGE_DANGER_FREE_BYTES).toBeLessThan(STEAM_STORAGE_WARNING_FREE_BYTES);
+      expect(STEAM_GUARD_TIMEOUT_SECONDS).toBe(90);
     });
 
     it('rejects diagnostics missing required fields', () => {

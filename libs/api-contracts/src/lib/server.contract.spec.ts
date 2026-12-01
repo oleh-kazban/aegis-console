@@ -151,6 +151,12 @@ describe('Server Contracts (@aegis/api-contracts)', () => {
         expect(res.error.issues[0].message).toBe('Path traversal (..) is not permitted');
       }
       expect(safePathSchema.safeParse('some/path/../other').success).toBe(false);
+      expect(safePathSchema.safeParse('C:\\some\\..\\other').success).toBe(false);
+    });
+
+    it('accepts ".." inside a folder name', () => {
+      expect(safePathSchema.safeParse('C:\\dayz\\my..mods').success).toBe(true);
+      expect(safePathSchema.safeParse('/opt/dayz/a..b').success).toBe(true);
     });
 
     it('rejects forbidden filesystem characters (< > " | ? *)', () => {

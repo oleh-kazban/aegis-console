@@ -47,6 +47,18 @@ describe('SteamGuardChallengeModal (REQ-05, REQ-06)', () => {
       expect(screen.getByRole('button', { name: /Submit Code/i })).toBeDisabled();
     });
 
+    it('counts down from the timeout the server sent', () => {
+      render(
+        <SteamGuardChallengeModal
+          challenge={{ ...otpChallenge, timeoutSeconds: 45 }}
+          onSubmitOtp={mockOnSubmitOtp}
+          onAbort={mockOnAbort}
+        />,
+      );
+
+      expect(screen.getByText('45s remaining')).toBeInTheDocument();
+    });
+
     it('forces uppercase alphanumeric characters and limits input to 5 characters', () => {
       render(
         <SteamGuardChallengeModal

@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 
 import { KeyRound, ShieldAlert } from 'lucide-react';
 
+import { createPasswordSchema } from '@aegis/api-contracts';
 import { Card, Notice, PasswordInput } from '@aegis/ui';
 import { SaveButton } from '@aegis/web/components';
 import { notifyApiError, notifySuccess, useEditableForm } from '@aegis/web/core';
@@ -13,16 +14,7 @@ import { PasswordStrengthBar } from './PasswordStrengthBar';
 type PasswordField = 'currentPassword' | 'newPassword' | 'confirmPassword';
 
 function validateNewPassword(password: string): string | undefined {
-  if (password.length < 8) return 'New password must be at least 8 characters in length.';
-  if (password.length > 64) return 'New password must not exceed 64 characters.';
-  if (!/\d/.test(password)) return 'Password must contain at least 1 number.';
-  if (!/[!@#$%^&*()_+\-=[\]{}|;':",.<>?/~`\\]/.test(password)) {
-    return 'Password must contain at least 1 special symbol.';
-  }
-  if (!/[a-z]/.test(password)) return 'Password must contain at least 1 lowercase letter.';
-  if (!/[A-Z]/.test(password)) return 'Password must contain at least 1 uppercase letter.';
-  if (/\s/.test(password)) return 'Whitespace is not permitted in passwords.';
-  return undefined;
+  return createPasswordSchema('New password').safeParse(password).error?.issues[0]?.message;
 }
 
 type PasswordValues = Record<PasswordField, string>;

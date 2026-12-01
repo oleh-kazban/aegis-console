@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+import { portSchema } from './server-defaults';
+
 export const SERVER_CONFIG_MAX_BYTES = 64 * 1024;
 
 export const CONFIG_FILE_KIND = {
@@ -119,7 +121,7 @@ export const configSessionTokenSchema = z.string().uuid('Session token must be a
 
 export const serverDzProjectionSchema = z.object({
   missionTemplate: z.string().min(1).nullable(),
-  steamQueryPort: z.number().int().min(1024).max(65535),
+  steamQueryPort: portSchema,
   maxPlayers: z.number().int().min(1).max(200),
 });
 export type ServerDzProjectionDto = z.infer<typeof serverDzProjectionSchema>;

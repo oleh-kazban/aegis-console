@@ -1,10 +1,9 @@
-import type { ServerDzProjectionDto } from '@aegis/api-contracts';
+import { DEFAULT_QUERY_PORT, type ServerDzProjectionDto } from '@aegis/api-contracts';
 
 import { findClass, findLastAssignment } from './query';
 import { findSettingRule, isValidMissionTemplate } from './rules';
 import type { ConfigDocument, ConfigEntry } from './types';
 
-export const DEFAULT_STEAM_QUERY_PORT = 27016;
 export const DEFAULT_MAX_PLAYERS = 60;
 
 /**
@@ -38,8 +37,7 @@ export function extractProjection(document: ConfigDocument): ServerDzProjectionD
 
   return {
     missionTemplate,
-    steamQueryPort:
-      readIntegerSetting(document.entries, 'steamQueryPort') ?? DEFAULT_STEAM_QUERY_PORT,
+    steamQueryPort: readIntegerSetting(document.entries, 'steamQueryPort') ?? DEFAULT_QUERY_PORT,
     maxPlayers: readIntegerSetting(document.entries, 'maxPlayers') ?? DEFAULT_MAX_PLAYERS,
   };
 }

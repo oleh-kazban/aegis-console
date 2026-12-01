@@ -4,10 +4,12 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ExternalLink, Fingerprint, KeyRound, Save, Terminal, Trash2 } from 'lucide-react';
 
 import { apiClient } from '@aegis/api-client';
-import type {
-  SteamDiagnosticsResultDto,
-  SteamSettingsDto,
-  UpdateSteamSettingsDto,
+import {
+  STEAM_STORAGE_DANGER_FREE_BYTES,
+  STEAM_STORAGE_WARNING_FREE_BYTES,
+  type SteamDiagnosticsResultDto,
+  type SteamSettingsDto,
+  type UpdateSteamSettingsDto,
 } from '@aegis/api-contracts';
 import {
   Button,
@@ -303,11 +305,11 @@ function SteamWebApiKeyVaultSection({
   );
 }
 
-function resolveStorageVariant(freeGb: number): ProgressBarVariant {
-  if (freeGb < 10) {
+function resolveStorageVariant(freeBytes: number): ProgressBarVariant {
+  if (freeBytes < STEAM_STORAGE_DANGER_FREE_BYTES) {
     return 'danger';
   }
-  if (freeGb <= 20) {
+  if (freeBytes <= STEAM_STORAGE_WARNING_FREE_BYTES) {
     return 'warning';
   }
   return 'success';
@@ -328,7 +330,7 @@ function renderWorkshopCapacityBar(storage?: { totalBytes: number; freeBytes: nu
     100,
     Math.max(0, ((storage.totalBytes - storage.freeBytes) / storage.totalBytes) * 100),
   );
-  const variant = resolveStorageVariant(freeGb);
+  const variant = resolveStorageVariant(storage.freeBytes);
 
   return (
     <div className="mt-2">

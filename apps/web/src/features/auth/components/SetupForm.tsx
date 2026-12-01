@@ -5,7 +5,11 @@ import { useNavigate, useRouter } from '@tanstack/react-router';
 import { ArrowRight, UserRound } from 'lucide-react';
 
 import { apiClient, ApiError } from '@aegis/api-client';
-import type { SetupRootRequestDto } from '@aegis/api-contracts';
+import {
+  PASSWORD_MAX_LENGTH,
+  PASSWORD_MIN_LENGTH,
+  type SetupRootRequestDto,
+} from '@aegis/api-contracts';
 import { Button, Input, Notice, PasswordInput } from '@aegis/ui';
 import {
   notifyApiError,
@@ -184,8 +188,8 @@ export function SetupForm() {
               }}
             />
             <p id="setup-password-hint" className="text-[11px] text-[var(--color-text-muted)]">
-              8 to 64 characters with at least one digit, one lowercase letter, one uppercase letter
-              and one special symbol. No spaces.
+              {PASSWORD_MIN_LENGTH} to {PASSWORD_MAX_LENGTH} characters with at least one digit, one
+              lowercase letter, one uppercase letter and one special symbol. No spaces.
             </p>
           </div>
 

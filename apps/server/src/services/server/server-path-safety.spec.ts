@@ -95,6 +95,11 @@ describe('server-path-safety', () => {
       valid: false,
       code: 'PATH_LEXICAL_INVALID',
     });
+    expect(validateLexicalCandidate('profiles\\..\\etc', 'win32').valid).toBe(false);
+    expect(validateLexicalCandidate('profiles/my..mods', 'linux')).toEqual({
+      valid: true,
+      trimmed: 'profiles/my..mods',
+    });
     expect(validateLexicalCandidate('dir/<bad>', 'win32')).toMatchObject({
       valid: false,
       code: 'PATH_LEXICAL_INVALID',

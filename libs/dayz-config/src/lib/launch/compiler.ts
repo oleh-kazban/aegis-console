@@ -1,4 +1,5 @@
 import {
+  hasTraversalSegment,
   LAUNCH_ARG_SOURCE,
   type LaunchArgSegmentDto,
   type LaunchArgSource,
@@ -9,6 +10,8 @@ import {
   launchOptionsSchema,
   type LaunchPlatform,
   modFolderNameSchema,
+  PORT_MAX,
+  PORT_MIN,
 } from '@aegis/api-contracts';
 
 import { formatModFlags } from './mods';
@@ -23,8 +26,6 @@ import { formatCommandLine } from './quote';
 export const SERVER_CONFIG_FILENAME = 'serverDZ.cfg';
 export const BATTLEYE_DIRECTORY_NAME = 'BattlEye';
 
-const MIN_PORT = 1024;
-const MAX_PORT = 65535;
 // Final gate on every emitted element: `-flag` or `-flag=value`, where the value carries no
 // control characters (NUL, CR, LF, TAB, DEL, …) or double quotes that a naive argv parser,
 // a log line or a copied command could reinterpret.
@@ -64,7 +65,7 @@ function validateInput(
   if (
     !installPath ||
     UNSAFE_PATH_CHARS.test(installPath) ||
-    installPath.split(/[\\/]+/).includes('..') ||
+    hasTraversalSegment(installPath) ||
     !isAbsoluteForPlatform(installPath, input.platform)
   ) {
     issues.push(
@@ -86,11 +87,11 @@ function validateInput(
     );
   }
 
-  if (!Number.isInteger(input.gamePort) || input.gamePort < MIN_PORT || input.gamePort > MAX_PORT) {
+  if (!Number.isInteger(input.gamePort) || input.gamePort < PORT_MIN || input.gamePort > PORT_MAX) {
     issues.push(
       error(
         'LAUNCH_PORT_INVALID',
-        `Game port must be an integer between ${MIN_PORT} and ${MAX_PORT}.`,
+        `Game port must be an integer between ${PORT_MIN} and ${PORT_MAX}.`,
         'gamePort',
       ),
     );

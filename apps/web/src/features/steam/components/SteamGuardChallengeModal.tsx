@@ -26,7 +26,7 @@ function SteamGuardChallengeDialog({
   const [otpCode, setOtpCode] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const submittingRef = useRef(false);
-  const [remainingSeconds, setRemainingSeconds] = useState(challenge.timeoutSeconds || 90);
+  const [remainingSeconds, setRemainingSeconds] = useState(challenge.timeoutSeconds);
 
   const { dialogRef, handleBackdropClick } = useModalDialog({
     onClose: onAbort,
@@ -48,7 +48,7 @@ function SteamGuardChallengeDialog({
   }, []);
 
   const isOtp = challenge.type === 'OTP_CODE';
-  const totalSeconds = challenge.timeoutSeconds || 90;
+  const totalSeconds = challenge.timeoutSeconds;
   const progressPercent = Math.max(0, Math.min(100, (remainingSeconds / totalSeconds) * 100));
 
   const handleOtpChange = (e: React.ChangeEvent<HTMLInputElement>) => {

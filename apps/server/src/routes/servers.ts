@@ -9,7 +9,9 @@ import {
   createServerResponseSchema,
   createServerSchema,
   DEFAULT_LAUNCH_OPTIONS,
+  DEFAULT_QUERY_PORT,
   isServerActiveStatus,
+  PORT_MAX,
   SERVER_STATUS,
   serverDetailSchema,
   serverIdParamSchema,
@@ -73,8 +75,8 @@ const LOCKED_CONFIG_KEYS = [
 
 const DEFAULT_PROFILE_PATH = 'profiles';
 const DEFAULT_MISSION_PATH = 'mpmissions/dayzOffline.chernarusplus';
-const MIN_QUERY_PORT = 27016;
-const MAX_QUERY_PORT = 65535;
+const MIN_QUERY_PORT = DEFAULT_QUERY_PORT;
+const MAX_QUERY_PORT = PORT_MAX;
 
 interface DiskCreationDefaults {
   explicitQueryPort: number | null;

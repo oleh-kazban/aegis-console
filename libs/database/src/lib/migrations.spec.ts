@@ -16,7 +16,12 @@ vi.mock('./crypto', async importOriginal => {
 import { eq, getTableName } from 'drizzle-orm';
 import { getTableConfig } from 'drizzle-orm/sqlite-core';
 
-import { EMPTY_LAUNCH_OPTIONS } from '@aegis/api-contracts';
+import {
+  DEFAULT_GAME_PORT,
+  DEFAULT_QUERY_PORT,
+  DEFAULT_RCON_PORT,
+  EMPTY_LAUNCH_OPTIONS,
+} from '@aegis/api-contracts';
 
 import { insertTestUser } from './__fixtures__/users';
 import * as actualCrypto from './crypto';
@@ -1437,5 +1442,25 @@ describe('Database Migrations — 0014_user_email_unique (AC-5, AC-6)', () => {
     } finally {
       instance.close();
     }
+  });
+});
+
+describe('server port defaults', () => {
+  it('match the contract constants in the migrated table and in the schema', () => {
+    const sqlite = new Database(':memory:');
+    runMigrations(sqlite);
+    const columns = sqlite.prepare("PRAGMA table_info('servers')").all() as {
+      name: string;
+      dflt_value: string | null;
+    }[];
+    const defaults = Object.fromEntries(columns.map(c => [c.name, c.dflt_value]));
+    sqlite.close();
+
+    expect(Number(defaults['game_port'])).toBe(DEFAULT_GAME_PORT);
+    expect(Number(defaults['query_port'])).toBe(DEFAULT_QUERY_PORT);
+    expect(Number(defaults['rcon_port'])).toBe(DEFAULT_RCON_PORT);
+    expect(servers.gamePort.default).toBe(DEFAULT_GAME_PORT);
+    expect(servers.queryPort.default).toBe(DEFAULT_QUERY_PORT);
+    expect(servers.rconPort.default).toBe(DEFAULT_RCON_PORT);
   });
 });

@@ -2,6 +2,8 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 
+import { findPathViolation, PATH_VIOLATION_MESSAGES } from '@aegis/api-contracts';
+
 export type PlatformPathImpl = typeof path.win32 | typeof path.posix;
 
 export type LexicalValidationResult =
@@ -70,36 +72,12 @@ export function validateLexicalCandidate(
   }
 
   const trimmed = rawPath.trim();
-  if (trimmed.length === 0 || trimmed.length > 512) {
+  const violation = findPathViolation(trimmed);
+  if (violation) {
     return {
       valid: false,
       code: 'PATH_LEXICAL_INVALID',
-      message: 'Path length must be between 1 and 512 characters.',
-    };
-  }
-
-  if (trimmed.includes('\0')) {
-    return {
-      valid: false,
-      code: 'PATH_LEXICAL_INVALID',
-      message: 'Null bytes are forbidden in paths.',
-    };
-  }
-
-  if (trimmed.includes('..')) {
-    return {
-      valid: false,
-      code: 'PATH_LEXICAL_INVALID',
-      message: 'Path traversal (..) is not permitted.',
-    };
-  }
-
-  const hasControlChar = Array.from(trimmed).some(ch => ch.charCodeAt(0) < 32);
-  if (/[<>"|?*]/.test(trimmed) || hasControlChar) {
-    return {
-      valid: false,
-      code: 'PATH_LEXICAL_INVALID',
-      message: 'Path contains invalid filesystem characters.',
+      message: `${PATH_VIOLATION_MESSAGES[violation]}.`,
     };
   }
 

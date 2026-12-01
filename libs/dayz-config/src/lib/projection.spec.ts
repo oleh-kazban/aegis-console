@@ -1,13 +1,8 @@
-import { serverDzProjectionSchema } from '@aegis/api-contracts';
+import { DEFAULT_QUERY_PORT, serverDzProjectionSchema } from '@aegis/api-contracts';
 
 import { STOCK_SERVER_DZ_CRLF, STOCK_SERVER_DZ_LF } from './fixtures/stock-server-dz.fixture';
 import { parseServerConfig } from './parser';
-import {
-  DEFAULT_MAX_PLAYERS,
-  DEFAULT_STEAM_QUERY_PORT,
-  extractProjection,
-  readIntegerSetting,
-} from './projection';
+import { DEFAULT_MAX_PLAYERS, extractProjection, readIntegerSetting } from './projection';
 
 const MISSION_BLOCK = 'class Missions { class DayZ { template = "dayzOffline.enoch"; }; };';
 
@@ -30,7 +25,7 @@ describe('extractProjection', () => {
   });
 
   it('falls back to defaults when the settings are absent', () => {
-    expect(DEFAULT_STEAM_QUERY_PORT).toBe(27016);
+    expect(DEFAULT_QUERY_PORT).toBe(27016);
     expect(DEFAULT_MAX_PLAYERS).toBe(60);
     expect(projectionOf(MISSION_BLOCK)).toEqual({
       missionTemplate: 'dayzOffline.enoch',

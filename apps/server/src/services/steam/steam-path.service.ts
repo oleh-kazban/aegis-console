@@ -2,6 +2,12 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 
+import {
+  findPathViolation,
+  PATH_VIOLATION_MESSAGES,
+  STEAM_STORAGE_MIN_FREE_BYTES,
+} from '@aegis/api-contracts';
+
 export interface PathValidationResult {
   valid: boolean;
   errorCode?:
@@ -14,9 +20,6 @@ export interface PathValidationResult {
 }
 
 export class SteamPathService {
-  private readonly MIN_FREE_BYTES = 1024 * 1024 * 1024; // 1 GB (GUARD-01)
-  public readonly WARNING_FREE_BYTES = 20 * 1024 * 1024 * 1024; // 20 GB (REQ-01)
-
   /**
    * Enforces that a path is lexical, absolute, and contains no directory traversal sequences.
    */
@@ -25,17 +28,9 @@ export class SteamPathService {
       return { valid: false, message: 'Path must be a non-empty string.' };
     }
     const trimmed = targetPath.trim();
-    if (trimmed.length === 0 || trimmed.length > 512) {
-      return { valid: false, message: 'Path length must be between 1 and 512 characters.' };
-    }
-    if (trimmed.includes('\0')) {
-      return { valid: false, message: 'Null bytes are forbidden in paths.' };
-    }
-    if (trimmed.includes('..')) {
-      return { valid: false, message: 'Path traversal (..) is not permitted.' };
-    }
-    if (/[<>"|?*]/.test(trimmed)) {
-      return { valid: false, message: 'Path contains invalid filesystem characters.' };
+    const violation = findPathViolation(trimmed);
+    if (violation) {
+      return { valid: false, message: `${PATH_VIOLATION_MESSAGES[violation]}.` };
     }
     const isAbsolute = path.win32.isAbsolute(trimmed) || path.posix.isAbsolute(trimmed);
     if (!isAbsolute) {
@@ -151,11 +146,11 @@ export class SteamPathService {
 
     // Query volume disk space
     const freeBytes = this.getAvailableDiskSpace(probeDir);
-    if (freeBytes < this.MIN_FREE_BYTES) {
+    if (freeBytes !== undefined && freeBytes < STEAM_STORAGE_MIN_FREE_BYTES) {
       return {
         valid: false,
         errorCode: 'INSUFFICIENT_STORAGE_SPACE',
-        message: `Target path '${resolved}' has insufficient free disk space (${(freeBytes / (1024 * 1024)).toFixed(0)}MB free, min 1GB required)`,
+        message: `Target path '${resolved}' has insufficient free disk space (${(freeBytes / (1024 * 1024)).toFixed(0)}MB free, min ${STEAM_STORAGE_MIN_FREE_BYTES / 1024 ** 3}GB required)`,
         freeBytes,
       };
     }
@@ -166,7 +161,7 @@ export class SteamPathService {
   /**
    * Queries available free disk space on the partition containing the target directory.
    */
-  public getAvailableDiskSpace(targetPath: string): number {
+  public getAvailableDiskSpace(targetPath: string): number | undefined {
     let probeDir = path.resolve(targetPath);
     while (!fs.existsSync(probeDir)) {
       const parent = path.dirname(probeDir);
@@ -183,8 +178,8 @@ export class SteamPathService {
       // Fallback
     }
 
-    // Default 100 GB fallback if statfs is unavailable in platform/test environment
-    return 100 * 1024 * 1024 * 1024;
+    // statfs is not available here: report "unknown" instead of a made-up value.
+    return undefined;
   }
 
   /**

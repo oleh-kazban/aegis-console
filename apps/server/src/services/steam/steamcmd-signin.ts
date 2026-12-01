@@ -1,6 +1,10 @@
 import { type ChildProcess, spawn } from 'node:child_process';
 
-import type { SteamChallengeType, SteamSignInFailureCode } from '@aegis/api-contracts';
+import {
+  STEAM_GUARD_TIMEOUT_SECONDS,
+  type SteamChallengeType,
+  type SteamSignInFailureCode,
+} from '@aegis/api-contracts';
 
 const OTP_PROMPT_REGEX = /(?:Enter your Steam Guard code|Steam Guard code):/i;
 const MOBILE_PUSH_REGEX =
@@ -11,7 +15,7 @@ const ERROR_LINE_REGEX = /ERROR \(([^)\r\n]*)\)/;
 const FAILURE_TAIL_LENGTH = 400;
 const REASON_MAX_LENGTH = 200;
 const DEFAULT_TIMEOUT_MS = 30_000;
-const CHALLENGE_TIMEOUT_MS = 90_000;
+const CHALLENGE_TIMEOUT_MS = STEAM_GUARD_TIMEOUT_SECONDS * 1000;
 const NOT_FINISHED_REASON =
   'SteamCMD did not finish signing in. If a saved session exists, clear it and sign in again.';
 

@@ -1,4 +1,4 @@
-import type { ConfigDiagnosticDto } from '@aegis/api-contracts';
+import { type ConfigDiagnosticDto, PORT_MAX, PORT_MIN } from '@aegis/api-contracts';
 
 import { DiagnosticSink } from './diagnostics';
 import { compareDiagnostics, type ParseResult, parseServerConfig } from './parser';
@@ -66,7 +66,7 @@ export const SERVER_DZ_SETTING_RULES: Readonly<Record<string, SettingRule>> = {
   forceSameBuild: BOOL_01,
   guaranteedUpdates: BOOL_01,
   allowFilePatching: BOOL_01,
-  steamQueryPort: { type: 'int', min: 1024, max: 65535, strictRange: true },
+  steamQueryPort: { type: 'int', min: PORT_MIN, max: PORT_MAX, strictRange: true },
   maxPing: NON_NEGATIVE_INT,
   pingWarning: NON_NEGATIVE_INT,
   pingCritical: NON_NEGATIVE_INT,

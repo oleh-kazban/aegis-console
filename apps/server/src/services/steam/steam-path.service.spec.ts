@@ -46,6 +46,17 @@ describe('SteamPathService (apps/server/src/services/steam)', () => {
       expect(service.validateLexicalPath('/var/dayz/../etc/shadow').valid).toBe(false);
     });
 
+    it('rejects control characters and segments made only of dots and spaces', () => {
+      expect(service.validateLexicalPath('/var/dayz/a\nb').valid).toBe(false);
+      expect(service.validateLexicalPath('/var/dayz/.../b').valid).toBe(false);
+      expect(service.validateLexicalPath('C:\\steamcmd\\.. \\b').valid).toBe(false);
+    });
+
+    it('accepts ".." inside a folder name', () => {
+      expect(service.validateLexicalPath('/var/dayz/my..mods').valid).toBe(true);
+      expect(service.validateLexicalPath('C:\\steamcmd\\a..b').valid).toBe(true);
+    });
+
     it('rejects invalid filesystem characters [<>"|?*]', () => {
       expect(service.validateLexicalPath('C:\\steamcmd\\<invalid>').valid).toBe(false);
       expect(service.validateLexicalPath('C:\\steamcmd\\pipe|name').valid).toBe(false);
@@ -229,6 +240,19 @@ describe('SteamPathService (apps/server/src/services/steam)', () => {
       }
     });
 
+    it('is valid and reports no freeBytes when free space cannot be measured', () => {
+      const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'dsm-space-unknown-'));
+      try {
+        vi.spyOn(service, 'getAvailableDiskSpace').mockReturnValue(undefined);
+
+        const res = service.validateStoragePath(tempDir);
+        expect(res.valid).toBe(true);
+        expect(res.freeBytes).toBeUndefined();
+      } finally {
+        fs.rmSync(tempDir, { recursive: true, force: true });
+      }
+    });
+
     it('returns valid: true and freeBytes for writable path with sufficient disk space', () => {
       const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'dsm-space-ok-'));
       try {
@@ -275,22 +299,22 @@ describe('SteamPathService (apps/server/src/services/steam)', () => {
       }
     });
 
-    it('returns 100GB fallback when statfsSync throws', () => {
+    it('returns undefined when statfsSync throws', () => {
       vi.spyOn(fs, 'statfsSync').mockImplementation(() => {
         throw new Error('statfs failed');
       });
 
       const freeBytes = service.getAvailableDiskSpace(os.tmpdir());
-      expect(freeBytes).toBe(100 * 1024 * 1024 * 1024);
+      expect(freeBytes).toBeUndefined();
     });
 
-    it('returns 100GB fallback when statfsSync is undefined', () => {
+    it('returns undefined when statfsSync is undefined', () => {
       const orig = fs.statfsSync;
       try {
         // @ts-expect-error testing undefined statfsSync
         fs.statfsSync = undefined;
         const freeBytes = service.getAvailableDiskSpace(os.tmpdir());
-        expect(freeBytes).toBe(100 * 1024 * 1024 * 1024);
+        expect(freeBytes).toBeUndefined();
       } finally {
         fs.statfsSync = orig;
       }

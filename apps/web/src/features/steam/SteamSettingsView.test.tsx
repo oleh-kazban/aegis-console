@@ -356,6 +356,25 @@ describe('SteamSettingsView (REQ-01, REQ-02, REQ-03, REQ-04, REQ-07)', () => {
     expect(showToast.success).toHaveBeenCalled();
   });
 
+  it('shows "unknown" free space in the diagnostics when the server could not measure it', async () => {
+    vi.mocked(apiClient.steam.runDiagnostics).mockResolvedValue({
+      ...mockDiagnosticsResult,
+      workshopFreeBytes: null,
+      metaFreeBytes: null,
+    });
+
+    renderView();
+    await waitFor(() => {
+      expect(screen.getByText('Run Diagnostics')).toBeInTheDocument();
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Run Diagnostics' }));
+
+    await waitFor(() => {
+      expect(screen.getAllByText('Unknown')).toHaveLength(2);
+    });
+    expect(screen.getByText('Free space unknown')).toBeInTheDocument();
+  });
+
   it('provides immediate onMutate diagnostics feedback opening modal in loading state and dispatching toast (REQ-10)', async () => {
     let resolveDiagPromise!: (value: SteamDiagnosticsResultDto) => void;
     const diagPromise = new Promise<SteamDiagnosticsResultDto>(resolve => {

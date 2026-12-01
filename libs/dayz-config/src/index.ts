@@ -1,3 +1,4 @@
+export * from './lib/diagnostics';
 export * from './lib/encoding';
 export * from './lib/launch';
 export * from './lib/parser';

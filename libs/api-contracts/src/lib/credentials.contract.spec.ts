@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
-import { createPasswordSchema, passwordSchema, usernameSchema } from './credentials.contract';
+import {
+  checkPasswordRules,
+  createPasswordSchema,
+  passwordSchema,
+  usernameSchema,
+} from './credentials.contract';
 
 const messageOf = (result: { success: boolean; error?: { issues: { message: string }[] } }) =>
   result.error?.issues.map(i => i.message) ?? [];
@@ -32,6 +37,31 @@ describe('passwordSchema', () => {
     ['Has Space1!', 'Whitespace is not permitted in passwords'],
   ])('rejects %j with its message', (value, message) => {
     expect(messageOf(passwordSchema.safeParse(value))).toContain(message);
+  });
+});
+
+describe('checkPasswordRules', () => {
+  it('reports every part of the rule', () => {
+    expect(checkPasswordRules('Str0ng!Pass1')).toEqual({
+      lengthOk: true,
+      number: true,
+      symbol: true,
+      upper: true,
+      lower: true,
+      noWhitespace: true,
+    });
+    expect(checkPasswordRules('')).toMatchObject({ lengthOk: false, noWhitespace: false });
+    expect(checkPasswordRules('a b')).toMatchObject({ noWhitespace: false });
+    expect(checkPasswordRules('a'.repeat(65)).lengthOk).toBe(false);
+    expect(checkPasswordRules('a'.repeat(8)).lengthOk).toBe(true);
+    expect(checkPasswordRules('back\\slash').symbol).toBe(true);
+  });
+
+  it('agrees with the schema', () => {
+    for (const value of ['Str0ng!Pass1', 'short', 'NoSymbol123', 'nouppercase1!', 'Has Space1!']) {
+      const rules = checkPasswordRules(value);
+      expect(passwordSchema.safeParse(value).success).toBe(Object.values(rules).every(Boolean));
+    }
   });
 });
 

@@ -7,6 +7,8 @@ import { AlertTriangle, Plus, Save, Trash2 } from 'lucide-react';
 import { apiClient } from '@aegis/api-client';
 import {
   isServerActiveStatus,
+  PORT_RANGE_MESSAGE,
+  portSchema,
   rconIpSchema,
   rconPasswordSchema,
   type ServerDetailDto,
@@ -68,11 +70,11 @@ function validateNetworkAndPaths(
   if (!input.installPath.trim()) {
     errors.installPath = 'Installation path is required.';
   }
-  if (!input.gamePort || input.gamePort < 1024 || input.gamePort > 65535) {
-    errors.gamePort = 'Port must be between 1024 and 65535.';
+  if (!portSchema.safeParse(input.gamePort).success) {
+    errors.gamePort = PORT_RANGE_MESSAGE;
   }
-  if (!input.rconPort || input.rconPort < 1024 || input.rconPort > 65535) {
-    errors.rconPort = 'Port must be between 1024 and 65535.';
+  if (!portSchema.safeParse(input.rconPort).success) {
+    errors.rconPort = PORT_RANGE_MESSAGE;
   }
   if (
     input.gamePort === input.queryPort ||

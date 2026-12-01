@@ -3,11 +3,12 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 
-import type {
-  SteamAuthFailedEventDto,
-  SteamChallengeType,
-  SteamDiagnosticsResultDto,
-  SteamSignInFailureCode,
+import {
+  STEAM_GUARD_TIMEOUT_SECONDS,
+  type SteamAuthFailedEventDto,
+  type SteamChallengeType,
+  type SteamDiagnosticsResultDto,
+  type SteamSignInFailureCode,
 } from '@aegis/api-contracts';
 import { decryptVaultSecret, type SteamSettings } from '@aegis/database';
 
@@ -40,6 +41,12 @@ type StartSignInOptions = Pick<
 > & { onStatusChange?: (status: SteamSessionStatusType) => void };
 
 const UNUSABLE_PASSWORD_REASON = 'The stored Steam password could not be decrypted';
+
+function formatFreeGb(freeBytes: number | null): string {
+  return freeBytes === null
+    ? 'free space unknown'
+    : `${(freeBytes / 1024 ** 3).toFixed(2)} GB free`;
+}
 
 export class SteamRunnerService {
   private activeChallenges = new Map<string, ActiveChallenge>();
@@ -84,17 +91,19 @@ export class SteamRunnerService {
     const workshopVal = this.pathService.validateStoragePath(settings.steamWorkshopPath);
     const workshopWritable = workshopVal.valid;
     const workshopFreeBytes =
-      workshopVal.freeBytes ?? this.pathService.getAvailableDiskSpace(settings.steamWorkshopPath);
+      workshopVal.freeBytes ??
+      this.pathService.getAvailableDiskSpace(settings.steamWorkshopPath) ??
+      null;
     logs.push(
-      `[${new Date().toISOString()}] Workshop path check: ${workshopWritable ? 'WRITABLE' : 'UNWRITABLE'} (${(workshopFreeBytes / (1024 * 1024 * 1024)).toFixed(2)} GB free)`,
+      `[${new Date().toISOString()}] Workshop path check: ${workshopWritable ? 'WRITABLE' : 'UNWRITABLE'} (${formatFreeGb(workshopFreeBytes)})`,
     );
 
     const metaVal = this.pathService.validateStoragePath(settings.steamMetaPath);
     const metaWritable = metaVal.valid;
     const metaFreeBytes =
-      metaVal.freeBytes ?? this.pathService.getAvailableDiskSpace(settings.steamMetaPath);
+      metaVal.freeBytes ?? this.pathService.getAvailableDiskSpace(settings.steamMetaPath) ?? null;
     logs.push(
-      `[${new Date().toISOString()}] Meta path check: ${metaWritable ? 'WRITABLE' : 'UNWRITABLE'} (${(metaFreeBytes / (1024 * 1024 * 1024)).toFixed(2)} GB free)`,
+      `[${new Date().toISOString()}] Meta path check: ${metaWritable ? 'WRITABLE' : 'UNWRITABLE'} (${formatFreeGb(metaFreeBytes)})`,
     );
 
     return {
@@ -409,7 +418,7 @@ export class SteamRunnerService {
       return;
     }
 
-    const timeoutSeconds = 90;
+    const timeoutSeconds = STEAM_GUARD_TIMEOUT_SECONDS;
     const createdAt = Date.now();
 
     const timeoutTimer = setTimeout(() => {

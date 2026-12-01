@@ -1,6 +1,13 @@
 import { z } from 'zod';
 
 import { launchOptionsSchema } from './launch.contract';
+import {
+  findPathViolation,
+  hasInvalidColon,
+  MAX_PATH_LENGTH,
+  PATH_VIOLATION_MESSAGES,
+} from './path-rules';
+import { DEFAULT_GAME_PORT, DEFAULT_RCON_PORT, portSchema } from './server-defaults';
 
 export const SERVER_STATUS = {
   STOPPED: 'stopped',
@@ -150,9 +157,9 @@ export const serverSummarySchema = z.object({
   name: z.string().min(1).max(64),
   description: z.string().nullable().optional(),
   status: serverStatusSchema,
-  gamePort: z.number().int().min(1024).max(65535),
-  queryPort: z.number().int().min(1024).max(65535),
-  rconPort: z.number().int().min(1024).max(65535),
+  gamePort: portSchema,
+  queryPort: portSchema,
+  rconPort: portSchema,
   isDefault: z.boolean(),
   /** Why the process last ended (DSM-00164: shown in the shell after an unexpected exit). */
   lastExit: serverLastExitSchema.nullable(),
@@ -164,18 +171,19 @@ export type ServerSummaryDto = z.infer<typeof serverSummarySchema>;
 export const safePathSchema = z
   .string()
   .min(1)
-  .max(512)
-  .refine(val => !val.includes('\0'), 'Null bytes are forbidden')
-  .refine(val => !val.includes('..'), 'Path traversal (..) is not permitted')
-  .refine(
-    val => !/[<>"|?*]/.test(val) && !Array.from(val).some(c => c.charCodeAt(0) < 32),
-    'Path contains invalid filesystem characters',
-  )
-  .refine(val => {
-    const colonIndex = val.indexOf(':');
-    if (colonIndex === -1) return true;
-    return colonIndex === 1 && /^[a-zA-Z]/.test(val) && val.indexOf(':', 2) === -1;
-  }, 'Colons are only permitted in Windows drive letter prefixes');
+  .max(MAX_PATH_LENGTH)
+  .superRefine((val, ctx) => {
+    // LENGTH is already reported by min/max above.
+    const violation = findPathViolation(val);
+    if (violation && violation !== 'LENGTH') {
+      ctx.addIssue({ code: 'custom', message: PATH_VIOLATION_MESSAGES[violation] });
+    } else if (!violation && hasInvalidColon(val)) {
+      ctx.addIssue({
+        code: 'custom',
+        message: 'Colons are only permitted in Windows drive letter prefixes',
+      });
+    }
+  });
 
 const IPV4_REGEX =
   /^(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]\d|\d)(?:\.(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]\d|\d)){3}$/;
@@ -281,9 +289,9 @@ export const createServerSchema = z
     installPath: safePathSchema,
     profilePath: safePathSchema.optional(),
     missionPath: safePathSchema.optional(),
-    gamePort: z.number().int().min(1024).max(65535).default(2302),
-    queryPort: z.number().int().min(1024).max(65535).optional(),
-    rconPort: z.number().int().min(1024).max(65535).default(2310),
+    gamePort: portSchema.default(DEFAULT_GAME_PORT),
+    queryPort: portSchema.optional(),
+    rconPort: portSchema.default(DEFAULT_RCON_PORT),
     rconIp: rconIpSchema.default('127.0.0.1'),
     maxPlayers: z
       .number()
@@ -318,8 +326,8 @@ export const updateServerSchema = z
     description: z.string().max(256).nullable().optional(),
     installPath: safePathSchema.optional(),
     missionPath: safePathSchema.optional(),
-    gamePort: z.number().int().min(1024).max(65535).optional(),
-    rconPort: z.number().int().min(1024).max(65535).optional(),
+    gamePort: portSchema.optional(),
+    rconPort: portSchema.optional(),
     rconIp: rconIpSchema.optional(),
     rconPassword: rconPasswordSchema.nullable().optional(),
     launchOptions: launchOptionsSchema.optional(),

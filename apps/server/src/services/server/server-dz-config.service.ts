@@ -35,6 +35,7 @@ import {
   compareDiagnostics,
   type ConfigDocument,
   detectTextFormat,
+  DiagnosticSink,
   extractProjection,
   findClass,
   findLastAssignment,
@@ -146,35 +147,15 @@ function decodeConfigBuffer(buffer: Buffer): DecodedConfigFile {
   return { hasBom, eol: detectTextFormat(text).eol, lf: toLf(text) };
 }
 
-function positionAt(text: string, offset: number): { line: number; column: number } {
-  let line = 1;
-  let lineStart = 0;
-  for (let i = 0; i < offset && i < text.length; i += 1) {
-    if (text.charCodeAt(i) === 10) {
-      line += 1;
-      lineStart = i + 1;
-    }
-  }
-  return { line, column: offset - lineStart + 1 };
-}
-
 function serverDiagnostic(
   text: string,
   code: ConfigDiagnosticDto['code'],
   message: string,
   range: SourceRange,
 ): ConfigDiagnosticDto {
-  const start = positionAt(text, range.start);
-  const end = positionAt(text, Math.max(range.end, range.start));
-  return {
-    severity: 'error',
-    code,
-    message,
-    line: start.line,
-    column: start.column,
-    endLine: end.line,
-    endColumn: end.column,
-  };
+  const sink = new DiagnosticSink(text);
+  sink.error(code, message, range);
+  return sink.diagnostics[0];
 }
 
 function toRevisionSummary(row: RevisionRow): ConfigRevisionSummaryDto {

@@ -1,20 +1,23 @@
 import { Check } from 'lucide-react';
 
+import { checkPasswordRules, PASSWORD_MIN_LENGTH } from '@aegis/api-contracts';
+
 export interface PasswordStrengthBarProps {
   password: string;
   className?: string;
 }
 
 export function PasswordStrengthBar({ password = '', className = '' }: PasswordStrengthBarProps) {
-  const hasLength = password.length >= 8 && password.length <= 64;
-  const hasNumber = /\d/.test(password);
-  const hasSymbol = /[!@#$%^&*()_+\-=[\]{}|;':",.<>?/~`\\]/.test(password);
-  const hasUpper = /[A-Z]/.test(password);
-  const hasLower = /[a-z]/.test(password);
-  const hasNoWhitespace = password.length > 0 && !/\s/.test(password);
+  const rules = checkPasswordRules(password);
+  const hasLength = rules.lengthOk;
+  const hasNumber = rules.number;
+  const hasSymbol = rules.symbol;
+  const hasUpper = rules.upper;
+  const hasLower = rules.lower;
+  const hasNoWhitespace = rules.noWhitespace;
 
   const checklist = [
-    { label: 'At least 8', valid: hasLength },
+    { label: `At least ${PASSWORD_MIN_LENGTH}`, valid: hasLength },
     { label: '1+ number', valid: hasNumber },
     { label: '1+ symbol', valid: hasSymbol },
     { label: 'Uppercase', valid: hasUpper },

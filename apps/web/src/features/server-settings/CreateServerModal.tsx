@@ -6,6 +6,10 @@ import { Server, X } from 'lucide-react';
 import { apiClient } from '@aegis/api-client';
 import {
   type CreateServerDto,
+  DEFAULT_GAME_PORT,
+  DEFAULT_RCON_PORT,
+  PORT_RANGE_MESSAGE,
+  portSchema,
   rconPasswordSchema,
   serverNameSchema,
   type ServerSummaryDto,
@@ -57,11 +61,11 @@ function validateCreateServerPorts(
   input: CreateServerValidationInput,
   errors: Record<string, string>,
 ): void {
-  if (!input.gamePort || input.gamePort < 1024 || input.gamePort > 65535) {
-    errors.gamePort = 'Port must be between 1024 and 65535.';
+  if (!portSchema.safeParse(input.gamePort).success) {
+    errors.gamePort = PORT_RANGE_MESSAGE;
   }
-  if (!input.rconPort || input.rconPort < 1024 || input.rconPort > 65535) {
-    errors.rconPort = 'Port must be between 1024 and 65535.';
+  if (!portSchema.safeParse(input.rconPort).success) {
+    errors.rconPort = PORT_RANGE_MESSAGE;
   }
   if (input.gamePort === input.rconPort) {
     errors.gamePort = 'Game port and RCON port must be distinct.';
@@ -101,8 +105,8 @@ function CreateServerDialog({ onClose }: { onClose: () => void }) {
 
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
-  const [gamePort, setGamePort] = useState(2302);
-  const [rconPort, setRconPort] = useState(2310);
+  const [gamePort, setGamePort] = useState(DEFAULT_GAME_PORT);
+  const [rconPort, setRconPort] = useState(DEFAULT_RCON_PORT);
   const [rconPassword, setRconPassword] = useState('');
   const [installPath, setInstallPath] = useState('C:\\DayZServer');
   const [isDefault, setIsDefault] = useState(false);

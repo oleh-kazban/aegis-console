@@ -81,13 +81,23 @@ export const updateSteamSettingsSchema = z.object({
 export type UpdateSteamSettingsDto = z.infer<typeof updateSteamSettingsSchema>;
 
 export const STEAM_CHALLENGE_TYPES = ['OTP_CODE', 'MOBILE_PUSH'] as const;
+/** How long a Steam Guard challenge waits for a code. */
+export const STEAM_GUARD_TIMEOUT_SECONDS = 90;
+
+const GIB = 1024 ** 3;
+
+/** Free space on a Steam volume: below the minimum the path is refused, below danger and warning the UI flags it. */
+export const STEAM_STORAGE_MIN_FREE_BYTES = GIB;
+export const STEAM_STORAGE_DANGER_FREE_BYTES = 10 * GIB;
+export const STEAM_STORAGE_WARNING_FREE_BYTES = 20 * GIB;
+
 export const steamChallengeTypeSchema = z.enum(STEAM_CHALLENGE_TYPES);
 export type SteamChallengeType = z.infer<typeof steamChallengeTypeSchema>;
 
 export const steamChallengeEventSchema = z.object({
   challengeId: z.string().uuid(),
   type: steamChallengeTypeSchema,
-  timeoutSeconds: z.number().default(90),
+  timeoutSeconds: z.number().default(STEAM_GUARD_TIMEOUT_SECONDS),
   createdAt: z.string().datetime(),
 });
 export type SteamChallengeEventDto = z.infer<typeof steamChallengeEventSchema>;
@@ -121,9 +131,9 @@ export const steamDiagnosticsResultSchema = z.object({
   steamCmdValid: z.boolean(),
   steamCmdVersion: z.string().optional(),
   workshopPathWritable: z.boolean(),
-  workshopFreeBytes: z.number(),
+  workshopFreeBytes: z.number().nullable(),
   metaPathWritable: z.boolean(),
-  metaFreeBytes: z.number(),
+  metaFreeBytes: z.number().nullable(),
   connectionSuccess: z.boolean(),
   latencyMs: z.number().optional(),
   logs: z.array(z.string()),
