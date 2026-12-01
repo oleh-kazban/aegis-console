@@ -62,6 +62,10 @@ export function Pagination({
     'hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text-main)] active:bg-[var(--color-surface-subtle)] cursor-pointer';
   const navButtonDisabled = 'opacity-40 cursor-not-allowed';
 
+  const go = (target: number) => {
+    if (!disabled) onPageChange(target);
+  };
+
   return (
     <nav
       ref={ref}
@@ -69,8 +73,12 @@ export function Pagination({
       style={style}
       role="navigation"
       aria-label={ariaLabel}
-      className={`flex items-center justify-between gap-4 text-xs font-sans text-[var(--color-text-secondary)] ${className}`.trim()}
+      className={`flex flex-wrap items-center justify-between gap-4 text-xs font-sans text-[var(--color-text-secondary)] ${className}`.trim()}
     >
+      <span role="status" aria-live="polite" className="sr-only">
+        Page {safePage} of {Math.max(1, totalPages)}
+      </span>
+
       {/* Left section: Item range counter */}
       {showItemCount && totalItems !== undefined ? (
         <div className="text-[var(--color-text-muted)] select-none shrink-0">
@@ -81,7 +89,7 @@ export function Pagination({
       )}
 
       {/* Right section: Page size selector and page buttons */}
-      <div className="flex items-center gap-4 shrink-0">
+      <div className="flex flex-wrap items-center gap-4">
         {/* Rows per page selector */}
         {showPageSize && onPageSizeChange && (
           <div className="flex items-center gap-2">
@@ -111,8 +119,9 @@ export function Pagination({
           {showFirstLast && (
             <button
               type="button"
-              onClick={() => onPageChange(1)}
-              disabled={disabled || isFirstPage}
+              onClick={() => go(1)}
+              disabled={isFirstPage}
+              aria-disabled={disabled || undefined}
               aria-label="Go to first page"
               className={`${navButtonBase} ${
                 disabled || isFirstPage ? navButtonDisabled : navButtonInteractive
@@ -125,8 +134,9 @@ export function Pagination({
           {/* Previous page button */}
           <button
             type="button"
-            onClick={() => onPageChange(safePage - 1)}
-            disabled={disabled || isFirstPage}
+            onClick={() => go(safePage - 1)}
+            disabled={isFirstPage}
+            aria-disabled={disabled || undefined}
             aria-label="Go to previous page"
             className={`${navButtonBase} ${
               disabled || isFirstPage ? navButtonDisabled : navButtonInteractive
@@ -155,8 +165,8 @@ export function Pagination({
               <button
                 key={item}
                 type="button"
-                onClick={() => onPageChange(item)}
-                disabled={disabled}
+                onClick={() => go(item)}
+                aria-disabled={disabled || undefined}
                 aria-current={isCurrent ? 'page' : undefined}
                 aria-label={`Page ${item}`}
                 className={`inline-flex items-center justify-center h-9 min-w-9 px-2 text-xs font-mono font-medium rounded-lg border transition-colors select-none focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)] ${
@@ -173,8 +183,9 @@ export function Pagination({
           {/* Next page button */}
           <button
             type="button"
-            onClick={() => onPageChange(safePage + 1)}
-            disabled={disabled || isLastPage}
+            onClick={() => go(safePage + 1)}
+            disabled={isLastPage}
+            aria-disabled={disabled || undefined}
             aria-label="Go to next page"
             className={`${navButtonBase} ${
               disabled || isLastPage ? navButtonDisabled : navButtonInteractive
@@ -187,8 +198,9 @@ export function Pagination({
           {showFirstLast && (
             <button
               type="button"
-              onClick={() => onPageChange(totalPages)}
-              disabled={disabled || isLastPage}
+              onClick={() => go(totalPages)}
+              disabled={isLastPage}
+              aria-disabled={disabled || undefined}
               aria-label="Go to last page"
               className={`${navButtonBase} ${
                 disabled || isLastPage ? navButtonDisabled : navButtonInteractive

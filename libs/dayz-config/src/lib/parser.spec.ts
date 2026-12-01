@@ -6,6 +6,7 @@ import {
   STOCK_SERVER_DZ_LF,
 } from './fixtures/stock-server-dz.fixture';
 import { parseServerConfig } from './parser';
+import { analyzeServerConfig } from './rules';
 import type { ConfigAssignment, ConfigClassBlock, ConfigEntry, ScalarValue } from './types';
 
 type DiagnosticTuple = [
@@ -407,7 +408,64 @@ describe('parseServerConfig — duplicates', () => {
     ]);
   });
 
+  it('reports duplicates separately at each nesting level', () => {
+    const text = 'class A { class B { x = 1;\nx = 2; };\ny = 1;\ny = 2; };';
+    expect(diagnosticsOf(text)).toEqual([
+      ['DUPLICATE_SETTING', 2, 1, 2, 2],
+      ['DUPLICATE_SETTING', 4, 1, 4, 2],
+    ]);
+  });
+
   it('does not treat a class and an assignment with the same name as duplicates', () => {
     expect(diagnosticsOf('class x {};\nx = 1;')).toEqual([]);
+  });
+
+  describe('deeply nested classes (R-PARSE)', () => {
+    const DEEP_DEPTH = 6500;
+    const deepText = 'class a {'.repeat(DEEP_DEPTH) + '};'.repeat(DEEP_DEPTH);
+
+    it('does not throw for about 6,500 nested class blocks', () => {
+      expect(() => parseServerConfig(deepText)).not.toThrow();
+    });
+
+    it('does not throw for 6,500 nested unclosed class blocks', () => {
+      expect(() => parseServerConfig('class a {'.repeat(DEEP_DEPTH))).not.toThrow();
+    });
+
+    it('does not throw for the deepest nesting that fits the 64 KiB limit', () => {
+      const depth = Math.floor(65536 / 10);
+      expect(() => parseServerConfig('class a{'.repeat(depth) + '};'.repeat(depth))).not.toThrow();
+    });
+
+    it('analyzeServerConfig does not throw for about 6,500 nested class blocks', () => {
+      expect(() => analyzeServerConfig(deepText)).not.toThrow();
+    });
+
+    it('keeps the nesting in the document for deep input', () => {
+      const { document } = parseServerConfig(deepText);
+      expect(document.entries).toHaveLength(1);
+      expect(document.entries[0].type).toBe('class');
+    });
+
+    it('pins diagnostics and entries for nested classes', () => {
+      const result = parseServerConfig('class a { class b { x = 1; }; y = 2; };');
+      expect(result.diagnostics).toEqual([]);
+      const [outer] = result.document.entries as ConfigClassBlock[];
+      expect(outer.name).toBe('a');
+      expect(outer.entries.map(e => e.type)).toEqual(['class', 'assignment']);
+      expect(outer.range).toEqual({ start: 0, end: 39 });
+    });
+
+    it('pins diagnostics for a missing semicolon', () => {
+      expect(diagnosticsOf('x = 1\ny = 2;')).toEqual([['MISSING_SEMICOLON', 1, 6, 1, 6]]);
+    });
+
+    it('pins diagnostics for an unclosed class', () => {
+      expect(diagnosticsOf('class a { x = 1;')).toEqual([['UNCLOSED_CLASS', 1, 1, 1, 8]]);
+    });
+
+    it('pins diagnostics for nested unclosed classes', () => {
+      expect(codesOf('class a { class b { x = 1;')).toEqual(['UNCLOSED_CLASS', 'UNCLOSED_CLASS']);
+    });
   });
 });

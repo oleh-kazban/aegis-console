@@ -205,9 +205,9 @@ function NotificationItemRow({
           type="button"
           aria-label={`Dismiss notification: ${item.title}`}
           onClick={() => onDismissItem(item.id)}
-          className="opacity-0 group-hover:opacity-100 focus:opacity-100 p-1 rounded-md text-[var(--color-text-muted)] hover:text-[var(--color-text-main)] hover:bg-[var(--color-surface-hover)] transition-[opacity,color,background-color] cursor-pointer shrink-0"
+          className="p-1 rounded-md text-[var(--color-text-muted)] hover:text-[var(--color-text-main)] hover:bg-[var(--color-surface-hover)] transition-[color,background-color] cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--color-primary)]"
         >
-          <X className="w-3.5 h-3.5" />
+          <X className="w-3.5 h-3.5" aria-hidden="true" />
         </button>
       )}
     </div>
@@ -364,8 +364,9 @@ export function NotificationMenu({
               opacity: isPositioned ? 1 : 0,
               pointerEvents: isPositioned ? 'auto' : 'none',
               transformOrigin,
+              maxWidth: popupPosition ? `${popupPosition.maxWidth}px` : undefined,
             }}
-            className={`w-96 rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] shadow-[var(--shadow-dropdown)] overflow-hidden font-sans select-none ${
+            className={`w-[min(24rem,100vw-1rem)] rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] shadow-[var(--shadow-dropdown)] overflow-hidden font-sans select-none ${
               isPositioned ? 'animate-popup-enter' : ''
             } flex flex-col focus:outline-none ${popupClassName}`.trim()}
           >

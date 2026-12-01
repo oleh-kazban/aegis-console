@@ -241,7 +241,7 @@ describe('ModsView', () => {
     expect(screen.getByText('Workshop Updates Available')).toBeInTheDocument();
     expect(screen.getByText(/1 update\(s\) available on Steam Workshop/i)).toBeInTheDocument();
 
-    const table = screen.getByRole('table', { name: 'Server mods inventory' });
+    const table = screen.getByRole('region', { name: 'Server mods inventory' });
     expect(within(table).getByText('CF')).toBeInTheDocument();
     expect(within(table).getByText('Community Online Tools')).toBeInTheDocument();
     expect(within(table).getByText('Server Scripts')).toBeInTheDocument();
@@ -430,7 +430,7 @@ describe('ModsView', () => {
       expect(screen.getByText('CF')).toBeInTheDocument();
     });
 
-    const table = screen.getByRole('table', { name: 'Server mods inventory' });
+    const table = screen.getByRole('region', { name: 'Server mods inventory' });
     const getHeaderTexts = () =>
       within(table)
         .getAllByRole('columnheader')
@@ -531,7 +531,7 @@ describe('ModsView', () => {
       expect(screen.getByText('CF')).toBeInTheDocument();
     });
 
-    const table = screen.getByRole('table', { name: 'Server mods inventory' });
+    const table = screen.getByRole('region', { name: 'Server mods inventory' });
     const getRowModNames = () => {
       const rows = within(table).getAllByRole('row').slice(1);
       return rows.map(row => within(row).getAllByRole('cell')[1]?.textContent ?? '');
@@ -544,7 +544,7 @@ describe('ModsView', () => {
     const sizeHeader = within(table).getByRole('columnheader', { name: 'Size' });
 
     // Click 1: Size ascending (2MB Dabs -> 5MB CF -> 12MB COT -> null Server Scripts)
-    fireEvent.click(sizeHeader);
+    fireEvent.click(within(sizeHeader).getByRole('button'));
     expect(sizeHeader).toHaveAttribute('aria-sort', 'ascending');
     expect(getRowModNames()).toEqual([
       expect.stringContaining('Dabs Framework'),
@@ -563,7 +563,7 @@ describe('ModsView', () => {
     fireEvent.change(screen.getByLabelText('Filter mods'), { target: { value: '' } });
 
     // Click 2: Size descending (12MB COT -> 5MB CF -> 2MB Dabs -> null Server Scripts)
-    fireEvent.click(sizeHeader);
+    fireEvent.click(within(sizeHeader).getByRole('button'));
     expect(sizeHeader).toHaveAttribute('aria-sort', 'descending');
     expect(getRowModNames()).toEqual([
       expect.stringContaining('Community Online Tools'),
@@ -587,7 +587,7 @@ describe('ModsView', () => {
     expect(screen.queryByRole('button', { name: 'Reset to Load Order' })).not.toBeInTheDocument();
 
     // Clicking Order header toggles Order descending and locks drag reorder
-    fireEvent.click(orderHeader);
+    fireEvent.click(within(orderHeader).getByRole('button'));
     expect(orderHeader).toHaveAttribute('aria-sort', 'descending');
     expect(getRowModNames()).toEqual([
       expect.stringContaining('Dabs Framework'),

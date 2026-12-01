@@ -88,6 +88,15 @@ export function TabTrigger({
     };
   }, [value, orderedTabValues, tabRefs]);
 
+  // Skip the first run so a Tabs below the fold does not scroll the page on mount.
+  const mounted = useRef(false);
+  useEffect(() => {
+    if (mounted.current && isActive) {
+      internalButtonRef.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    }
+    mounted.current = true;
+  }, [isActive]);
+
   const handleRef = (element: HTMLButtonElement | null) => {
     internalButtonRef.current = element;
     tabRefs.current.set(value, element);
@@ -137,10 +146,10 @@ export function TabTrigger({
 
 function getTabListBaseStyles(variant: 'segmented' | 'underline', bordered: boolean): string {
   if (variant === 'segmented') {
-    return 'inline-flex items-center gap-1 p-1 rounded-xl bg-[var(--color-surface-subtle)] border border-[var(--color-border)] shadow-xs';
+    return 'inline-flex max-w-full overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden items-center gap-1 p-1 rounded-xl bg-[var(--color-surface-subtle)] border border-[var(--color-border)] shadow-xs';
   }
   const borderClass = bordered ? 'border-b border-[var(--color-border)]' : '';
-  return `flex items-center gap-6 -mb-px ${borderClass}`.trim();
+  return `flex overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden items-center gap-6 -mb-px ${borderClass}`.trim();
 }
 
 export function TabList({

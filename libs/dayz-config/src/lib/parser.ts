@@ -47,6 +47,17 @@ export function compareDiagnostics(a: ConfigDiagnosticDto, b: ConfigDiagnosticDt
   return a.line - b.line || a.column - b.column;
 }
 
+interface OpenClass {
+  classToken: Token;
+  nameToken: Token;
+  nameRange: SourceRange;
+}
+
+interface ClassFrame {
+  entries: ConfigEntry[];
+  open: OpenClass | null;
+}
+
 class Parser {
   private index = 0;
   private lastConsumed: Token | null = null;
@@ -58,7 +69,7 @@ class Parser {
   ) {}
 
   parseDocument(): ConfigEntry[] {
-    return this.parseEntries(false);
+    return this.parseEntries();
   }
 
   private peek(offset = 0): Token | undefined {
@@ -104,26 +115,39 @@ class Parser {
     return result;
   }
 
-  private parseEntries(insideClass: boolean): ConfigEntry[] {
-    const entries: ConfigEntry[] = [];
-    for (let token = this.peek(); token; token = this.peek()) {
-      if (token.kind === 'rbrace' && insideClass) {
-        break;
+  private parseEntries(): ConfigEntry[] {
+    const root: ClassFrame = { entries: [], open: null };
+    const stack: ClassFrame[] = [root];
+    for (;;) {
+      const frame = stack[stack.length - 1];
+      const token = this.peek();
+      if (token && !(token.kind === 'rbrace' && frame.open)) {
+        this.parseStatement(token, frame, stack);
+        continue;
       }
-      const entry = this.parseEntry(token);
-      if (entry) {
-        entries.push(entry);
+      this.reportDuplicates(frame.entries);
+      stack.pop();
+      if (!frame.open) {
+        return frame.entries;
       }
+      stack[stack.length - 1].entries.push(this.closeClass(frame, frame.open));
     }
-    this.reportDuplicates(entries);
-    return entries;
+  }
+
+  private parseStatement(token: Token, frame: ClassFrame, stack: ClassFrame[]): void {
+    const isClass =
+      token.kind === 'identifier' && token.text.toLowerCase() === 'class' && this.startsStatement();
+    const parsed = isClass ? this.openClass() : this.parseEntry(token);
+    if (parsed && 'open' in parsed) {
+      stack.push(parsed);
+    } else if (parsed) {
+      frame.entries.push(parsed);
+    }
   }
 
   private parseEntry(token: Token): ConfigEntry | null {
     if (token.kind === 'identifier') {
-      return token.text.toLowerCase() === 'class' && this.startsStatement()
-        ? this.parseClass()
-        : this.parseAssignment();
+      return this.parseAssignment();
     }
     if (token.kind === 'rbrace') {
       this.sink.error('UNEXPECTED_CLOSING_BRACE', "Unexpected '}' without a matching class", token);
@@ -161,7 +185,7 @@ class Parser {
     }
   }
 
-  private parseClass(): ConfigClassBlock | null {
+  private openClass(): ConfigClassBlock | ClassFrame | null {
     const classToken = this.advance();
     const nameToken = this.advance();
     const nameRange = { start: nameToken.start, end: nameToken.end };
@@ -196,8 +220,12 @@ class Parser {
       return null;
     }
     this.advance();
+    return { entries: [], open: { classToken, nameToken, nameRange } };
+  }
 
-    const entries = this.parseEntries(true);
+  private closeClass(frame: ClassFrame, open: OpenClass): ConfigClassBlock {
+    const { classToken, nameToken, nameRange } = open;
+    const { entries } = frame;
     const closer = this.peek();
     if (!closer) {
       this.sink.error('UNCLOSED_CLASS', `Class '${nameToken.text}' is not closed with '};'`, {

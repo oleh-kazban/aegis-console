@@ -2,7 +2,7 @@ import { createRef, useState } from 'react';
 
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { TabContent, TabList, Tabs, TabTrigger } from './Tabs';
 
@@ -236,5 +236,51 @@ describe('Tabs', () => {
       </Tabs>,
     );
     expect(screen.getByRole('tablist', { name: 'Custom list label' })).toBeInTheDocument();
+  });
+
+  describe('overflow (R-TABS)', () => {
+    const scrollIntoView = vi.fn();
+    const original = HTMLElement.prototype.scrollIntoView;
+
+    beforeEach(() => {
+      scrollIntoView.mockClear();
+      HTMLElement.prototype.scrollIntoView = scrollIntoView;
+    });
+    afterEach(() => {
+      HTMLElement.prototype.scrollIntoView = original;
+    });
+
+    it('lets the tab list scroll horizontally (R-TABS-1)', () => {
+      render(<Tabs items={defaultItems} ariaLabel="t" />);
+      expect(screen.getByRole('tablist')).toHaveClass('overflow-x-auto');
+    });
+
+    it('scrolls the active tab into view when it changes by click (R-TABS-2)', async () => {
+      const user = userEvent.setup();
+      render(<Tabs items={defaultItems} ariaLabel="t" />);
+      scrollIntoView.mockClear();
+      await user.click(screen.getAllByRole('tab')[2]);
+      expect(scrollIntoView.mock.instances.at(-1)).toBe(screen.getAllByRole('tab')[2]);
+    });
+
+    it('scrolls the active tab into view when the value prop changes (R-TABS-2)', () => {
+      const { rerender } = render(<Tabs items={defaultItems} value="tab1" ariaLabel="t" />);
+      scrollIntoView.mockClear();
+      rerender(<Tabs items={defaultItems} value="tab3" ariaLabel="t" />);
+      expect(scrollIntoView.mock.instances.at(-1)).toBe(screen.getAllByRole('tab')[2]);
+    });
+
+    it('keeps arrow, Home and End navigation (R-TABS-3)', async () => {
+      const user = userEvent.setup();
+      render(<Tabs items={defaultItems} ariaLabel="t" />);
+      const tabs = screen.getAllByRole('tab');
+      tabs[0].focus();
+      await user.keyboard('{ArrowRight}');
+      expect(tabs[1]).toHaveAttribute('aria-selected', 'true');
+      await user.keyboard('{End}');
+      expect(tabs[2]).toHaveAttribute('aria-selected', 'true');
+      await user.keyboard('{Home}');
+      expect(tabs[0]).toHaveAttribute('aria-selected', 'true');
+    });
   });
 });

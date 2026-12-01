@@ -1,4 +1,4 @@
-import { type KeyboardEvent, useMemo } from 'react';
+import { useMemo } from 'react';
 
 import { ArrowDown, ArrowUp, ArrowUpDown } from 'lucide-react';
 
@@ -80,6 +80,7 @@ export function Table({
   containerClassName = '',
   className = '',
   children,
+  'aria-label': ariaLabel,
   ...props
 }: TableProps) {
   const contextValue = useMemo(() => ({ density, striped }), [density, striped]);
@@ -97,7 +98,8 @@ export function Table({
       >
         <div
           role="region"
-          aria-label={props['aria-label'] ?? 'Scrollable table'}
+          aria-label={ariaLabel ?? 'Scrollable table'}
+          tabIndex={0}
           className="w-full overflow-x-auto focus:outline-none focus-visible:ring-1 focus-visible:ring-[var(--color-primary)]"
         >
           <table
@@ -164,7 +166,6 @@ export function TableRow({
   return (
     <tr
       ref={ref}
-      aria-selected={isSelected || undefined}
       className={`transition-colors border-b border-[var(--color-border-subtle)] last:border-b-0 ${selectionClass} ${cursorClass} ${className}`.trim()}
       {...props}
     >
@@ -190,35 +191,32 @@ export function TableHead({
   const sortIcon = renderSortIcon(sortDirection);
   const ariaSort = getAriaSort(sortDirection, isSortable);
 
-  const handleKeyDown = (e: KeyboardEvent<HTMLTableCellElement>) => {
-    props.onKeyDown?.(e);
-    if (e.defaultPrevented) return;
-    if (isSortable && (e.key === 'Enter' || e.key === ' ')) {
-      e.preventDefault();
-      onSort?.();
-    }
-  };
+  const label = (
+    <>
+      <span>{children}</span>
+      {sortIcon}
+    </>
+  );
 
   return (
     <th
       ref={ref}
       scope="col"
-      role={isSortable ? 'columnheader' : undefined}
-      tabIndex={isSortable ? (props.tabIndex ?? 0) : props.tabIndex}
       aria-sort={ariaSort}
-      onClick={onSort}
-      onKeyDown={handleKeyDown}
-      className={`font-semibold text-xs text-[var(--color-text-secondary)] select-none whitespace-nowrap ${paddingClass} first:pl-5 last:pr-5 ${textAlignClass} ${
-        isSortable
-          ? 'cursor-pointer group hover:text-[var(--color-text-main)] transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]'
-          : ''
-      } ${className}`.trim()}
       {...props}
+      className={`font-semibold text-xs text-[var(--color-text-secondary)] select-none whitespace-nowrap ${paddingClass} first:pl-5 last:pr-5 ${textAlignClass} ${className}`.trim()}
     >
-      <div className={`flex items-center gap-1.5 ${justifyClass}`}>
-        <span>{children}</span>
-        {sortIcon}
-      </div>
+      {isSortable ? (
+        <button
+          type="button"
+          onClick={onSort}
+          className={`group flex w-full items-center gap-1.5 cursor-pointer font-semibold hover:text-[var(--color-text-main)] transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)] ${justifyClass}`}
+        >
+          {label}
+        </button>
+      ) : (
+        <div className={`flex items-center gap-1.5 ${justifyClass}`}>{label}</div>
+      )}
     </th>
   );
 }

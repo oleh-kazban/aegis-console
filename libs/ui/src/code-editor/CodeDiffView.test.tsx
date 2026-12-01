@@ -83,4 +83,22 @@ describe('CodeDiffView', () => {
     for (const view of views) expect(view.dom.isConnected).toBe(false);
     expect(mergeRoot?.parentNode).toBeNull();
   });
+
+  it('makes the unified diff pane reachable with Tab (R-EDIT-2)', () => {
+    const { container } = renderDiff();
+    const panes = Array.from(container.querySelectorAll<HTMLElement>('.cm-editor'));
+    expect(panes).toHaveLength(1);
+    for (const pane of panes) {
+      expect(pane.matches('[tabindex="0"]') || pane.querySelector('[tabindex="0"]')).toBeTruthy();
+    }
+  });
+
+  it('makes each side-by-side pane reachable with Tab (R-EDIT-2)', () => {
+    const { container } = renderDiff({ layout: 'side-by-side' });
+    const panes = Array.from(container.querySelectorAll<HTMLElement>('.cm-editor'));
+    expect(panes).toHaveLength(2);
+    for (const pane of panes) {
+      expect(pane.matches('[tabindex="0"]') || pane.querySelector('[tabindex="0"]')).toBeTruthy();
+    }
+  });
 });

@@ -245,7 +245,9 @@ export function TableColumnVisibility({
               top: popupPosition?.top ?? 0,
               left: popupPosition?.left ?? 0,
               maxHeight: popupPosition?.maxHeight ?? 400,
-              visibility: popupPosition ? 'visible' : 'hidden',
+              // Not `visibility: hidden`: a hidden field cannot take focus while the popup is placed.
+              opacity: popupPosition ? undefined : 0,
+              pointerEvents: popupPosition ? undefined : 'none',
             }}
             className={`z-50 w-72 bg-[var(--color-surface)] border border-[var(--color-border)] rounded-xl shadow-[var(--shadow-dropdown)] p-3 flex flex-col gap-2.5 font-sans select-none animate-in fade-in zoom-in-95 duration-100 ${popupClassName}`.trim()}
           >
@@ -269,6 +271,7 @@ export function TableColumnVisibility({
               <input
                 ref={searchInputRef}
                 id={searchInputId}
+                aria-label="Search columns"
                 type="text"
                 value={searchQuery}
                 onChange={e => setSearchQuery(e.target.value)}

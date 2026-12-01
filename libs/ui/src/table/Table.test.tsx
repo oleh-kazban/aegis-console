@@ -1,6 +1,6 @@
 import { createRef } from 'react';
 
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -91,7 +91,7 @@ describe('Table', () => {
     expect(cell).toHaveClass('py-2');
   });
 
-  it('supports row selection styling and aria-selected attribute', () => {
+  it('styles a selected row without aria-selected', () => {
     render(
       <Table>
         <TableBody>
@@ -103,7 +103,7 @@ describe('Table', () => {
     );
 
     const row = screen.getByRole('row');
-    expect(row).toHaveAttribute('aria-selected', 'true');
+    expect(row).not.toHaveAttribute('aria-selected');
     expect(row).toHaveClass('bg-[var(--color-primary)]/5');
   });
 
@@ -126,7 +126,7 @@ describe('Table', () => {
     const head = screen.getByRole('columnheader');
     expect(head).toHaveAttribute('aria-sort', 'ascending');
 
-    await user.click(head);
+    await user.click(within(head).getByRole('button'));
     expect(handleSort).toHaveBeenCalledTimes(1);
 
     rerender(
@@ -144,7 +144,7 @@ describe('Table', () => {
     expect(screen.getByRole('columnheader')).toHaveAttribute('aria-sort', 'descending');
   });
 
-  it('supports keyboard sorting via Enter and Space and includes tabIndex=0 and role="columnheader"', async () => {
+  it('supports keyboard sorting via a button in the header, with no tabIndex or role on the th', async () => {
     const user = userEvent.setup();
     const handleSort = vi.fn();
 
@@ -161,11 +161,12 @@ describe('Table', () => {
     );
 
     const head = screen.getByRole('columnheader', { name: /Sortable Col/i });
-    expect(head).toHaveAttribute('tabIndex', '0');
-    expect(head).toHaveAttribute('role', 'columnheader');
+    expect(head).not.toHaveAttribute('tabindex');
+    expect(head).not.toHaveAttribute('role');
 
-    head.focus();
-    expect(head).toHaveFocus();
+    const button = within(head).getByRole('button');
+    button.focus();
+    expect(button).toHaveFocus();
 
     await user.keyboard('{Enter}');
     expect(handleSort).toHaveBeenCalledTimes(1);
@@ -283,7 +284,7 @@ describe('Table', () => {
 
     let region = screen.getByRole('region', { name: 'Scrollable table' });
     expect(region).toBeInTheDocument();
-    expect(region).not.toHaveAttribute('tabindex');
+    expect(within(region).getByRole('table')).not.toHaveAttribute('aria-label');
 
     rerender(
       <Table aria-label="Server activity table">
@@ -297,6 +298,7 @@ describe('Table', () => {
 
     region = screen.getByRole('region', { name: 'Server activity table' });
     expect(region).toBeInTheDocument();
+    expect(within(region).getByRole('table')).not.toHaveAttribute('aria-label');
   });
 });
 
@@ -334,5 +336,74 @@ describe('TableBulkActions', () => {
     await user.click(clearBtn);
 
     expect(handleClear).toHaveBeenCalledTimes(1);
+  });
+
+  describe('accessibility (R-TABLE)', () => {
+    function renderSortable(onKeyDown?: () => void) {
+      const onSort = vi.fn();
+      render(
+        <Table aria-label="Servers">
+          <TableHeader>
+            <TableRow>
+              <TableHead sortDirection="asc" onSort={onSort} onKeyDown={onKeyDown}>
+                Name
+              </TableHead>
+            </TableRow>
+          </TableHeader>
+        </Table>,
+      );
+      return onSort;
+    }
+
+    it('makes the scroll region keyboard focusable (R-TABLE-1)', () => {
+      render(<Table aria-label="Servers" />);
+      expect(screen.getByRole('region', { name: 'Servers' })).toHaveAttribute('tabindex', '0');
+    });
+
+    it('puts a consumer aria-label only on the scroll region (R-TABLE-2)', () => {
+      render(<Table aria-label="Servers" />);
+      expect(screen.getByRole('table')).not.toHaveAttribute('aria-label');
+      expect(screen.getAllByLabelText('Servers')).toHaveLength(1);
+    });
+
+    it('renders a button inside a sortable header and keeps aria-sort on the th (R-TABLE-3)', () => {
+      renderSortable();
+      const th = screen.getByRole('columnheader');
+      expect(th).toHaveAttribute('aria-sort', 'ascending');
+      expect(th).not.toHaveAttribute('tabindex');
+      expect(within(th).getByRole('button', { name: /Name/ })).toBeInTheDocument();
+    });
+
+    it('sorts on Enter and Space pressed on the header button (R-TABLE-3)', async () => {
+      const user = userEvent.setup();
+      const onSort = renderSortable();
+      within(screen.getByRole('columnheader')).getByRole('button').focus();
+      await user.keyboard('{Enter}');
+      await user.keyboard(' ');
+      expect(onSort).toHaveBeenCalledTimes(2);
+    });
+
+    it('still sorts when a consumer passes its own onKeyDown (R-TABLE-3)', async () => {
+      const user = userEvent.setup();
+      const onSort = renderSortable(vi.fn());
+      within(screen.getByRole('columnheader')).getByRole('button').focus();
+      await user.keyboard('{Enter}');
+      expect(onSort).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not set aria-selected on selected rows but keeps the selected style (R-TABLE-4)', () => {
+      render(
+        <Table>
+          <TableBody>
+            <TableRow isSelected data-testid="row">
+              <TableCell>A</TableCell>
+            </TableRow>
+          </TableBody>
+        </Table>,
+      );
+      const row = screen.getByTestId('row');
+      expect(row).not.toHaveAttribute('aria-selected');
+      expect(row.className).toContain('bg-[var(--color-primary)]/5');
+    });
   });
 });

@@ -17,6 +17,10 @@ function createThemeSpec() {
     },
     '&.cm-editor.cm-focused': { outline: 'none' },
     '&.cm-editor .cm-scroller': { fontFamily: 'var(--font-mono)', lineHeight: '1.6' },
+    '&.cm-editor .cm-content[tabindex="0"]:focus-visible': {
+      outline: '2px solid var(--color-primary)',
+      outlineOffset: '-2px',
+    },
     '&.cm-editor .cm-content': { caretColor: 'var(--color-primary)', padding: '6px 0' },
     '&.cm-editor .cm-cursor, &.cm-editor .cm-dropCursor': {
       borderLeft: '2px solid var(--color-primary)',

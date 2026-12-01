@@ -568,7 +568,6 @@ function WorkshopSearchTab({
                 siblingCount={1}
                 disabled={searchMutation.isPending}
                 onPageChange={nextPage => handleSearch(nextPage)}
-                className="flex-wrap gap-y-2"
               />
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">

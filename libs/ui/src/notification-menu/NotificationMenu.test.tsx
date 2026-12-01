@@ -551,4 +551,48 @@ describe('NotificationMenu', () => {
       expect(screen.queryByRole('dialog', { name: 'Notifications' })).not.toBeInTheDocument();
     });
   });
+
+  describe('accessibility (R-NOTE)', () => {
+    it('applies the popup maxWidth so the panel never exceeds the viewport (R-NOTE-1)', () => {
+      const spy = vi.spyOn(hooks, 'usePopup').mockReturnValue({
+        isOpen: true,
+        open: vi.fn(),
+        close: vi.fn(),
+        toggle: vi.fn(),
+        popupPosition: {
+          top: 48,
+          left: 8,
+          width: 36,
+          maxHeight: 400,
+          maxWidth: 344,
+          placement: 'bottom',
+        },
+        containerRef: { current: null },
+        triggerRef: { current: null },
+        popupRef: { current: null as HTMLDivElement | null },
+        updatePosition: vi.fn(),
+      });
+
+      try {
+        render(<NotificationMenu notifications={sampleNotifications} />);
+        expect(screen.getByRole('dialog', { name: 'Notifications' })).toHaveStyle({
+          maxWidth: '344px',
+        });
+      } finally {
+        spy.mockRestore();
+      }
+    });
+
+    it('keeps the dismiss button visible without hover or focus (R-NOTE-2)', async () => {
+      const user = userEvent.setup();
+      render(<NotificationMenu notifications={sampleNotifications} onDismissItem={vi.fn()} />);
+      await user.click(screen.getByRole('button', { name: /Notifications/i }));
+
+      const dismiss = screen.getByRole('button', {
+        name: `Dismiss notification: ${sampleNotifications[0].title}`,
+      });
+      expect(dismiss).not.toHaveClass('opacity-0');
+      expect(dismiss.className).not.toMatch(/(^|\s)(group-hover|focus|hover):opacity-/);
+    });
+  });
 });

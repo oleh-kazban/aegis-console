@@ -104,6 +104,7 @@ export function readOnlyExtension(readOnly: boolean): Extension {
     EditorView.contentAttributes.of({
       role: 'textbox',
       'aria-readonly': String(readOnly),
+      ...(readOnly ? { tabindex: '0' } : {}),
     }),
     ...(readOnly ? [] : [highlightActiveLine(), highlightActiveLineGutter()]),
   ];

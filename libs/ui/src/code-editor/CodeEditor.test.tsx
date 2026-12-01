@@ -456,4 +456,11 @@ describe('CodeEditor', () => {
       expect(() => handle.revealLine(1)).not.toThrow();
     });
   });
+
+  describe('keyboard access (R-EDIT)', () => {
+    it('makes the read-only editor reachable with Tab (R-EDIT-1)', () => {
+      const { container } = renderEditor({ readOnly: true });
+      expect(container.querySelector('[tabindex="0"]')).not.toBeNull();
+    });
+  });
 });

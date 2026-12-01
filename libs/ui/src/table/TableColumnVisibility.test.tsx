@@ -299,4 +299,39 @@ describe('TableColumnVisibility', () => {
     expect(reordered[1].id).toBe('nominal');
     expect(reordered[2].id).toBe('category');
   });
+
+  describe('accessibility (R-COLS)', () => {
+    it('moves focus to the search field when the menu opens (R-COLS-1)', async () => {
+      const user = userEvent.setup();
+      render(<TableColumnVisibility columns={mockColumns} onColumnVisibilityChange={vi.fn()} />);
+      await user.click(screen.getByRole('button', { name: /columns/i }));
+      expect(screen.getByPlaceholderText('Find a column...')).toHaveFocus();
+    });
+
+    it('never hides the popup with visibility, which blocks focus in a browser (R-COLS-1)', async () => {
+      const user = userEvent.setup();
+      render(<TableColumnVisibility columns={mockColumns} onColumnVisibilityChange={vi.fn()} />);
+      await user.click(screen.getByRole('button', { name: /columns/i }));
+      expect(screen.getByRole('dialog').style.visibility).toBe('');
+    });
+
+    it('returns focus to the trigger on Escape (R-COLS-1)', async () => {
+      const user = userEvent.setup();
+      render(<TableColumnVisibility columns={mockColumns} onColumnVisibilityChange={vi.fn()} />);
+      const trigger = screen.getByRole('button', { name: /columns/i });
+      await user.click(trigger);
+      await user.keyboard('{Escape}');
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      expect(trigger).toHaveFocus();
+    });
+
+    it('gives the search field an accessible name (R-COLS-2)', async () => {
+      const user = userEvent.setup();
+      render(<TableColumnVisibility columns={mockColumns} onColumnVisibilityChange={vi.fn()} />);
+      await user.click(screen.getByRole('button', { name: /columns/i }));
+      expect(screen.getByRole('textbox', { name: /column/i })).toBe(
+        screen.getByPlaceholderText('Find a column...'),
+      );
+    });
+  });
 });

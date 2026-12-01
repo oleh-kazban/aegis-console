@@ -65,6 +65,15 @@ describe('Pagination Component', () => {
     expect(handlePageChange).toHaveBeenCalledWith(3); // page 2 + 1
   });
 
+  it('goes to the previous page', async () => {
+    const user = userEvent.setup();
+    const handlePageChange = vi.fn();
+    render(<Pagination page={5} totalPages={10} onPageChange={handlePageChange} />);
+
+    await user.click(screen.getByRole('button', { name: 'Go to previous page' }));
+    expect(handlePageChange).toHaveBeenCalledWith(4);
+  });
+
   it('supports custom formatItemCount render function', () => {
     render(
       <Pagination
@@ -164,12 +173,16 @@ describe('Pagination Component', () => {
     );
 
     expect(screen.getByRole('combobox')).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Go to first page' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Go to previous page' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Page 2' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Page 3' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Go to next page' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Go to last page' })).toBeDisabled();
+    for (const name of [
+      'Go to first page',
+      'Go to previous page',
+      'Page 2',
+      'Page 3',
+      'Go to next page',
+      'Go to last page',
+    ]) {
+      expect(screen.getByRole('button', { name })).toHaveAttribute('aria-disabled', 'true');
+    }
   });
 
   it('forwards ref to root nav element', () => {
@@ -193,5 +206,37 @@ describe('Pagination Component', () => {
     );
 
     expect(screen.getByRole('navigation', { name: 'Server list pagination' })).toBeInTheDocument();
+  });
+
+  describe('accessibility (R-PAGE)', () => {
+    it('wraps on narrow screens without a consumer workaround class (R-PAGE-1)', () => {
+      render(<Pagination page={1} totalPages={5} totalItems={100} onPageChange={vi.fn()} />);
+      expect(screen.getByRole('navigation')).toHaveClass('flex-wrap');
+    });
+
+    it('keeps page buttons focusable with aria-disabled while loading (R-PAGE-2)', () => {
+      render(<Pagination page={3} totalPages={10} onPageChange={vi.fn()} disabled />);
+      const page2 = screen.getByRole('button', { name: 'Page 2' });
+      expect(page2).not.toBeDisabled();
+      expect(page2).toHaveAttribute('aria-disabled', 'true');
+      page2.focus();
+      expect(page2).toHaveFocus();
+    });
+
+    it('ignores activation while loading (R-PAGE-2)', async () => {
+      const user = userEvent.setup();
+      const onPageChange = vi.fn();
+      render(<Pagination page={3} totalPages={10} onPageChange={onPageChange} disabled />);
+      await user.click(screen.getByRole('button', { name: 'Page 2' }));
+      await user.click(screen.getByRole('button', { name: 'Go to next page' }));
+      expect(onPageChange).not.toHaveBeenCalled();
+    });
+
+    it('announces the current page in a polite status (R-PAGE-3)', () => {
+      render(<Pagination page={3} totalPages={10} onPageChange={vi.fn()} />);
+      const status = screen.getByRole('status');
+      expect(status).toHaveAttribute('aria-live', 'polite');
+      expect(status).toHaveTextContent('Page 3 of 10');
+    });
   });
 });
