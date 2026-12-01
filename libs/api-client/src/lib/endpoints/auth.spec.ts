@@ -124,7 +124,26 @@ describe('Auth Endpoint', () => {
 
       expect(timeoutSpy).toHaveBeenCalledWith(5000);
       const init = vi.mocked(globalThis.fetch).mock.calls[0][1];
-      expect(init?.signal).toBe(controller.signal);
+      expect(init?.signal).toBeInstanceOf(AbortSignal);
+    });
+
+    it('still aborts the fetch and rethrows the original error when the 5 second signal fires (AC-3)', async () => {
+      const controller = new AbortController();
+      vi.spyOn(AbortSignal, 'timeout').mockReturnValue(controller.signal);
+      vi.spyOn(globalThis, 'fetch').mockImplementation(
+        (_url, init) =>
+          new Promise((_resolve, reject) => {
+            const signal = init?.signal as AbortSignal;
+            if (signal.aborted) reject(signal.reason);
+            signal.addEventListener('abort', () => reject(signal.reason));
+          }),
+      );
+      const reason = new DOMException('The operation timed out.', 'TimeoutError');
+
+      const pending = auth.logout();
+      controller.abort(reason);
+
+      await expect(pending).rejects.toBe(reason);
     });
 
     it('rejects with the status of a failed call', async () => {

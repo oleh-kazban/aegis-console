@@ -1,9 +1,9 @@
 import type { ReactNode } from 'react';
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
   ACKNOWLEDGED_GREETINGS_STORAGE_KEY,
@@ -158,6 +158,37 @@ describe('Header', () => {
     const leaf = screen.getByText('Server settings');
     expect(leaf).toBeInTheDocument();
     expect(leaf).toHaveAttribute('aria-current', 'page');
+  });
+
+  describe('connection indicator', () => {
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it('mounts an empty status region just before the notification bell', () => {
+      renderHeader();
+
+      const region = screen.getByRole('status');
+      const bell = screen.getByRole('button', { name: /Notifications/i });
+      expect(region).toBeEmptyDOMElement();
+      expect(region.compareDocumentPosition(bell) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(region.parentElement).toContainElement(bell);
+    });
+
+    it('shows "Connection lost" after 2 seconds when there is no realtime connection', () => {
+      vi.useFakeTimers();
+      renderHeader();
+
+      act(() => {
+        vi.advanceTimersByTime(1999);
+      });
+      expect(screen.getByRole('status')).toBeEmptyDOMElement();
+
+      act(() => {
+        vi.advanceTimersByTime(1);
+      });
+      expect(screen.getByRole('status')).toHaveTextContent('Connection lost');
+    });
   });
 
   it('shows no search box and no keyboard hint', () => {

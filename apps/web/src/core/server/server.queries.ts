@@ -55,6 +55,7 @@ export const serverQueries = {
       enabled: Boolean(id),
       // Mod changes on /mods alter the command; always refetch when the settings page mounts.
       staleTime: 0,
+      meta: { suppressErrorToast: true },
     }),
   /** Filled only by the SSE handler; never fetched from the API. */
   stopFailure: (id: string) =>

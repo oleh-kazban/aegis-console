@@ -1,8 +1,10 @@
+import { isConnectionProblem } from '@aegis/api-client';
 import type { ApiErrorParams } from '@aegis/api-contracts';
 import { showToast } from '@aegis/ui';
 
 import { type NotificationCode, resolveApiErrorMessage, resolveNotificationMessage } from '../i18n';
 
+import { markConnectionToastShown } from './connection-outage';
 import { useNotificationStore } from './notification.store';
 
 export function notifySuccess(
@@ -26,6 +28,7 @@ export function notifyApiError(
   fallbackDescription = 'An unexpected error occurred. Please try again.',
   duration?: number,
 ): string {
+  if (isConnectionProblem(error)) markConnectionToastShown();
   const { title, description } = resolveApiErrorMessage(error, fallbackTitle, fallbackDescription);
   useNotificationStore.getState().addNotification({ title, description, severity: 'danger' });
   return showToast.error(title, description, duration);

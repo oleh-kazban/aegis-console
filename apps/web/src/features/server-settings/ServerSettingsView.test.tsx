@@ -16,6 +16,7 @@ import {
 import { showToast } from '@aegis/ui';
 import { enUSTranslations, serverQueryKeys } from '@aegis/web/core';
 
+import { serverConfigQueryKeys } from './components/server-config/server-config.queries';
 import { ServerSettingsView } from './ServerSettingsView';
 
 const mockNavigate = vi.fn();
@@ -573,6 +574,63 @@ describe('ServerSettingsView', () => {
     expect(screen.queryByRole('dialog', { name: /Create DayZ Server/i })).not.toBeInTheDocument();
   });
 
+  it('reloads the list, the detail and the serverDZ.cfg queries after a successful save (R-FRESH-1)', async () => {
+    const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
+    renderView();
+    await waitFor(() => {
+      expect(screen.getByDisplayValue('DayZ Namalsk')).toBeInTheDocument();
+    });
+    fireEvent.change(screen.getByDisplayValue('DayZ Namalsk'), {
+      target: { value: 'DayZ Namalsk Season 2' },
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: /Save changes/i }));
+
+    await waitFor(() => expect(showToast.success).toHaveBeenCalled());
+    const keys = invalidate.mock.calls.map(call => call[0]?.queryKey);
+    expect(keys).toContainEqual(serverQueryKeys.list());
+    expect(keys).toContainEqual(serverQueryKeys.detail(mockActiveServerSummary.id));
+    expect(keys).toContainEqual(serverConfigQueryKeys.server(mockActiveServerSummary.id));
+  });
+
+  it('does not reload the serverDZ.cfg queries when the save fails', async () => {
+    vi.mocked(apiClient.servers.update).mockRejectedValueOnce(new Error('boom'));
+    const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
+    renderView();
+    await waitFor(() => {
+      expect(screen.getByDisplayValue('DayZ Namalsk')).toBeInTheDocument();
+    });
+    fireEvent.change(screen.getByDisplayValue('DayZ Namalsk'), {
+      target: { value: 'DayZ Namalsk Season 2' },
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: /Save changes/i }));
+
+    await waitFor(() => expect(showToast.error).toHaveBeenCalled());
+    const keys = invalidate.mock.calls.map(call => call[0]?.queryKey);
+    expect(keys).not.toContainEqual(serverConfigQueryKeys.server(mockActiveServerSummary.id));
+  });
+
+  it('removes the detail, launch command and config queries of a deleted server without refetching them', async () => {
+    const remove = vi.spyOn(queryClient, 'removeQueries');
+    renderView();
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: /Delete server/i })).not.toBeDisabled();
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Delete server/i }));
+    const dialog = screen.getByRole('alertdialog');
+    fireEvent.change(within(dialog).getByRole('textbox'), {
+      target: { value: mockActiveServerSummary.name },
+    });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Delete server' }));
+
+    await waitFor(() => expect(showToast.success).toHaveBeenCalled());
+    const keys = remove.mock.calls.map(call => call[0]?.queryKey);
+    expect(keys).toContainEqual(serverQueryKeys.detail(mockActiveServerSummary.id));
+    expect(keys).toContainEqual(serverQueryKeys.launchCommand(mockActiveServerSummary.id));
+    expect(keys).toContainEqual(serverConfigQueryKeys.server(mockActiveServerSummary.id));
+  });
+
   it('opens KeywordConfirmation modal and executes server deletion only after keyword matches', async () => {
     renderView();
 
@@ -914,10 +972,10 @@ describe('ServerSettingsView', () => {
     });
 
     it('saves launch options with a green toast and resets the preview to saved', async () => {
-      vi.mocked(apiClient.servers.update).mockImplementationOnce(async (_id, dto) => ({
-        ...currentDetail!,
-        launchOptions: dto.launchOptions!,
-      }));
+      vi.mocked(apiClient.servers.update).mockImplementationOnce(async (_id, dto) => {
+        currentDetail = { ...currentDetail!, launchOptions: dto.launchOptions! };
+        return currentDetail;
+      });
       renderView();
       const preview = await screen.findByRole('region', { name: /Compiled launch command/i });
 
@@ -2105,9 +2163,9 @@ describe('ServerSettingsView', () => {
       expect(await screen.findByText('A server named "Taken" already exists.')).toBeInTheDocument();
       await waitFor(() => expect(nameInput).toHaveFocus());
 
-      vi.mocked(apiClient.servers.update).mockResolvedValueOnce({
-        ...mockServerDetail,
-        name: 'Unique Name',
+      vi.mocked(apiClient.servers.update).mockImplementationOnce(async () => {
+        currentDetail = { ...mockServerDetail, name: 'Unique Name' };
+        return currentDetail;
       });
       fireEvent.change(nameInput, { target: { value: 'Unique Name' } });
       expect(screen.queryByText('A server named "Taken" already exists.')).not.toBeInTheDocument();

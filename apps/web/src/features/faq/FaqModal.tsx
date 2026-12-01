@@ -3,7 +3,7 @@ import { useEffect, useRef } from 'react';
 import { BookOpen, FileText, HelpCircle, Loader2, Search, X } from 'lucide-react';
 
 import { Button, EmptyState, Tabs } from '@aegis/ui';
-import { MarkdownViewer } from '@aegis/web/core';
+import { MarkdownViewer, resolveApiErrorMessage } from '@aegis/web/core';
 
 import type { FaqTab } from './types';
 import { useFaqStore } from './useFaqStore';
@@ -186,7 +186,11 @@ function FaqModalDialog() {
             <EmptyState
               variant="dashed"
               title="Documentation Unavailable"
-              description={error?.message ?? 'Could not load static documentation content.'}
+              description={
+                error
+                  ? resolveApiErrorMessage(error).description
+                  : 'Could not load static documentation content.'
+              }
               action={
                 <Button variant="secondary" onClick={() => refetch()}>
                   Retry

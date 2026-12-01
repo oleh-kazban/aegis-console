@@ -17,6 +17,8 @@ import { AuthContext } from '@aegis/web/features/auth';
 import { FaqModal, useFaqStore } from '@aegis/web/features/faq';
 import { ThemeToggleButton } from '@aegis/web/features/theme';
 
+import { ConnectionStatus } from './ConnectionStatus';
+
 interface BreadcrumbTrailProps {
   isLoading: boolean;
   isDashboard: boolean;
@@ -287,6 +289,8 @@ export function Header() {
 
         {/* Header Controls: Notifications, Appliance Settings, Theme, Help */}
         <div className="flex items-center gap-1.5 shrink-0">
+          <ConnectionStatus />
+
           {/* Notification Bell */}
           <NotificationMenu
             notifications={notifications}

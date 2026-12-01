@@ -12,6 +12,9 @@ import {
 
 import { type HttpClient } from '../http-client';
 
+// SteamCMD logins and diagnostics run a child process that can take a while.
+export const STEAMCMD_TIMEOUT_MS = 120_000;
+
 const sessionClearResponseSchema = z.object({
   success: z.boolean(),
   message: z.string().optional(),
@@ -34,7 +37,9 @@ export function createSteamEndpoint(client: HttpClient) {
       client.post('/api/v1/settings/steam/session/clear', sessionClearResponseSchema),
 
     loginSession: (): Promise<{ success: boolean; message?: string }> =>
-      client.post('/api/v1/settings/steam/session/login', sessionClearResponseSchema),
+      client.post('/api/v1/settings/steam/session/login', sessionClearResponseSchema, undefined, {
+        timeoutMs: STEAMCMD_TIMEOUT_MS,
+      }),
 
     respondChallenge: (
       dto: SteamChallengeResponseDto,
@@ -47,6 +52,8 @@ export function createSteamEndpoint(client: HttpClient) {
       client.post('/api/v1/settings/steam/challenge/abort', challengeActionResponseSchema, dto),
 
     runDiagnostics: (): Promise<SteamDiagnosticsResultDto> =>
-      client.post('/api/v1/settings/steam/diagnostics', steamDiagnosticsResultSchema),
+      client.post('/api/v1/settings/steam/diagnostics', steamDiagnosticsResultSchema, undefined, {
+        timeoutMs: STEAMCMD_TIMEOUT_MS,
+      }),
   };
 }

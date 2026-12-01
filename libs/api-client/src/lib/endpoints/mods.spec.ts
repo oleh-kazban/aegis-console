@@ -292,4 +292,34 @@ describe('Mods Endpoint (libs/api-client)', () => {
       );
     });
   });
+
+  describe('Slow call time limits', () => {
+    it.each([
+      ['lookupWorkshop', () => mods.lookupWorkshop({ input: '1559212036' })],
+      ['batchAdd', () => mods.batchAdd(SERVER_ID, { mods: [] })],
+      [
+        'importPreset',
+        () =>
+          mods.importPreset(SERVER_ID, {
+            preset: { steamWsMods: [], steamWsServerMods: [] },
+            mode: 'merge',
+          }),
+      ],
+      ['checkUpdates', () => mods.checkUpdates(SERVER_ID)],
+    ] as const)('gives %s a 60 second limit', async (_name, call) => {
+      const spy = vi.spyOn(client, 'post').mockResolvedValue(undefined as never);
+
+      await call();
+
+      expect(spy.mock.calls[0].at(-1)).toEqual({ timeoutMs: 60_000 });
+    });
+
+    it('keeps the default limit for a normal call', async () => {
+      const spy = vi.spyOn(client, 'get').mockResolvedValue(undefined as never);
+
+      await mods.list(SERVER_ID);
+
+      expect(spy.mock.calls[0]).toHaveLength(2);
+    });
+  });
 });

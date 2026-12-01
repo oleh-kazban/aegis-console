@@ -2,7 +2,7 @@ import { initReactI18next } from 'react-i18next';
 
 import i18n from 'i18next';
 
-import { ApiError } from '@aegis/api-client';
+import { ApiError, isConnectionProblem } from '@aegis/api-client';
 import type {
   ApiErrorCode,
   ApiErrorParams,
@@ -15,6 +15,13 @@ import {
   type NotificationCode,
   type ToastTranslationEntry,
 } from './locales/en-US';
+
+export const SERVER_MESSAGE_PREFERRED_CODES: readonly ApiErrorCode[] = [
+  'STORAGE_PATH_INVALID',
+  'STORAGE_PATH_NOT_WRITABLE',
+  'INVALID_STEAMCMD_PATH',
+  'INSUFFICIENT_STORAGE_SPACE',
+];
 
 export const resources = {
   'en-US': {
@@ -84,8 +91,23 @@ export function resolveApiErrorMessage(
 ): ToastTranslationEntry {
   const { errorCode, params, apiMessage } = extractErrorDetails(error);
 
+  if (error instanceof ApiError && error.mayHaveSucceeded) {
+    return { ...enUSTranslations.clientErrors.REQUEST_TIMED_OUT };
+  }
+
+  if (isConnectionProblem(error)) {
+    return { ...enUSTranslations.clientErrors.CONNECTION_LOST };
+  }
+
+  if (error instanceof ApiError && error.kind === 'unexpected-response') {
+    return { ...enUSTranslations.clientErrors.UNEXPECTED_RESPONSE };
+  }
+
   if (errorCode) {
-    return translateErrorCode(errorCode, params);
+    const translated = translateErrorCode(errorCode, params);
+    return apiMessage && SERVER_MESSAGE_PREFERRED_CODES.includes(errorCode)
+      ? { title: translated.title, description: apiMessage }
+      : translated;
   }
 
   if (apiMessage) {
@@ -93,6 +115,10 @@ export function resolveApiErrorMessage(
       title: fallbackTitle,
       description: apiMessage,
     };
+  }
+
+  if (error instanceof ApiError) {
+    return { title: fallbackTitle, description: fallbackDescription };
   }
 
   if (error instanceof Error && error.message) {

@@ -1,5 +1,6 @@
 export * from './AppLayouts';
 export * from './AppShell';
+export * from './ConnectionStatus';
 export * from './EmptyServersState';
 export * from './Footer';
 export * from './Header';

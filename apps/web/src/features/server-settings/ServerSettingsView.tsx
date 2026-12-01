@@ -48,6 +48,7 @@ import { LaunchOptionsCard } from './components/launch-options/LaunchOptionsCard
 import { ServerConfigCard } from './components/server-config/ServerConfigCard';
 import { StoragePathsCard } from './components/StoragePathsCard';
 import { CreateServerModal } from './CreateServerModal';
+import { invalidateServerChanged, removeServerQueries } from './server-cache';
 
 interface ServerSettingsValidationInput {
   name: string;
@@ -522,7 +523,7 @@ export function ServerSettingsView() {
       setShowDeleteConfirm(false);
       const deletedId = activeServerId;
       if (deletedId) {
-        queryClient.removeQueries({ queryKey: serverQueryKeys.detail(deletedId) });
+        removeServerQueries(queryClient, deletedId);
       }
       queryClient.setQueryData<ServerSummaryDto[]>(serverQueryKeys.list(), old =>
         old ? old.filter(s => s.id !== deletedId) : [],
@@ -563,6 +564,8 @@ export function ServerSettingsView() {
   } = useQuery({
     ...serverQueries.detail(activeServerId ?? ''),
     enabled: Boolean(activeServerId) && !deleteMutation.isPending && !deleteMutation.isSuccess,
+    // This page shows a missing server in its own words (the maintenance page reads the same query).
+    meta: { suppressErrorToast: true },
   });
 
   const isServerLocked = detail ? isServerActiveStatus(detail.status) : false;
@@ -577,6 +580,7 @@ export function ServerSettingsView() {
     onSuccess: updatedServer => {
       if (activeServerId) {
         queryClient.setQueryData(serverQueryKeys.detail(activeServerId), updatedServer);
+        void invalidateServerChanged(queryClient, activeServerId);
       }
       invalidateServerList();
       notifySuccess('SERVER_UPDATED', { name: updatedServer.name });

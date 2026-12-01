@@ -21,5 +21,7 @@ export function useStaticDoc(slug: StaticDocSlug) {
     queryFn: () => fetchStaticDoc(slug),
     staleTime: Infinity,
     gcTime: 1000 * 60 * 60,
+    // The FAQ modal shows its own error text.
+    meta: { suppressErrorToast: true },
   });
 }

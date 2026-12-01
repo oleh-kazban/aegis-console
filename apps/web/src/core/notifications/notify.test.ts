@@ -3,6 +3,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@aegis/api-client';
 import { showToast } from '@aegis/ui';
 
+import {
+  isConnectionToastShown,
+  markConnectionToastShown,
+  resetConnectionOutage,
+} from './connection-outage';
 import { useNotificationStore } from './notification.store';
 import { notifyApiError, notifyInfo, notifySuccess } from './notify';
 
@@ -116,5 +121,42 @@ describe('notify bridge', () => {
       severity: 'danger',
       read: false,
     });
+  });
+});
+
+describe('notifyApiError and the connection outage gate', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    useNotificationStore.setState({ notifications: [] });
+    resetConnectionOutage();
+  });
+
+  it('marks the gate when the error is a connection problem and toasts it', () => {
+    notifyApiError(new ApiError('x', 0, undefined, 'network'), 'Save Failed');
+
+    expect(isConnectionToastShown()).toBe(true);
+    expect(showToast.error).toHaveBeenCalledWith(
+      'Connection problem',
+      'Cannot reach the Aegis server. Check that it is running, then try again.',
+      undefined,
+    );
+  });
+
+  it('still toasts and records a connection problem when the gate is already set', () => {
+    markConnectionToastShown();
+
+    notifyApiError(new ApiError('x', 0, undefined, 'timeout'));
+
+    expect(showToast.error).toHaveBeenCalledTimes(1);
+    expect(useNotificationStore.getState().notifications).toHaveLength(1);
+    expect(isConnectionToastShown()).toBe(true);
+  });
+
+  it('does not mark the gate for other errors', () => {
+    notifyApiError(new ApiError('x', 500, { message: 'Server broke' }));
+    notifyApiError(new Error('plain'));
+
+    expect(isConnectionToastShown()).toBe(false);
+    expect(showToast.error).toHaveBeenCalledTimes(2);
   });
 });

@@ -8,6 +8,7 @@ import {
   SERVER_STOP_FAILED_EVENT,
 } from '@aegis/api-contracts';
 
+import { applyRealtimeStateChange } from './connection-restored';
 import { RealtimeStateContext } from './realtime.context';
 import {
   type EventSourceLike,
@@ -35,6 +36,7 @@ export function RealtimeProvider({ children, createEventSource }: RealtimeProvid
   const [state, setState] = useState<RealtimeState>('closed');
 
   useEffect(() => {
+    let previous: RealtimeState = 'closed';
     const handlers: Record<string, (data: unknown) => void> = {
       [SERVER_STATUS_CHANGED_EVENT]: data => applyServerStatusChanged(queryClient, data),
       [SERVER_STOP_FAILED_EVENT]: data => applyServerStopFailed(queryClient, data),
@@ -44,7 +46,11 @@ export function RealtimeProvider({ children, createEventSource }: RealtimeProvid
       getTicket: requestSseTicket,
       events: Object.keys(handlers),
       onEvent: (event, data) => handlers[event]?.(data),
-      onStateChange: setState,
+      onStateChange: next => {
+        applyRealtimeStateChange({ previous, next, queryClient });
+        previous = next;
+        setState(next);
+      },
       createEventSource,
     });
     connection.start();

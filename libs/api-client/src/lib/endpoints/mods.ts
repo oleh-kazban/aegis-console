@@ -27,6 +27,9 @@ import {
 
 import { type HttpClient } from '../http-client';
 
+// Workshop calls reach Steam and can take longer than the default limit.
+export const WORKSHOP_TIMEOUT_MS = 60_000;
+
 const deleteModResponseSchema = z.object({ success: z.boolean() });
 
 export function createModsEndpoint(client: HttpClient) {
@@ -41,7 +44,9 @@ export function createModsEndpoint(client: HttpClient) {
       serverId: string,
       dto: BatchAddServerModsDto,
     ): Promise<BatchAddServerModsResponseDto> =>
-      client.post(`/api/v1/servers/${serverId}/mods/batch`, batchAddServerModsResponseSchema, dto),
+      client.post(`/api/v1/servers/${serverId}/mods/batch`, batchAddServerModsResponseSchema, dto, {
+        timeoutMs: WORKSHOP_TIMEOUT_MS,
+      }),
 
     update: (serverId: string, modId: string, dto: UpdateServerModDto): Promise<ServerModDto> =>
       client.patch(`/api/v1/servers/${serverId}/mods/${modId}`, serverModSchema, dto),
@@ -53,13 +58,20 @@ export function createModsEndpoint(client: HttpClient) {
       client.put(`/api/v1/servers/${serverId}/mods/reorder`, serverModsListResponseSchema, dto),
 
     checkUpdates: (serverId: string): Promise<ServerModsListResponseDto> =>
-      client.post(`/api/v1/servers/${serverId}/mods/check-updates`, serverModsListResponseSchema),
+      client.post(
+        `/api/v1/servers/${serverId}/mods/check-updates`,
+        serverModsListResponseSchema,
+        undefined,
+        { timeoutMs: WORKSHOP_TIMEOUT_MS },
+      ),
 
     importPreset: (
       serverId: string,
       dto: ImportServerModsDto,
     ): Promise<ImportServerModsResponseDto> =>
-      client.post(`/api/v1/servers/${serverId}/mods/import`, importServerModsResponseSchema, dto),
+      client.post(`/api/v1/servers/${serverId}/mods/import`, importServerModsResponseSchema, dto, {
+        timeoutMs: WORKSHOP_TIMEOUT_MS,
+      }),
 
     exportPreset: (serverId: string, query?: ExportServerModsQueryDto): Promise<ModPresetDto> => {
       const params = new URLSearchParams();
@@ -76,7 +88,9 @@ export function createModsEndpoint(client: HttpClient) {
     },
 
     lookupWorkshop: (dto: WorkshopLookupRequestDto): Promise<WorkshopLookupResponseDto> =>
-      client.post('/api/v1/workshop/lookup', workshopLookupResponseSchema, dto),
+      client.post('/api/v1/workshop/lookup', workshopLookupResponseSchema, dto, {
+        timeoutMs: WORKSHOP_TIMEOUT_MS,
+      }),
 
     searchWorkshop: (query: WorkshopSearchQueryDto): Promise<WorkshopSearchResponseDto> => {
       const params = new URLSearchParams();

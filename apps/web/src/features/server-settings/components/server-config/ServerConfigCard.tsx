@@ -6,7 +6,7 @@ import type { ConfigRevisionSummaryDto } from '@aegis/api-contracts';
 import { analyzeServerConfig } from '@aegis/dayz-config';
 import { Button, Card, Confirmation, Notice, Skeleton, useDebounce } from '@aegis/ui';
 import type { CodeEditorHandle } from '@aegis/ui/code-editor';
-import { useUnsavedChangesGuard } from '@aegis/web/core';
+import { resolveApiErrorMessage, useUnsavedChangesGuard } from '@aegis/web/core';
 
 import { ConfigDiagnosticsList } from './ConfigDiagnosticsList';
 import { ConfigLockBanner } from './ConfigLockBanner';
@@ -205,7 +205,9 @@ export function ServerConfigCard({ serverId, serverName, isServerRunning }: Serv
             </Button>
           }
         >
-          {configQuery.error?.message ?? 'The configuration file could not be read.'}
+          {configQuery.error
+            ? resolveApiErrorMessage(configQuery.error).description
+            : 'The configuration file could not be read.'}
         </Notice>
       </Card>
     );

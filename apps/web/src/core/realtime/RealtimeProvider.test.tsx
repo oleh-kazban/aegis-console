@@ -4,7 +4,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { apiClient } from '@aegis/api-client';
 import type { ServerSummaryDto } from '@aegis/api-contracts';
+import { showToast } from '@aegis/ui';
 
+import {
+  isConnectionToastShown,
+  markConnectionToastShown,
+  resetConnectionOutage,
+} from '../notifications';
 import { serverQueryKeys } from '../server/server.queries';
 
 import { useRealtimeState } from './realtime.context';
@@ -135,6 +141,51 @@ describe('RealtimeProvider', () => {
 
     unmount();
     expect(sources[0].closed).toBe(true);
+  });
+
+  describe('connection restored', () => {
+    const renderProvider = () =>
+      render(
+        <QueryClientProvider client={new QueryClient()}>
+          <RealtimeProvider createEventSource={createEventSource}>
+            <StateProbe />
+          </RealtimeProvider>
+        </QueryClientProvider>,
+      );
+
+    it('toasts "Connection restored" once and resets the outage gate when the stream reopens after an error', async () => {
+      const success = vi.spyOn(showToast, 'success').mockReturnValue('toast-id');
+      resetConnectionOutage();
+      renderProvider();
+      await waitFor(() => expect(sources).toHaveLength(1));
+      act(() => sources[0].onopen?.(new Event('open')));
+      expect(success).not.toHaveBeenCalled();
+
+      markConnectionToastShown();
+      act(() => sources[0].onerror?.(new Event('error')));
+      expect(screen.getByTestId('state')).toHaveTextContent('reconnecting');
+      await waitFor(() => expect(sources).toHaveLength(2), { timeout: 4000 });
+      act(() => sources[1].onopen?.(new Event('open')));
+
+      expect(screen.getByTestId('state')).toHaveTextContent('open');
+      expect(success).toHaveBeenCalledTimes(1);
+      expect(success).toHaveBeenCalledWith(
+        'Connection restored',
+        'The Aegis server is reachable again.',
+        undefined,
+      );
+      expect(isConnectionToastShown()).toBe(false);
+    });
+
+    it('does not toast on the first open', async () => {
+      const success = vi.spyOn(showToast, 'success').mockReturnValue('toast-id');
+      renderProvider();
+      await waitFor(() => expect(sources).toHaveLength(1));
+
+      act(() => sources[0].onopen?.(new Event('open')));
+
+      expect(success).not.toHaveBeenCalled();
+    });
   });
 
   it('reports closed outside a provider', () => {

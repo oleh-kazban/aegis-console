@@ -17,6 +17,7 @@ import {
   resolveFieldErrors,
   resolveNotificationMessage,
   resolveServerFsIssueMessage,
+  SERVER_MESSAGE_PREFERRED_CODES,
 } from './index';
 
 vi.mock('@aegis/ui', async importOriginal => {
@@ -30,6 +31,13 @@ vi.mock('@aegis/ui', async importOriginal => {
     },
   };
 });
+
+const PREFERRED_CODES = [
+  'STORAGE_PATH_INVALID',
+  'STORAGE_PATH_NOT_WRITABLE',
+  'INVALID_STEAMCMD_PATH',
+  'INSUFFICIENT_STORAGE_SPACE',
+] as const;
 
 describe('i18n Error & Notification Resolution', () => {
   beforeEach(() => {
@@ -145,6 +153,176 @@ describe('i18n Error & Notification Resolution', () => {
         title: 'Fallback Title',
         description: 'Fallback Description',
       });
+    });
+  });
+
+  describe('connection and unexpected-response messages', () => {
+    const CONNECTION_TEXT = {
+      title: 'Connection problem',
+      description: 'Cannot reach the Aegis server. Check that it is running, then try again.',
+    };
+
+    it('shows the connection text for a network failure and a timeout', () => {
+      expect(resolveApiErrorMessage(new ApiError('x', 0, undefined, 'network'))).toEqual(
+        CONNECTION_TEXT,
+      );
+      expect(resolveApiErrorMessage(new ApiError('x', 0, undefined, 'timeout'))).toEqual(
+        CONNECTION_TEXT,
+      );
+    });
+
+    it.each(['POST', 'PUT', 'PATCH', 'DELETE'])(
+      'warns that the action may still be running when a %s times out',
+      method => {
+        expect(
+          resolveApiErrorMessage(
+            Object.assign(new ApiError('x', 0, undefined, 'timeout'), { method }),
+          ),
+        ).toEqual({
+          title: 'No answer in time',
+          description:
+            'The server did not answer in time. The action may still be running. Check before trying again.',
+        });
+      },
+    );
+
+    it('keeps the connection text when a read times out', () => {
+      expect(
+        resolveApiErrorMessage(
+          Object.assign(new ApiError('x', 0, undefined, 'timeout'), { method: 'GET' }),
+        ),
+      ).toEqual(CONNECTION_TEXT);
+    });
+
+    it('keeps the connection text when a write cannot reach the server at all', () => {
+      expect(
+        resolveApiErrorMessage(
+          Object.assign(new ApiError('x', 0, undefined, 'network'), { method: 'POST' }),
+        ),
+      ).toEqual(CONNECTION_TEXT);
+    });
+
+    it.each([502, 503, 504])('shows the connection text for a %i without an error code', status => {
+      expect(resolveApiErrorMessage(new ApiError('proxy page', status, '<html>'))).toEqual(
+        CONNECTION_TEXT,
+      );
+    });
+
+    it.each([502, 503, 504])(
+      'does not use the connection text for a %i with an error code',
+      status => {
+        const err = new ApiError('Name taken', status, {
+          errorCode: 'SERVER_NAME_CONFLICT',
+          message: 'Exists',
+          params: { name: 'Namalsk' },
+        });
+
+        expect(resolveApiErrorMessage(err).title).toBe('Server Name Conflict');
+      },
+    );
+
+    it('ignores the fallback title for a connection problem', () => {
+      expect(
+        resolveApiErrorMessage(new ApiError('x', 0, undefined, 'network'), 'Save Failed').title,
+      ).toBe('Connection problem');
+    });
+
+    it('shows the unexpected-response text for an unexpected-response error', () => {
+      expect(
+        resolveApiErrorMessage(new ApiError('x', 200, undefined, 'unexpected-response')),
+      ).toEqual({
+        title: 'Unexpected response',
+        description:
+          'The Aegis server sent an answer the app cannot read. Try again, and check any proxy in front of the server.',
+      });
+    });
+
+    it('never shows "HTTP request failed" for an ApiError with no body and no code', () => {
+      const resolved = resolveApiErrorMessage(
+        new ApiError('HTTP request failed with status 500', 500),
+        'Save Failed',
+        'Try again later.',
+      );
+
+      expect(resolved).toEqual({ title: 'Save Failed', description: 'Try again later.' });
+    });
+
+    it('uses the default fallback copy for an ApiError 500 with no body', () => {
+      const resolved = resolveApiErrorMessage(
+        new ApiError('HTTP request failed with status 500', 500),
+      );
+
+      expect(JSON.stringify(resolved)).not.toContain('HTTP request failed');
+      expect(resolved.description).toBe('An unexpected error occurred. Please try again.');
+    });
+
+    it('still shows the message of a plain Error', () => {
+      expect(resolveApiErrorMessage(new Error('Boom'), 'Failed')).toEqual({
+        title: 'Failed',
+        description: 'Boom',
+      });
+    });
+
+    it('describes CONNECTION_RESTORED as a notification', () => {
+      expect(resolveNotificationMessage('CONNECTION_RESTORED')).toEqual({
+        title: 'Connection restored',
+        description: 'The Aegis server is reachable again.',
+      });
+    });
+  });
+
+  describe('server message for the storage path codes (TD-WEB-009)', () => {
+    it('lists the four general-text codes', () => {
+      expect([...SERVER_MESSAGE_PREFERRED_CODES].sort()).toEqual([
+        'INSUFFICIENT_STORAGE_SPACE',
+        'INVALID_STEAMCMD_PATH',
+        'STORAGE_PATH_INVALID',
+        'STORAGE_PATH_NOT_WRITABLE',
+      ]);
+    });
+
+    it.each(PREFERRED_CODES)(
+      'uses the server message as the description for %s, keeping the catalog title',
+      code => {
+        const err = new ApiError('x', 400, {
+          errorCode: code,
+          message: 'Path must be an absolute filesystem path.',
+        });
+
+        expect(resolveApiErrorMessage(err)).toEqual({
+          title: enUSTranslations.errors[code].title,
+          description: 'Path must be an absolute filesystem path.',
+        });
+      },
+    );
+
+    it.each(PREFERRED_CODES)(
+      'falls back to the catalog description for %s when the server sent no message',
+      code => {
+        const err = new ApiError('x', 400, { errorCode: code });
+
+        expect(resolveApiErrorMessage(err)).toEqual(enUSTranslations.errors[code]);
+      },
+    );
+
+    it('falls back to the catalog description when the server message is empty', () => {
+      const err = new ApiError('x', 400, { errorCode: 'STORAGE_PATH_INVALID', message: '' });
+
+      expect(resolveApiErrorMessage(err).description).toBe(
+        enUSTranslations.errors.STORAGE_PATH_INVALID.description,
+      );
+    });
+
+    it('keeps the catalog text for other codes even when the server sent a message', () => {
+      const err = new ApiError('x', 409, {
+        errorCode: 'SERVER_NAME_CONFLICT',
+        message: 'Server says something else',
+        params: { name: 'Namalsk' },
+      });
+
+      expect(resolveApiErrorMessage(err).description).toBe(
+        'A server named "Namalsk" already exists. Please choose a unique name.',
+      );
     });
   });
 

@@ -6,6 +6,7 @@ import { Columns2, History, RotateCcw, Rows2 } from 'lucide-react';
 import type { ConfigRevisionSummaryDto } from '@aegis/api-contracts';
 import { Button, Notice, Skeleton, Tag } from '@aegis/ui';
 import type { CodeDiffViewLayout } from '@aegis/ui/code-editor';
+import { resolveApiErrorMessage } from '@aegis/web/core';
 
 import { serverConfigQueries } from './server-config.queries';
 import { formatConfigTimestamp, revisionSourceLabel } from './server-config.utils';
@@ -47,7 +48,7 @@ export function ConfigRevisionsPanel({
   if (revisionsQuery.error) {
     return (
       <Notice variant="error" title="Revision history unavailable">
-        {revisionsQuery.error.message}
+        {resolveApiErrorMessage(revisionsQuery.error).description}
       </Notice>
     );
   }
@@ -133,7 +134,7 @@ export function ConfigRevisionsPanel({
           )}
           {revisionQuery.error && (
             <Notice variant="error" title="Revision unavailable">
-              {revisionQuery.error.message}
+              {resolveApiErrorMessage(revisionQuery.error).description}
             </Notice>
           )}
           {revisionQuery.data ? (

@@ -18,16 +18,20 @@ export const serverConfigQueries = {
       queryKey: serverConfigQueryKeys.serverDz(serverId),
       queryFn: () => apiClient.serverConfig.getServerDzConfig(serverId, getSessionToken()),
       refetchOnWindowFocus: false,
+      // The config card shows its own error text.
+      meta: { suppressErrorToast: true },
     }),
   revisions: (serverId: string) =>
     queryOptions({
       queryKey: serverConfigQueryKeys.revisions(serverId),
       queryFn: () => apiClient.serverConfig.listConfigRevisions(serverId),
+      meta: { suppressErrorToast: true },
     }),
   revision: (serverId: string, revisionId: string) =>
     queryOptions({
       queryKey: serverConfigQueryKeys.revision(serverId, revisionId),
       queryFn: () => apiClient.serverConfig.getConfigRevision(serverId, revisionId),
       staleTime: Infinity,
+      meta: { suppressErrorToast: true },
     }),
 };

@@ -5,7 +5,10 @@ import type {
   ServerStatus,
 } from '@aegis/api-contracts';
 
+export type ClientErrorCode = 'CONNECTION_LOST' | 'REQUEST_TIMED_OUT' | 'UNEXPECTED_RESPONSE';
+
 export type NotificationCode =
+  | 'CONNECTION_RESTORED'
   | 'SERVER_CREATED'
   | 'SERVER_UPDATED'
   | 'SERVER_DELETED'
@@ -52,6 +55,7 @@ export interface ToastTranslationEntry {
 export interface TranslationCatalog {
   errors: Record<ApiErrorCode, ToastTranslationEntry>;
   validation: Record<string, string>;
+  clientErrors: Record<ClientErrorCode, ToastTranslationEntry>;
   notifications: Record<NotificationCode, ToastTranslationEntry>;
   serverStatus: Record<ServerStatus, string>;
   serverExitReason: Record<ServerExitReason, string>;
@@ -400,7 +404,27 @@ export const enUSTranslations: TranslationCatalog = {
     AUTH_USERNAME_TAKEN: 'This username is already taken',
     AUTH_EMAIL_TAKEN: 'This email is already used by another account',
   },
+  clientErrors: {
+    CONNECTION_LOST: {
+      title: 'Connection problem',
+      description: 'Cannot reach the Aegis server. Check that it is running, then try again.',
+    },
+    REQUEST_TIMED_OUT: {
+      title: 'No answer in time',
+      description:
+        'The server did not answer in time. The action may still be running. Check before trying again.',
+    },
+    UNEXPECTED_RESPONSE: {
+      title: 'Unexpected response',
+      description:
+        'The Aegis server sent an answer the app cannot read. Try again, and check any proxy in front of the server.',
+    },
+  },
   notifications: {
+    CONNECTION_RESTORED: {
+      title: 'Connection restored',
+      description: 'The Aegis server is reachable again.',
+    },
     SERVER_CREATED: {
       title: 'Server Created',
       description: 'Server "{{name}}" has been created successfully.',
