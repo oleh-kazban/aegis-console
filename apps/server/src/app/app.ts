@@ -33,14 +33,18 @@ import { registerSteamRoutes } from '../routes/steam';
 import { registerWorkshopRoutes } from '../routes/workshop';
 import { LoginAttemptGuard } from '../services/identity/attempt-guard';
 import { findLiveSession, touchSession } from '../services/identity/sessions';
+import { clientAddress } from '../services/identity/sign-in';
 import { sseHub } from '../services/realtime/sse-hub';
 import { SseTicketStore } from '../services/realtime/sse-ticket-store';
 import { ConfigEditLockService } from '../services/server/config-edit-lock.service';
+import { ModService } from '../services/server/mod.service';
+import { ServerService } from '../services/server/server.service';
 import { ServerDzConfigService } from '../services/server/server-dz-config.service';
 import {
   type RconSessionFactory,
   ServerLifecycleService,
 } from '../services/server/server-lifecycle.service';
+import { SteamSettingsService } from '../services/steam/steam-settings.service';
 import { sendApiError } from '../utils/api-error';
 import { serializeRequest } from '../utils/log-redaction';
 
@@ -99,6 +103,19 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
     backupRootDir: paths.configBackups,
   });
   app.decorate('serverDzConfig', serverDzConfig);
+  app.decorate(
+    'steamSettingsService',
+    new SteamSettingsService({ db: dbInstance.db, hub: sseHub }),
+  );
+  app.decorate('modService', new ModService({ db: dbInstance.db, sqlite: dbInstance.sqlite }));
+  app.decorate(
+    'serverService',
+    new ServerService({
+      db: dbInstance.db,
+      sqlite: dbInstance.sqlite,
+      backupRootDir: paths.configBackups,
+    }),
+  );
 
   const lifecycle = new ServerLifecycleService(
     {
@@ -193,9 +210,18 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
   );
 
   app.setErrorHandler(
-    (error: Error & { statusCode?: number; errorCode?: string }, _request, reply) => {
+    (error: Error & { statusCode?: number; errorCode?: string }, request, reply) => {
       const statusCode = error.statusCode ?? 500;
       if (statusCode === 429) {
+        request.log.warn(
+          {
+            event: 'rate_limited',
+            ip: clientAddress(request.ip),
+            method: request.method,
+            route: request.routeOptions.url,
+          },
+          'Rate limit hit',
+        );
         return sendApiError(reply, 429, 'AUTH_RATE_LIMIT_EXCEEDED', error.message);
       }
       if (statusCode === 400) {

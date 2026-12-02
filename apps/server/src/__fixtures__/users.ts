@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { randomBytes, randomUUID, scryptSync } from 'node:crypto';
 
 import type { UserRole } from '@aegis/api-contracts';
 import { type DsmDatabase, hashPassword, users } from '@aegis/database';
@@ -12,6 +12,14 @@ export interface InsertUserOptions {
   role?: UserRole;
   email?: string | null;
   createdAt?: Date;
+  /** Stored hash to use instead of a fresh one for `password` (a legacy-format row). */
+  passwordHash?: string;
+}
+
+/** The pre-versioned hash format `salt:key`. Test-only. */
+export function legacyPasswordHash(password: string): string {
+  const salt = randomBytes(16).toString('hex');
+  return `${salt}:${scryptSync(password, salt, 64).toString('hex')}`;
 }
 
 export interface InsertedUser {
@@ -45,7 +53,7 @@ export function insertUser(
       id,
       username,
       email,
-      passwordHash: hashPassword(password),
+      passwordHash: options.passwordHash ?? hashPassword(password),
       role,
       createdAt: options.createdAt ?? new Date(),
     })

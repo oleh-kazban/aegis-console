@@ -323,6 +323,7 @@ describe('Servers Endpoint', () => {
       valid: true,
       platform: 'linux',
       checkedAt: new Date().toISOString(),
+      writesProbeFile: true,
       paths: {
         installPath: {
           target: 'installPath',

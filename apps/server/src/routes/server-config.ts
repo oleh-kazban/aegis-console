@@ -1,5 +1,4 @@
-import { eq } from 'drizzle-orm';
-import type { FastifyInstance, FastifyPluginAsync, FastifyReply } from 'fastify';
+import type { FastifyPluginAsync, FastifyReply } from 'fastify';
 import type { ZodType } from 'zod';
 
 import {
@@ -13,36 +12,25 @@ import {
   restoreConfigRevisionRequestSchema,
   saveServerDzConfigRequestSchema,
   SERVER_CONFIG_MAX_BYTES,
-  serverIdParamSchema,
   syncServerDzConfigRequestSchema,
   validateServerDzConfigRequestSchema,
 } from '@aegis/api-contracts';
-import { type Server, servers } from '@aegis/database';
 
 import { requireAdmin } from '../app/role-guards';
 import { battlEyeConfigService } from '../services/server/battleye-config.service';
 import { ConfigStorageError } from '../services/server/config-atomic-writer';
 import { ConfigEditLockService } from '../services/server/config-edit-lock.service';
 import { decryptServerSecrets } from '../services/server/server-secrets';
-import { formatZodFieldErrors, sendApiError } from '../utils/api-error';
+import { sendApiError } from '../utils/api-error';
+import { parseOrSend } from '../utils/request-parse';
+
+import { resolveServerByIdOrSendError } from './servers';
 
 const CONFIG_ROUTE_BODY_LIMIT = SERVER_CONFIG_MAX_BYTES + 32 * 1024;
 const FILE_KIND = CONFIG_FILE_KIND.SERVER_DZ;
 
 type IdParams = { Params: { id: string } };
 type RevisionParams = { Params: { id: string; revisionId: string } };
-
-function parseOrSendError<T>(schema: ZodType<T>, input: unknown, reply: FastifyReply): T | null {
-  const result = schema.safeParse(input);
-  if (!result.success) {
-    sendApiError(reply, 400, 'VALIDATION_FAILED', {
-      message: result.error.issues[0].message,
-      fieldErrors: formatZodFieldErrors(result.error),
-    });
-    return null;
-  }
-  return result.data;
-}
 
 function parseContentBodyOrSendError<T>(
   schema: ZodType<T>,
@@ -58,32 +46,7 @@ function parseContentBodyOrSendError<T>(
     });
     return null;
   }
-  return parseOrSendError(schema, input, reply);
-}
-
-function findServerOrSendError(
-  fastify: FastifyInstance,
-  id: string,
-  reply: FastifyReply,
-): Server | null {
-  const server = fastify.db.select().from(servers).where(eq(servers.id, id)).get();
-  if (!server) {
-    sendApiError(reply, 404, 'SERVER_NOT_FOUND', {
-      message: `Server with ID '${id}' not found`,
-      params: { id },
-    });
-    return null;
-  }
-  return server;
-}
-
-function resolveServerOrSendError(
-  fastify: FastifyInstance,
-  params: unknown,
-  reply: FastifyReply,
-): Server | null {
-  const parsed = parseOrSendError(serverIdParamSchema, params, reply);
-  return parsed ? findServerOrSendError(fastify, parsed.id, reply) : null;
+  return parseOrSend(reply, schema, input);
 }
 
 function sendServiceError(reply: FastifyReply, err: unknown) {
@@ -117,8 +80,8 @@ export const registerServerConfigRoutes: FastifyPluginAsync = async fastify => {
   });
 
   fastify.get<IdParams>('/:id/config/server-dz', routeOptions, async (request, reply) => {
-    const server = resolveServerOrSendError(fastify, request.params, reply);
-    const query = server && parseOrSendError(getServerDzConfigQuerySchema, request.query, reply);
+    const server = resolveServerByIdOrSendError(fastify, request.params, reply);
+    const query = server && parseOrSend(reply, getServerDzConfigQuerySchema, request.query);
     if (!server || !query) {
       return;
     }
@@ -132,9 +95,8 @@ export const registerServerConfigRoutes: FastifyPluginAsync = async fastify => {
   });
 
   fastify.post<IdParams>('/:id/config/server-dz/sync', routeOptions, async (request, reply) => {
-    const server = resolveServerOrSendError(fastify, request.params, reply);
-    const body =
-      server && parseOrSendError(syncServerDzConfigRequestSchema, request.body ?? {}, reply);
+    const server = resolveServerByIdOrSendError(fastify, request.params, reply);
+    const body = server && parseOrSend(reply, syncServerDzConfigRequestSchema, request.body ?? {});
     if (!server || !body) {
       return;
     }
@@ -148,7 +110,7 @@ export const registerServerConfigRoutes: FastifyPluginAsync = async fastify => {
   });
 
   fastify.post<IdParams>('/:id/config/server-dz/validate', routeOptions, async (request, reply) => {
-    const server = resolveServerOrSendError(fastify, request.params, reply);
+    const server = resolveServerByIdOrSendError(fastify, request.params, reply);
     const body =
       server &&
       parseContentBodyOrSendError(validateServerDzConfigRequestSchema, request.body, reply);
@@ -159,7 +121,7 @@ export const registerServerConfigRoutes: FastifyPluginAsync = async fastify => {
   });
 
   fastify.put<IdParams>('/:id/config/server-dz', routeOptions, async (request, reply) => {
-    const server = resolveServerOrSendError(fastify, request.params, reply);
+    const server = resolveServerByIdOrSendError(fastify, request.params, reply);
     const body =
       server && parseContentBodyOrSendError(saveServerDzConfigRequestSchema, request.body, reply);
     if (!server || !body) {
@@ -183,9 +145,8 @@ export const registerServerConfigRoutes: FastifyPluginAsync = async fastify => {
     '/:id/config/server-dz/bootstrap',
     routeOptions,
     async (request, reply) => {
-      const server = resolveServerOrSendError(fastify, request.params, reply);
-      const body =
-        server && parseOrSendError(bootstrapServerDzConfigRequestSchema, request.body, reply);
+      const server = resolveServerByIdOrSendError(fastify, request.params, reply);
+      const body = server && parseOrSend(reply, bootstrapServerDzConfigRequestSchema, request.body);
       if (!server || !body) {
         return;
       }
@@ -206,8 +167,8 @@ export const registerServerConfigRoutes: FastifyPluginAsync = async fastify => {
   );
 
   fastify.post<IdParams>('/:id/config/server-dz/lock', routeOptions, async (request, reply) => {
-    const server = resolveServerOrSendError(fastify, request.params, reply);
-    const body = server && parseOrSendError(acquireConfigLockRequestSchema, request.body, reply);
+    const server = resolveServerByIdOrSendError(fastify, request.params, reply);
+    const body = server && parseOrSend(reply, acquireConfigLockRequestSchema, request.body);
     if (!server || !body) {
       return;
     }
@@ -227,8 +188,8 @@ export const registerServerConfigRoutes: FastifyPluginAsync = async fastify => {
     '/:id/config/server-dz/lock/heartbeat',
     routeOptions,
     async (request, reply) => {
-      const server = resolveServerOrSendError(fastify, request.params, reply);
-      const body = server && parseOrSendError(configLockSessionRequestSchema, request.body, reply);
+      const server = resolveServerByIdOrSendError(fastify, request.params, reply);
+      const body = server && parseOrSend(reply, configLockSessionRequestSchema, request.body);
       if (!server || !body) {
         return;
       }
@@ -245,8 +206,8 @@ export const registerServerConfigRoutes: FastifyPluginAsync = async fastify => {
     '/:id/config/server-dz/lock/release',
     routeOptions,
     async (request, reply) => {
-      const server = resolveServerOrSendError(fastify, request.params, reply);
-      const body = server && parseOrSendError(configLockSessionRequestSchema, request.body, reply);
+      const server = resolveServerByIdOrSendError(fastify, request.params, reply);
+      const body = server && parseOrSend(reply, configLockSessionRequestSchema, request.body);
       if (!server || !body) {
         return;
       }
@@ -259,7 +220,7 @@ export const registerServerConfigRoutes: FastifyPluginAsync = async fastify => {
   );
 
   fastify.get<IdParams>('/:id/config/server-dz/revisions', routeOptions, async (request, reply) => {
-    const server = resolveServerOrSendError(fastify, request.params, reply);
+    const server = resolveServerByIdOrSendError(fastify, request.params, reply);
     if (!server) {
       return;
     }
@@ -270,8 +231,8 @@ export const registerServerConfigRoutes: FastifyPluginAsync = async fastify => {
     '/:id/config/server-dz/revisions/:revisionId',
     routeOptions,
     async (request, reply) => {
-      const params = parseOrSendError(configRevisionParamSchema, request.params, reply);
-      const server = params && findServerOrSendError(fastify, params.id, reply);
+      const params = parseOrSend(reply, configRevisionParamSchema, request.params);
+      const server = params && resolveServerByIdOrSendError(fastify, { id: params.id }, reply);
       if (!params || !server) {
         return;
       }
@@ -287,10 +248,9 @@ export const registerServerConfigRoutes: FastifyPluginAsync = async fastify => {
     '/:id/config/server-dz/revisions/:revisionId/restore',
     routeOptions,
     async (request, reply) => {
-      const params = parseOrSendError(configRevisionParamSchema, request.params, reply);
-      const server = params && findServerOrSendError(fastify, params.id, reply);
-      const body =
-        server && parseOrSendError(restoreConfigRevisionRequestSchema, request.body, reply);
+      const params = parseOrSend(reply, configRevisionParamSchema, request.params);
+      const server = params && resolveServerByIdOrSendError(fastify, { id: params.id }, reply);
+      const body = server && parseOrSend(reply, restoreConfigRevisionRequestSchema, request.body);
       if (!params || !server || !body) {
         return;
       }
@@ -310,7 +270,7 @@ export const registerServerConfigRoutes: FastifyPluginAsync = async fastify => {
   );
 
   fastify.post<IdParams>('/:id/config/battleye/sync', routeOptions, async (request, reply) => {
-    const server = resolveServerOrSendError(fastify, request.params, reply);
+    const server = resolveServerByIdOrSendError(fastify, request.params, reply);
     if (!server) {
       return;
     }

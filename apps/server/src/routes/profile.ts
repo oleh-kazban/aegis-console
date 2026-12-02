@@ -6,7 +6,8 @@ import { hashPassword, users, verifyPassword } from '@aegis/database';
 
 import { normalizeEmail } from '../services/identity/login-name';
 import { revokeSessions } from '../services/identity/sessions';
-import { formatZodFieldErrors, sendApiError } from '../utils/api-error';
+import { sendApiError } from '../utils/api-error';
+import { parseOrSend } from '../utils/request-parse';
 
 const normalizedOrNull = (value: string | null | undefined) =>
   value ? normalizeEmail(value) || null : null;
@@ -79,15 +80,12 @@ export const registerProfileRoutes: FastifyPluginAsync = async fastify => {
       onRequest: [fastify.authenticate],
     },
     async (request, reply) => {
-      const parseResult = updateProfileSchema.safeParse(request.body);
-      if (!parseResult.success) {
-        return sendApiError(reply, 400, 'VALIDATION_FAILED', {
-          message: 'Invalid profile update payload',
-          fieldErrors: formatZodFieldErrors(parseResult.error),
-        });
-      }
+      const parsed = parseOrSend(reply, updateProfileSchema, request.body, {
+        message: 'Invalid profile update payload',
+      });
+      if (!parsed) return;
 
-      const { displayName, email, timezone, timeFormat } = parseResult.data;
+      const { displayName, email, timezone, timeFormat } = parsed;
 
       // Validate timezone as IANA identifier if provided
       if (timezone !== undefined) {
@@ -158,15 +156,12 @@ export const registerProfileRoutes: FastifyPluginAsync = async fastify => {
       onRequest: [fastify.authenticate, fastify.changePasswordLimit],
     },
     async (request, reply) => {
-      const parseResult = changePasswordSchema.safeParse(request.body);
-      if (!parseResult.success) {
-        return sendApiError(reply, 400, 'VALIDATION_FAILED', {
-          message: parseResult.error.issues[0]?.message || 'Invalid password change payload',
-          fieldErrors: formatZodFieldErrors(parseResult.error),
-        });
-      }
+      const parsed = parseOrSend(reply, changePasswordSchema, request.body, {
+        message: error => error.issues[0]?.message || 'Invalid password change payload',
+      });
+      if (!parsed) return;
 
-      const { currentPassword, newPassword } = parseResult.data;
+      const { currentPassword, newPassword } = parsed;
 
       const user = fastify.db.select().from(users).where(eq(users.id, request.user.sub)).get();
       if (!user) {

@@ -195,8 +195,8 @@ export function FileUploader({
     if (disabled) return;
 
     // GUARD-01: File Size Boundary Validation
-    if (!validateFileSize(file, maxSizeBytes)) {
-      const message = `File size exceeds the maximum allowed limit of ${formatFileSize(maxSizeBytes!)}.`;
+    if (maxSizeBytes !== undefined && !validateFileSize(file, maxSizeBytes)) {
+      const message = `File size exceeds the maximum allowed limit of ${formatFileSize(maxSizeBytes)}.`;
       if (inputRef.current) {
         inputRef.current.value = '';
       }

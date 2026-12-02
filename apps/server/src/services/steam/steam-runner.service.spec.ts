@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { PassThrough } from 'node:stream';
+import { setTimeout as realSleep } from 'node:timers/promises';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { encryptVaultSecret, type SteamSettings } from '@aegis/database';
@@ -37,6 +38,13 @@ function createMockChildProcess(): MockChildProcess {
 
 const mockSpawn = vi.fn();
 
+// SteamCMD starts after the async path checks, so a test waits for the spawn before it drives the child.
+// It polls on the real clock (node:timers/promises is not faked), so it never moves a fake clock.
+const spawned = async () => {
+  for (let i = 0; i < 1000 && !mockSpawn.mock.calls.length; i++) await realSleep(1);
+  expect(mockSpawn).toHaveBeenCalled();
+};
+
 vi.mock('node:child_process', async importOriginal => {
   const actual = await importOriginal<typeof import('node:child_process')>();
   return {
@@ -63,11 +71,12 @@ describe('SteamRunnerService (apps/server/src/services/steam)', () => {
     mockSpawn.mockReturnValue(mockProc);
 
     const mockPathService = {
-      validateSteamCmdPath: vi.fn().mockReturnValue({ valid: true }),
+      // Promise results: the runner must await the async path service (R-CATCH-2).
+      validateSteamCmdPath: vi.fn().mockResolvedValue({ valid: true }),
       validateStoragePath: vi
         .fn()
-        .mockReturnValue({ valid: true, freeBytes: 100 * 1024 * 1024 * 1024 }),
-      getAvailableDiskSpace: vi.fn().mockReturnValue(100 * 1024 * 1024 * 1024),
+        .mockResolvedValue({ valid: true, freeBytes: 100 * 1024 * 1024 * 1024 }),
+      getAvailableDiskSpace: vi.fn().mockResolvedValue(100 * 1024 * 1024 * 1024),
       validateLexicalPath: vi.fn().mockReturnValue({ valid: true }),
     } as unknown as SteamPathService;
 
@@ -88,7 +97,7 @@ describe('SteamRunnerService (apps/server/src/services/steam)', () => {
       }
     });
 
-    it('clears ssfn files and config.vdf while leaving other files intact', () => {
+    it('clears ssfn files and config.vdf while leaving other files intact', async () => {
       const ssfn1 = path.join(tempMetaDir, 'ssfn123456789012345');
       const ssfn2 = path.join(tempMetaDir, 'ssfn987654321098765');
       const preserveFile = path.join(tempMetaDir, 'appmanifest_223350.acf');
@@ -104,7 +113,7 @@ describe('SteamRunnerService (apps/server/src/services/steam)', () => {
       fs.writeFileSync(vdfFile, 'vdf-content');
       fs.writeFileSync(vdfBak, 'vdf-backup');
 
-      const result = runner.clearSessionTokens(path.join(tempMetaDir, 'steamcmd.exe'));
+      const result = await runner.clearSessionTokens(path.join(tempMetaDir, 'steamcmd.exe'));
 
       expect(result.success).toBe(true);
       expect(result.clearedCount).toBe(4); // 2 ssfn + vdf + vdf.bak
@@ -116,14 +125,14 @@ describe('SteamRunnerService (apps/server/src/services/steam)', () => {
       expect(fs.existsSync(preserveFile)).toBe(true);
     });
 
-    it('returns 0 cleared count if the binary folder does not exist', () => {
+    it('returns 0 cleared count if the binary folder does not exist', async () => {
       const nonExistent = path.join(tempMetaDir, 'non_existent_subdir', 'steamcmd.exe');
-      const result = runner.clearSessionTokens(nonExistent);
+      const result = await runner.clearSessionTokens(nonExistent);
       expect(result.success).toBe(true);
       expect(result.clearedCount).toBe(0);
     });
 
-    it('clears the folder of the binary, not any other folder (AC-8)', () => {
+    it('clears the folder of the binary, not any other folder (AC-8)', async () => {
       const binaryDir = path.join(tempMetaDir, 'bin');
       const otherDir = path.join(tempMetaDir, 'meta');
       fs.mkdirSync(binaryDir);
@@ -132,14 +141,14 @@ describe('SteamRunnerService (apps/server/src/services/steam)', () => {
       fs.writeFileSync(path.join(binaryDir, 'ssfn1'), 'x');
       fs.writeFileSync(path.join(otherDir, 'ssfn2'), 'x');
 
-      const result = runner.clearSessionTokens(path.join(binaryDir, 'steamcmd.exe'));
+      const result = await runner.clearSessionTokens(path.join(binaryDir, 'steamcmd.exe'));
 
       expect(result.clearedCount).toBe(1);
       expect(fs.existsSync(path.join(binaryDir, 'ssfn1'))).toBe(false);
       expect(fs.existsSync(path.join(otherDir, 'ssfn2'))).toBe(true);
     });
 
-    it('removes nothing and leaves the parent folder alone when the path is a directory without the binary (SR-6)', () => {
+    it('removes nothing and leaves the parent folder alone when the path is a directory without the binary (SR-6)', async () => {
       const parent = path.join(tempMetaDir, 'steam-client');
       const sub = path.join(parent, 'steamcmd');
       fs.mkdirSync(path.join(parent, 'config'), { recursive: true });
@@ -147,26 +156,120 @@ describe('SteamRunnerService (apps/server/src/services/steam)', () => {
       fs.writeFileSync(path.join(parent, 'ssfn1'), 'x');
       fs.writeFileSync(path.join(parent, 'config', 'config.vdf'), 'x');
 
-      const result = runner.clearSessionTokens(sub);
+      const result = await runner.clearSessionTokens(sub);
 
       expect(result.clearedCount).toBe(0);
       expect(fs.existsSync(path.join(parent, 'ssfn1'))).toBe(true);
       expect(fs.existsSync(path.join(parent, 'config', 'config.vdf'))).toBe(true);
     });
 
-    it('throws SESSION_CLEAR_FAILED when filesystem operation throws an error', () => {
+    it('throws SESSION_CLEAR_FAILED when filesystem operation throws an error', async () => {
       // a directory named config.vdf cannot be unlinked
       fs.mkdirSync(path.join(tempMetaDir, 'config', 'config.vdf'), { recursive: true });
 
-      let caught: unknown;
-      try {
-        runner.clearSessionTokens(path.join(tempMetaDir, 'steamcmd.exe'));
-      } catch (err) {
-        caught = err;
-      }
+      const pending = runner.clearSessionTokens(path.join(tempMetaDir, 'steamcmd.exe'));
 
-      expect((caught as Error).message).toContain('Failed to clear session tokens');
-      expect((caught as { errorCode?: string }).errorCode).toBe('SESSION_CLEAR_FAILED');
+      await expect(pending).rejects.toMatchObject({
+        message: expect.stringContaining('Failed to clear session tokens'),
+        errorCode: 'SESSION_CLEAR_FAILED',
+      });
+    });
+
+    it('rejects with SESSION_CLEAR_FAILED when the promise-based unlink fails', async () => {
+      fs.writeFileSync(path.join(tempMetaDir, 'ssfn1'), 'x');
+      vi.spyOn(fs.promises, 'unlink').mockRejectedValue(new Error('EBUSY: locked'));
+
+      await expect(
+        runner.clearSessionTokens(path.join(tempMetaDir, 'steamcmd.exe')),
+      ).rejects.toMatchObject({
+        message: expect.stringContaining('EBUSY: locked'),
+        errorCode: 'SESSION_CLEAR_FAILED',
+      });
+    });
+
+    it('returns a promise', async () => {
+      const result = runner.clearSessionTokens(path.join(tempMetaDir, 'steamcmd.exe'));
+
+      expect(result).toBeInstanceOf(Promise);
+      await result;
+    });
+  });
+
+  describe('resolveBinaryPath (R-CATCH-2)', () => {
+    let dir: string;
+
+    beforeEach(() => {
+      dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dsm-steam-resolve-'));
+    });
+
+    afterEach(() => {
+      vi.restoreAllMocks();
+      fs.rmSync(dir, { recursive: true, force: true });
+    });
+
+    it('returns a promise', async () => {
+      const result = runner.resolveBinaryPath(dir);
+
+      expect(result).toBeInstanceOf(Promise);
+      await result;
+    });
+
+    it('returns the resolved path when it does not exist', async () => {
+      const missing = path.join(dir, 'missing', 'steamcmd.exe');
+
+      expect(await runner.resolveBinaryPath(missing)).toBe(path.resolve(missing));
+    });
+
+    it('returns a file path unchanged', async () => {
+      const file = path.join(dir, 'steamcmd');
+      fs.writeFileSync(file, '');
+
+      expect(await runner.resolveBinaryPath(file)).toBe(file);
+    });
+
+    it('returns steamcmd.exe inside a directory', async () => {
+      fs.writeFileSync(path.join(dir, 'steamcmd.exe'), '');
+      fs.writeFileSync(path.join(dir, 'steamcmd.sh'), '');
+
+      expect(await runner.resolveBinaryPath(dir)).toBe(path.join(dir, 'steamcmd.exe'));
+    });
+
+    it('returns steamcmd.sh inside a directory without steamcmd.exe', async () => {
+      fs.writeFileSync(path.join(dir, 'steamcmd.sh'), '');
+
+      expect(await runner.resolveBinaryPath(dir)).toBe(path.join(dir, 'steamcmd.sh'));
+    });
+
+    it('returns the directory itself when it holds neither binary', async () => {
+      expect(await runner.resolveBinaryPath(dir)).toBe(dir);
+    });
+
+    it('reads the path through fs.promises', async () => {
+      fs.writeFileSync(path.join(dir, 'steamcmd.exe'), '');
+      const stat = vi.spyOn(fs.promises, 'stat');
+
+      await runner.resolveBinaryPath(dir);
+
+      expect(stat).toHaveBeenCalledWith(path.resolve(dir));
+    });
+
+    it('rejects when an existing path cannot be inspected for a reason other than absence', async () => {
+      vi.spyOn(fs.promises, 'stat').mockRejectedValue(
+        Object.assign(new Error('EACCES: permission denied'), { code: 'EACCES' }),
+      );
+
+      await expect(runner.resolveBinaryPath(dir)).rejects.toThrow('EACCES');
+    });
+
+    it('returns the resolved path when the path cannot be inspected', async () => {
+      vi.spyOn(fs.promises, 'stat').mockRejectedValue(
+        Object.assign(new Error('ENOENT: no such file'), { code: 'ENOENT' }),
+      );
+      vi.spyOn(fs.promises, 'access').mockRejectedValue(
+        Object.assign(new Error('ENOENT: no such file'), { code: 'ENOENT' }),
+      );
+
+      expect(await runner.resolveBinaryPath(dir)).toBe(path.resolve(dir));
     });
   });
 
@@ -193,6 +296,7 @@ describe('SteamRunnerService (apps/server/src/services/steam)', () => {
     it('detects OTP challenge prompt from stdout and broadcasts event', async () => {
       const statusChangeSpy = vi.fn();
       const loginPromise = runner.spawnAuthenticatedLogin(fakeSettings, vaultKey, statusChangeSpy);
+      await spawned();
 
       // Simulate stdout emitting OTP prompt
       mockProc.stdout.emit(
@@ -219,6 +323,7 @@ describe('SteamRunnerService (apps/server/src/services/steam)', () => {
     it('detects Mobile Push challenge prompt from stdout', async () => {
       const statusChangeSpy = vi.fn();
       const loginPromise = runner.spawnAuthenticatedLogin(fakeSettings, vaultKey, statusChangeSpy);
+      await spawned();
 
       mockProc.stdout.emit(
         'data',
@@ -241,6 +346,7 @@ describe('SteamRunnerService (apps/server/src/services/steam)', () => {
     it('detects successful login and updates session status to AUTHENTICATED', async () => {
       const statusChangeSpy = vi.fn();
       const loginPromise = runner.spawnAuthenticatedLogin(fakeSettings, vaultKey, statusChangeSpy);
+      await spawned();
 
       mockProc.stdout.emit('data', Buffer.from('Waiting for user info...OK\nLogged in OK\n'));
 
@@ -274,6 +380,7 @@ describe('SteamRunnerService (apps/server/src/services/steam)', () => {
 
     it('pipes submitted OTP code to active process stdin', async () => {
       const loginPromise = runner.spawnAuthenticatedLogin(fakeSettings, Buffer.alloc(32));
+      await spawned();
 
       mockProc.stdout.emit('data', Buffer.from('Enter your Steam Guard code: '));
 
@@ -303,6 +410,7 @@ describe('SteamRunnerService (apps/server/src/services/steam)', () => {
 
     it('throws CHALLENGE_PROCESS_INVALID when process is killed or stdin is dead (GUARD-02)', async () => {
       const loginPromise = runner.spawnAuthenticatedLogin(fakeSettings, Buffer.alloc(32));
+      await spawned();
       mockProc.stdout.emit('data', Buffer.from('Enter your Steam Guard code: '));
 
       const challengeCall = vi
@@ -322,6 +430,7 @@ describe('SteamRunnerService (apps/server/src/services/steam)', () => {
 
     it('abortChallenge terminates process with SIGTERM and broadcasts expiration', async () => {
       const loginPromise = runner.spawnAuthenticatedLogin(fakeSettings, Buffer.alloc(32));
+      await spawned();
       mockProc.stdout.emit('data', Buffer.from('Enter your Steam Guard code: '));
 
       const challengeCall = vi
@@ -348,6 +457,7 @@ describe('SteamRunnerService (apps/server/src/services/steam)', () => {
 
     it('enforces concurrency lock: rejects concurrent runs with TASK_CONCURRENCY_CONFLICT', async () => {
       const firstRun = runner.spawnAuthenticatedLogin(fakeSettings, Buffer.alloc(32));
+      await spawned();
 
       await expect(runner.spawnAuthenticatedLogin(fakeSettings, Buffer.alloc(32))).rejects.toThrow(
         'Another Steam task is currently active.',
@@ -447,6 +557,7 @@ describe('SteamRunnerService (apps/server/src/services/steam)', () => {
           testVaultKey,
           onStatusChangeSpy,
         );
+        await spawned();
 
         // 1. Emit OTP challenge prompt from child stdout
         mockProc.stdout.emit(
@@ -519,6 +630,7 @@ describe('SteamRunnerService (apps/server/src/services/steam)', () => {
           testVaultKey,
           onStatusChangeSpy,
         );
+        await spawned();
 
         mockProc.stdout.emit('data', Buffer.from('Enter your Steam Guard code: '));
         const challengeId = (
@@ -635,6 +747,7 @@ describe('SteamRunnerService (apps/server/src/services/steam)', () => {
     describe('interactive login', () => {
       it('starts SteamCMD with the user name only, never the password (AC-1, AC-5)', async () => {
         const login = runner.spawnAuthenticatedLogin(baseSettings(), vaultKey);
+        await spawned();
 
         expect(spawnedArgs()).toEqual(['+login', 'dayz_operator', '+quit']);
         expect(JSON.stringify(mockSpawn.mock.calls[0])).not.toContain(PASSWORD);
@@ -645,6 +758,7 @@ describe('SteamRunnerService (apps/server/src/services/steam)', () => {
 
       it('adds +@NoPromptForPassword 1 only when no password is stored (AC-5)', async () => {
         const login = runner.spawnAuthenticatedLogin(noPassword(), vaultKey);
+        await spawned();
 
         const args = spawnedArgs();
         expect(args.indexOf('+@NoPromptForPassword')).toBeGreaterThanOrEqual(0);
@@ -658,6 +772,7 @@ describe('SteamRunnerService (apps/server/src/services/steam)', () => {
 
       it('writes the password and one line break once right after the start when no session exists (AC-2)', async () => {
         const login = runner.spawnAuthenticatedLogin(baseSettings(), vaultKey);
+        await spawned();
 
         expect(write).toHaveBeenCalledTimes(1);
         expect(write).toHaveBeenCalledWith(`${PASSWORD}\n`);
@@ -674,6 +789,7 @@ describe('SteamRunnerService (apps/server/src/services/steam)', () => {
           { ...baseSettings(), sessionStatus: 'AUTHENTICATED' },
           vaultKey,
         );
+        await spawned();
 
         expect(write).toHaveBeenCalledWith(`${PASSWORD}\n`);
 
@@ -685,6 +801,7 @@ describe('SteamRunnerService (apps/server/src/services/steam)', () => {
         fs.writeFileSync(path.join(binaryDir, 'ssfn123456'), 'x');
         const statusChange = vi.fn();
         const login = runner.spawnAuthenticatedLogin(baseSettings(), vaultKey, statusChange);
+        await spawned();
 
         out('Logging in user dayz_operator...\nWaiting for user info...OK\n');
         await vi.advanceTimersByTimeAsync(60_000);
@@ -700,6 +817,7 @@ describe('SteamRunnerService (apps/server/src/services/steam)', () => {
       it('writes nothing when config.vdf lists the account, ignoring case (AC-6)', async () => {
         writeVdf(vdfWithAccount('DAYZ_OPERATOR'));
         const login = runner.spawnAuthenticatedLogin(baseSettings(), vaultKey);
+        await spawned();
 
         expect(write).not.toHaveBeenCalled();
 
@@ -710,6 +828,7 @@ describe('SteamRunnerService (apps/server/src/services/steam)', () => {
       it('still writes the password when config.vdf lists only another account (AC-6)', async () => {
         writeVdf(vdfWithAccount('someone_else'));
         const login = runner.spawnAuthenticatedLogin(baseSettings(), vaultKey);
+        await spawned();
 
         expect(write).toHaveBeenCalledWith(`${PASSWORD}\n`);
 
@@ -719,6 +838,7 @@ describe('SteamRunnerService (apps/server/src/services/steam)', () => {
 
       it('writes nothing when no password is stored', async () => {
         const login = runner.spawnAuthenticatedLogin(noPassword(), vaultKey);
+        await spawned();
 
         expect(write).not.toHaveBeenCalled();
 
@@ -752,6 +872,7 @@ describe('SteamRunnerService (apps/server/src/services/steam)', () => {
       it('writes nothing when stdin is not writable', async () => {
         mockProc.stdin.writable = false;
         const login = runner.spawnAuthenticatedLogin(baseSettings(), vaultKey);
+        await spawned();
 
         expect(write).not.toHaveBeenCalled();
 
@@ -762,6 +883,7 @@ describe('SteamRunnerService (apps/server/src/services/steam)', () => {
       it('on Invalid Password stops the process, sets UNAUTHENTICATED and broadcasts STEAM_PASSWORD_REJECTED (AC-9)', async () => {
         const statusChange = vi.fn();
         const login = runner.spawnAuthenticatedLogin(baseSettings(), vaultKey, statusChange);
+        await spawned();
 
         out('FAILED login with result code Invalid Password\nERROR (Invalid Password)\n');
         mockProc.emit('close', null);
@@ -779,6 +901,7 @@ describe('SteamRunnerService (apps/server/src/services/steam)', () => {
       it('broadcasts STEAM_LOGIN_FAILED with only the reason for another ERROR line (AC-12)', async () => {
         const statusChange = vi.fn();
         const login = runner.spawnAuthenticatedLogin(baseSettings(), vaultKey, statusChange);
+        await spawned();
 
         out('Logging in user dayz_operator...ERROR (Rate Limit Exceeded)\n');
         mockProc.emit('close', null);
@@ -793,6 +916,7 @@ describe('SteamRunnerService (apps/server/src/services/steam)', () => {
 
       it('broadcasts the failure only once when the driver sees several errors and the close', async () => {
         const login = runner.spawnAuthenticatedLogin(baseSettings(), vaultKey);
+        await spawned();
 
         out('ERROR (Invalid Password)\n');
         out('ERROR (Other)\n');
@@ -806,6 +930,7 @@ describe('SteamRunnerService (apps/server/src/services/steam)', () => {
       it('after 30 seconds with no outcome stops the process and broadcasts STEAM_LOGIN_FAILED with the did-not-finish reason (AC-10)', async () => {
         const statusChange = vi.fn();
         const login = runner.spawnAuthenticatedLogin(baseSettings(), vaultKey, statusChange);
+        await spawned();
 
         await vi.advanceTimersByTimeAsync(29_999);
         expect(mockProc.kill).not.toHaveBeenCalled();
@@ -828,6 +953,7 @@ describe('SteamRunnerService (apps/server/src/services/steam)', () => {
 
       it('extends the login timeout after a Steam Guard challenge (SR-3)', async () => {
         const login = runner.spawnAuthenticatedLogin(baseSettings(), vaultKey);
+        await spawned();
         out('Enter your Steam Guard code: ');
 
         await vi.advanceTimersByTimeAsync(45_000);
@@ -842,6 +968,7 @@ describe('SteamRunnerService (apps/server/src/services/steam)', () => {
       it('lets the challenge timer own the 90 s expiry: EXPIRED and challenge expired, no sign-in failure (CR-8)', async () => {
         const statusChange = vi.fn();
         const login = runner.spawnAuthenticatedLogin(baseSettings(), vaultKey, statusChange);
+        await spawned();
         out('Enter your Steam Guard code: ');
         const challengeId = (broadcasts('steam.auth.challenge')[0] as { challengeId: string })
           .challengeId;
@@ -863,6 +990,7 @@ describe('SteamRunnerService (apps/server/src/services/steam)', () => {
 
       it('reports no sign-in failure when the process closes after a challenge: abort and expiry own their events (CR-9)', async () => {
         const login = runner.spawnAuthenticatedLogin(baseSettings(), vaultKey);
+        await spawned();
         out('Enter your Steam Guard code: ');
 
         mockProc.emit('close', 0);
@@ -874,6 +1002,7 @@ describe('SteamRunnerService (apps/server/src/services/steam)', () => {
 
       it('kills quietly with no failure event when the timeout expires after success (SR-3)', async () => {
         const login = runner.spawnAuthenticatedLogin(baseSettings(), vaultKey);
+        await spawned();
         out('Logged in OK\n');
 
         await vi.advanceTimersByTimeAsync(30_000);
@@ -894,6 +1023,7 @@ describe('SteamRunnerService (apps/server/src/services/steam)', () => {
         async (code, reason) => {
           const statusChange = vi.fn();
           const login = runner.spawnAuthenticatedLogin(baseSettings(), vaultKey, statusChange);
+          await spawned();
 
           mockProc.emit('close', code);
           await login;
@@ -910,6 +1040,7 @@ describe('SteamRunnerService (apps/server/src/services/steam)', () => {
 
       it('reports no failure when the process closes after a success', async () => {
         const login = runner.spawnAuthenticatedLogin(baseSettings(), vaultKey);
+        await spawned();
         out('Logged in OK\n');
         mockProc.emit('close', 0);
         await login;
@@ -920,6 +1051,7 @@ describe('SteamRunnerService (apps/server/src/services/steam)', () => {
 
       it('does not throw when stdin emits an error after the password was written (CR-1)', async () => {
         const login = runner.spawnAuthenticatedLogin(baseSettings(), vaultKey);
+        await spawned();
 
         expect(() => mockProc.stdin.emit('error', new Error('write EPIPE'))).not.toThrow();
 
@@ -929,6 +1061,7 @@ describe('SteamRunnerService (apps/server/src/services/steam)', () => {
 
       it('does not throw when stdin emits an error after an OTP code was submitted (CR-1)', async () => {
         const login = runner.spawnAuthenticatedLogin(baseSettings(), vaultKey);
+        await spawned();
         out('Enter your Steam Guard code: ');
         const challengeId = (broadcasts('steam.auth.challenge')[0] as { challengeId: string })
           .challengeId;
@@ -944,6 +1077,7 @@ describe('SteamRunnerService (apps/server/src/services/steam)', () => {
       it('reports STEAM_LOGIN_FAILED with a fixed reason when SteamCMD cannot be started (CR-4)', async () => {
         const statusChange = vi.fn();
         const login = runner.spawnAuthenticatedLogin(baseSettings(), vaultKey, statusChange);
+        await spawned();
 
         mockProc.emit(
           'error',
@@ -979,6 +1113,7 @@ describe('SteamRunnerService (apps/server/src/services/steam)', () => {
 
       it('stays busy until the child closes after a failure, so a second login or probe is refused (CR-5, SR-4)', async () => {
         const login = runner.spawnAuthenticatedLogin(baseSettings(), vaultKey);
+        await spawned();
         out('ERROR (Invalid Password)\n');
 
         expect(runner.isBusy()).toBe(true);
@@ -997,6 +1132,7 @@ describe('SteamRunnerService (apps/server/src/services/steam)', () => {
 
       it('stays busy after success until the child closes (CR-5, SR-4)', async () => {
         const login = runner.spawnAuthenticatedLogin(baseSettings(), vaultKey);
+        await spawned();
         out('Logged in OK\n');
 
         expect(runner.isBusy()).toBe(true);
@@ -1012,6 +1148,7 @@ describe('SteamRunnerService (apps/server/src/services/steam)', () => {
 
       it('never puts the password into events, even when SteamCMD echoes it (AC-3)', async () => {
         const login = runner.spawnAuthenticatedLogin(baseSettings(), vaultKey);
+        await spawned();
 
         out(`ERROR (rejected ${PASSWORD})\n`);
         mockProc.emit('close', null);
@@ -1027,14 +1164,15 @@ describe('SteamRunnerService (apps/server/src/services/steam)', () => {
     describe('diagnostics probe', () => {
       it('reports null free space, and logs it, when the volume cannot be measured', async () => {
         const unknownSpacePaths = {
-          validateSteamCmdPath: vi.fn().mockReturnValue({ valid: true }),
-          validateStoragePath: vi.fn().mockReturnValue({ valid: true }),
-          getAvailableDiskSpace: vi.fn().mockReturnValue(undefined),
+          validateSteamCmdPath: vi.fn().mockResolvedValue({ valid: true }),
+          validateStoragePath: vi.fn().mockResolvedValue({ valid: true }),
+          getAvailableDiskSpace: vi.fn().mockResolvedValue(undefined),
           validateLexicalPath: vi.fn().mockReturnValue({ valid: true }),
         } as unknown as SteamPathService;
         const unknownRunner = new SteamRunnerService(mockHub, unknownSpacePaths);
 
         const diag = unknownRunner.runDiagnostics(baseSettings(), vaultKey);
+        await spawned();
         mockProc.emit('close', 0);
         const result = await diag;
 
@@ -1045,6 +1183,7 @@ describe('SteamRunnerService (apps/server/src/services/steam)', () => {
 
       it('starts SteamCMD without the password in the arguments (AC-1)', async () => {
         const diag = runner.runDiagnostics(baseSettings(), vaultKey);
+        await spawned();
 
         expect(JSON.stringify(mockSpawn.mock.calls[0])).not.toContain(PASSWORD);
         expect(spawnedArgs()).toEqual([
@@ -1061,6 +1200,7 @@ describe('SteamRunnerService (apps/server/src/services/steam)', () => {
 
       it('adds +@NoPromptForPassword 1 when no password is stored (AC-5)', async () => {
         const diag = runner.runDiagnostics(noPassword(), vaultKey);
+        await spawned();
 
         expect(spawnedArgs()).toEqual([
           '+@ShutdownOnFailedCommand',
@@ -1078,6 +1218,7 @@ describe('SteamRunnerService (apps/server/src/services/steam)', () => {
 
       it('writes the password once right after the start when no session exists (AC-2)', async () => {
         const diag = runner.runDiagnostics(baseSettings(), vaultKey);
+        await spawned();
 
         expect(write).toHaveBeenCalledTimes(1);
         expect(write).toHaveBeenCalledWith(`${PASSWORD}\n`);
@@ -1095,6 +1236,7 @@ describe('SteamRunnerService (apps/server/src/services/steam)', () => {
           { ...baseSettings(), sessionStatus: 'AUTHENTICATED' },
           vaultKey,
         );
+        await spawned();
 
         expect(write).toHaveBeenCalledWith(`${PASSWORD}\n`);
 
@@ -1106,6 +1248,7 @@ describe('SteamRunnerService (apps/server/src/services/steam)', () => {
       it('writes nothing and logs "Saved session found: yes" when a session exists (AC-6)', async () => {
         fs.writeFileSync(path.join(binaryDir, 'ssfn1'), 'x');
         const diag = runner.runDiagnostics(baseSettings(), vaultKey);
+        await spawned();
 
         out('Waiting for user info...OK\n');
         mockProc.emit('close', 0);
@@ -1118,6 +1261,7 @@ describe('SteamRunnerService (apps/server/src/services/steam)', () => {
 
       it('logs "Saved session found: no" when no session exists', async () => {
         const diag = runner.runDiagnostics(baseSettings(), vaultKey);
+        await spawned();
 
         out('Logged in OK\n');
         mockProc.emit('close', 0);
@@ -1148,6 +1292,7 @@ describe('SteamRunnerService (apps/server/src/services/steam)', () => {
       it('expires an unanswered probe challenge as EXPIRED, never as a sign-in failure (CR-8)', async () => {
         const statusChange = vi.fn();
         const diag = runner.runDiagnostics(baseSettings(), vaultKey, statusChange);
+        await spawned();
         out('Enter your Steam Guard code: ');
 
         await vi.advanceTimersByTimeAsync(90_000);
@@ -1169,6 +1314,7 @@ describe('SteamRunnerService (apps/server/src/services/steam)', () => {
         async (kind, reason) => {
           const statusChange = vi.fn();
           const diag = runner.runDiagnostics(anonymous(), vaultKey, statusChange);
+          await spawned();
 
           if (kind === 'an ERROR line') {
             out('ERROR (Rate Limit Exceeded)\n');
@@ -1188,6 +1334,7 @@ describe('SteamRunnerService (apps/server/src/services/steam)', () => {
 
       it('writes nothing when no password is stored', async () => {
         const diag = runner.runDiagnostics(noPassword(), vaultKey);
+        await spawned();
 
         expect(write).not.toHaveBeenCalled();
 
@@ -1198,6 +1345,7 @@ describe('SteamRunnerService (apps/server/src/services/steam)', () => {
       it('reports connectionSuccess false and the reason when the password is rejected, even with exit code 0 (AC-9)', async () => {
         const statusChange = vi.fn();
         const diag = runner.runDiagnostics(baseSettings(), vaultKey, statusChange);
+        await spawned();
 
         out('ERROR (Invalid Password)\n');
         mockProc.emit('close', 0);
@@ -1216,6 +1364,7 @@ describe('SteamRunnerService (apps/server/src/services/steam)', () => {
 
       it('logs the reason for another ERROR line and broadcasts STEAM_LOGIN_FAILED (AC-12)', async () => {
         const diag = runner.runDiagnostics(baseSettings(), vaultKey);
+        await spawned();
 
         out('ERROR (Rate Limit Exceeded)\n');
         mockProc.emit('close', 0);
@@ -1234,6 +1383,7 @@ describe('SteamRunnerService (apps/server/src/services/steam)', () => {
 
       it('logs the did-not-finish reason after 30 seconds with no outcome (AC-10)', async () => {
         const diag = runner.runDiagnostics(baseSettings(), vaultKey);
+        await spawned();
 
         await vi.advanceTimersByTimeAsync(30_000);
         mockProc.emit('close', null);
@@ -1249,6 +1399,7 @@ describe('SteamRunnerService (apps/server/src/services/steam)', () => {
 
       it('reports connectionSuccess false and the exit code when an account probe ends without signing in, even with exit code 0 (AC-10)', async () => {
         const diag = runner.runDiagnostics(baseSettings(), vaultKey);
+        await spawned();
 
         mockProc.emit('close', 0);
         const result = await diag;
@@ -1268,6 +1419,7 @@ describe('SteamRunnerService (apps/server/src/services/steam)', () => {
 
       it('does not treat an anonymous probe that ends with no sign-in line as a failed sign-in', async () => {
         const diag = runner.runDiagnostics(anonymous(), vaultKey);
+        await spawned();
 
         expect(write).not.toHaveBeenCalled();
 
@@ -1280,6 +1432,7 @@ describe('SteamRunnerService (apps/server/src/services/steam)', () => {
 
       it('stays busy after the 30 second probe timeout until the child closes (CR-5, SR-4)', async () => {
         const diag = runner.runDiagnostics(baseSettings(), vaultKey);
+        await spawned();
 
         await vi.advanceTimersByTimeAsync(30_000);
 
@@ -1293,6 +1446,7 @@ describe('SteamRunnerService (apps/server/src/services/steam)', () => {
 
       it('keeps the password out of the result logs, even when SteamCMD echoes it (AC-3)', async () => {
         const diag = runner.runDiagnostics(baseSettings(), vaultKey);
+        await spawned();
 
         out(`echo ${PASSWORD}\n`);
         out('Logged in OK\n');

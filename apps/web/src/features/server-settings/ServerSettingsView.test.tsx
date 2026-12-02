@@ -241,6 +241,7 @@ describe('ServerSettingsView', () => {
     valid: true,
     platform: 'win32',
     checkedAt: '2026-11-14T12:00:00.000Z',
+    writesProbeFile: true,
     paths: {
       installPath: {
         target: 'installPath',
@@ -1262,6 +1263,42 @@ describe('ServerSettingsView', () => {
   });
 
   describe('Storage & File System Paths Validation and Mission Discovery (REQ-06)', () => {
+    it('tells the user under the check button that the check writes and removes a temporary file', async () => {
+      renderView();
+
+      const button = await screen.findByRole('button', { name: /Validate Paths/i });
+
+      expect(
+        screen.getByText(
+          'The check briefly writes and removes a small temporary file in the profile and BattlEye folders.',
+        ),
+      ).toBeInTheDocument();
+      expect(button).toBeInTheDocument();
+    });
+
+    it('renders the INSTALL_DIR_NOT_READABLE message for an unreadable install directory', async () => {
+      vi.mocked(apiClient.servers.validatePaths).mockResolvedValueOnce(
+        buildValidationResult(mockActiveServerSummary.id, {
+          valid: false,
+          issues: [
+            {
+              target: 'installPath',
+              severity: 'error',
+              code: 'INSTALL_DIR_NOT_READABLE',
+              message: 'Permission denied',
+            },
+          ],
+        }),
+      );
+      renderView();
+
+      fireEvent.click(await screen.findByRole('button', { name: /Validate Paths/i }));
+
+      expect(
+        await screen.findByText(enUSTranslations.serverFsIssues.INSTALL_DIR_NOT_READABLE),
+      ).toBeInTheDocument();
+    });
+
     it('does not validate on mount and submits trimmed draft paths only on Validate Paths click without rendering Discovered Missions section', async () => {
       vi.mocked(apiClient.servers.validatePaths).mockResolvedValueOnce(
         buildValidationResult(mockActiveServerSummary.id, {

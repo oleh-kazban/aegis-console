@@ -510,3 +510,62 @@ describe('Steam Contracts (libs/api-contracts)', () => {
     });
   });
 });
+
+describe('steam contract wire dates (R-DATE-1)', () => {
+  const ISO = '2026-11-09T18:00:00.000Z';
+  const settings = {
+    id: 'default',
+    steamCmdPath: '/opt/steamcmd/steamcmd.sh',
+    steamWorkshopPath: '/opt/dayz/steamapps/workshop',
+    steamMetaPath: '/opt/dayz/steamapps',
+    authMode: 'anonymous' as const,
+    steamUsername: null,
+    hasPassword: false,
+    gameServerAppId: 223350,
+    workshopAppId: 221100,
+    branch: 'public',
+    hasBranchPassword: false,
+    hasSteamWebApiKey: false,
+    sessionStatus: 'UNAUTHENTICATED' as const,
+    createdAt: ISO,
+    updatedAt: ISO,
+  };
+  const diagnostics = {
+    success: true,
+    steamCmdValid: true,
+    workshopPathWritable: true,
+    workshopFreeBytes: 1,
+    metaPathWritable: true,
+    metaFreeBytes: 1,
+    connectionSuccess: true,
+    logs: [],
+    timestamp: ISO,
+  };
+  const rejected: [string, unknown][] = [
+    ['a Date object', new Date(ISO)],
+    ['an epoch number', 1731175200000],
+    ['a non-ISO string', 'yesterday'],
+  ];
+
+  describe.each(['createdAt', 'updatedAt'])('steamSettingsSchema.%s', field => {
+    it('accepts an ISO string', () => {
+      expect(steamSettingsSchema.safeParse({ ...settings, [field]: ISO }).success).toBe(true);
+    });
+
+    it.each(rejected)('rejects %s', (_name, value) => {
+      expect(steamSettingsSchema.safeParse({ ...settings, [field]: value }).success).toBe(false);
+    });
+  });
+
+  describe('steamDiagnosticsResultSchema.timestamp', () => {
+    it('accepts an ISO string', () => {
+      expect(steamDiagnosticsResultSchema.safeParse(diagnostics).success).toBe(true);
+    });
+
+    it.each(rejected)('rejects %s', (_name, value) => {
+      expect(
+        steamDiagnosticsResultSchema.safeParse({ ...diagnostics, timestamp: value }).success,
+      ).toBe(false);
+    });
+  });
+});

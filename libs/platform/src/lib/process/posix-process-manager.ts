@@ -28,6 +28,7 @@ export class PosixProcessManager extends BaseProcessManager {
     try {
       stat = await this.system.readFile(`/proc/${pid}/stat`);
     } catch {
+      // /proc/<pid>/stat is gone: the process has exited.
       return null;
     }
     // The command name may contain spaces and parentheses; fields resume after the last ')'.

@@ -1470,4 +1470,263 @@ describe('Server Mods Helpers & Routes (/api/v1/servers/:id/mods)', () => {
       });
     });
   });
+
+  describe('Response goldens (R-SVC-4)', () => {
+    const FIXED = new Date('2026-11-01T10:00:00.000Z');
+    const REMOTE = new Date('2026-11-10T10:00:00.000Z');
+    const authHeaders = () => ({ authorization: `Bearer ${adminToken}` });
+
+    const seedFixedMods = () => {
+      dbInstance.db
+        .insert(serverMods)
+        .values([
+          {
+            id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+            serverId: serverAId,
+            sourceType: MOD_SOURCE_TYPE.WORKSHOP,
+            loadTarget: MOD_LOAD_TARGET.CLIENT_SERVER,
+            workshopId: '1559212036',
+            folderName: '@CF',
+            name: 'CF',
+            sizeBytes: 1024,
+            remoteUpdatedAt: REMOTE,
+            syncedWorkshopUpdatedAt: FIXED,
+            lastSyncedAt: FIXED,
+            enabled: true,
+            loadOrder: 0,
+            createdAt: FIXED,
+            updatedAt: FIXED,
+          },
+          {
+            id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+            serverId: serverAId,
+            sourceType: MOD_SOURCE_TYPE.LOCAL,
+            loadTarget: MOD_LOAD_TARGET.SERVER_ONLY,
+            workshopId: null,
+            folderName: '@Scripts',
+            name: 'Scripts',
+            sizeBytes: null,
+            remoteUpdatedAt: null,
+            syncedWorkshopUpdatedAt: null,
+            lastSyncedAt: null,
+            enabled: false,
+            loadOrder: 1,
+            createdAt: FIXED,
+            updatedAt: FIXED,
+          },
+        ])
+        .run();
+    };
+
+    const cfDto = {
+      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+      serverId: serverAId,
+      sourceType: 'workshop',
+      loadTarget: 'client_server',
+      workshopId: '1559212036',
+      workshopUrl: 'https://steamcommunity.com/sharedfiles/filedetails/?id=1559212036',
+      folderName: '@CF',
+      name: 'CF',
+      sizeBytes: 1024,
+      remoteUpdatedAt: REMOTE.toISOString(),
+      syncedWorkshopUpdatedAt: FIXED.toISOString(),
+      lastSyncedAt: FIXED.toISOString(),
+      syncStatus: 'update_available',
+      enabled: true,
+      loadOrder: 0,
+      createdAt: FIXED.toISOString(),
+      updatedAt: FIXED.toISOString(),
+    };
+
+    const scriptsDto = {
+      id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+      serverId: serverAId,
+      sourceType: 'local',
+      loadTarget: 'server_only',
+      workshopId: null,
+      workshopUrl: null,
+      folderName: '@Scripts',
+      name: 'Scripts',
+      sizeBytes: null,
+      remoteUpdatedAt: null,
+      syncedWorkshopUpdatedAt: null,
+      lastSyncedAt: null,
+      syncStatus: 'local',
+      enabled: false,
+      loadOrder: 1,
+      createdAt: FIXED.toISOString(),
+      updatedAt: FIXED.toISOString(),
+    };
+
+    it('returns the exact list body for GET /servers/:id/mods', async () => {
+      seedFixedMods();
+
+      const res = await app.inject({
+        method: 'GET',
+        url: `/api/v1/servers/${serverAId}/mods`,
+        headers: authHeaders(),
+      });
+
+      expect(res.statusCode).toBe(200);
+      expect(res.json()).toEqual({
+        mods: [cfDto, scriptsDto],
+        launchPreview: {
+          modFlag: '-mod=@CF',
+          serverModFlag: '',
+          combinedArgs: ['-mod=@CF'],
+          missingFolderCount: 0,
+        },
+        updateAvailableCount: 1,
+      });
+    });
+
+    it('returns the exact body for a merge import', async () => {
+      seedFixedMods();
+      vi.spyOn(steamWorkshopService, 'getPublishedFileDetailsBatched').mockResolvedValueOnce([
+        {
+          result: 1,
+          publishedfileid: '1828463567',
+          title: 'Clothing Pack',
+          file_size: '4096',
+          time_updated: 1610000000,
+        },
+      ]);
+
+      const res = await app.inject({
+        method: 'POST',
+        url: `/api/v1/servers/${serverAId}/mods/import`,
+        headers: authHeaders(),
+        payload: {
+          preset: {
+            steamWsMods: [
+              { workshopId: '1559212036', name: 'CF' },
+              { workshopId: '1828463567', name: 'Clothing Pack' },
+            ],
+          },
+          mode: MOD_IMPORT_MODE.MERGE,
+        },
+      });
+
+      const addedDto = {
+        id: expect.any(String),
+        serverId: serverAId,
+        sourceType: 'workshop',
+        loadTarget: 'client_server',
+        workshopId: '1828463567',
+        workshopUrl: 'https://steamcommunity.com/sharedfiles/filedetails/?id=1828463567',
+        folderName: '@Clothing Pack',
+        name: 'Clothing Pack',
+        sizeBytes: 4096,
+        remoteUpdatedAt: new Date(1610000000 * 1000).toISOString(),
+        syncedWorkshopUpdatedAt: null,
+        lastSyncedAt: null,
+        syncStatus: 'not_synced',
+        enabled: true,
+        loadOrder: 2,
+        createdAt: expect.any(String),
+        updatedAt: expect.any(String),
+      };
+      expect(res.statusCode).toBe(201);
+      expect(res.json()).toEqual({
+        added: [addedDto],
+        skippedCount: 1,
+        removedCount: 0,
+        mods: [cfDto, scriptsDto, addedDto],
+        launchPreview: {
+          modFlag: '-mod=@CF;@Clothing Pack',
+          serverModFlag: '',
+          combinedArgs: ['-mod=@CF;@Clothing Pack'],
+          missingFolderCount: 0,
+        },
+        updateAvailableCount: 1,
+      });
+    });
+
+    it('returns the exact body for a replace import', async () => {
+      seedFixedMods();
+      vi.spyOn(steamWorkshopService, 'getPublishedFileDetailsBatched').mockResolvedValueOnce([
+        {
+          result: 1,
+          publishedfileid: '2222222222',
+          title: 'Mod Alpha',
+          file_size: '2048',
+          time_updated: 1600000000,
+        },
+      ]);
+
+      const res = await app.inject({
+        method: 'POST',
+        url: `/api/v1/servers/${serverAId}/mods/import`,
+        headers: authHeaders(),
+        payload: {
+          preset: { steamWsServerMods: [{ workshopId: '2222222222', name: 'Mod Alpha' }] },
+          mode: MOD_IMPORT_MODE.REPLACE,
+        },
+      });
+
+      const alphaDto = {
+        id: expect.any(String),
+        serverId: serverAId,
+        sourceType: 'workshop',
+        loadTarget: 'server_only',
+        workshopId: '2222222222',
+        workshopUrl: 'https://steamcommunity.com/sharedfiles/filedetails/?id=2222222222',
+        folderName: '@Mod Alpha',
+        name: 'Mod Alpha',
+        sizeBytes: 2048,
+        remoteUpdatedAt: new Date(1600000000 * 1000).toISOString(),
+        syncedWorkshopUpdatedAt: null,
+        lastSyncedAt: null,
+        syncStatus: 'not_synced',
+        enabled: true,
+        loadOrder: 0,
+        createdAt: expect.any(String),
+        updatedAt: expect.any(String),
+      };
+      expect(res.statusCode).toBe(201);
+      expect(res.json()).toEqual({
+        added: [alphaDto],
+        skippedCount: 0,
+        removedCount: 1,
+        mods: [alphaDto, scriptsDto],
+        launchPreview: {
+          modFlag: '',
+          serverModFlag: '-serverMod=@Mod Alpha',
+          combinedArgs: ['-serverMod=@Mod Alpha'],
+          missingFolderCount: 0,
+        },
+        updateAvailableCount: 0,
+      });
+    });
+
+    it('answers 409 SERVER_RUNNING_CONFIG_LOCKED before 400 for an invalid body on a running server', async () => {
+      dbInstance.db
+        .update(servers)
+        .set({ status: 'running' })
+        .where(eq(servers.id, serverAId))
+        .run();
+
+      const res = await app.inject({
+        method: 'POST',
+        url: `/api/v1/servers/${serverAId}/mods`,
+        headers: authHeaders(),
+        payload: { sourceType: 'bogus' },
+      });
+
+      expect(res.statusCode).toBe(409);
+      expect(res.json().errorCode).toBe('SERVER_RUNNING_CONFIG_LOCKED');
+    });
+
+    it('answers 400 VALIDATION_FAILED for the same invalid body on a stopped server', async () => {
+      const res = await app.inject({
+        method: 'POST',
+        url: `/api/v1/servers/${serverAId}/mods`,
+        headers: authHeaders(),
+        payload: { sourceType: 'bogus' },
+      });
+
+      expect(res.statusCode).toBe(400);
+      expect(res.json().errorCode).toBe('VALIDATION_FAILED');
+    });
+  });
 });

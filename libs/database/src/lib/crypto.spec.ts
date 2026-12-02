@@ -3,11 +3,14 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { legacyHashPassword } from './__fixtures__/legacy-hash';
 import {
   decryptVaultSecret,
   deriveVaultKey,
   encryptVaultSecret,
   hashPassword,
+  needsRehash,
+  PASSWORD_HASH_COST,
   resolveVaultKey,
   UNUSABLE_PASSWORD_HASH,
   verifyPassword,
@@ -20,12 +23,89 @@ describe('Password Hashing & Verification (scrypt)', () => {
     const rawPassword = 'SuperSecretPassword123!';
     const hash = hashPassword(rawPassword);
 
-    expect(hash).toContain(':');
-    const [salt, key] = hash.split(':');
-    expect(salt).toHaveLength(32); // 16 bytes hex
-    expect(key).toHaveLength(128); // 64 bytes hex
+    expect(hash).toMatch(/^scrypt\$16384\$8\$1\$[0-9a-f]{32}\$[0-9a-f]{128}$/);
 
     expect(verifyPassword(rawPassword, hash)).toBe(true);
+  });
+
+  it('writes the cost from the one exported constant', () => {
+    const { N, r, p } = PASSWORD_HASH_COST;
+
+    expect(hashPassword('x').startsWith(`scrypt$${N}$${r}$${p}$`)).toBe(true);
+  });
+
+  it('verifies a legacy salt:key hash', () => {
+    const legacy = legacyHashPassword('legacy-pass');
+
+    expect(verifyPassword('legacy-pass', legacy)).toBe(true);
+    expect(verifyPassword('other-pass', legacy)).toBe(false);
+  });
+
+  it('rejects a wrong password for a v1 hash made with the same salt shape', () => {
+    expect(verifyPassword('a', hashPassword('b'))).toBe(false);
+  });
+
+  it.each([
+    ['wrong field count', `scrypt$16384$8$1$${'a'.repeat(32)}`],
+    ['too many fields', `scrypt$16384$8$1$${'a'.repeat(32)}$${'b'.repeat(128)}$x`],
+    ['unknown tag', `bcrypt$16384$8$1$${'a'.repeat(32)}$${'b'.repeat(128)}`],
+    ['N not a power of two', `scrypt$16383$8$1$${'a'.repeat(32)}$${'b'.repeat(128)}`],
+    ['N above the bound', `scrypt$4294967296$8$1$${'a'.repeat(32)}$${'b'.repeat(128)}`],
+    ['N above the bound, short fields', 'scrypt$4294967296$8$1$aa$bb'],
+    ['N below the bound', `scrypt$512$8$1$${'a'.repeat(32)}$${'b'.repeat(128)}`],
+    ['r above the bound', `scrypt$16384$33$1$${'a'.repeat(32)}$${'b'.repeat(128)}`],
+    ['p above the bound', `scrypt$16384$8$17$${'a'.repeat(32)}$${'b'.repeat(128)}`],
+    ['non-numeric N', `scrypt$abc$8$1$${'a'.repeat(32)}$${'b'.repeat(128)}`],
+    ['non-hex salt', `scrypt$16384$8$1$${'z'.repeat(32)}$${'b'.repeat(128)}`],
+    ['non-hex key', `scrypt$16384$8$1$${'a'.repeat(32)}$${'z'.repeat(128)}`],
+    ['empty key', `scrypt$16384$8$1$${'a'.repeat(32)}$`],
+  ])('returns false without throwing for a malformed hash: %s', (_label, stored) => {
+    expect(() => verifyPassword('password', stored)).not.toThrow();
+    expect(verifyPassword('password', stored)).toBe(false);
+  });
+
+  it('returns false when scrypt throws a RangeError', () => {
+    const hash = hashPassword('p');
+    vi.spyOn(nodeCrypto, 'scryptSync').mockImplementationOnce(() => {
+      throw new RangeError('memory limit exceeded');
+    });
+
+    expect(verifyPassword('p', hash)).toBe(false);
+    vi.restoreAllMocks();
+  });
+});
+
+describe('needsRehash', () => {
+  it('is true for a legacy hash', () => {
+    expect(needsRehash(legacyHashPassword('x'))).toBe(true);
+  });
+
+  it('is false for a hash written now', () => {
+    expect(needsRehash(hashPassword('x'))).toBe(false);
+  });
+
+  it.each([
+    ['N', `scrypt$8192$8$1$${'a'.repeat(32)}$${'b'.repeat(128)}`],
+    ['r', `scrypt$16384$4$1$${'a'.repeat(32)}$${'b'.repeat(128)}`],
+    ['p', `scrypt$16384$8$2$${'a'.repeat(32)}$${'b'.repeat(128)}`],
+  ])('is true for a v1 hash with an outdated %s', (_label, stored) => {
+    expect(needsRehash(stored)).toBe(true);
+  });
+
+  it.each(['!', '', 'malformed', 'scrypt$4294967296$8$1$aa$bb'])(
+    'is false for the unusable or malformed hash %j',
+    stored => {
+      expect(needsRehash(stored)).toBe(false);
+    },
+  );
+});
+
+describe('Password hash format details', () => {
+  it('verifies a v1 hash with a non-default cost by its stored cost', () => {
+    const salt = 'a'.repeat(32);
+    const key = nodeCrypto.scryptSync('p', salt, 64, { N: 1024, r: 8, p: 1 }).toString('hex');
+
+    expect(verifyPassword('p', `scrypt$1024$8$1$${salt}$${key}`)).toBe(true);
   });
 
   it('rejects incorrect passwords', () => {
@@ -316,7 +396,77 @@ describe('verifyPasswordEqualWork (equal password work, AC-1)', () => {
 
     verifyPasswordEqualWork('some-password', undefined);
 
-    expect(spy).toHaveBeenCalledWith('some-password', expect.any(String), 64);
+    expect(spy).toHaveBeenCalledWith(
+      'some-password',
+      expect.any(String),
+      64,
+      expect.objectContaining({ N: 16384, r: 8, p: 1 }),
+    );
+  });
+
+  it.each([
+    ['wrong field count', `scrypt$16384$8$1$${'a'.repeat(32)}`],
+    ['N not a power of two', `scrypt$16383$8$1$${'a'.repeat(32)}$${'b'.repeat(128)}`],
+    ['N above the bound', 'scrypt$4294967296$8$1$aa$bb'],
+    ['non-hex fields', `scrypt$16384$8$1$${'z'.repeat(32)}$${'z'.repeat(128)}`],
+  ])('runs one scrypt and returns false for a malformed v1 hash: %s', (_label, stored) => {
+    const spy = scryptCalls();
+
+    expect(verifyPasswordEqualWork('some-password', stored)).toBe(false);
+
+    expect(spy).toHaveBeenCalledTimes(1);
+  });
+
+  describe('stored cost above the current cost', () => {
+    const fields = `$${'a'.repeat(32)}$${'b'.repeat(128)}`;
+
+    it.each([
+      ['N above 32768', `scrypt$65536$8$1${fields}`],
+      ['r above 8', `scrypt$16384$9$1${fields}`],
+      ['p above 2', `scrypt$16384$8$3${fields}`],
+    ])('runs one scrypt and returns false for %s', (_label, stored) => {
+      const spy = scryptCalls();
+
+      expect(verifyPasswordEqualWork('some-password', stored)).toBe(false);
+
+      expect(spy).toHaveBeenCalledTimes(1);
+      // The one call is the dummy at the current cost, not the stored cost.
+      expect(spy).toHaveBeenCalledWith(
+        'some-password',
+        expect.any(String),
+        64,
+        expect.objectContaining({ N: 16384, r: 8, p: 1 }),
+      );
+    });
+
+    it.each([
+      ['the current cost', PASSWORD_HASH_COST],
+      ['N=1024', { N: 1024, r: 8, p: 1 }],
+    ])('still verifies a v1 hash with %s', (_label, cost) => {
+      const salt = '01'.repeat(16);
+      const key = nodeCrypto.scryptSync('pw', salt, 64, { ...cost, maxmem: 64 * 1024 * 1024 });
+      const stored = `scrypt$${cost.N}$${cost.r}$${cost.p}$${salt}$${key.toString('hex')}`;
+
+      expect(verifyPasswordEqualWork('pw', stored)).toBe(true);
+    });
+  });
+
+  it('verifies a legacy hash with one scrypt', () => {
+    const legacy = legacyHashPassword('correct');
+    const spy = scryptCalls();
+
+    expect(verifyPasswordEqualWork('correct', legacy)).toBe(true);
+
+    expect(spy).toHaveBeenCalledTimes(1);
+  });
+
+  it('runs one scrypt for a wrong password against a legacy hash', () => {
+    const legacy = legacyHashPassword('correct');
+    const spy = scryptCalls();
+
+    expect(verifyPasswordEqualWork('wrong', legacy)).toBe(false);
+
+    expect(spy).toHaveBeenCalledTimes(1);
   });
 
   it('runs one scrypt for a wrong password against a real hash', () => {

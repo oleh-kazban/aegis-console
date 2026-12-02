@@ -109,6 +109,7 @@ export default tseslint.config(
           readonly: 'array',
         },
       ],
+      '@typescript-eslint/no-non-null-assertion': 'error',
       'no-duplicate-imports': 'error',
       'padding-line-between-statements': [
         'error',
@@ -159,6 +160,13 @@ export default tseslint.config(
       'react/prop-types': 'off',
       'react/react-in-jsx-scope': 'off',
       'react-refresh/only-export-components': ['warn', { allowConstantExport: true }],
+    },
+  },
+  {
+    // R-NNA-1: tests, fixtures and stories may use `!`; production code may not.
+    files: ['**/*.{spec,test}.{ts,tsx}', '**/__fixtures__/**', '**/*.stories.tsx'],
+    rules: {
+      '@typescript-eslint/no-non-null-assertion': 'off',
     },
   },
   {

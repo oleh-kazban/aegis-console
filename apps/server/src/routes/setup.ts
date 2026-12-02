@@ -6,7 +6,8 @@ import { setupRootRequestSchema, USER_ROLE_VALUES } from '@aegis/api-contracts';
 import { createRoot } from '../services/identity/create-root';
 import { removeSetupFile, SETUP_FILE_NAME } from '../services/identity/setup-file';
 import { issueSignIn, signInContext } from '../services/identity/sign-in';
-import { formatZodFieldErrors, sendApiError } from '../utils/api-error';
+import { sendApiError } from '../utils/api-error';
+import { parseOrSend } from '../utils/request-parse';
 
 export const registerSetupRoutes: FastifyPluginAsync<{ setupFileDir: string }> = async (
   fastify,
@@ -57,15 +58,12 @@ export const registerSetupRoutes: FastifyPluginAsync<{ setupFileDir: string }> =
         );
       }
 
-      const parseResult = setupRootRequestSchema.safeParse(request.body);
-      if (!parseResult.success) {
-        return sendApiError(reply, 400, 'VALIDATION_FAILED', {
-          message: 'Invalid request payload',
-          fieldErrors: formatZodFieldErrors(parseResult.error),
-        });
-      }
+      const parsed = parseOrSend(reply, setupRootRequestSchema, request.body, {
+        message: 'Invalid request payload',
+      });
+      if (!parsed) return;
 
-      const { username, password } = parseResult.data;
+      const { username, password } = parsed;
       const result = createRoot(
         { db: fastify.db, sqlite: fastify.sqlite },
         { callerId: request.user.sub, username, password },

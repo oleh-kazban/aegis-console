@@ -27,7 +27,7 @@ function createMockRawResponse(): MockRawResponse {
 }
 
 function createMockReply(raw: MockRawResponse = createMockRawResponse()): FastifyReply {
-  return { raw } as unknown as FastifyReply;
+  return { raw, hijack: vi.fn() } as unknown as FastifyReply;
 }
 
 function createMockRequest(): FastifyRequest {
@@ -69,6 +69,14 @@ describe('SseHub (apps/server/src/services/realtime)', () => {
       });
 
       expect(raw.write).toHaveBeenCalledWith(`: connected client=${clientId}\n\n`);
+    });
+
+    it('hijacks the reply so Fastify does not send its own response', () => {
+      const reply = createMockReply();
+
+      hub.subscribe(reply, IDENTITY);
+
+      expect(reply.hijack).toHaveBeenCalledTimes(1);
     });
 
     it('does not write chunk if raw response is already destroyed or ended', () => {

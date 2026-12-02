@@ -5,7 +5,8 @@ import { restartServerRequestSchema, stopServerRequestSchema } from '@aegis/api-
 import { requireAdmin } from '../app/role-guards';
 import { ConfigStorageError } from '../services/server/config-atomic-writer';
 import { LifecycleError } from '../services/server/server-lifecycle.service';
-import { formatZodFieldErrors, sendApiError } from '../utils/api-error';
+import { sendApiError } from '../utils/api-error';
+import { parseOrSend } from '../utils/request-parse';
 
 import { resolveServerByIdOrSendError, sendServerDetail } from './servers';
 
@@ -49,15 +50,10 @@ export const registerServerLifecycleRoutes: FastifyPluginAsync = async fastify =
       if (!server) {
         return;
       }
-      const body = stopServerRequestSchema.safeParse(request.body ?? {});
-      if (!body.success) {
-        return sendApiError(reply, 400, 'VALIDATION_FAILED', {
-          message: body.error.issues[0].message,
-          fieldErrors: formatZodFieldErrors(body.error),
-        });
-      }
+      const body = parseOrSend(reply, stopServerRequestSchema, request.body ?? {});
+      if (!body) return;
       try {
-        return sendServerDetail(reply, await fastify.lifecycle.gracefulStop(server.id, body.data));
+        return sendServerDetail(reply, await fastify.lifecycle.gracefulStop(server.id, body));
       } catch (error) {
         return sendLifecycleError(reply, error);
       }
@@ -74,15 +70,10 @@ export const registerServerLifecycleRoutes: FastifyPluginAsync = async fastify =
       if (!server) {
         return;
       }
-      const body = restartServerRequestSchema.safeParse(request.body ?? {});
-      if (!body.success) {
-        return sendApiError(reply, 400, 'VALIDATION_FAILED', {
-          message: body.error.issues[0].message,
-          fieldErrors: formatZodFieldErrors(body.error),
-        });
-      }
+      const body = parseOrSend(reply, restartServerRequestSchema, request.body ?? {});
+      if (!body) return;
       try {
-        return sendServerDetail(reply, await fastify.lifecycle.restart(server.id, body.data));
+        return sendServerDetail(reply, await fastify.lifecycle.restart(server.id, body));
       } catch (error) {
         return sendLifecycleError(reply, error);
       }

@@ -32,6 +32,7 @@ export async function findNewestLogFile(
   try {
     names = await readdir(dir);
   } catch {
+    // The profiles directory may not exist yet: no log file.
     return null;
   }
   let newest: LogFileInfo | null = null;
@@ -71,6 +72,7 @@ export async function statFile(filePath: string, name: string): Promise<LogFileI
     const info = await stat(filePath);
     return info.isFile() ? { name, path: filePath, size: info.size, modifiedAt: info.mtime } : null;
   } catch {
+    // The file vanished (log rotation) or is unreadable: treat as absent.
     return null;
   }
 }

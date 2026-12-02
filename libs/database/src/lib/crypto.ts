@@ -2,11 +2,58 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 
-export function hashPassword(password: string): string {
-  const salt = crypto.randomBytes(16).toString('hex');
-  const derivedKey = crypto.scryptSync(password, salt, 64);
+export const PASSWORD_HASH_COST = { N: 16384, r: 8, p: 1, keyLength: 64 } as const;
 
-  return `${salt}:${derivedKey.toString('hex')}`;
+const MIN_N = 1024;
+const MAX_N = 32768;
+const MAX_R = 8;
+const MAX_P = 2;
+const MAX_KEY_BYTES = 128;
+
+interface ParsedHash {
+  legacy: boolean;
+  salt: string;
+  key: Buffer;
+  N: number;
+  r: number;
+  p: number;
+}
+
+function scryptOptions(N: number, r: number, p: number) {
+  return { N, r, p, maxmem: 256 * N * r + 128 * r * p };
+}
+
+function parseNumber(value: string): number {
+  return /^\d+$/.test(value) ? Number(value) : Number.NaN;
+}
+
+/** Reads a stored hash; null when it is neither the v1 format nor the legacy `salt:key`. */
+function parseStoredHash(storedHash: string): ParsedHash | null {
+  if (storedHash.startsWith('scrypt$')) {
+    const parts = storedHash.split('$');
+    if (parts.length !== 6) return null;
+    const [, nText, rText, pText, salt, keyHex] = parts;
+    const N = parseNumber(nText);
+    const r = parseNumber(rText);
+    const p = parseNumber(pText);
+    const validN = Number.isInteger(N) && N >= MIN_N && N <= MAX_N && (N & (N - 1)) === 0;
+    const validRp = r >= 1 && r <= MAX_R && p >= 1 && p <= MAX_P;
+    const validSalt = /^[0-9a-f]{32}$/.test(salt);
+    const validKey = /^(?:[0-9a-f]{2})+$/.test(keyHex) && keyHex.length <= MAX_KEY_BYTES * 2;
+    if (!validN || !validRp || !validSalt || !validKey) return null;
+    return { legacy: false, salt, key: Buffer.from(keyHex, 'hex'), N, r, p };
+  }
+  const [salt, key] = storedHash.split(':');
+  if (!salt || !key) return null;
+  return { legacy: true, salt, key: Buffer.from(key, 'hex'), N: 16384, r: 8, p: 1 };
+}
+
+export function hashPassword(password: string): string {
+  const { N, r, p, keyLength } = PASSWORD_HASH_COST;
+  const salt = crypto.randomBytes(16).toString('hex');
+  const derivedKey = crypto.scryptSync(password, salt, keyLength, scryptOptions(N, r, p));
+
+  return `scrypt$${N}$${r}$${p}$${salt}$${derivedKey.toString('hex')}`;
 }
 
 /**
@@ -15,20 +62,38 @@ export function hashPassword(password: string): string {
  */
 export const UNUSABLE_PASSWORD_HASH = '!';
 
+function verifyParsed(password: string, { legacy, salt, key, N, r, p }: ParsedHash): boolean {
+  try {
+    // A legacy key is always 64 bytes: a shorter stored key must not weaken the comparison.
+    const derivedKey = crypto.scryptSync(
+      password,
+      salt,
+      legacy ? PASSWORD_HASH_COST.keyLength : key.length,
+      scryptOptions(N, r, p),
+    );
+    return key.length === derivedKey.length && crypto.timingSafeEqual(key, derivedKey);
+  } catch {
+    // scrypt rejected the stored parameters: the password does not verify.
+    return false;
+  }
+}
+
 export function verifyPassword(password: string, storedHash: string): boolean {
-  const [salt, key] = storedHash.split(':');
-  if (!salt || !key) return false;
+  const parsed = parseStoredHash(storedHash);
+  return parsed !== null && verifyParsed(password, parsed);
+}
 
-  const keyBuffer = Buffer.from(key, 'hex');
-  const derivedKey = crypto.scryptSync(password, salt, 64);
-
-  if (keyBuffer.length !== derivedKey.length) return false;
-
-  return crypto.timingSafeEqual(keyBuffer, derivedKey);
+/** True for a legacy hash or a v1 hash made at an older cost; false for the unusable or a malformed one. */
+export function needsRehash(storedHash: string): boolean {
+  const parsed = parseStoredHash(storedHash);
+  if (!parsed) return false;
+  const { N, r, p } = PASSWORD_HASH_COST;
+  return parsed.legacy || parsed.N !== N || parsed.r !== r || parsed.p !== p;
 }
 
 let dummyHash: string | undefined;
 
+// A cost change must derive the dummy at the oldest cost still stored, or unknown logins get faster than known ones.
 function dummyPasswordHash(): string {
   dummyHash ??= hashPassword(crypto.randomBytes(32).toString('hex'));
   return dummyHash;
@@ -44,8 +109,8 @@ export function warmPasswordWork(): void {
  * a locked account or a malformed hash is checked against a dummy hash and answers false.
  */
 export function verifyPasswordEqualWork(password: string, storedHash: string | undefined): boolean {
-  const [salt, key] = storedHash?.split(':') ?? [];
-  if (storedHash !== undefined && salt && key) return verifyPassword(password, storedHash);
+  const parsed = storedHash === undefined ? null : parseStoredHash(storedHash);
+  if (parsed) return verifyParsed(password, parsed);
   verifyPassword(password, dummyPasswordHash());
   return false;
 }
@@ -102,6 +167,7 @@ export function verifyVaultKey(secretKey: string | Buffer): boolean {
     const decrypted = decryptVaultSecret(encrypted, key);
     return decrypted === testSecret;
   } catch {
+    // A key that cannot encrypt and decrypt the test vector is not usable.
     return false;
   }
 }

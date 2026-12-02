@@ -124,6 +124,7 @@ export function safeRealpath(targetPath: string): string | null {
   try {
     return fs.realpathSync(targetPath);
   } catch {
+    // A path that does not resolve (missing, dangling link) has no real path.
     return null;
   }
 }
@@ -134,11 +135,28 @@ export function isDirectoryReadable(dirPath: string, platform: NodeJS.Platform):
     fs.accessSync(dirPath, mode);
     return true;
   } catch {
+    // access() throws when the directory is missing or not readable.
     return false;
   }
 }
 
+const STALE_PROBE_FILE = /^\.dsm_fs_probe_[0-9a-f-]{36}\.tmp$/;
+
 export function probeDirectoryWritable(dirPath: string, pathImpl: PlatformPathImpl): boolean {
+  try {
+    for (const name of fs.readdirSync(dirPath)) {
+      if (!STALE_PROBE_FILE.test(name)) {
+        continue;
+      }
+      try {
+        fs.unlinkSync(pathImpl.join(dirPath, name));
+      } catch {
+        // A stale probe that cannot be removed must not fail the check.
+      }
+    }
+  } catch {
+    // An unlistable directory is reported by the probe below.
+  }
   const probeFile = pathImpl.join(dirPath, `.dsm_fs_probe_${crypto.randomUUID()}.tmp`);
   let fd: number | undefined;
   try {
@@ -156,6 +174,7 @@ export function probeDirectoryWritable(dirPath: string, pathImpl: PlatformPathIm
     fs.unlinkSync(probeFile);
     return true;
   } catch {
+    // Any failure to create or remove the probe file means not writable.
     return false;
   }
 }

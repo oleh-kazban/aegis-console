@@ -20,7 +20,8 @@ import {
 import { openEventStream } from '../services/realtime/event-stream';
 import { resolveProfileDirectory } from '../services/server/battleye-config.service';
 import { ConfigStorageError } from '../services/server/config-atomic-writer';
-import { formatZodFieldErrors, sendApiError } from '../utils/api-error';
+import { sendApiError } from '../utils/api-error';
+import { parseOrSend } from '../utils/request-parse';
 
 import { resolveServerByIdOrSendError } from './servers';
 
@@ -39,12 +40,10 @@ function resolveLogTarget(
   if (!server) {
     return null;
   }
-  const kind = serverLogKindSchema.safeParse(params.kind);
-  if (!kind.success) {
-    sendApiError(reply, 400, 'VALIDATION_FAILED', {
-      message: `Unknown log kind '${params.kind}'.`,
-      fieldErrors: formatZodFieldErrors(kind.error),
-    });
+  const kind = parseOrSend(reply, serverLogKindSchema, params.kind, {
+    message: `Unknown log kind '${params.kind}'.`,
+  });
+  if (!kind) {
     return null;
   }
   try {
@@ -90,13 +89,8 @@ export const registerServerLogRoutes: FastifyPluginAsync = async fastify => {
     '/:id/logs/:kind/stream',
     { onRequest: [fastify.authenticateSse] },
     async (request, reply) => {
-      const query = serverLogStreamQuerySchema.safeParse(request.query);
-      if (!query.success) {
-        return sendApiError(reply, 400, 'VALIDATION_FAILED', {
-          message: query.error.issues[0].message,
-          fieldErrors: formatZodFieldErrors(query.error),
-        });
-      }
+      const query = parseOrSend(reply, serverLogStreamQuerySchema, request.query);
+      if (!query) return;
       const target = resolveLogTarget(fastify, request.params, reply);
       if (!target) {
         return;
@@ -104,8 +98,8 @@ export const registerServerLogRoutes: FastifyPluginAsync = async fastify => {
       const { dir, server } = target;
 
       let file: { name: string; path: string } | null = null;
-      if (query.data.file !== undefined) {
-        if (!isPlainLogFileName(query.data.file)) {
+      if (query.file !== undefined) {
+        if (!isPlainLogFileName(query.file)) {
           return sendApiError(
             reply,
             400,
@@ -113,11 +107,11 @@ export const registerServerLogRoutes: FastifyPluginAsync = async fastify => {
             'The log file must be an .RPT file name in the profiles directory.',
           );
         }
-        const found = dir ? await statFile(path.join(dir, query.data.file), query.data.file) : null;
+        const found = dir ? await statFile(path.join(dir, query.file), query.file) : null;
         if (!found) {
           return sendApiError(reply, 404, 'SERVER_LOG_NOT_FOUND', {
-            message: `Log file '${query.data.file}' was not found.`,
-            params: { name: server.name, file: query.data.file },
+            message: `Log file '${query.file}' was not found.`,
+            params: { name: server.name, file: query.file },
           });
         }
         file = found;
@@ -126,13 +120,14 @@ export const registerServerLogRoutes: FastifyPluginAsync = async fastify => {
       const stream = openEventStream(reply);
       const follower = new LogFollower({
         file,
-        from: query.data.from,
+        from: query.from,
         // No file yet: wait for the server to write one (profiles dir may not exist yet either).
         resolve: async () => {
           try {
             const current = resolveProfileDirectory(server);
             return current ? await findNewestLogFile(current) : null;
           } catch {
+            // A profile directory that cannot be resolved or listed means "no file yet"; the follower retries.
             return null;
           }
         },

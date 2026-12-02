@@ -48,8 +48,8 @@ export const steamSettingsSchema = z.object({
   hasSteamWebApiKey: z.boolean(),
   sessionStatus: steamSessionStatusSchema,
   storageStats: storageStatsSchema.optional(),
-  createdAt: z.string().datetime().or(z.date()),
-  updatedAt: z.string().datetime().or(z.date()),
+  createdAt: z.string().datetime(),
+  updatedAt: z.string().datetime(),
 });
 export type SteamSettingsDto = z.infer<typeof steamSettingsSchema>;
 
@@ -137,6 +137,6 @@ export const steamDiagnosticsResultSchema = z.object({
   connectionSuccess: z.boolean(),
   latencyMs: z.number().optional(),
   logs: z.array(z.string()),
-  timestamp: z.string().datetime().or(z.date()),
+  timestamp: z.string().datetime(),
 });
 export type SteamDiagnosticsResultDto = z.infer<typeof steamDiagnosticsResultSchema>;

@@ -65,8 +65,8 @@ describe('i18n Error & Notification Resolution', () => {
       },
     );
 
-    it('includes all 24 ServerFsIssueCode values including Option B relative-path and profile symlink escape codes', () => {
-      expect(serverFsIssueCodeSchema.options).toHaveLength(24);
+    it('includes all 25 ServerFsIssueCode values including Option B relative-path and profile symlink escape codes', () => {
+      expect(serverFsIssueCodeSchema.options).toHaveLength(25);
       expect(serverFsIssueCodeSchema.options).toEqual(
         expect.arrayContaining([
           'PROFILE_PATH_NOT_RELATIVE',

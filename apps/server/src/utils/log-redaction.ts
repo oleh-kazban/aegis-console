@@ -9,6 +9,7 @@ function isSecretName(rawName: string): boolean {
   try {
     return SECRET_NAMES.has(decodeURIComponent(rawName).toLowerCase());
   } catch {
+    // Malformed percent-encoding cannot spell a secret name.
     return false;
   }
 }

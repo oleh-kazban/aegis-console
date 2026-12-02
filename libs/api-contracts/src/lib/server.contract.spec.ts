@@ -236,13 +236,13 @@ describe('Server Contracts (@aegis/api-contracts)', () => {
       expect(res.success).toBe(true);
     });
 
-    it('validates a complete valid summary object with Date instances', () => {
+    it('rejects a Date instance for a wire date', () => {
       const res = serverSummarySchema.safeParse({
         ...validSummary,
         createdAt: new Date('2026-11-01T12:00:00.000Z'),
         updatedAt: new Date('2026-11-02T15:30:00.000Z'),
       });
-      expect(res.success).toBe(true);
+      expect(res.success).toBe(false);
     });
 
     it('handles nullable and optional description', () => {
@@ -669,6 +669,7 @@ describe('Server Contracts (@aegis/api-contracts)', () => {
       valid: true,
       platform: 'win32',
       checkedAt: '2026-11-14T12:00:00.000Z',
+      writesProbeFile: true,
       paths: {
         installPath: {
           target: SERVER_FS_PATH_TARGET.INSTALL_PATH,
@@ -739,12 +740,13 @@ describe('Server Contracts (@aegis/api-contracts)', () => {
       ]);
       expect(SERVER_FS_CHECK_STATUS_VALUES).toEqual(['valid', 'warning', 'error', 'skipped']);
       expect(SERVER_FS_ISSUE_SEVERITY_VALUES).toEqual(['error', 'warning']);
-      expect(SERVER_FS_ISSUE_CODE_VALUES).toHaveLength(24);
+      expect(SERVER_FS_ISSUE_CODE_VALUES).toHaveLength(25);
       expect(SERVER_FS_ISSUE_CODE_VALUES).toEqual(
         expect.arrayContaining([
           'PROFILE_PATH_NOT_RELATIVE',
           'PROFILE_SYMLINK_ESCAPE',
           'MISSION_PATH_NOT_RELATIVE',
+          'INSTALL_DIR_NOT_READABLE',
         ]),
       );
 
@@ -828,6 +830,32 @@ describe('Server Contracts (@aegis/api-contracts)', () => {
           hasEconomyDb: false,
         }).success,
       ).toBe(true);
+    });
+
+    it('accepts INSTALL_DIR_NOT_READABLE as an issue code', () => {
+      expect(
+        serverFsDiagnosticIssueSchema.safeParse({
+          target: 'installPath',
+          severity: 'error',
+          code: 'INSTALL_DIR_NOT_READABLE',
+          message: 'Permission denied',
+          path: null,
+        }).success,
+      ).toBe(true);
+    });
+
+    it('rejects a response without writesProbeFile', () => {
+      expect(
+        validateServerPathsResponseSchema.safeParse({ ...validReport, writesProbeFile: undefined })
+          .success,
+      ).toBe(false);
+    });
+
+    it('rejects a response with writesProbeFile other than true', () => {
+      expect(
+        validateServerPathsResponseSchema.safeParse({ ...validReport, writesProbeFile: false })
+          .success,
+      ).toBe(false);
     });
 
     it('rejects malformed diagnostic response fields and unknown issue/status codes', () => {
@@ -1112,5 +1140,36 @@ describe('create server response contracts', () => {
     expect(createServerResponseSchema.safeParse({ ...withoutName, warnings: [] }).success).toBe(
       false,
     );
+  });
+});
+
+describe('server summary wire dates (R-DATE-1)', () => {
+  const ISO = '2026-11-01T12:00:00.000Z';
+  const summary = {
+    id: '123e4567-e89b-12d3-a456-426614174000',
+    name: 'DayZ Livonia',
+    description: null,
+    status: 'stopped' as const,
+    gamePort: 2302,
+    queryPort: 27016,
+    rconPort: 2310,
+    isDefault: false,
+    lastExit: null,
+    createdAt: ISO,
+    updatedAt: ISO,
+  };
+
+  describe.each(['createdAt', 'updatedAt'])('serverSummarySchema.%s', field => {
+    it('accepts an ISO string', () => {
+      expect(serverSummarySchema.safeParse({ ...summary, [field]: ISO }).success).toBe(true);
+    });
+
+    it.each([
+      ['a Date object', new Date(ISO)],
+      ['an epoch number', 1730462400000],
+      ['a non-ISO string', 'yesterday'],
+    ])('rejects %s', (_name, value) => {
+      expect(serverSummarySchema.safeParse({ ...summary, [field]: value }).success).toBe(false);
+    });
   });
 });

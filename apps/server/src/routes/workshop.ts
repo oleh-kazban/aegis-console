@@ -10,19 +10,15 @@ import { decryptVaultSecret, resolveVaultKey, steamSettings } from '@aegis/datab
 
 import { requireAdmin } from '../app/role-guards';
 import { SteamWorkshopError, steamWorkshopService } from '../services/steam/steam-workshop.service';
-import { formatZodFieldErrors, sendApiError } from '../utils/api-error';
+import { sendApiError } from '../utils/api-error';
+import { parseOrSend } from '../utils/request-parse';
 
 export const registerWorkshopRoutes: FastifyPluginAsync = async fastify => {
   const adminRoute = { onRequest: [fastify.authenticate, requireAdmin] };
 
   fastify.post('/lookup', adminRoute, async (request, reply) => {
-    const parseResult = workshopLookupRequestSchema.safeParse(request.body);
-    if (!parseResult.success) {
-      return sendApiError(reply, 400, 'VALIDATION_FAILED', {
-        message: parseResult.error.issues[0].message,
-        fieldErrors: formatZodFieldErrors(parseResult.error),
-      });
-    }
+    const body = parseOrSend(reply, workshopLookupRequestSchema, request.body);
+    if (!body) return;
 
     const settings = fastify.db
       .select()
@@ -32,10 +28,7 @@ export const registerWorkshopRoutes: FastifyPluginAsync = async fastify => {
     const workshopAppId = settings?.workshopAppId ?? STEAM_APP_IDS.DAYZ_WORKSHOP;
 
     try {
-      const result = await steamWorkshopService.lookupWorkshop(
-        parseResult.data.input,
-        workshopAppId,
-      );
+      const result = await steamWorkshopService.lookupWorkshop(body.input, workshopAppId);
       return reply.send(result);
     } catch (err) {
       if (err instanceof SteamWorkshopError) {
@@ -49,13 +42,8 @@ export const registerWorkshopRoutes: FastifyPluginAsync = async fastify => {
   });
 
   fastify.get('/search', adminRoute, async (request, reply) => {
-    const parseResult = workshopSearchQuerySchema.safeParse(request.query);
-    if (!parseResult.success) {
-      return sendApiError(reply, 400, 'VALIDATION_FAILED', {
-        message: parseResult.error.issues[0].message,
-        fieldErrors: formatZodFieldErrors(parseResult.error),
-      });
-    }
+    const query = parseOrSend(reply, workshopSearchQuerySchema, request.query);
+    if (!query) return;
 
     const settings = fastify.db
       .select()
@@ -82,9 +70,9 @@ export const registerWorkshopRoutes: FastifyPluginAsync = async fastify => {
     try {
       const result = await steamWorkshopService.searchWorkshop({
         apiKey,
-        query: parseResult.data.q,
-        page: parseResult.data.page,
-        pageSize: parseResult.data.pageSize,
+        query: query.q,
+        page: query.page,
+        pageSize: query.pageSize,
         workshopAppId: settings.workshopAppId,
       });
       return reply.send(result);

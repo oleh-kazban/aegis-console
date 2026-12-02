@@ -1,9 +1,8 @@
 import type { FastifyReply } from 'fastify';
 
-import { SECURITY_HEADERS } from '../../app/security-headers';
+import { formatSseEvent, openSseResponse, SSE_HEARTBEAT_MS, SSE_PING } from './sse-writer';
 
-/** Heartbeat comment interval: keeps proxies from closing an idle stream. */
-export const EVENT_STREAM_HEARTBEAT_MS = 15_000;
+export const EVENT_STREAM_HEARTBEAT_MS = SSE_HEARTBEAT_MS;
 
 export interface EventStream {
   send: (event: string, data: unknown) => void;
@@ -21,48 +20,14 @@ export function openEventStream(
   reply: FastifyReply,
   heartbeatMs = EVENT_STREAM_HEARTBEAT_MS,
 ): EventStream {
-  reply.hijack();
-  const raw = reply.raw;
-  raw.writeHead(200, {
-    'Content-Type': 'text/event-stream',
-    'Cache-Control': 'no-cache, no-transform',
-    Connection: 'keep-alive',
-    'X-Accel-Buffering': 'no',
-    ...SECURITY_HEADERS,
-  });
-  const write = (chunk: string) => {
-    if (!raw.writableEnded && !raw.destroyed) {
-      raw.write(chunk);
-    }
-  };
-  write(': connected\n\n');
-
-  const listeners: (() => void)[] = [];
-  const heartbeat = setInterval(() => write(': ping\n\n'), heartbeatMs);
+  const sse = openSseResponse(reply, ': connected\n\n');
+  const heartbeat = setInterval(() => sse.write(SSE_PING), heartbeatMs);
   heartbeat.unref();
-  let closed = false;
-  const close = () => {
-    if (closed) {
-      return;
-    }
-    closed = true;
-    clearInterval(heartbeat);
-    for (const listener of listeners) {
-      listener();
-    }
-  };
-  raw.on('close', close);
-  raw.on('error', close);
+  sse.onClose(() => clearInterval(heartbeat));
 
   return {
-    send: (event, data) => write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`),
-    onClose: listener => {
-      listeners.push(listener);
-    },
-    end: () => {
-      if (!raw.writableEnded) {
-        raw.end();
-      }
-    },
+    send: (event, data) => sse.write(formatSseEvent(event, data)),
+    onClose: sse.onClose,
+    end: sse.end,
   };
 }

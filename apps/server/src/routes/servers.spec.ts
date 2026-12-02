@@ -114,6 +114,14 @@ describe('Servers Routes (/api/v1/servers)', () => {
     fs.rmSync(routeTempRoot, { recursive: true, force: true });
   });
 
+  const patchServer = (id: string, payload: Record<string, unknown>) =>
+    app.inject({
+      method: 'PATCH',
+      url: `/api/v1/servers/${id}`,
+      headers: { authorization: `Bearer ${adminToken}` },
+      payload,
+    });
+
   describe('GET /api/v1/servers', () => {
     it('returns 401 when token is missing', async () => {
       const response = await app.inject({
@@ -1452,13 +1460,7 @@ describe('Servers Routes (/api/v1/servers)', () => {
     const rowOf = (id: string) =>
       dbInstance.db.select().from(servers).where(eq(servers.id, id)).get();
 
-    const patch = (id: string, payload: Record<string, unknown>) =>
-      app.inject({
-        method: 'PATCH',
-        url: `/api/v1/servers/${id}`,
-        headers: { authorization: `Bearer ${adminToken}` },
-        payload,
-      });
+    const patch = patchServer;
 
     const create = async (payload: Record<string, unknown>, omitDefaultPaths = false) => {
       const response = await app.inject({
@@ -2200,6 +2202,204 @@ describe('Servers Routes (/api/v1/servers)', () => {
 
       const allRemaining = dbInstance.db.select().from(servers).all();
       expect(allRemaining).toHaveLength(0);
+    });
+  });
+
+  describe('characterization: creation defaults, guard order and default promotion', () => {
+    const ID_A = 'aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa';
+    const ID_B = 'bbbbbbbb-bbbb-4bbb-bbbb-bbbbbbbbbbbb';
+    const ID_C = 'cccccccc-cccc-4ccc-cccc-cccccccccccc';
+
+    const seedRow = (values: Partial<typeof servers.$inferInsert> & { id: string; name: string }) =>
+      dbInstance.db
+        .insert(servers)
+        .values({
+          status: 'stopped',
+          isDefault: false,
+          gamePort: 2302,
+          queryPort: 27016,
+          rconPort: 2310,
+          rconPassword: null,
+          installPath: '/opt/dayz-char',
+          profilePath: 'profiles',
+          missionPath: 'mpmissions/dayzOffline.chernarusplus',
+          createdAt: new Date(),
+          updatedAt: new Date(),
+          ...values,
+        })
+        .run();
+
+    const rowOf = (id: string) =>
+      dbInstance.db.select().from(servers).where(eq(servers.id, id)).get();
+
+    const post = (payload: Record<string, unknown>) =>
+      app.inject({
+        method: 'POST',
+        url: '/api/v1/servers',
+        headers: { authorization: `Bearer ${adminToken}` },
+        payload,
+      });
+
+    const patch = patchServer;
+
+    afterEach(() => {
+      dbInstance.db.delete(servers).run();
+    });
+
+    it('creates with default profile, mission, player slots and no default flag, leaving the current default', async () => {
+      seedRow({ id: ID_A, name: 'A', isDefault: true });
+
+      const response = await post({
+        name: 'Defaults Server',
+        installPath: path.join(routeTempRoot, 'char-not-installed'),
+        gamePort: 2402,
+        rconPort: 2410,
+      });
+
+      expect(response.statusCode).toBe(201);
+      expect(response.json()).toMatchObject({
+        profilePath: 'profiles',
+        missionPath: 'mpmissions/dayzOffline.chernarusplus',
+        maxPlayers: 60,
+        isDefault: false,
+        status: 'stopped',
+        queryPort: 27017,
+      });
+      expect(rowOf(ID_A)?.isDefault).toBe(true);
+    });
+
+    it('picks the first query port from 27016 that no server and no requested port occupies', async () => {
+      seedRow({ id: ID_A, name: 'A', gamePort: 2302, queryPort: 27016, rconPort: 2310 });
+      seedRow({ id: ID_B, name: 'B', gamePort: 27017, queryPort: 27999, rconPort: 2311 });
+
+      const response = await post({
+        name: 'Picked Query Port',
+        installPath: path.join(routeTempRoot, 'char-not-installed'),
+        gamePort: 27018,
+        rconPort: 27019,
+      });
+
+      expect(response.statusCode).toBe(201);
+      expect(response.json().queryPort).toBe(27020);
+    });
+
+    it('returns 409 with a queryPort field error when the serverDZ.cfg query port is held by another server', async () => {
+      seedRow({ id: ID_A, name: 'A', queryPort: 27055 });
+      const installDir = fs.mkdtempSync(path.join(routeTempRoot, 'char-cfg-'));
+      fs.writeFileSync(path.join(installDir, 'serverDZ.cfg'), 'steamQueryPort = 27055;\n');
+
+      const response = await post({
+        name: 'Disk Query Collision',
+        installPath: installDir,
+        gamePort: 2402,
+        rconPort: 2410,
+      });
+
+      expect(response.statusCode).toBe(409);
+      expect(response.json().errorCode).toBe('SERVER_PORT_COLLISION');
+      expect(response.json().fieldErrors.queryPort).toEqual({
+        code: 'SERVER_PORT_COLLISION',
+        message: expect.stringContaining('Port 27055 collides'),
+        params: { port: 27055, occupiedBy: 'A', occupiedById: ID_A },
+      });
+      expect(dbInstance.db.select().from(servers).all()).toHaveLength(1);
+    });
+
+    it('keeps the current default when a default creation fails on a name conflict', async () => {
+      seedRow({ id: ID_A, name: 'A', isDefault: true });
+
+      const response = await post({
+        name: 'A',
+        installPath: path.join(routeTempRoot, 'char-not-installed'),
+        gamePort: 2402,
+        rconPort: 2410,
+        isDefault: true,
+      });
+
+      expect(response.statusCode).toBe(409);
+      expect(response.json().errorCode).toBe('SERVER_NAME_CONFLICT');
+      expect(rowOf(ID_A)?.isDefault).toBe(true);
+    });
+
+    it('refuses a relative installPath with 400 before the running guard on PATCH', async () => {
+      seedRow({ id: ID_A, name: 'A', status: 'running' });
+
+      const response = await patch(ID_A, { installPath: 'relative/install' });
+
+      expect(response.statusCode).toBe(400);
+      expect(response.json().errorCode).toBe('VALIDATION_FAILED');
+    });
+
+    it('applies the running guard before the distinct-ports check on PATCH', async () => {
+      seedRow({ id: ID_A, name: 'A', status: 'running', queryPort: 27016 });
+
+      const response = await patch(ID_A, { gamePort: 27016 });
+
+      expect(response.statusCode).toBe(409);
+      expect(response.json().errorCode).toBe('SERVER_RUNNING_CONFIG_LOCKED');
+    });
+
+    it('applies the distinct-ports check before the name conflict check on PATCH', async () => {
+      seedRow({ id: ID_A, name: 'A' });
+      seedRow({ id: ID_B, name: 'B', gamePort: 2402, queryPort: 27017, rconPort: 2410 });
+
+      const response = await patch(ID_B, { name: 'A', gamePort: 27017 });
+
+      expect(response.statusCode).toBe(400);
+      expect(response.json().errorCode).toBe('SERVER_PORTS_NOT_DISTINCT');
+    });
+
+    it('allows PATCH to keep the same name and ports on a stopped server', async () => {
+      seedRow({ id: ID_A, name: 'A' });
+
+      const response = await patch(ID_A, { name: 'A', gamePort: 2302, rconPort: 2310 });
+
+      expect(response.statusCode).toBe(200);
+      expect(response.json()).toMatchObject({ name: 'A', gamePort: 2302, queryPort: 27016 });
+    });
+
+    it('promotes the oldest remaining server by createdAt when the default is deleted', async () => {
+      seedRow({ id: ID_A, name: 'A', isDefault: true, createdAt: new Date(3000) });
+      seedRow({
+        id: ID_B,
+        name: 'B',
+        gamePort: 2402,
+        queryPort: 27017,
+        rconPort: 2410,
+        createdAt: new Date(2000),
+      });
+      seedRow({
+        id: ID_C,
+        name: 'C',
+        gamePort: 2502,
+        queryPort: 27018,
+        rconPort: 2510,
+        createdAt: new Date(1000),
+      });
+
+      const response = await app.inject({
+        method: 'DELETE',
+        url: `/api/v1/servers/${ID_A}`,
+        headers: { authorization: `Bearer ${adminToken}` },
+      });
+
+      expect(response.statusCode).toBe(200);
+      expect(rowOf(ID_C)?.isDefault).toBe(true);
+      expect(rowOf(ID_B)?.isDefault).toBe(false);
+    });
+
+    it('keeps the default when a non-default server is deleted', async () => {
+      seedRow({ id: ID_A, name: 'A', isDefault: true });
+      seedRow({ id: ID_B, name: 'B', gamePort: 2402, queryPort: 27017, rconPort: 2410 });
+
+      const response = await app.inject({
+        method: 'DELETE',
+        url: `/api/v1/servers/${ID_B}`,
+        headers: { authorization: `Bearer ${adminToken}` },
+      });
+
+      expect(response.statusCode).toBe(200);
+      expect(rowOf(ID_A)?.isDefault).toBe(true);
     });
   });
 });

@@ -76,14 +76,14 @@ export const serverModSchema = z.object({
   folderName: z.string(),
   name: z.string().min(1).max(200),
   sizeBytes: z.number().int().nonnegative().nullable(),
-  remoteUpdatedAt: z.string().datetime().or(z.date()).nullable(),
-  syncedWorkshopUpdatedAt: z.string().datetime().or(z.date()).nullable(),
-  lastSyncedAt: z.string().datetime().or(z.date()).nullable(),
+  remoteUpdatedAt: z.string().datetime().nullable(),
+  syncedWorkshopUpdatedAt: z.string().datetime().nullable(),
+  lastSyncedAt: z.string().datetime().nullable(),
   syncStatus: modSyncStatusSchema,
   enabled: z.boolean(),
   loadOrder: z.number().int().nonnegative(),
-  createdAt: z.string().datetime().or(z.date()),
-  updatedAt: z.string().datetime().or(z.date()),
+  createdAt: z.string().datetime(),
+  updatedAt: z.string().datetime(),
 });
 export type ServerModDto = z.infer<typeof serverModSchema>;
 
@@ -113,7 +113,7 @@ export const addWorkshopModSchema = z.object({
   loadTarget: modLoadTargetSchema.default(MOD_LOAD_TARGET.CLIENT_SERVER),
   enabled: z.boolean().default(true),
   sizeBytes: z.number().int().nonnegative().nullable().optional(),
-  remoteUpdatedAt: z.string().datetime().or(z.date()).nullable().optional(),
+  remoteUpdatedAt: z.string().datetime().nullable().optional(),
   markAsInstalled: z.boolean().optional().default(false),
 });
 

@@ -508,3 +508,65 @@ describe('Mod Contracts (libs/api-contracts)', () => {
     });
   });
 });
+
+describe('mod contract wire dates (R-DATE-1)', () => {
+  const ISO = '2026-11-01T12:00:00.000Z';
+  const modDto = {
+    id: '22222222-2222-4222-a222-222222222222',
+    serverId: SERVER_UUID,
+    sourceType: 'workshop' as const,
+    loadTarget: 'client_server' as const,
+    workshopId: '1559212036',
+    workshopUrl: 'https://steamcommunity.com/sharedfiles/filedetails/?id=1559212036',
+    folderName: '@CF',
+    name: 'CF',
+    sizeBytes: 1048576,
+    remoteUpdatedAt: ISO,
+    syncedWorkshopUpdatedAt: ISO,
+    lastSyncedAt: ISO,
+    syncStatus: 'up_to_date' as const,
+    enabled: true,
+    loadOrder: 0,
+    createdAt: ISO,
+    updatedAt: ISO,
+  };
+  const addRequest = {
+    sourceType: 'workshop' as const,
+    workshopId: '1559212036',
+    name: 'CF',
+    remoteUpdatedAt: ISO,
+  };
+  const rejected: [string, unknown][] = [
+    ['a Date object', new Date(ISO)],
+    ['an epoch number', 1730462400000],
+    ['a non-ISO string', 'yesterday'],
+  ];
+
+  describe.each([
+    'remoteUpdatedAt',
+    'syncedWorkshopUpdatedAt',
+    'lastSyncedAt',
+    'createdAt',
+    'updatedAt',
+  ])('serverModSchema.%s', field => {
+    it('accepts an ISO string', () => {
+      expect(serverModSchema.safeParse({ ...modDto, [field]: ISO }).success).toBe(true);
+    });
+
+    it.each(rejected)('rejects %s', (_name, value) => {
+      expect(serverModSchema.safeParse({ ...modDto, [field]: value }).success).toBe(false);
+    });
+  });
+
+  describe('addServerModSchema.remoteUpdatedAt', () => {
+    it('accepts an ISO string', () => {
+      expect(addServerModSchema.safeParse(addRequest).success).toBe(true);
+    });
+
+    it.each(rejected)('rejects %s', (_name, value) => {
+      expect(addServerModSchema.safeParse({ ...addRequest, remoteUpdatedAt: value }).success).toBe(
+        false,
+      );
+    });
+  });
+});

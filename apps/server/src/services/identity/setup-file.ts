@@ -110,6 +110,7 @@ export function readSetupFile(
   try {
     lines = readFileSync(path.join(dir, SETUP_FILE_NAME), 'utf8').split('\n');
   } catch {
+    // No readable setup file means no pending setup (fail closed).
     return null;
   }
   if (lines.length !== 5 || lines[4] !== '' || !lines[0].startsWith('#')) return null;

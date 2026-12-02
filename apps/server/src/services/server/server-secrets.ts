@@ -42,6 +42,7 @@ function loadVerifiedVaultKey():
     }
     return { ok: true, vaultKey };
   } catch {
+    // The cause is deliberately not logged: the vault error text can contain key material.
     return {
       ok: false,
       errorCode: 'VAULT_KEY_UNAVAILABLE',
@@ -82,6 +83,7 @@ export function resolveEncryptedServerSecrets(
       rconPassword: null,
     };
   } catch {
+    // The cause is deliberately not logged: the vault error text can contain key material.
     return {
       ok: false,
       errorCode: 'VAULT_ENCRYPTION_FAILED',
@@ -112,6 +114,7 @@ export function decryptServerSecrets(s: Server): DecryptSecretsOutcome {
       secrets: { rconPassword },
     };
   } catch {
+    // The cause is deliberately not logged: the vault error text can contain key material.
     return {
       ok: false,
       errorCode: 'VAULT_KEY_UNAVAILABLE',

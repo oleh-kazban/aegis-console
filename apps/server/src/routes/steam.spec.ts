@@ -140,6 +140,30 @@ describe('Steam Routes (/api/v1/settings/steam)', () => {
       expect(body).toHaveProperty('storageStats');
     });
 
+    it('creates the default row on first read with the platform defaults (R-SVC-4 golden)', async () => {
+      const res = await app.inject({
+        method: 'GET',
+        url: '/api/v1/settings/steam',
+        headers: { authorization: `Bearer ${adminToken}` },
+      });
+
+      const win = process.platform === 'win32';
+      expect(res.statusCode).toBe(200);
+      expect(res.json()).toMatchObject({
+        id: 'default',
+        steamCmdPath: win ? 'C:\\steamcmd\\steamcmd.exe' : '/usr/games/steamcmd',
+        steamWorkshopPath: win ? 'C:\\DayZServer\\steamapps\\workshop' : '/var/dayz/workshop',
+        steamMetaPath: win ? 'C:\\DayZServer\\steamapps' : '/var/dayz/steamapps',
+        authMode: 'anonymous',
+        steamUsername: null,
+        hasPassword: false,
+        hasBranchPassword: false,
+        hasSteamWebApiKey: false,
+        sessionStatus: 'UNAUTHENTICATED',
+      });
+      expect(dbInstance.db.select().from(steamSettings).all()).toHaveLength(1);
+    });
+
     it('includes storageStats with workshop and meta partition metrics (REQ-13)', async () => {
       vi.spyOn(steamPathService, 'getVolumeCapacity').mockImplementation((targetPath: string) => {
         if (targetPath.includes('workshop')) {
@@ -902,5 +926,238 @@ describe('Steam Routes (/api/v1/settings/steam)', () => {
         status: 'AUTHENTICATED',
       });
     });
+  });
+
+  describe('behavior pinned before the service extraction (R-SVC-4 goldens)', () => {
+    const challengeId = 'c8273645-1234-4567-89ab-cdef01234567';
+    const win = process.platform === 'win32';
+    const storedCipher = 'iv:tag:stored';
+
+    const setRow = (values: Partial<typeof steamSettings.$inferInsert>) =>
+      dbInstance.db.update(steamSettings).set(values).where(eq(steamSettings.id, 'default')).run();
+
+    const readRow = () =>
+      dbInstance.db.select().from(steamSettings).where(eq(steamSettings.id, 'default')).get()!;
+
+    const send = (method: 'PATCH' | 'POST', url: string, payload?: Record<string, unknown>) =>
+      app.inject({
+        method,
+        url: `/api/v1/settings/steam${url}`,
+        headers: { authorization: `Bearer ${adminToken}` },
+        payload,
+      });
+
+    it('reports the first invalid path (SteamCMD before workshop) and skips the later checks', async () => {
+      const cmdSpy = vi.spyOn(steamPathService, 'validateSteamCmdPath').mockReturnValue({
+        valid: false,
+        errorCode: 'INVALID_STEAMCMD_PATH',
+        message: 'cmd bad',
+      });
+      const storageSpy = vi.spyOn(steamPathService, 'validateStoragePath');
+      const before = readRow();
+
+      const res = await send('PATCH', '', {
+        steamCmdPath: win ? 'C:\\bad\\steamcmd.exe' : '/bad/steamcmd',
+        steamWorkshopPath: win ? 'D:\\bad\\workshop' : '/bad/workshop',
+      });
+
+      expect(res.statusCode).toBe(400);
+      expect(res.json().errorCode).toBe('INVALID_STEAMCMD_PATH');
+      expect(Object.keys(res.json().fieldErrors)).toEqual(['steamCmdPath']);
+      expect(cmdSpy).toHaveBeenCalledTimes(1);
+      expect(storageSpy).not.toHaveBeenCalled();
+      expect(readRow().updatedAt.getTime()).toBe(before.updatedAt.getTime());
+    });
+
+    it.each([
+      ['steamCmdPath', 'INVALID_STEAMCMD_PATH', 'Invalid SteamCMD binary path'],
+      ['steamWorkshopPath', 'STORAGE_PATH_NOT_WRITABLE', 'Invalid Workshop path'],
+      ['steamMetaPath', 'STORAGE_PATH_NOT_WRITABLE', 'Invalid SteamCMD metadata path'],
+    ])(
+      'falls back to a default code and message when the %s check gives none',
+      async (field, code, message) => {
+        vi.spyOn(steamPathService, 'validateSteamCmdPath').mockReturnValue({ valid: false });
+        vi.spyOn(steamPathService, 'validateStoragePath').mockReturnValue({ valid: false });
+
+        const res = await send('PATCH', '', { [field]: win ? 'D:\\some\\dir' : '/some/dir' });
+
+        expect(res.statusCode).toBe(400);
+        expect(res.json().errorCode).toBe(code);
+        expect(res.json().message).toBe(message);
+        expect(res.json().fieldErrors).toEqual({ [field]: { code, message } });
+      },
+    );
+
+    it('checks the paths before the account username rule', async () => {
+      vi.spyOn(steamPathService, 'validateSteamCmdPath').mockReturnValue({
+        valid: false,
+        errorCode: 'INVALID_STEAMCMD_PATH',
+        message: 'cmd bad',
+      });
+
+      const res = await send('PATCH', '', {
+        authMode: 'account',
+        steamUsername: '',
+        steamCmdPath: win ? 'C:\\bad\\steamcmd.exe' : '/bad/steamcmd',
+      });
+
+      expect(res.statusCode).toBe(400);
+      expect(res.json().errorCode).toBe('INVALID_STEAMCMD_PATH');
+    });
+
+    it('refuses a whitespace-only username in account mode', async () => {
+      const res = await send('PATCH', '', { authMode: 'account', steamUsername: '   ' });
+
+      expect(res.statusCode).toBe(400);
+      expect(res.json().errorCode).toBe('STEAM_USERNAME_REQUIRED');
+    });
+
+    it('accepts account mode when a username is already stored and none is sent', async () => {
+      setRow({ authMode: 'anonymous', steamUsername: 'stored_user' });
+
+      const res = await send('PATCH', '', { authMode: 'account' });
+
+      expect(res.statusCode).toBe(200);
+      expect(res.json()).toMatchObject({ authMode: 'account', steamUsername: 'stored_user' });
+    });
+
+    it('keeps the stored password when an empty steamPassword is sent', async () => {
+      setRow({ steamPasswordEncrypted: storedCipher });
+
+      const res = await send('PATCH', '', { steamPassword: '' });
+
+      expect(res.statusCode).toBe(200);
+      expect(readRow().steamPasswordEncrypted).toBe(storedCipher);
+    });
+
+    it('clears the branch password when null is sent', async () => {
+      setRow({ branchPasswordEncrypted: storedCipher });
+
+      const res = await send('PATCH', '', { branchPassword: null });
+
+      expect(res.statusCode).toBe(200);
+      expect(res.json().hasBranchPassword).toBe(false);
+      expect(readRow().branchPasswordEncrypted).toBeNull();
+    });
+
+    it('stores the branch password trimmed', async () => {
+      const res = await send('PATCH', '', { branchPassword: '  trimmed  ' });
+
+      expect(res.statusCode).toBe(200);
+      expect(decryptVaultSecret(readRow().branchPasswordEncrypted!, resolveVaultKey())).toBe(
+        'trimmed',
+      );
+    });
+
+    it('answers 400 STEAM_USERNAME_REQUIRED for a login in account mode without a username', async () => {
+      setRow({ authMode: 'account', steamUsername: null });
+
+      const res = await send('POST', '/session/login');
+
+      expect(res.statusCode).toBe(400);
+      expect(res.json().errorCode).toBe('STEAM_USERNAME_REQUIRED');
+    });
+
+    it('answers a login with the started message and stores the status the runner reports', async () => {
+      setRow({
+        authMode: 'account',
+        steamUsername: 'admin_user',
+        steamPasswordEncrypted: 'iv:tag:pw',
+        sessionStatus: 'UNAUTHENTICATED',
+      });
+      vi.spyOn(steamRunnerService, 'spawnAuthenticatedLogin').mockImplementation(
+        async (_settings, _key, onStatus) => onStatus('AUTHENTICATED'),
+      );
+
+      const res = await send('POST', '/session/login');
+
+      expect(res.statusCode).toBe(200);
+      expect(res.json()).toEqual({ success: true, message: 'Authentication process initiated.' });
+      expect(readRow().sessionStatus).toBe('AUTHENTICATED');
+    });
+
+    it('broadcasts UNAUTHENTICATED after clearing the session', async () => {
+      vi.spyOn(steamRunnerService, 'clearSessionTokens').mockReturnValue({
+        success: true,
+        clearedCount: 1,
+      });
+      const broadcastSpy = vi.spyOn(app.sseHub, 'broadcast');
+
+      const res = await send('POST', '/session/clear');
+
+      expect(res.statusCode).toBe(200);
+      expect(broadcastSpy).toHaveBeenCalledWith('steam.auth.status', {
+        status: 'UNAUTHENTICATED',
+      });
+    });
+
+    it('keeps the session status and sends no event when clearing fails', async () => {
+      setRow({ sessionStatus: 'AUTHENTICATED' });
+      vi.spyOn(steamRunnerService, 'clearSessionTokens').mockImplementation(() => {
+        throw new Error('EBUSY: locked');
+      });
+      const broadcastSpy = vi.spyOn(app.sseHub, 'broadcast');
+
+      const res = await send('POST', '/session/clear');
+
+      expect(res.statusCode).toBe(409);
+      expect(res.json()).toMatchObject({ errorCode: 'SESSION_CLEAR_FAILED' });
+      expect(res.json().message).toBe('EBUSY: locked');
+      expect(readRow().sessionStatus).toBe('AUTHENTICATED');
+      expect(broadcastSpy).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      {
+        action: 'respond',
+        method: 'submitChallengeOtp',
+        payload: { challengeId, code: '8K9B2' },
+        status: 409,
+        code: 'CHALLENGE_PROCESS_INVALID',
+      },
+      {
+        action: 'abort',
+        method: 'abortChallenge',
+        payload: { challengeId },
+        status: 404,
+        code: 'CHALLENGE_NOT_FOUND_OR_EXPIRED',
+      },
+    ] as const)(
+      'maps a $action failure without an error code to its default code',
+      async ({ action, method, payload, status, code }) => {
+        vi.spyOn(steamRunnerService, method).mockImplementation(() => {
+          throw new Error('plain failure');
+        });
+
+        const res = await send('POST', `/challenge/${action}`, payload);
+
+        expect(res.statusCode).toBe(status);
+        expect(res.json().errorCode).toBe(code);
+        expect(res.json().message).toBe('plain failure');
+      },
+    );
+
+    it.each([
+      ['/session/login', 'spawnAuthenticatedLogin'],
+      ['/diagnostics', 'runDiagnostics'],
+    ] as const)(
+      'maps an unexpected runner failure on %s to 500 INTERNAL_SERVER_ERROR with its message',
+      async (url, method) => {
+        setRow({
+          authMode: 'account',
+          steamUsername: 'admin_user',
+          steamPasswordEncrypted: 'iv:tag:pw',
+        });
+        vi.spyOn(steamRunnerService, method).mockImplementation(() => {
+          throw new Error('spawn exploded');
+        });
+
+        const res = await send('POST', url);
+
+        expect(res.statusCode).toBe(500);
+        expect(res.json().errorCode).toBe('INTERNAL_SERVER_ERROR');
+        expect(res.json().message).toBe('spawn exploded');
+      },
+    );
   });
 });

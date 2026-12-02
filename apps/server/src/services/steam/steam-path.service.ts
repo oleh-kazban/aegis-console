@@ -8,6 +8,8 @@ import {
   STEAM_STORAGE_MIN_FREE_BYTES,
 } from '@aegis/api-contracts';
 
+import { nearestExisting, pathExists } from './steam-fs';
+
 export interface PathValidationResult {
   valid: boolean;
   errorCode?:
@@ -42,7 +44,7 @@ export class SteamPathService {
   /**
    * Validates that SteamCMD executable exists and is runnable.
    */
-  public validateSteamCmdPath(cmdPath: string): PathValidationResult {
+  public async validateSteamCmdPath(cmdPath: string): Promise<PathValidationResult> {
     const lexical = this.validateLexicalPath(cmdPath);
     if (!lexical.valid) {
       return {
@@ -53,7 +55,7 @@ export class SteamPathService {
     }
 
     const resolved = path.resolve(cmdPath);
-    if (!fs.existsSync(resolved)) {
+    if (!(await pathExists(resolved))) {
       return {
         valid: false,
         errorCode: 'INVALID_STEAMCMD_PATH',
@@ -62,11 +64,11 @@ export class SteamPathService {
     }
 
     try {
-      const stat = fs.statSync(resolved);
+      const stat = await fs.promises.stat(resolved);
       if (stat.isDirectory()) {
         const winExe = path.join(resolved, 'steamcmd.exe');
         const shExe = path.join(resolved, 'steamcmd.sh');
-        if (!fs.existsSync(winExe) && !fs.existsSync(shExe)) {
+        if (!(await pathExists(winExe)) && !(await pathExists(shExe))) {
           return {
             valid: false,
             errorCode: 'INVALID_STEAMCMD_PATH',
@@ -76,8 +78,9 @@ export class SteamPathService {
       } else {
         if (process.platform !== 'win32') {
           try {
-            fs.accessSync(resolved, fs.constants.X_OK);
+            await fs.promises.access(resolved, fs.constants.X_OK);
           } catch {
+            // access() with X_OK fails only for a missing execute bit; the message says so.
             return {
               valid: false,
               errorCode: 'INVALID_STEAMCMD_PATH',
@@ -100,7 +103,7 @@ export class SteamPathService {
   /**
    * Validates that storage path exists or is creatable, writable, and has sufficient capacity.
    */
-  public validateStoragePath(targetPath: string): PathValidationResult {
+  public async validateStoragePath(targetPath: string): Promise<PathValidationResult> {
     const lexical = this.validateLexicalPath(targetPath);
     if (!lexical.valid) {
       return {
@@ -111,18 +114,11 @@ export class SteamPathService {
     }
 
     const resolved = path.resolve(targetPath);
-    let probeDir = resolved;
 
     // If path does not exist, find nearest existing ancestor to test write/capacity
-    while (!fs.existsSync(probeDir)) {
-      const parent = path.dirname(probeDir);
-      if (parent === probeDir) {
-        break;
-      }
-      probeDir = parent;
-    }
+    const probeDir = await nearestExisting(resolved);
 
-    if (!fs.existsSync(probeDir)) {
+    if (!(await pathExists(probeDir))) {
       return {
         valid: false,
         errorCode: 'STORAGE_PATH_NOT_WRITABLE',
@@ -134,8 +130,8 @@ export class SteamPathService {
     const randomSuffix = crypto.randomBytes(4).toString('hex');
     const probeFile = path.join(probeDir, `.dsm_probe_${Date.now()}_${randomSuffix}.tmp`);
     try {
-      fs.writeFileSync(probeFile, 'DSM_WRITE_PROBE', { flag: 'wx', mode: 0o600 });
-      fs.unlinkSync(probeFile);
+      await fs.promises.writeFile(probeFile, 'DSM_WRITE_PROBE', { flag: 'wx', mode: 0o600 });
+      await fs.promises.unlink(probeFile);
     } catch (err) {
       return {
         valid: false,
@@ -145,7 +141,7 @@ export class SteamPathService {
     }
 
     // Query volume disk space
-    const freeBytes = this.getAvailableDiskSpace(probeDir);
+    const freeBytes = await this.getAvailableDiskSpace(probeDir);
     if (freeBytes !== undefined && freeBytes < STEAM_STORAGE_MIN_FREE_BYTES) {
       return {
         valid: false,
@@ -161,21 +157,16 @@ export class SteamPathService {
   /**
    * Queries available free disk space on the partition containing the target directory.
    */
-  public getAvailableDiskSpace(targetPath: string): number | undefined {
-    let probeDir = path.resolve(targetPath);
-    while (!fs.existsSync(probeDir)) {
-      const parent = path.dirname(probeDir);
-      if (parent === probeDir) break;
-      probeDir = parent;
-    }
+  public async getAvailableDiskSpace(targetPath: string): Promise<number | undefined> {
+    const probeDir = await nearestExisting(path.resolve(targetPath));
 
     try {
-      if (typeof fs.statfsSync === 'function') {
-        const stats = fs.statfsSync(probeDir);
+      if (typeof fs.promises.statfs === 'function') {
+        const stats = await fs.promises.statfs(probeDir);
         return Number(stats.bavail) * Number(stats.bsize);
       }
     } catch {
-      // Fallback
+      // statfs unsupported or failed on this volume: fall through to "unknown".
     }
 
     // statfs is not available here: report "unknown" instead of a made-up value.
@@ -185,24 +176,21 @@ export class SteamPathService {
   /**
    * Queries volume capacity (total and free bytes) on the partition containing the target directory.
    */
-  public getVolumeCapacity(targetPath: string): { totalBytes: number; freeBytes: number } | null {
+  public async getVolumeCapacity(
+    targetPath: string,
+  ): Promise<{ totalBytes: number; freeBytes: number } | null> {
     if (!targetPath) return null;
-    let probeDir = path.resolve(targetPath);
-    while (!fs.existsSync(probeDir)) {
-      const parent = path.dirname(probeDir);
-      if (parent === probeDir) break;
-      probeDir = parent;
-    }
+    const probeDir = await nearestExisting(path.resolve(targetPath));
 
     try {
-      if (typeof fs.statfsSync === 'function') {
-        const stats = fs.statfsSync(probeDir);
+      if (typeof fs.promises.statfs === 'function') {
+        const stats = await fs.promises.statfs(probeDir);
         const totalBytes = Number(stats.blocks) * Number(stats.bsize);
         const freeBytes = Number(stats.bavail) * Number(stats.bsize);
         return { totalBytes, freeBytes };
       }
     } catch {
-      // Return null if statfs fails
+      // statfs unsupported or failed on this volume: capacity is unknown (null).
     }
     return null;
   }

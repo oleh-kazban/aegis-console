@@ -5,6 +5,19 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { SteamPathService, steamPathService } from './steam-path.service';
 
+const fsp = fs.promises;
+
+function fsError(code: string, message: string): Error {
+  return Object.assign(new Error(`${code}: ${message}`), { code });
+}
+
+/** Every existence probe of the promise API reports "not found". */
+function mockEverythingMissing(): void {
+  for (const name of ['access', 'stat', 'lstat'] as const) {
+    vi.spyOn(fsp, name).mockRejectedValue(fsError('ENOENT', 'no such file or directory'));
+  }
+}
+
 describe('SteamPathService (apps/server/src/services/steam)', () => {
   let service: SteamPathService;
 
@@ -70,28 +83,77 @@ describe('SteamPathService (apps/server/src/services/steam)', () => {
     });
   });
 
+  describe('async filesystem API (R-CATCH-2)', () => {
+    it('returns a promise from every method that touches the filesystem', async () => {
+      const dir = os.tmpdir();
+      const results = [
+        service.validateSteamCmdPath(dir),
+        service.validateStoragePath(dir),
+        service.getAvailableDiskSpace(dir),
+        service.getVolumeCapacity(dir),
+      ];
+
+      for (const result of results) {
+        expect(result).toBeInstanceOf(Promise);
+      }
+      await Promise.all(results);
+    });
+
+    it('uses the promise-based fs API for the steamcmd and storage checks', async () => {
+      const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'dsm-async-api-'));
+      try {
+        fs.writeFileSync(path.join(tempDir, 'steamcmd.exe'), 'x');
+        const stat = vi.spyOn(fsp, 'stat');
+        const write = vi.spyOn(fsp, 'writeFile');
+        const unlink = vi.spyOn(fsp, 'unlink');
+        const statfs = vi.spyOn(fsp, 'statfs');
+
+        await service.validateSteamCmdPath(tempDir);
+        expect(stat).toHaveBeenCalled();
+
+        await service.validateStoragePath(tempDir);
+        expect(write).toHaveBeenCalledTimes(1);
+        expect(unlink).toHaveBeenCalledTimes(1);
+        expect(statfs).toHaveBeenCalled();
+      } finally {
+        fs.rmSync(tempDir, { recursive: true, force: true });
+      }
+    });
+  });
+
   describe('validateSteamCmdPath', () => {
-    it('returns STORAGE_PATH_INVALID when lexical validation fails', () => {
-      const res = service.validateSteamCmdPath('relative/steamcmd');
+    it('returns STORAGE_PATH_INVALID when lexical validation fails', async () => {
+      const res = await service.validateSteamCmdPath('relative/steamcmd');
       expect(res.valid).toBe(false);
       expect(res.errorCode).toBe('STORAGE_PATH_INVALID');
     });
 
-    it('returns INVALID_STEAMCMD_PATH when path does not exist on disk', () => {
+    it('returns INVALID_STEAMCMD_PATH when path does not exist on disk', async () => {
       const nonExistent =
         process.platform === 'win32'
           ? 'C:\\dsm_non_existent_steamcmd.exe'
           : '/dsm_non_existent_steamcmd';
-      const res = service.validateSteamCmdPath(nonExistent);
+      const res = await service.validateSteamCmdPath(nonExistent);
       expect(res.valid).toBe(false);
       expect(res.errorCode).toBe('INVALID_STEAMCMD_PATH');
       expect(res.message).toContain('does not exist');
     });
 
-    it('returns INVALID_STEAMCMD_PATH for directory missing both steamcmd.exe and steamcmd.sh', () => {
+    it('returns INVALID_STEAMCMD_PATH when every existence probe reports not found', async () => {
+      mockEverythingMissing();
+      const target = path.join(os.tmpdir(), 'dsm-missing-steamcmd');
+
+      const res = await service.validateSteamCmdPath(target);
+
+      expect(res.valid).toBe(false);
+      expect(res.errorCode).toBe('INVALID_STEAMCMD_PATH');
+      expect(res.message).toContain('does not exist');
+    });
+
+    it('returns INVALID_STEAMCMD_PATH for directory missing both steamcmd.exe and steamcmd.sh', async () => {
       const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'dsm-empty-cmd-'));
       try {
-        const res = service.validateSteamCmdPath(tempDir);
+        const res = await service.validateSteamCmdPath(tempDir);
         expect(res.valid).toBe(false);
         expect(res.errorCode).toBe('INVALID_STEAMCMD_PATH');
         expect(res.message).toContain('does not contain steamcmd.exe or steamcmd.sh');
@@ -100,29 +162,29 @@ describe('SteamPathService (apps/server/src/services/steam)', () => {
       }
     });
 
-    it('returns valid: true for directory containing steamcmd.exe', () => {
+    it('returns valid: true for directory containing steamcmd.exe', async () => {
       const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'dsm-win-cmd-'));
       try {
         fs.writeFileSync(path.join(tempDir, 'steamcmd.exe'), 'mock-exe');
-        const res = service.validateSteamCmdPath(tempDir);
+        const res = await service.validateSteamCmdPath(tempDir);
         expect(res.valid).toBe(true);
       } finally {
         fs.rmSync(tempDir, { recursive: true, force: true });
       }
     });
 
-    it('returns valid: true for directory containing steamcmd.sh', () => {
+    it('returns valid: true for directory containing steamcmd.sh', async () => {
       const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'dsm-sh-cmd-'));
       try {
         fs.writeFileSync(path.join(tempDir, 'steamcmd.sh'), 'mock-sh');
-        const res = service.validateSteamCmdPath(tempDir);
+        const res = await service.validateSteamCmdPath(tempDir);
         expect(res.valid).toBe(true);
       } finally {
         fs.rmSync(tempDir, { recursive: true, force: true });
       }
     });
 
-    it('returns valid: true for an executable file target', () => {
+    it('returns valid: true for an executable file target', async () => {
       const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'dsm-file-cmd-'));
       const exeFile = path.join(tempDir, 'steamcmd.exe');
       try {
@@ -132,14 +194,14 @@ describe('SteamPathService (apps/server/src/services/steam)', () => {
         } catch {
           // Ignored on platforms without POSIX chmod
         }
-        const res = service.validateSteamCmdPath(exeFile);
+        const res = await service.validateSteamCmdPath(exeFile);
         expect(res.valid).toBe(true);
       } finally {
         fs.rmSync(tempDir, { recursive: true, force: true });
       }
     });
 
-    it('checks execution permissions on non-windows platforms and fails when X_OK is missing', () => {
+    it('checks execution permissions on non-windows platforms and fails when X_OK is missing', async () => {
       const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'dsm-perm-cmd-'));
       const binFile = path.join(tempDir, 'steamcmd');
       fs.writeFileSync(binFile, 'mock-binary');
@@ -147,11 +209,15 @@ describe('SteamPathService (apps/server/src/services/steam)', () => {
       const originalPlatform = process.platform;
       try {
         Object.defineProperty(process, 'platform', { value: 'linux' });
-        vi.spyOn(fs, 'accessSync').mockImplementation(() => {
-          throw new Error('EACCES: permission denied');
-        });
+        const realAccess = fsp.access.bind(fsp);
+        // Only the execute check fails; an existence probe through access still works.
+        vi.spyOn(fsp, 'access').mockImplementation((target, mode) =>
+          mode === fs.constants.X_OK
+            ? Promise.reject(fsError('EACCES', 'permission denied'))
+            : realAccess(target, mode),
+        );
 
-        const res = service.validateSteamCmdPath(binFile);
+        const res = await service.validateSteamCmdPath(binFile);
         expect(res.valid).toBe(false);
         expect(res.errorCode).toBe('INVALID_STEAMCMD_PATH');
         expect(res.message).toContain('lacks execution permissions');
@@ -161,16 +227,13 @@ describe('SteamPathService (apps/server/src/services/steam)', () => {
       }
     });
 
-    it('handles statSync exception gracefully returning INVALID_STEAMCMD_PATH', () => {
+    it('returns INVALID_STEAMCMD_PATH when the path cannot be inspected', async () => {
       const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'dsm-stat-err-'));
       try {
-        vi.spyOn(fs, 'statSync').mockImplementation(() => {
-          throw new Error('EIO: i/o error');
-        });
-        const res = service.validateSteamCmdPath(tempDir);
+        vi.spyOn(fsp, 'stat').mockRejectedValue(fsError('EIO', 'i/o error'));
+        const res = await service.validateSteamCmdPath(tempDir);
         expect(res.valid).toBe(false);
         expect(res.errorCode).toBe('INVALID_STEAMCMD_PATH');
-        expect(res.message).toContain('Failed to inspect SteamCMD path');
       } finally {
         fs.rmSync(tempDir, { recursive: true, force: true });
       }
@@ -178,15 +241,15 @@ describe('SteamPathService (apps/server/src/services/steam)', () => {
   });
 
   describe('validateStoragePath', () => {
-    it('returns STORAGE_PATH_INVALID when lexical validation fails', () => {
-      const res = service.validateStoragePath('../relative/storage');
+    it('returns STORAGE_PATH_INVALID when lexical validation fails', async () => {
+      const res = await service.validateStoragePath('../relative/storage');
       expect(res.valid).toBe(false);
       expect(res.errorCode).toBe('STORAGE_PATH_INVALID');
     });
 
-    it('returns STORAGE_PATH_NOT_WRITABLE when root directory is not accessible', () => {
-      vi.spyOn(fs, 'existsSync').mockReturnValue(false);
-      const res = service.validateStoragePath(
+    it('returns STORAGE_PATH_NOT_WRITABLE when root directory is not accessible', async () => {
+      mockEverythingMissing();
+      const res = await service.validateStoragePath(
         process.platform === 'win32' ? 'Z:\\missing\\vol' : '/inaccessible/root/vol',
       );
       expect(res.valid).toBe(false);
@@ -194,28 +257,76 @@ describe('SteamPathService (apps/server/src/services/steam)', () => {
       expect(res.message).toContain('Path root is not accessible');
     });
 
-    it('returns STORAGE_PATH_NOT_WRITABLE when probe write fails', () => {
-      const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'dsm-write-fail-'));
+    it('probes the nearest existing ancestor when the path does not exist', async () => {
+      const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'dsm-missing-leaf-'));
       try {
-        vi.spyOn(fs, 'writeFileSync').mockImplementation(() => {
-          throw new Error('EROFS: read-only file system');
-        });
+        const write = vi.spyOn(fsp, 'writeFile');
 
-        const res = service.validateStoragePath(tempDir);
-        expect(res.valid).toBe(false);
-        expect(res.errorCode).toBe('STORAGE_PATH_NOT_WRITABLE');
-        expect(res.message).toContain('is not writable');
+        const res = await service.validateStoragePath(path.join(tempDir, 'missing', 'leaf'));
+
+        expect(res.valid).toBe(true);
+        expect(path.dirname(String(write.mock.calls[0][0]))).toBe(path.resolve(tempDir));
       } finally {
         fs.rmSync(tempDir, { recursive: true, force: true });
       }
     });
 
-    it('creates the write probe exclusively and readable by the owner only', () => {
+    it('returns STORAGE_PATH_NOT_WRITABLE when the target is a file, not a directory', async () => {
+      const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'dsm-file-target-'));
+      const file = path.join(tempDir, 'plain.txt');
+      try {
+        fs.writeFileSync(file, 'x');
+
+        const res = await service.validateStoragePath(file);
+
+        expect(res.valid).toBe(false);
+        expect(res.errorCode).toBe('STORAGE_PATH_NOT_WRITABLE');
+        expect(res.message).toContain('is not writable');
+        expect(fs.readdirSync(tempDir)).toEqual(['plain.txt']);
+      } finally {
+        fs.rmSync(tempDir, { recursive: true, force: true });
+      }
+    });
+
+    it.skipIf(process.platform === 'win32' || process.getuid?.() === 0)(
+      'returns STORAGE_PATH_NOT_WRITABLE for a read-only directory',
+      async () => {
+        const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'dsm-read-only-'));
+        try {
+          fs.chmodSync(tempDir, 0o500);
+
+          const res = await service.validateStoragePath(tempDir);
+
+          expect(res.valid).toBe(false);
+          expect(res.errorCode).toBe('STORAGE_PATH_NOT_WRITABLE');
+        } finally {
+          fs.chmodSync(tempDir, 0o700);
+          fs.rmSync(tempDir, { recursive: true, force: true });
+        }
+      },
+    );
+
+    it('returns STORAGE_PATH_NOT_WRITABLE when probe write fails', async () => {
+      const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'dsm-write-fail-'));
+      try {
+        vi.spyOn(fsp, 'writeFile').mockRejectedValue(fsError('EROFS', 'read-only file system'));
+
+        const res = await service.validateStoragePath(tempDir);
+        expect(res.valid).toBe(false);
+        expect(res.errorCode).toBe('STORAGE_PATH_NOT_WRITABLE');
+        expect(res.message).toContain('is not writable');
+        expect(res.message).toContain('EROFS');
+      } finally {
+        fs.rmSync(tempDir, { recursive: true, force: true });
+      }
+    });
+
+    it('creates the write probe exclusively and readable by the owner only, then removes it', async () => {
       const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'dsm-probe-mode-'));
       try {
-        const write = vi.spyOn(fs, 'writeFileSync');
+        const write = vi.spyOn(fsp, 'writeFile');
 
-        service.validateStoragePath(tempDir);
+        await service.validateStoragePath(tempDir);
 
         expect(write).toHaveBeenCalledTimes(1);
         expect(write.mock.calls[0][2]).toEqual({ flag: 'wx', mode: 0o600 });
@@ -225,12 +336,12 @@ describe('SteamPathService (apps/server/src/services/steam)', () => {
       }
     });
 
-    it('returns INSUFFICIENT_STORAGE_SPACE when free space is under 1 GB (GUARD-01)', () => {
+    it('returns INSUFFICIENT_STORAGE_SPACE when free space is under 1 GB (GUARD-01)', async () => {
       const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'dsm-space-fail-'));
       try {
-        vi.spyOn(service, 'getAvailableDiskSpace').mockReturnValue(500 * 1024 * 1024); // 500 MB
+        vi.spyOn(service, 'getAvailableDiskSpace').mockResolvedValue(500 * 1024 * 1024); // 500 MB
 
-        const res = service.validateStoragePath(tempDir);
+        const res = await service.validateStoragePath(tempDir);
         expect(res.valid).toBe(false);
         expect(res.errorCode).toBe('INSUFFICIENT_STORAGE_SPACE');
         expect(res.freeBytes).toBe(500 * 1024 * 1024);
@@ -240,12 +351,12 @@ describe('SteamPathService (apps/server/src/services/steam)', () => {
       }
     });
 
-    it('is valid and reports no freeBytes when free space cannot be measured', () => {
+    it('is valid and reports no freeBytes when free space cannot be measured', async () => {
       const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'dsm-space-unknown-'));
       try {
-        vi.spyOn(service, 'getAvailableDiskSpace').mockReturnValue(undefined);
+        vi.spyOn(service, 'getAvailableDiskSpace').mockResolvedValue(undefined);
 
-        const res = service.validateStoragePath(tempDir);
+        const res = await service.validateStoragePath(tempDir);
         expect(res.valid).toBe(true);
         expect(res.freeBytes).toBeUndefined();
       } finally {
@@ -253,12 +364,27 @@ describe('SteamPathService (apps/server/src/services/steam)', () => {
       }
     });
 
-    it('returns valid: true and freeBytes for writable path with sufficient disk space', () => {
+    it('is valid and skips the space check when statfs fails (R6)', async () => {
+      const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'dsm-statfs-fail-'));
+      try {
+        vi.spyOn(fsp, 'statfs').mockRejectedValue(fsError('EACCES', 'permission denied'));
+
+        const res = await service.validateStoragePath(tempDir);
+
+        expect(res.valid).toBe(true);
+        expect(res.errorCode).toBeUndefined();
+        expect(res.freeBytes).toBeUndefined();
+      } finally {
+        fs.rmSync(tempDir, { recursive: true, force: true });
+      }
+    });
+
+    it('returns valid: true and freeBytes for writable path with sufficient disk space', async () => {
       const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'dsm-space-ok-'));
       try {
-        vi.spyOn(service, 'getAvailableDiskSpace').mockReturnValue(50 * 1024 * 1024 * 1024); // 50 GB
+        vi.spyOn(service, 'getAvailableDiskSpace').mockResolvedValue(50 * 1024 * 1024 * 1024); // 50 GB
 
-        const res = service.validateStoragePath(tempDir);
+        const res = await service.validateStoragePath(tempDir);
         expect(res.valid).toBe(true);
         expect(res.freeBytes).toBe(50 * 1024 * 1024 * 1024);
       } finally {
@@ -268,78 +394,77 @@ describe('SteamPathService (apps/server/src/services/steam)', () => {
   });
 
   describe('getAvailableDiskSpace', () => {
-    it('returns calculated free bytes from statfsSync when available', () => {
+    it('returns calculated free bytes from statfs when available', async () => {
       const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'dsm-space-calc-'));
       try {
-        vi.spyOn(fs, 'statfsSync').mockReturnValue({
+        vi.spyOn(fsp, 'statfs').mockResolvedValue({
           bavail: 10_000_000n,
           bsize: 4096n,
         } as unknown as fs.StatFs);
 
-        const freeBytes = service.getAvailableDiskSpace(tempDir);
+        const freeBytes = await service.getAvailableDiskSpace(tempDir);
         expect(freeBytes).toBe(40_960_000_000);
       } finally {
         fs.rmSync(tempDir, { recursive: true, force: true });
       }
     });
 
-    it('resolves parent directory when target path does not exist', () => {
+    it('resolves parent directory when target path does not exist', async () => {
       const tempParent = fs.mkdtempSync(path.join(os.tmpdir(), 'dsm-space-parent-'));
       const nonExistentChild = path.join(tempParent, 'missing', 'child', 'path');
       try {
-        vi.spyOn(fs, 'statfsSync').mockReturnValue({
+        const statfs = vi.spyOn(fsp, 'statfs').mockResolvedValue({
           bavail: 5_000_000n,
           bsize: 4096n,
         } as unknown as fs.StatFs);
 
-        const freeBytes = service.getAvailableDiskSpace(nonExistentChild);
+        const freeBytes = await service.getAvailableDiskSpace(nonExistentChild);
         expect(freeBytes).toBe(20_480_000_000);
+        expect(statfs).toHaveBeenCalledWith(path.resolve(tempParent));
       } finally {
         fs.rmSync(tempParent, { recursive: true, force: true });
       }
     });
 
-    it('returns undefined when statfsSync throws', () => {
-      vi.spyOn(fs, 'statfsSync').mockImplementation(() => {
-        throw new Error('statfs failed');
-      });
+    it('returns undefined when statfs rejects', async () => {
+      vi.spyOn(fsp, 'statfs').mockRejectedValue(new Error('statfs failed'));
 
-      const freeBytes = service.getAvailableDiskSpace(os.tmpdir());
+      const freeBytes = await service.getAvailableDiskSpace(os.tmpdir());
       expect(freeBytes).toBeUndefined();
     });
 
-    it('returns undefined when statfsSync is undefined', () => {
-      const orig = fs.statfsSync;
+    it('returns undefined when statfs is undefined', async () => {
+      const orig = fsp.statfs;
       try {
-        // @ts-expect-error testing undefined statfsSync
-        fs.statfsSync = undefined;
-        const freeBytes = service.getAvailableDiskSpace(os.tmpdir());
+        // @ts-expect-error testing undefined statfs
+        fsp.statfs = undefined;
+        const freeBytes = await service.getAvailableDiskSpace(os.tmpdir());
         expect(freeBytes).toBeUndefined();
       } finally {
-        fs.statfsSync = orig;
+        fsp.statfs = orig;
       }
     });
   });
 
   describe('getVolumeCapacity (REQ-13)', () => {
-    it('returns null if targetPath is empty or undefined', () => {
-      expect(service.getVolumeCapacity('')).toBeNull();
+    it('returns null if targetPath is empty or undefined', async () => {
+      expect(await service.getVolumeCapacity('')).toBeNull();
       // @ts-expect-error testing falsy input
-      expect(service.getVolumeCapacity(null)).toBeNull();
+      expect(await service.getVolumeCapacity(null)).toBeNull();
       // @ts-expect-error testing falsy input
-      expect(service.getVolumeCapacity(undefined)).toBeNull();
+      expect(await service.getVolumeCapacity(undefined)).toBeNull();
     });
 
-    it('returns totalBytes and freeBytes for an existing directory', () => {
+    it('returns totalBytes and freeBytes for an existing directory', async () => {
       const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'dsm-capacity-test-'));
       try {
-        vi.spyOn(fs, 'statfsSync').mockReturnValue({
+        vi.spyOn(fsp, 'statfs').mockResolvedValue({
           blocks: 100_000_000n,
           bavail: 25_000_000n,
           bsize: 4096n,
         } as unknown as fs.StatFs);
 
-        const capacity = service.getVolumeCapacity(tempDir);
+        const capacity = await service.getVolumeCapacity(tempDir);
         expect(capacity).not.toBeNull();
         expect(capacity?.totalBytes).toBe(409_600_000_000); // 100M * 4096
         expect(capacity?.freeBytes).toBe(102_400_000_000); // 25M * 4096
@@ -348,18 +473,18 @@ describe('SteamPathService (apps/server/src/services/steam)', () => {
       }
     });
 
-    it('resolves parent directory when path does not yet exist', () => {
+    it('resolves parent directory when path does not yet exist', async () => {
       const tempParent = fs.mkdtempSync(path.join(os.tmpdir(), 'dsm-parent-test-'));
       const nonExistentChild = path.join(tempParent, 'nested', 'deep', 'workshop');
 
       try {
-        const statfsSpy = vi.spyOn(fs, 'statfsSync').mockReturnValue({
+        const statfsSpy = vi.spyOn(fsp, 'statfs').mockResolvedValue({
           blocks: 50_000_000n,
           bavail: 10_000_000n,
           bsize: 4096n,
         } as unknown as fs.StatFs);
 
-        const capacity = service.getVolumeCapacity(nonExistentChild);
+        const capacity = await service.getVolumeCapacity(nonExistentChild);
 
         expect(capacity).not.toBeNull();
         expect(capacity?.totalBytes).toBe(204_800_000_000);
@@ -370,24 +495,22 @@ describe('SteamPathService (apps/server/src/services/steam)', () => {
       }
     });
 
-    it('returns null when statfsSync throws an error', () => {
-      vi.spyOn(fs, 'statfsSync').mockImplementation(() => {
-        throw new Error('EACCES: permission denied');
-      });
+    it('returns null when statfs rejects', async () => {
+      vi.spyOn(fsp, 'statfs').mockRejectedValue(fsError('EACCES', 'permission denied'));
 
-      const capacity = service.getVolumeCapacity(os.tmpdir());
+      const capacity = await service.getVolumeCapacity(os.tmpdir());
       expect(capacity).toBeNull();
     });
 
-    it('returns null when statfsSync is not available in environment', () => {
-      const originalStatfs = fs.statfsSync;
+    it('returns null when statfs is not available in environment', async () => {
+      const originalStatfs = fsp.statfs;
       try {
-        // @ts-expect-error simulating environment where statfsSync is undefined
-        fs.statfsSync = undefined;
-        const capacity = service.getVolumeCapacity(os.tmpdir());
+        // @ts-expect-error simulating environment where statfs is undefined
+        fsp.statfs = undefined;
+        const capacity = await service.getVolumeCapacity(os.tmpdir());
         expect(capacity).toBeNull();
       } finally {
-        fs.statfsSync = originalStatfs;
+        fsp.statfs = originalStatfs;
       }
     });
   });

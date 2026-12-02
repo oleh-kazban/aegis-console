@@ -4,7 +4,9 @@ import { z, type ZodError } from 'zod';
 
 import { createServerSchema, serverIdParamSchema, updateServerSchema } from '@aegis/api-contracts';
 
-import { formatZodFieldErrors, sendApiError } from './api-error';
+import { ServiceError } from '../services/service-error';
+
+import { formatZodFieldErrors, sendApiError, sendServiceFailure } from './api-error';
 
 describe('api-error utilities', () => {
   it('formats standard, port, path, UUID, custom, root-level, and server credential and player-slot validation issues', () => {
@@ -124,6 +126,63 @@ describe('api-error utilities', () => {
       message: 'Detailed error',
       params: { port: 2302 },
       fieldErrors: { port: { code: 'INVALID_VALUE', message: 'Bad port' } },
+    });
+  });
+
+  describe('sendServiceFailure', () => {
+    const makeReply = () => {
+      const send = vi.fn().mockReturnValue('sent');
+      const status = vi.fn().mockReturnValue({ send });
+      return { reply: { status } as unknown as FastifyReply, status, send };
+    };
+
+    it('sends a ServiceError as the standard error envelope with params and fieldErrors', () => {
+      const { reply, status, send } = makeReply();
+      const err = new ServiceError(409, 'SERVER_PORT_COLLISION', 'Port 2302 collides', {
+        params: { port: 2302 },
+        fieldErrors: { gamePort: { code: 'SERVER_PORT_COLLISION', message: 'Port 2302 collides' } },
+      });
+
+      const result = sendServiceFailure(reply, err);
+
+      expect(result).toBe('sent');
+      expect(status).toHaveBeenCalledWith(409);
+      expect(send).toHaveBeenCalledWith({
+        statusCode: 409,
+        error: 'Conflict',
+        errorCode: 'SERVER_PORT_COLLISION',
+        message: 'Port 2302 collides',
+        params: { port: 2302 },
+        fieldErrors: { gamePort: { code: 'SERVER_PORT_COLLISION', message: 'Port 2302 collides' } },
+      });
+    });
+
+    it('omits params and fieldErrors from the envelope when the ServiceError has none', () => {
+      const { reply, send } = makeReply();
+
+      sendServiceFailure(reply, new ServiceError(500, 'INTERNAL_SERVER_ERROR', 'boom'));
+
+      expect(send).toHaveBeenCalledWith({
+        statusCode: 500,
+        error: 'Internal Server Error',
+        errorCode: 'INTERNAL_SERVER_ERROR',
+        message: 'boom',
+      });
+    });
+
+    it('rethrows an error that is not a ServiceError without sending a reply', () => {
+      const { reply, status } = makeReply();
+      const failure = new Error('unexpected');
+
+      expect(() => sendServiceFailure(reply, failure)).toThrow(failure);
+      expect(status).not.toHaveBeenCalled();
+    });
+
+    it('rethrows a non-Error value as is', () => {
+      const { reply, status } = makeReply();
+
+      expect(() => sendServiceFailure(reply, 'plain string')).toThrow('plain string');
+      expect(status).not.toHaveBeenCalled();
     });
   });
 });

@@ -184,4 +184,51 @@ describe('server-path-safety', () => {
     expect(probeDirectoryWritable(tempReal, pathImpl)).toBe(false);
     expect(closeSpy).toHaveBeenCalledTimes(1);
   });
+
+  describe('probeDirectoryWritable stale probe cleanup', () => {
+    const staleName = '.dsm_fs_probe_123e4567-e89b-42d3-a456-426614174000.tmp';
+
+    it('removes a stale probe file left by an earlier check', () => {
+      fs.writeFileSync(path.join(tempReal, staleName), '');
+
+      expect(probeDirectoryWritable(tempReal, getPlatformPathImpl(process.platform))).toBe(true);
+
+      expect(fs.readdirSync(tempReal)).toEqual([]);
+    });
+
+    it('leaves files that only look like probe files untouched', () => {
+      fs.writeFileSync(path.join(tempReal, '.dsm_fs_probe_x.tmp'), 'keep');
+      fs.writeFileSync(path.join(tempReal, 'notes.tmp'), 'keep');
+      fs.writeFileSync(path.join(tempReal, `x${staleName}`), 'keep');
+      fs.mkdirSync(path.join(tempReal, staleName.replace('.tmp', '.dir')));
+
+      probeDirectoryWritable(tempReal, getPlatformPathImpl(process.platform));
+
+      expect(fs.readdirSync(tempReal).sort()).toEqual(
+        [
+          '.dsm_fs_probe_x.tmp',
+          'notes.tmp',
+          `x${staleName}`,
+          staleName.replace('.tmp', '.dir'),
+        ].sort(),
+      );
+    });
+
+    it('still probes when the stale file cannot be removed', () => {
+      fs.writeFileSync(path.join(tempReal, staleName), '');
+      vi.spyOn(fs, 'unlinkSync').mockImplementationOnce(() => {
+        throw new Error('EPERM');
+      });
+
+      expect(probeDirectoryWritable(tempReal, getPlatformPathImpl(process.platform))).toBe(true);
+    });
+
+    it('still probes when the directory cannot be listed', () => {
+      vi.spyOn(fs, 'readdirSync').mockImplementationOnce(() => {
+        throw new Error('EACCES');
+      });
+
+      expect(probeDirectoryWritable(tempReal, getPlatformPathImpl(process.platform))).toBe(true);
+    });
+  });
 });

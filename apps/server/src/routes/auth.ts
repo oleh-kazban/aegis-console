@@ -15,8 +15,9 @@ import { checkLogin } from '../services/identity/login-attempt';
 import { rotateRefreshToken } from '../services/identity/refresh-rotation';
 import { revokeSessions } from '../services/identity/sessions';
 import { isSetupExpired } from '../services/identity/setup-account';
-import { issueSignIn, signInContext } from '../services/identity/sign-in';
-import { formatZodFieldErrors, sendApiError } from '../utils/api-error';
+import { clientAddress, issueSignIn, signInContext } from '../services/identity/sign-in';
+import { sendApiError } from '../utils/api-error';
+import { parseOrSend } from '../utils/request-parse';
 
 export const registerAuthRoutes: FastifyPluginAsync = async fastify => {
   fastify.post(
@@ -62,15 +63,12 @@ export const registerAuthRoutes: FastifyPluginAsync = async fastify => {
       },
     },
     async (request, reply) => {
-      const parseResult = signInRequestSchema.safeParse(request.body);
-      if (!parseResult.success) {
-        return sendApiError(reply, 400, 'VALIDATION_FAILED', {
-          message: 'Invalid request payload',
-          fieldErrors: formatZodFieldErrors(parseResult.error),
-        });
-      }
+      const parsed = parseOrSend(reply, signInRequestSchema, request.body, {
+        message: 'Invalid request payload',
+      });
+      if (!parsed) return;
 
-      const { usernameOrEmail, password } = parseResult.data;
+      const { usernameOrEmail, password } = parsed;
       const result = checkLogin(
         { db: fastify.db, guard: fastify.loginGuard },
         {
@@ -78,6 +76,19 @@ export const registerAuthRoutes: FastifyPluginAsync = async fastify => {
           password,
         },
       );
+      if (result.kind !== 'ok') {
+        // The 401 body stays identical for both reasons; only the log tells them apart.
+        const reason = result.kind === 'invalid' ? result.reason : 'too_many_attempts';
+        request.log.warn(
+          {
+            event: 'sign_in_failed',
+            usernameOrEmail: usernameOrEmail.slice(0, 100),
+            ip: clientAddress(request.ip),
+            reason,
+          },
+          'Sign-in failed',
+        );
+      }
       if (result.kind === 'delayed') {
         const seconds = result.retryAfterSeconds;
         reply.header('retry-after', String(seconds));
@@ -89,9 +100,12 @@ export const registerAuthRoutes: FastifyPluginAsync = async fastify => {
       if (result.kind === 'invalid') {
         return sendApiError(reply, 401, 'AUTH_INVALID_CREDENTIALS', 'Invalid username or password');
       }
+      if (result.rehash === 'failed') {
+        request.log.warn({ userId: result.user.id }, 'Password hash upgrade failed');
+      }
       const { user } = result;
 
-      const ctx = signInContext(request, Boolean(parseResult.data.rememberMe));
+      const ctx = signInContext(request, Boolean(parsed.rememberMe));
       if (user.role === 'setup' && isSetupExpired(user.createdAt, ctx.now)) {
         return sendApiError(
           reply,
@@ -144,15 +158,12 @@ export const registerAuthRoutes: FastifyPluginAsync = async fastify => {
       },
     },
     async (request, reply) => {
-      const parseResult = refreshRequestSchema.safeParse(request.body);
-      if (!parseResult.success) {
-        return sendApiError(reply, 400, 'VALIDATION_FAILED', {
-          message: 'Invalid request payload',
-          fieldErrors: formatZodFieldErrors(parseResult.error),
-        });
-      }
+      const parsed = parseOrSend(reply, refreshRequestSchema, request.body, {
+        message: 'Invalid request payload',
+      });
+      if (!parsed) return;
 
-      const { refreshToken } = parseResult.data;
+      const { refreshToken } = parsed;
 
       try {
         const payload = fastify.jwt.verify<{

@@ -9,6 +9,8 @@ import type {
   ApiFieldErrorsMap,
 } from '@aegis/api-contracts';
 
+import { ServiceError } from '../services/service-error';
+
 const HTTP_STATUS_PHRASES: Record<number, string> = {
   400: 'Bad Request',
   401: 'Unauthorized',
@@ -168,4 +170,15 @@ export function sendApiError(
   };
 
   return reply.status(statusCode).send(payload);
+}
+
+export function sendServiceFailure(reply: FastifyReply, err: unknown) {
+  if (!(err instanceof ServiceError)) {
+    throw err;
+  }
+  return sendApiError(reply, err.statusCode, err.errorCode, {
+    message: err.message,
+    params: err.params,
+    fieldErrors: err.fieldErrors,
+  });
 }

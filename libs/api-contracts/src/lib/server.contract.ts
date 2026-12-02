@@ -163,8 +163,8 @@ export const serverSummarySchema = z.object({
   isDefault: z.boolean(),
   /** Why the process last ended (DSM-00164: shown in the shell after an unexpected exit). */
   lastExit: serverLastExitSchema.nullable(),
-  createdAt: z.string().datetime().or(z.date()),
-  updatedAt: z.string().datetime().or(z.date()),
+  createdAt: z.string().datetime(),
+  updatedAt: z.string().datetime(),
 });
 export type ServerSummaryDto = z.infer<typeof serverSummarySchema>;
 
@@ -399,6 +399,7 @@ export const SERVER_FS_ISSUE_CODE_VALUES = [
   'PATH_PLATFORM_MISMATCH',
   'INSTALL_PATH_NOT_ABSOLUTE',
   'INSTALL_DIR_MISSING',
+  'INSTALL_DIR_NOT_READABLE',
   'INSTALL_PATH_NOT_DIRECTORY',
   'EXECUTABLE_MISSING',
   'EXECUTABLE_NOT_FILE',
@@ -470,6 +471,7 @@ export const validateServerPathsResponseSchema = z.object({
   valid: z.boolean(),
   platform: z.string().min(1),
   checkedAt: z.string().datetime(),
+  writesProbeFile: z.literal(true),
   paths: z.object({
     installPath: serverFsPathStatusSchema,
     profilePath: serverFsPathStatusSchema,

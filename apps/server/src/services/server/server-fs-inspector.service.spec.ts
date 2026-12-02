@@ -11,6 +11,7 @@ import {
 
 import {
   findFirstValidMissionTemplate,
+  type InspectServerPathsInput,
   ServerFsInspectorService,
   serverFsInspectorService,
 } from './server-fs-inspector.service';
@@ -98,6 +99,11 @@ describe('ServerFsInspectorService (apps/server/src/services/server)', () => {
     };
   };
 
+  // Reads process.platform at call time so withMockedPlatform picks the intended platform; an explicit `platform` wins.
+  const inspectHost = (
+    input: Omit<InspectServerPathsInput, 'platform'> & { platform?: NodeJS.Platform },
+  ) => service.inspect({ platform: process.platform, ...input });
+
   const withMockedPlatform = <T>(platform: NodeJS.Platform, fn: () => T): T => {
     Object.defineProperty(process, 'platform', { value: platform, configurable: true });
     try {
@@ -126,7 +132,7 @@ describe('ServerFsInspectorService (apps/server/src/services/server)', () => {
       const fixture = createValidDayzFixture();
       fixture.createMission('dayzOffline.chernarusplus');
 
-      const result = service.inspect({
+      const result = inspectHost({
         serverId: TEST_SERVER_ID,
         installPath: fixture.installDir,
         profilePath: 'profiles',
@@ -151,7 +157,7 @@ describe('ServerFsInspectorService (apps/server/src/services/server)', () => {
     });
 
     it('rejects relative installPath and marks dependent relative paths as skipped', () => {
-      const result = service.inspect({
+      const result = inspectHost({
         serverId: TEST_SERVER_ID,
         installPath: 'relative/DayZServer',
         profilePath: 'profiles',
@@ -173,11 +179,11 @@ describe('ServerFsInspectorService (apps/server/src/services/server)', () => {
       );
     });
 
-    it('reports INSTALL_DIR_MISSING when installPath does not exist or stat fails with EACCES/EPERM', () => {
+    it('reports INSTALL_DIR_MISSING when installPath does not exist and INSTALL_DIR_NOT_READABLE when stat fails with EACCES/EPERM', () => {
       const root = createTempRoot();
       const missingDir = path.join(root, 'DoesNotExist');
 
-      const missingRes = service.inspect({
+      const missingRes = inspectHost({
         serverId: TEST_SERVER_ID,
         installPath: missingDir,
         profilePath: 'profiles',
@@ -201,7 +207,7 @@ describe('ServerFsInspectorService (apps/server/src/services/server)', () => {
         throw err;
       });
 
-      const deniedRes = service.inspect({
+      const deniedRes = inspectHost({
         serverId: TEST_SERVER_ID,
         installPath: missingDir,
         profilePath: 'profiles',
@@ -211,7 +217,7 @@ describe('ServerFsInspectorService (apps/server/src/services/server)', () => {
       expect(deniedRes.issues).toContainEqual(
         expect.objectContaining({
           target: SERVER_FS_PATH_TARGET.INSTALL_PATH,
-          code: 'INSTALL_DIR_MISSING',
+          code: 'INSTALL_DIR_NOT_READABLE',
           message: expect.stringContaining('Permission denied inspecting'),
         }),
       );
@@ -222,7 +228,7 @@ describe('ServerFsInspectorService (apps/server/src/services/server)', () => {
       const filePath = path.join(root, 'not-a-dir.txt');
       fs.writeFileSync(filePath, 'plain-file');
 
-      const result = service.inspect({
+      const result = inspectHost({
         serverId: TEST_SERVER_ID,
         installPath: filePath,
         profilePath: 'profiles',
@@ -240,7 +246,7 @@ describe('ServerFsInspectorService (apps/server/src/services/server)', () => {
       );
     });
 
-    it('reports INSTALL_DIR_MISSING when installPath lacks read/traverse permissions and handles realpath fallback', () => {
+    it('reports INSTALL_DIR_NOT_READABLE when installPath lacks read/traverse permissions and handles realpath fallback', () => {
       const fixture = createValidDayzFixture();
       vi.spyOn(fs, 'realpathSync').mockImplementation(() => {
         throw new Error('EIO');
@@ -249,7 +255,7 @@ describe('ServerFsInspectorService (apps/server/src/services/server)', () => {
         throw new Error('EACCES');
       });
 
-      const result = service.inspect({
+      const result = inspectHost({
         serverId: TEST_SERVER_ID,
         installPath: fixture.installDir,
         profilePath: 'profiles',
@@ -263,7 +269,7 @@ describe('ServerFsInspectorService (apps/server/src/services/server)', () => {
       expect(result.issues).toContainEqual(
         expect.objectContaining({
           target: SERVER_FS_PATH_TARGET.INSTALL_PATH,
-          code: 'INSTALL_DIR_MISSING',
+          code: 'INSTALL_DIR_NOT_READABLE',
           message: expect.stringContaining('lacks read or traverse permissions'),
         }),
       );
@@ -273,7 +279,7 @@ describe('ServerFsInspectorService (apps/server/src/services/server)', () => {
       const fixture = createValidDayzFixture({ withExe: false });
       fixture.createMission('dayzOffline.chernarusplus');
 
-      const result = service.inspect({
+      const result = inspectHost({
         serverId: TEST_SERVER_ID,
         installPath: fixture.installDir,
         profilePath: 'profiles',
@@ -298,7 +304,7 @@ describe('ServerFsInspectorService (apps/server/src/services/server)', () => {
       fixture.createMission('dayzOffline.chernarusplus');
       fs.mkdirSync(fixture.executablePath);
 
-      const result = service.inspect({
+      const result = inspectHost({
         serverId: TEST_SERVER_ID,
         installPath: fixture.installDir,
         profilePath: 'profiles',
@@ -352,7 +358,7 @@ describe('ServerFsInspectorService (apps/server/src/services/server)', () => {
 
         // 1. Pass when X_OK succeeds
         const accessPass = vi.spyOn(fs, 'accessSync').mockImplementation(() => undefined);
-        const passRes = service.inspect({
+        const passRes = inspectHost({
           serverId: TEST_SERVER_ID,
           installPath: linuxInstall,
           profilePath: 'profiles',
@@ -376,7 +382,7 @@ describe('ServerFsInspectorService (apps/server/src/services/server)', () => {
           }
         });
 
-        const failRes = service.inspect({
+        const failRes = inspectHost({
           serverId: TEST_SERVER_ID,
           installPath: linuxInstall,
           profilePath: 'profiles',
@@ -400,7 +406,7 @@ describe('ServerFsInspectorService (apps/server/src/services/server)', () => {
       const statSpy = vi.spyOn(fs, 'statSync');
 
       const result = withMockedPlatform('linux', () =>
-        service.inspect({
+        inspectHost({
           serverId: TEST_SERVER_ID,
           installPath: 'C:\\DayZServer',
           profilePath: 'D:\\Profiles',
@@ -456,7 +462,7 @@ describe('ServerFsInspectorService (apps/server/src/services/server)', () => {
         vi.spyOn(fs, 'closeSync').mockImplementation(() => undefined);
         vi.spyOn(fs, 'unlinkSync').mockImplementation(() => undefined);
 
-        const result = service.inspect({
+        const result = inspectHost({
           serverId: TEST_SERVER_ID,
           installPath: winInstall,
           profilePath: 'profiles',
@@ -493,7 +499,7 @@ describe('ServerFsInspectorService (apps/server/src/services/server)', () => {
         vi.spyOn(fs, 'accessSync').mockImplementation(() => undefined);
         vi.spyOn(fs, 'readdirSync').mockReturnValue([] as unknown as fs.Dirent[]);
 
-        const result = service.inspect({
+        const result = inspectHost({
           serverId: TEST_SERVER_ID,
           installPath: winInstall,
           profilePath: 'profiles',
@@ -525,7 +531,7 @@ describe('ServerFsInspectorService (apps/server/src/services/server)', () => {
         const readdirSpy = vi.spyOn(fs, 'readdirSync');
         const openSpy = vi.spyOn(fs, 'openSync');
 
-        const result = service.inspect({
+        const result = inspectHost({
           serverId: TEST_SERVER_ID,
           installPath: badPath,
           profilePath: badPath,
@@ -566,7 +572,7 @@ describe('ServerFsInspectorService (apps/server/src/services/server)', () => {
         const readdirSpy = vi.spyOn(fs, 'readdirSync');
         const openSpy = vi.spyOn(fs, 'openSync');
 
-        const result = service.inspect({
+        const result = inspectHost({
           serverId: TEST_SERVER_ID,
           installPath: badPath,
           profilePath: badPath,
@@ -602,7 +608,7 @@ describe('ServerFsInspectorService (apps/server/src/services/server)', () => {
           const readdirSpy = vi.spyOn(fs, 'readdirSync');
           const openSpy = vi.spyOn(fs, 'openSync');
 
-          const result = service.inspect({
+          const result = inspectHost({
             serverId: TEST_SERVER_ID,
             installPath: badPath,
             profilePath: badPath,
@@ -670,7 +676,7 @@ describe('ServerFsInspectorService (apps/server/src/services/server)', () => {
           const readdirSpy = vi.spyOn(fs, 'readdirSync');
           const openSpy = vi.spyOn(fs, 'openSync');
 
-          const result = service.inspect({
+          const result = inspectHost({
             serverId: TEST_SERVER_ID,
             installPath: 'relative/DayZServer',
             profilePath,
@@ -729,7 +735,7 @@ describe('ServerFsInspectorService (apps/server/src/services/server)', () => {
       const statSpy = vi.spyOn(fs, 'statSync');
       const openSpy = vi.spyOn(fs, 'openSync');
 
-      const result = service.inspect({
+      const result = inspectHost({
         serverId: TEST_SERVER_ID,
         installPath: fixture.installDir,
         profilePath: externalProfile,
@@ -767,7 +773,7 @@ describe('ServerFsInspectorService (apps/server/src/services/server)', () => {
       fs.mkdirSync(path.join(fixture.mpmissionsDir, '.hiddenMission'));
       fs.mkdirSync(path.join(chernarus, 'nestedSubdir'));
 
-      const result = service.inspect({
+      const result = inspectHost({
         serverId: TEST_SERVER_ID,
         installPath: fixture.installDir,
         profilePath: 'profiles',
@@ -839,7 +845,7 @@ describe('ServerFsInspectorService (apps/server/src/services/server)', () => {
       });
       vi.spyOn(fs, 'accessSync').mockImplementation(() => undefined);
 
-      const result = service.inspect({
+      const result = inspectHost({
         serverId: TEST_SERVER_ID,
         installPath: fixture.installDir,
         profilePath: fixture.profileDir,
@@ -852,7 +858,7 @@ describe('ServerFsInspectorService (apps/server/src/services/server)', () => {
     it('emits non-blocking warning and empty array when mpmissions is missing, non-dir, unresolvable, or unreadable', () => {
       // 1. Missing mpmissions
       const missingFixture = createValidDayzFixture({ withMpmissions: false });
-      const missingRes = service.inspect({
+      const missingRes = inspectHost({
         serverId: TEST_SERVER_ID,
         installPath: missingFixture.installDir,
         profilePath: 'profiles',
@@ -870,7 +876,7 @@ describe('ServerFsInspectorService (apps/server/src/services/server)', () => {
       // 2. mpmissions is a regular file
       const fileFixture = createValidDayzFixture({ withMpmissions: false });
       fs.writeFileSync(fileFixture.mpmissionsDir, 'file-not-dir');
-      const notDirRes = service.inspect({
+      const notDirRes = inspectHost({
         serverId: TEST_SERVER_ID,
         installPath: fileFixture.installDir,
         profilePath: 'profiles',
@@ -893,7 +899,7 @@ describe('ServerFsInspectorService (apps/server/src/services/server)', () => {
         }
         return origRealpath(target);
       });
-      const realpathFailRes = service.inspect({
+      const realpathFailRes = inspectHost({
         serverId: TEST_SERVER_ID,
         installPath: realpathFixture.installDir,
         profilePath: 'profiles',
@@ -914,7 +920,7 @@ describe('ServerFsInspectorService (apps/server/src/services/server)', () => {
       vi.spyOn(fs, 'readdirSync').mockImplementationOnce(() => {
         throw new Error('EACCES');
       });
-      const readdirFailRes = service.inspect({
+      const readdirFailRes = inspectHost({
         serverId: TEST_SERVER_ID,
         installPath: unreadableFixture.installDir,
         profilePath: 'profiles',
@@ -991,7 +997,7 @@ describe('ServerFsInspectorService (apps/server/src/services/server)', () => {
         return originalAccessSync(target, mode);
       });
 
-      const result = service.inspect({
+      const result = inspectHost({
         serverId: TEST_SERVER_ID,
         installPath: fixture.installDir,
         profilePath: 'profiles',
@@ -1012,7 +1018,7 @@ describe('ServerFsInspectorService (apps/server/src/services/server)', () => {
       fs.writeFileSync(path.join(customMission, 'init.c'), 'void main() {}');
 
       // 1. Bare mission name
-      const bareRes = service.inspect({
+      const bareRes = inspectHost({
         serverId: TEST_SERVER_ID,
         installPath: fixture.installDir,
         profilePath: 'profiles',
@@ -1022,7 +1028,7 @@ describe('ServerFsInspectorService (apps/server/src/services/server)', () => {
       expect(bareRes.paths.missionPath.resolvedPath).toBe(chernarus);
 
       // 2. Windows backslash relative path
-      const backslashRes = service.inspect({
+      const backslashRes = inspectHost({
         serverId: TEST_SERVER_ID,
         installPath: fixture.installDir,
         profilePath: 'profiles',
@@ -1032,7 +1038,7 @@ describe('ServerFsInspectorService (apps/server/src/services/server)', () => {
       expect(backslashRes.paths.missionPath.resolvedPath).toBe(chernarus);
 
       // 3. Custom forward-slash relative subpath inside installDir
-      const customRelativeRes = service.inspect({
+      const customRelativeRes = inspectHost({
         serverId: TEST_SERVER_ID,
         installPath: fixture.installDir,
         profilePath: 'profiles',
@@ -1050,7 +1056,7 @@ describe('ServerFsInspectorService (apps/server/src/services/server)', () => {
       fixture.createMission('noInitMission', { init: false, db: true });
 
       // Missing db/ -> warning, valid: true
-      const noDbRes = service.inspect({
+      const noDbRes = inspectHost({
         serverId: TEST_SERVER_ID,
         installPath: fixture.installDir,
         profilePath: 'profiles',
@@ -1069,7 +1075,7 @@ describe('ServerFsInspectorService (apps/server/src/services/server)', () => {
       );
 
       // Missing init.c -> error, valid: false
-      const noInitRes = service.inspect({
+      const noInitRes = inspectHost({
         serverId: TEST_SERVER_ID,
         installPath: fixture.installDir,
         profilePath: 'profiles',
@@ -1105,7 +1111,7 @@ describe('ServerFsInspectorService (apps/server/src/services/server)', () => {
       const unreadableMission = fixture.createMission('lockedMission');
 
       // 1. Missing mission dir
-      const missingRes = service.inspect({
+      const missingRes = inspectHost({
         serverId: TEST_SERVER_ID,
         installPath: fixture.installDir,
         profilePath: 'profiles',
@@ -1120,7 +1126,7 @@ describe('ServerFsInspectorService (apps/server/src/services/server)', () => {
       );
 
       // 2. Mission path is a file
-      const fileRes = service.inspect({
+      const fileRes = inspectHost({
         serverId: TEST_SERVER_ID,
         installPath: fixture.installDir,
         profilePath: 'profiles',
@@ -1137,7 +1143,7 @@ describe('ServerFsInspectorService (apps/server/src/services/server)', () => {
       );
 
       // 3. Symlink escape (bare name under mpmissions/ and relative subpath under installDir)
-      const escapeRes = service.inspect({
+      const escapeRes = inspectHost({
         serverId: TEST_SERVER_ID,
         installPath: fixture.installDir,
         profilePath: 'profiles',
@@ -1152,7 +1158,7 @@ describe('ServerFsInspectorService (apps/server/src/services/server)', () => {
       );
 
       // Self-reference '.' escapes allowEqual=false boundary
-      const selfEscapeRes = service.inspect({
+      const selfEscapeRes = inspectHost({
         serverId: TEST_SERVER_ID,
         installPath: fixture.installDir,
         profilePath: 'profiles',
@@ -1181,7 +1187,7 @@ describe('ServerFsInspectorService (apps/server/src/services/server)', () => {
         return origAccess(target, mode);
       });
 
-      const unreadableRes = service.inspect({
+      const unreadableRes = inspectHost({
         serverId: TEST_SERVER_ID,
         installPath: fixture.installDir,
         profilePath: 'profiles',
@@ -1210,7 +1216,7 @@ describe('ServerFsInspectorService (apps/server/src/services/server)', () => {
       fs.writeFileSync(existingProfileFile, 'existing-log-content');
       fs.writeFileSync(existingBeFile, 'RConPassword secret');
 
-      const result = service.inspect({
+      const result = inspectHost({
         serverId: TEST_SERVER_ID,
         installPath: fixture.installDir,
         profilePath: 'profiles',
@@ -1233,7 +1239,7 @@ describe('ServerFsInspectorService (apps/server/src/services/server)', () => {
       const fixture = createValidDayzFixture({ withBattlEye: false });
       fixture.createMission('dayzOffline.chernarusplus');
 
-      const result = service.inspect({
+      const result = inspectHost({
         serverId: TEST_SERVER_ID,
         installPath: fixture.installDir,
         profilePath: 'profiles',
@@ -1267,7 +1273,7 @@ describe('ServerFsInspectorService (apps/server/src/services/server)', () => {
 
       const missingProfileName = 'missing-profiles';
       const missingProfilePath = path.join(fixture.installDir, missingProfileName);
-      const missingRes = service.inspect({
+      const missingRes = inspectHost({
         serverId: TEST_SERVER_ID,
         installPath: fixture.installDir,
         profilePath: missingProfileName,
@@ -1288,7 +1294,7 @@ describe('ServerFsInspectorService (apps/server/src/services/server)', () => {
       const fileProfileName = 'profile-file.txt';
       const fileProfilePath = path.join(fixture.installDir, fileProfileName);
       fs.writeFileSync(fileProfilePath, 'not-a-dir');
-      const notDirRes = service.inspect({
+      const notDirRes = inspectHost({
         serverId: TEST_SERVER_ID,
         installPath: fixture.installDir,
         profilePath: fileProfileName,
@@ -1318,7 +1324,7 @@ describe('ServerFsInspectorService (apps/server/src/services/server)', () => {
 
       const openSpy = vi.spyOn(fs, 'openSync');
 
-      const result = service.inspect({
+      const result = inspectHost({
         serverId: TEST_SERVER_ID,
         installPath: fixture.installDir,
         profilePath: 'profiles',
@@ -1352,7 +1358,7 @@ describe('ServerFsInspectorService (apps/server/src/services/server)', () => {
       fixture.createMission('dayzOffline.chernarusplus');
       fs.writeFileSync(fixture.battleyeDir, 'file-instead-of-dir');
 
-      const result = service.inspect({
+      const result = inspectHost({
         serverId: TEST_SERVER_ID,
         installPath: fixture.installDir,
         profilePath: 'profiles',
@@ -1401,7 +1407,7 @@ describe('ServerFsInspectorService (apps/server/src/services/server)', () => {
         throw Object.assign(new Error('EPERM: cannot unlink'), { code: 'EPERM' });
       });
 
-      const result = service.inspect({
+      const result = inspectHost({
         serverId: TEST_SERVER_ID,
         installPath: fixture.installDir,
         profilePath: 'profiles',
@@ -1439,7 +1445,7 @@ describe('ServerFsInspectorService (apps/server/src/services/server)', () => {
       const fixture = createValidDayzFixture();
       const missingInstall = path.join(fixture.root, 'missingInstall');
 
-      const relativeRes = service.inspect({
+      const relativeRes = inspectHost({
         serverId: TEST_SERVER_ID,
         installPath: missingInstall,
         profilePath: 'profiles',
@@ -1452,7 +1458,7 @@ describe('ServerFsInspectorService (apps/server/src/services/server)', () => {
       expect(relativeRes.paths.battleyePath.status).toBe(SERVER_FS_CHECK_STATUS.SKIPPED);
       expect(relativeRes.paths.missionPath.status).toBe(SERVER_FS_CHECK_STATUS.SKIPPED);
 
-      const nonRelativeRes = service.inspect({
+      const nonRelativeRes = inspectHost({
         serverId: TEST_SERVER_ID,
         installPath: missingInstall,
         profilePath: fixture.profileDir,
@@ -1479,7 +1485,7 @@ describe('ServerFsInspectorService (apps/server/src/services/server)', () => {
         const fixture = createValidDayzFixture();
         fixture.createMission('dayzOffline.chernarusplus');
 
-        const result = service.inspect({
+        const result = inspectHost({
           serverId: TEST_SERVER_ID,
           installPath: fixture.installDir,
           profilePath: 'profiles',
@@ -1513,6 +1519,792 @@ describe('ServerFsInspectorService (apps/server/src/services/server)', () => {
 
       const bareDir = createTempRoot('dsm-no-missions-');
       expect(findFirstValidMissionTemplate(bareDir)).toBeNull();
+    });
+  });
+
+  describe('golden table: every inspect() branch keeps its status and issues (R-FS-1, R-FS-2)', () => {
+    const INSTALL = '/srv/dz';
+    const EXE = `${INSTALL}/DayZServer`;
+    const PROFILE = `${INSTALL}/profiles`;
+    const BATTLEYE = `${PROFILE}/BattlEye`;
+    const MPMISSIONS = `${INSTALL}/mpmissions`;
+    const MISSION = `${MPMISSIONS}/m1`;
+
+    interface VirtualHost {
+      entries: Record<string, 'dir' | 'file'>;
+      statErrors: Record<string, string>;
+      denyAccess: Set<string>;
+      denyExecute: Set<string>;
+      realpaths: Record<string, string>;
+      realpathFails: Set<string>;
+      readdirFails: Set<string>;
+      unwritable: Set<string>;
+    }
+
+    interface GoldenCase {
+      name: string;
+      input: { installPath: string; profilePath: string; missionPath?: string | null };
+      tweak?: (host: VirtualHost) => void;
+    }
+
+    const validInput = { installPath: INSTALL, profilePath: 'profiles', missionPath: 'm1' };
+    const withoutMission = { ...validInput, missionPath: undefined };
+
+    const dropInstall = (h: VirtualHost) => {
+      delete h.entries[INSTALL];
+    };
+
+    const goldenCases: GoldenCase[] = [
+      { name: 'valid host', input: validInput },
+      { name: 'lexically invalid install path', input: { ...validInput, installPath: '' } },
+      { name: 'install path not absolute', input: { ...validInput, installPath: 'rel/dz' } },
+      { name: 'install dir missing', input: validInput, tweak: dropInstall },
+      {
+        name: 'install dir stat denied',
+        input: validInput,
+        tweak: h => {
+          delete h.entries[INSTALL];
+          h.statErrors[INSTALL] = 'EACCES';
+        },
+      },
+      {
+        name: 'install path not a directory',
+        input: validInput,
+        tweak: h => {
+          h.entries[INSTALL] = 'file';
+        },
+      },
+      {
+        name: 'install dir unreadable',
+        input: validInput,
+        tweak: h => {
+          h.denyAccess.add(INSTALL);
+        },
+      },
+      {
+        name: 'executable missing',
+        input: validInput,
+        tweak: h => {
+          delete h.entries[EXE];
+        },
+      },
+      {
+        name: 'executable not a file',
+        input: validInput,
+        tweak: h => {
+          h.entries[EXE] = 'dir';
+        },
+      },
+      {
+        name: 'executable not executable',
+        input: validInput,
+        tweak: h => {
+          h.denyExecute.add(EXE);
+        },
+      },
+      { name: 'lexically invalid profile path', input: { ...validInput, profilePath: '' } },
+      { name: 'profile path not relative', input: { ...validInput, profilePath: '/abs/profiles' } },
+      { name: 'profile skipped when install is missing', input: validInput, tweak: dropInstall },
+      {
+        name: 'profile dir missing',
+        input: validInput,
+        tweak: h => {
+          delete h.entries[PROFILE];
+        },
+      },
+      {
+        name: 'profile symlink escape',
+        input: validInput,
+        tweak: h => {
+          h.realpaths[PROFILE] = '/elsewhere/profiles';
+        },
+      },
+      {
+        name: 'profile path not a directory',
+        input: validInput,
+        tweak: h => {
+          h.entries[PROFILE] = 'file';
+        },
+      },
+      {
+        name: 'profile dir not writable',
+        input: validInput,
+        tweak: h => {
+          h.unwritable.add(PROFILE);
+        },
+      },
+      {
+        name: 'battleye dir missing',
+        input: validInput,
+        tweak: h => {
+          delete h.entries[BATTLEYE];
+        },
+      },
+      {
+        name: 'battleye path not a directory',
+        input: validInput,
+        tweak: h => {
+          h.entries[BATTLEYE] = 'file';
+        },
+      },
+      {
+        name: 'battleye dir not writable',
+        input: validInput,
+        tweak: h => {
+          h.unwritable.add(BATTLEYE);
+        },
+      },
+      { name: 'mission path not set', input: withoutMission },
+      {
+        name: 'lexically invalid mission path',
+        input: { ...validInput, missionPath: 'mpmissions/<bad>' },
+      },
+      { name: 'mission path not relative', input: { ...validInput, missionPath: '/abs/mission' } },
+      { name: 'mission skipped when install is missing', input: validInput, tweak: dropInstall },
+      { name: 'mission dir missing', input: { ...validInput, missionPath: 'nope' } },
+      {
+        name: 'mission symlink escape',
+        input: validInput,
+        tweak: h => {
+          h.realpaths[MISSION] = '/elsewhere/m1';
+        },
+      },
+      {
+        name: 'mission path not a directory',
+        input: { ...validInput, missionPath: 'afile' },
+        tweak: h => {
+          h.entries[`${MPMISSIONS}/afile`] = 'file';
+        },
+      },
+      {
+        name: 'mission dir unreadable',
+        input: validInput,
+        tweak: h => {
+          h.denyAccess.add(MISSION);
+        },
+      },
+      {
+        name: 'mission init.c missing',
+        input: validInput,
+        tweak: h => {
+          delete h.entries[`${MISSION}/init.c`];
+        },
+      },
+      {
+        name: 'mission economy db missing',
+        input: validInput,
+        tweak: h => {
+          delete h.entries[`${MISSION}/db`];
+        },
+      },
+      {
+        name: 'mission init.c and economy db missing',
+        input: validInput,
+        tweak: h => {
+          delete h.entries[`${MISSION}/init.c`];
+          delete h.entries[`${MISSION}/db`];
+        },
+      },
+      {
+        name: 'mpmissions dir missing',
+        input: validInput,
+        tweak: h => {
+          for (const key of Object.keys(h.entries)) {
+            if (key === MPMISSIONS || key.startsWith(`${MPMISSIONS}/`)) delete h.entries[key];
+          }
+        },
+      },
+      {
+        name: 'mpmissions not a directory',
+        input: withoutMission,
+        tweak: h => {
+          h.entries[MPMISSIONS] = 'file';
+        },
+      },
+      {
+        name: 'mpmissions realpath unresolvable',
+        input: withoutMission,
+        tweak: h => {
+          h.realpathFails.add(MPMISSIONS);
+        },
+      },
+      {
+        name: 'mpmissions unreadable',
+        input: withoutMission,
+        tweak: h => {
+          h.readdirFails.add(MPMISSIONS);
+        },
+      },
+    ];
+
+    const buildHost = (): VirtualHost => ({
+      entries: {
+        [INSTALL]: 'dir',
+        [EXE]: 'file',
+        [PROFILE]: 'dir',
+        [BATTLEYE]: 'dir',
+        [MPMISSIONS]: 'dir',
+        [MISSION]: 'dir',
+        [`${MISSION}/init.c`]: 'file',
+        [`${MISSION}/db`]: 'dir',
+      },
+      statErrors: {},
+      denyAccess: new Set(),
+      denyExecute: new Set(),
+      realpaths: {},
+      realpathFails: new Set(),
+      readdirFails: new Set(),
+      unwritable: new Set(),
+    });
+
+    const mountHost = (host: VirtualHost) => {
+      const fsError = (code: string) => Object.assign(new Error(code), { code });
+      vi.spyOn(fs, 'statSync').mockImplementation(target => {
+        const key = String(target);
+        const kind = host.entries[key];
+        if (!kind) throw fsError(host.statErrors[key] ?? 'ENOENT');
+        return { isDirectory: () => kind === 'dir', isFile: () => kind === 'file' } as fs.Stats;
+      });
+      vi.spyOn(fs, 'realpathSync').mockImplementation(target => {
+        const key = String(target);
+        if (host.realpathFails.has(key)) throw fsError('ENOENT');
+        return host.realpaths[key] ?? key;
+      });
+      vi.spyOn(fs, 'accessSync').mockImplementation((target, mode) => {
+        const key = String(target);
+        if (host.denyAccess.has(key)) throw fsError('EACCES');
+        if (mode === fs.constants.X_OK && host.denyExecute.has(key)) throw fsError('EACCES');
+      });
+      vi.spyOn(fs, 'readdirSync').mockImplementation(((target: fs.PathLike) => {
+        const key = String(target);
+        if (host.readdirFails.has(key)) throw fsError('EACCES');
+        if (key !== MPMISSIONS) return [];
+        return Object.entries(host.entries)
+          .filter(
+            ([entry]) => entry.startsWith(`${key}/`) && !entry.slice(key.length + 1).includes('/'),
+          )
+          .map(([entry, kind]) => ({
+            name: entry.slice(key.length + 1),
+            isDirectory: () => kind === 'dir',
+            isSymbolicLink: () => false,
+          }));
+      }) as unknown as typeof fs.readdirSync);
+      vi.spyOn(fs, 'openSync').mockImplementation(target => {
+        const key = String(target);
+        if (host.unwritable.has(key.slice(0, key.lastIndexOf('/')))) throw fsError('EACCES');
+        return 42;
+      });
+      vi.spyOn(fs, 'closeSync').mockImplementation(() => undefined);
+      vi.spyOn(fs, 'unlinkSync').mockImplementation(() => undefined);
+    };
+
+    const describePath = (status: object): string =>
+      Object.entries(status)
+        .filter(([key]) => key !== 'target')
+        .map(([key, value]) => `${key}=${JSON.stringify(value)}`)
+        .join(' ');
+
+    const runGolden = (testCase: GoldenCase) => {
+      vi.restoreAllMocks();
+      const host = buildHost();
+      testCase.tweak?.(host);
+      mountHost(host);
+      // `platform` is the R-FS-3 input; process.platform is also set so the table holds before and after it.
+      const input = { serverId: TEST_SERVER_ID, platform: 'linux' as const, ...testCase.input };
+      const result = withMockedPlatform('linux', () => inspectHost(input));
+      return {
+        valid: result.valid,
+        paths: [
+          describePath(result.paths.installPath),
+          describePath(result.paths.profilePath),
+          describePath(result.paths.battleyePath),
+          describePath(result.paths.missionPath),
+        ],
+        issues: result.issues.map(
+          issue =>
+            `${issue.target} ${issue.severity} ${issue.code} path=${issue.path} :: ${issue.message}`,
+        ),
+      };
+    };
+
+    it('GOLDEN: every branch reports the same status and issues', () => {
+      const table = Object.fromEntries(
+        goldenCases.map(testCase => [testCase.name, runGolden(testCase)]),
+      );
+
+      expect(table).toMatchInlineSnapshot(`
+        {
+          "battleye dir missing": {
+            "issues": [
+              "battleyePath warning BATTLEYE_DIR_MISSING path=/srv/dz/profiles/BattlEye :: BattlEye directory '/srv/dz/profiles/BattlEye' does not exist yet.",
+            ],
+            "paths": [
+              "configuredPath="/srv/dz" resolvedPath="/srv/dz" status="valid" exists=true isDirectory=true executablePath="/srv/dz/DayZServer" executablePresent=true executableRunnable=true",
+              "configuredPath="profiles" resolvedPath="/srv/dz/profiles" status="valid" exists=true isDirectory=true writable=true",
+              "configuredPath="/srv/dz/profiles/BattlEye" resolvedPath="/srv/dz/profiles/BattlEye" status="warning" exists=false isDirectory=false writable=false",
+              "configuredPath="m1" resolvedPath="/srv/dz/mpmissions/m1" status="valid" exists=true isDirectory=true hasInitScript=true hasEconomyDb=true",
+            ],
+            "valid": true,
+          },
+          "battleye dir not writable": {
+            "issues": [
+              "battleyePath error BATTLEYE_DIR_NOT_WRITABLE path=/srv/dz/profiles/BattlEye :: BattlEye directory '/srv/dz/profiles/BattlEye' is not writable by the DSM service.",
+            ],
+            "paths": [
+              "configuredPath="/srv/dz" resolvedPath="/srv/dz" status="valid" exists=true isDirectory=true executablePath="/srv/dz/DayZServer" executablePresent=true executableRunnable=true",
+              "configuredPath="profiles" resolvedPath="/srv/dz/profiles" status="valid" exists=true isDirectory=true writable=true",
+              "configuredPath="/srv/dz/profiles/BattlEye" resolvedPath="/srv/dz/profiles/BattlEye" status="error" exists=true isDirectory=true writable=false",
+              "configuredPath="m1" resolvedPath="/srv/dz/mpmissions/m1" status="valid" exists=true isDirectory=true hasInitScript=true hasEconomyDb=true",
+            ],
+            "valid": false,
+          },
+          "battleye path not a directory": {
+            "issues": [
+              "battleyePath error BATTLEYE_PATH_NOT_DIRECTORY path=/srv/dz/profiles/BattlEye :: BattlEye path '/srv/dz/profiles/BattlEye' exists but is not a directory.",
+            ],
+            "paths": [
+              "configuredPath="/srv/dz" resolvedPath="/srv/dz" status="valid" exists=true isDirectory=true executablePath="/srv/dz/DayZServer" executablePresent=true executableRunnable=true",
+              "configuredPath="profiles" resolvedPath="/srv/dz/profiles" status="valid" exists=true isDirectory=true writable=true",
+              "configuredPath="/srv/dz/profiles/BattlEye" resolvedPath="/srv/dz/profiles/BattlEye" status="error" exists=true isDirectory=false writable=false",
+              "configuredPath="m1" resolvedPath="/srv/dz/mpmissions/m1" status="valid" exists=true isDirectory=true hasInitScript=true hasEconomyDb=true",
+            ],
+            "valid": false,
+          },
+          "executable missing": {
+            "issues": [
+              "installPath error EXECUTABLE_MISSING path=/srv/dz/DayZServer :: Required DayZ server executable 'DayZServer' was not found in '/srv/dz'.",
+            ],
+            "paths": [
+              "configuredPath="/srv/dz" resolvedPath="/srv/dz" status="error" exists=true isDirectory=true executablePath="/srv/dz/DayZServer" executablePresent=false executableRunnable=false",
+              "configuredPath="profiles" resolvedPath="/srv/dz/profiles" status="valid" exists=true isDirectory=true writable=true",
+              "configuredPath="/srv/dz/profiles/BattlEye" resolvedPath="/srv/dz/profiles/BattlEye" status="valid" exists=true isDirectory=true writable=true",
+              "configuredPath="m1" resolvedPath="/srv/dz/mpmissions/m1" status="valid" exists=true isDirectory=true hasInitScript=true hasEconomyDb=true",
+            ],
+            "valid": false,
+          },
+          "executable not a file": {
+            "issues": [
+              "installPath error EXECUTABLE_NOT_FILE path=/srv/dz/DayZServer :: Expected executable 'DayZServer' at '/srv/dz/DayZServer' is not a regular file.",
+            ],
+            "paths": [
+              "configuredPath="/srv/dz" resolvedPath="/srv/dz" status="error" exists=true isDirectory=true executablePath="/srv/dz/DayZServer" executablePresent=false executableRunnable=false",
+              "configuredPath="profiles" resolvedPath="/srv/dz/profiles" status="valid" exists=true isDirectory=true writable=true",
+              "configuredPath="/srv/dz/profiles/BattlEye" resolvedPath="/srv/dz/profiles/BattlEye" status="valid" exists=true isDirectory=true writable=true",
+              "configuredPath="m1" resolvedPath="/srv/dz/mpmissions/m1" status="valid" exists=true isDirectory=true hasInitScript=true hasEconomyDb=true",
+            ],
+            "valid": false,
+          },
+          "executable not executable": {
+            "issues": [
+              "installPath error EXECUTABLE_NOT_EXECUTABLE path=/srv/dz/DayZServer :: DayZ server binary 'DayZServer' lacks execute permissions (X_OK).",
+            ],
+            "paths": [
+              "configuredPath="/srv/dz" resolvedPath="/srv/dz" status="error" exists=true isDirectory=true executablePath="/srv/dz/DayZServer" executablePresent=true executableRunnable=false",
+              "configuredPath="profiles" resolvedPath="/srv/dz/profiles" status="valid" exists=true isDirectory=true writable=true",
+              "configuredPath="/srv/dz/profiles/BattlEye" resolvedPath="/srv/dz/profiles/BattlEye" status="valid" exists=true isDirectory=true writable=true",
+              "configuredPath="m1" resolvedPath="/srv/dz/mpmissions/m1" status="valid" exists=true isDirectory=true hasInitScript=true hasEconomyDb=true",
+            ],
+            "valid": false,
+          },
+          "install dir missing": {
+            "issues": [
+              "installPath error INSTALL_DIR_MISSING path=/srv/dz :: Installation directory '/srv/dz' does not exist.",
+            ],
+            "paths": [
+              "configuredPath="/srv/dz" resolvedPath="/srv/dz" status="error" exists=false isDirectory=false executablePath="/srv/dz/DayZServer" executablePresent=false executableRunnable=false",
+              "configuredPath="profiles" resolvedPath=null status="skipped" exists=false isDirectory=null writable=null",
+              "configuredPath="profiles/BattlEye" resolvedPath=null status="skipped" exists=false isDirectory=null writable=null",
+              "configuredPath="m1" resolvedPath=null status="skipped" exists=false isDirectory=null hasInitScript=null hasEconomyDb=null",
+            ],
+            "valid": false,
+          },
+          "install dir stat denied": {
+            "issues": [
+              "installPath error INSTALL_DIR_NOT_READABLE path=/srv/dz :: Permission denied inspecting installation directory '/srv/dz'.",
+            ],
+            "paths": [
+              "configuredPath="/srv/dz" resolvedPath="/srv/dz" status="error" exists=false isDirectory=false executablePath="/srv/dz/DayZServer" executablePresent=false executableRunnable=false",
+              "configuredPath="profiles" resolvedPath=null status="skipped" exists=false isDirectory=null writable=null",
+              "configuredPath="profiles/BattlEye" resolvedPath=null status="skipped" exists=false isDirectory=null writable=null",
+              "configuredPath="m1" resolvedPath=null status="skipped" exists=false isDirectory=null hasInitScript=null hasEconomyDb=null",
+            ],
+            "valid": false,
+          },
+          "install dir unreadable": {
+            "issues": [
+              "installPath error INSTALL_DIR_NOT_READABLE path=/srv/dz :: Installation directory '/srv/dz' lacks read or traverse permissions.",
+            ],
+            "paths": [
+              "configuredPath="/srv/dz" resolvedPath="/srv/dz" status="error" exists=true isDirectory=true executablePath="/srv/dz/DayZServer" executablePresent=false executableRunnable=false",
+              "configuredPath="profiles" resolvedPath=null status="skipped" exists=false isDirectory=null writable=null",
+              "configuredPath="profiles/BattlEye" resolvedPath=null status="skipped" exists=false isDirectory=null writable=null",
+              "configuredPath="m1" resolvedPath=null status="skipped" exists=false isDirectory=null hasInitScript=null hasEconomyDb=null",
+            ],
+            "valid": false,
+          },
+          "install path not a directory": {
+            "issues": [
+              "installPath error INSTALL_PATH_NOT_DIRECTORY path=/srv/dz :: Installation path '/srv/dz' exists but is not a directory.",
+            ],
+            "paths": [
+              "configuredPath="/srv/dz" resolvedPath="/srv/dz" status="error" exists=true isDirectory=false executablePath="/srv/dz/DayZServer" executablePresent=false executableRunnable=false",
+              "configuredPath="profiles" resolvedPath=null status="skipped" exists=false isDirectory=null writable=null",
+              "configuredPath="profiles/BattlEye" resolvedPath=null status="skipped" exists=false isDirectory=null writable=null",
+              "configuredPath="m1" resolvedPath=null status="skipped" exists=false isDirectory=null hasInitScript=null hasEconomyDb=null",
+            ],
+            "valid": false,
+          },
+          "install path not absolute": {
+            "issues": [
+              "installPath error INSTALL_PATH_NOT_ABSOLUTE path=rel/dz :: Installation path must be an absolute filesystem path.",
+            ],
+            "paths": [
+              "configuredPath="rel/dz" resolvedPath=null status="error" exists=false isDirectory=null executablePath=null executablePresent=false executableRunnable=false",
+              "configuredPath="profiles" resolvedPath=null status="skipped" exists=false isDirectory=null writable=null",
+              "configuredPath="profiles/BattlEye" resolvedPath=null status="skipped" exists=false isDirectory=null writable=null",
+              "configuredPath="m1" resolvedPath=null status="skipped" exists=false isDirectory=null hasInitScript=null hasEconomyDb=null",
+            ],
+            "valid": false,
+          },
+          "lexically invalid install path": {
+            "issues": [
+              "installPath error PATH_LEXICAL_INVALID path= :: Path must be a non-empty string.",
+            ],
+            "paths": [
+              "configuredPath="" resolvedPath=null status="error" exists=false isDirectory=null executablePath=null executablePresent=false executableRunnable=false",
+              "configuredPath="profiles" resolvedPath=null status="skipped" exists=false isDirectory=null writable=null",
+              "configuredPath="profiles/BattlEye" resolvedPath=null status="skipped" exists=false isDirectory=null writable=null",
+              "configuredPath="m1" resolvedPath=null status="skipped" exists=false isDirectory=null hasInitScript=null hasEconomyDb=null",
+            ],
+            "valid": false,
+          },
+          "lexically invalid mission path": {
+            "issues": [
+              "missionPath error PATH_LEXICAL_INVALID path=mpmissions/<bad> :: Path contains invalid filesystem characters.",
+            ],
+            "paths": [
+              "configuredPath="/srv/dz" resolvedPath="/srv/dz" status="valid" exists=true isDirectory=true executablePath="/srv/dz/DayZServer" executablePresent=true executableRunnable=true",
+              "configuredPath="profiles" resolvedPath="/srv/dz/profiles" status="valid" exists=true isDirectory=true writable=true",
+              "configuredPath="/srv/dz/profiles/BattlEye" resolvedPath="/srv/dz/profiles/BattlEye" status="valid" exists=true isDirectory=true writable=true",
+              "configuredPath="mpmissions/<bad>" resolvedPath=null status="error" exists=false isDirectory=null hasInitScript=null hasEconomyDb=null",
+            ],
+            "valid": false,
+          },
+          "lexically invalid profile path": {
+            "issues": [
+              "profilePath error PATH_LEXICAL_INVALID path= :: Path must be a non-empty string.",
+            ],
+            "paths": [
+              "configuredPath="/srv/dz" resolvedPath="/srv/dz" status="valid" exists=true isDirectory=true executablePath="/srv/dz/DayZServer" executablePresent=true executableRunnable=true",
+              "configuredPath="" resolvedPath=null status="error" exists=false isDirectory=null writable=null",
+              "configuredPath="BattlEye" resolvedPath=null status="skipped" exists=false isDirectory=null writable=null",
+              "configuredPath="m1" resolvedPath="/srv/dz/mpmissions/m1" status="valid" exists=true isDirectory=true hasInitScript=true hasEconomyDb=true",
+            ],
+            "valid": false,
+          },
+          "mission dir missing": {
+            "issues": [
+              "missionPath error MISSION_DIR_MISSING path=/srv/dz/mpmissions/nope :: Mission directory '/srv/dz/mpmissions/nope' does not exist.",
+            ],
+            "paths": [
+              "configuredPath="/srv/dz" resolvedPath="/srv/dz" status="valid" exists=true isDirectory=true executablePath="/srv/dz/DayZServer" executablePresent=true executableRunnable=true",
+              "configuredPath="profiles" resolvedPath="/srv/dz/profiles" status="valid" exists=true isDirectory=true writable=true",
+              "configuredPath="/srv/dz/profiles/BattlEye" resolvedPath="/srv/dz/profiles/BattlEye" status="valid" exists=true isDirectory=true writable=true",
+              "configuredPath="nope" resolvedPath="/srv/dz/mpmissions/nope" status="error" exists=false isDirectory=false hasInitScript=false hasEconomyDb=false",
+            ],
+            "valid": false,
+          },
+          "mission dir unreadable": {
+            "issues": [
+              "missionPath error MISSION_DIR_MISSING path=/srv/dz/mpmissions/m1 :: Mission directory '/srv/dz/mpmissions/m1' lacks read or traverse permissions.",
+            ],
+            "paths": [
+              "configuredPath="/srv/dz" resolvedPath="/srv/dz" status="valid" exists=true isDirectory=true executablePath="/srv/dz/DayZServer" executablePresent=true executableRunnable=true",
+              "configuredPath="profiles" resolvedPath="/srv/dz/profiles" status="valid" exists=true isDirectory=true writable=true",
+              "configuredPath="/srv/dz/profiles/BattlEye" resolvedPath="/srv/dz/profiles/BattlEye" status="valid" exists=true isDirectory=true writable=true",
+              "configuredPath="m1" resolvedPath="/srv/dz/mpmissions/m1" status="error" exists=true isDirectory=true hasInitScript=null hasEconomyDb=null",
+            ],
+            "valid": false,
+          },
+          "mission economy db missing": {
+            "issues": [
+              "missionPath warning MISSION_ECONOMY_DB_MISSING path=/srv/dz/mpmissions/m1 :: Mission directory '/srv/dz/mpmissions/m1' does not contain a 'db/' Central Economy directory.",
+            ],
+            "paths": [
+              "configuredPath="/srv/dz" resolvedPath="/srv/dz" status="valid" exists=true isDirectory=true executablePath="/srv/dz/DayZServer" executablePresent=true executableRunnable=true",
+              "configuredPath="profiles" resolvedPath="/srv/dz/profiles" status="valid" exists=true isDirectory=true writable=true",
+              "configuredPath="/srv/dz/profiles/BattlEye" resolvedPath="/srv/dz/profiles/BattlEye" status="valid" exists=true isDirectory=true writable=true",
+              "configuredPath="m1" resolvedPath="/srv/dz/mpmissions/m1" status="warning" exists=true isDirectory=true hasInitScript=true hasEconomyDb=false",
+            ],
+            "valid": true,
+          },
+          "mission init.c and economy db missing": {
+            "issues": [
+              "missionPath error MISSION_INIT_SCRIPT_MISSING path=/srv/dz/mpmissions/m1 :: Mission directory '/srv/dz/mpmissions/m1' is missing required 'init.c' entry script.",
+              "missionPath warning MISSION_ECONOMY_DB_MISSING path=/srv/dz/mpmissions/m1 :: Mission directory '/srv/dz/mpmissions/m1' does not contain a 'db/' Central Economy directory.",
+            ],
+            "paths": [
+              "configuredPath="/srv/dz" resolvedPath="/srv/dz" status="valid" exists=true isDirectory=true executablePath="/srv/dz/DayZServer" executablePresent=true executableRunnable=true",
+              "configuredPath="profiles" resolvedPath="/srv/dz/profiles" status="valid" exists=true isDirectory=true writable=true",
+              "configuredPath="/srv/dz/profiles/BattlEye" resolvedPath="/srv/dz/profiles/BattlEye" status="valid" exists=true isDirectory=true writable=true",
+              "configuredPath="m1" resolvedPath="/srv/dz/mpmissions/m1" status="error" exists=true isDirectory=true hasInitScript=false hasEconomyDb=false",
+            ],
+            "valid": false,
+          },
+          "mission init.c missing": {
+            "issues": [
+              "missionPath error MISSION_INIT_SCRIPT_MISSING path=/srv/dz/mpmissions/m1 :: Mission directory '/srv/dz/mpmissions/m1' is missing required 'init.c' entry script.",
+            ],
+            "paths": [
+              "configuredPath="/srv/dz" resolvedPath="/srv/dz" status="valid" exists=true isDirectory=true executablePath="/srv/dz/DayZServer" executablePresent=true executableRunnable=true",
+              "configuredPath="profiles" resolvedPath="/srv/dz/profiles" status="valid" exists=true isDirectory=true writable=true",
+              "configuredPath="/srv/dz/profiles/BattlEye" resolvedPath="/srv/dz/profiles/BattlEye" status="valid" exists=true isDirectory=true writable=true",
+              "configuredPath="m1" resolvedPath="/srv/dz/mpmissions/m1" status="error" exists=true isDirectory=true hasInitScript=false hasEconomyDb=true",
+            ],
+            "valid": false,
+          },
+          "mission path not a directory": {
+            "issues": [
+              "missionPath error MISSION_PATH_NOT_DIRECTORY path=/srv/dz/mpmissions/afile :: Mission path '/srv/dz/mpmissions/afile' exists but is not a directory.",
+            ],
+            "paths": [
+              "configuredPath="/srv/dz" resolvedPath="/srv/dz" status="valid" exists=true isDirectory=true executablePath="/srv/dz/DayZServer" executablePresent=true executableRunnable=true",
+              "configuredPath="profiles" resolvedPath="/srv/dz/profiles" status="valid" exists=true isDirectory=true writable=true",
+              "configuredPath="/srv/dz/profiles/BattlEye" resolvedPath="/srv/dz/profiles/BattlEye" status="valid" exists=true isDirectory=true writable=true",
+              "configuredPath="afile" resolvedPath="/srv/dz/mpmissions/afile" status="error" exists=true isDirectory=false hasInitScript=false hasEconomyDb=false",
+            ],
+            "valid": false,
+          },
+          "mission path not relative": {
+            "issues": [
+              "missionPath error MISSION_PATH_NOT_RELATIVE path=/abs/mission :: Mission path must be relative to the installation path (e.g. mpmissions\\dayzOffline.chernarusplus).",
+            ],
+            "paths": [
+              "configuredPath="/srv/dz" resolvedPath="/srv/dz" status="valid" exists=true isDirectory=true executablePath="/srv/dz/DayZServer" executablePresent=true executableRunnable=true",
+              "configuredPath="profiles" resolvedPath="/srv/dz/profiles" status="valid" exists=true isDirectory=true writable=true",
+              "configuredPath="/srv/dz/profiles/BattlEye" resolvedPath="/srv/dz/profiles/BattlEye" status="valid" exists=true isDirectory=true writable=true",
+              "configuredPath="/abs/mission" resolvedPath=null status="error" exists=false isDirectory=null hasInitScript=null hasEconomyDb=null",
+            ],
+            "valid": false,
+          },
+          "mission path not set": {
+            "issues": [],
+            "paths": [
+              "configuredPath="/srv/dz" resolvedPath="/srv/dz" status="valid" exists=true isDirectory=true executablePath="/srv/dz/DayZServer" executablePresent=true executableRunnable=true",
+              "configuredPath="profiles" resolvedPath="/srv/dz/profiles" status="valid" exists=true isDirectory=true writable=true",
+              "configuredPath="/srv/dz/profiles/BattlEye" resolvedPath="/srv/dz/profiles/BattlEye" status="valid" exists=true isDirectory=true writable=true",
+              "configuredPath="" resolvedPath=null status="skipped" exists=false isDirectory=null hasInitScript=null hasEconomyDb=null",
+            ],
+            "valid": true,
+          },
+          "mission skipped when install is missing": {
+            "issues": [
+              "installPath error INSTALL_DIR_MISSING path=/srv/dz :: Installation directory '/srv/dz' does not exist.",
+            ],
+            "paths": [
+              "configuredPath="/srv/dz" resolvedPath="/srv/dz" status="error" exists=false isDirectory=false executablePath="/srv/dz/DayZServer" executablePresent=false executableRunnable=false",
+              "configuredPath="profiles" resolvedPath=null status="skipped" exists=false isDirectory=null writable=null",
+              "configuredPath="profiles/BattlEye" resolvedPath=null status="skipped" exists=false isDirectory=null writable=null",
+              "configuredPath="m1" resolvedPath=null status="skipped" exists=false isDirectory=null hasInitScript=null hasEconomyDb=null",
+            ],
+            "valid": false,
+          },
+          "mission symlink escape": {
+            "issues": [
+              "missionPath error MISSION_SYMLINK_ESCAPE path=/elsewhere/m1 :: Mission path 'm1' resolves outside the permitted DayZ installation boundary.",
+            ],
+            "paths": [
+              "configuredPath="/srv/dz" resolvedPath="/srv/dz" status="valid" exists=true isDirectory=true executablePath="/srv/dz/DayZServer" executablePresent=true executableRunnable=true",
+              "configuredPath="profiles" resolvedPath="/srv/dz/profiles" status="valid" exists=true isDirectory=true writable=true",
+              "configuredPath="/srv/dz/profiles/BattlEye" resolvedPath="/srv/dz/profiles/BattlEye" status="valid" exists=true isDirectory=true writable=true",
+              "configuredPath="m1" resolvedPath="/elsewhere/m1" status="error" exists=true isDirectory=true hasInitScript=null hasEconomyDb=null",
+            ],
+            "valid": false,
+          },
+          "mpmissions dir missing": {
+            "issues": [
+              "missionPath warning MPMISSIONS_DIR_MISSING path=/srv/dz/mpmissions :: No 'mpmissions' directory was found under '/srv/dz'.",
+              "missionPath error MISSION_DIR_MISSING path=/srv/dz/mpmissions/m1 :: Mission directory '/srv/dz/mpmissions/m1' does not exist.",
+            ],
+            "paths": [
+              "configuredPath="/srv/dz" resolvedPath="/srv/dz" status="valid" exists=true isDirectory=true executablePath="/srv/dz/DayZServer" executablePresent=true executableRunnable=true",
+              "configuredPath="profiles" resolvedPath="/srv/dz/profiles" status="valid" exists=true isDirectory=true writable=true",
+              "configuredPath="/srv/dz/profiles/BattlEye" resolvedPath="/srv/dz/profiles/BattlEye" status="valid" exists=true isDirectory=true writable=true",
+              "configuredPath="m1" resolvedPath="/srv/dz/mpmissions/m1" status="error" exists=false isDirectory=false hasInitScript=false hasEconomyDb=false",
+            ],
+            "valid": false,
+          },
+          "mpmissions not a directory": {
+            "issues": [
+              "missionPath warning MPMISSIONS_PATH_NOT_DIRECTORY path=/srv/dz/mpmissions :: Expected 'mpmissions' at '/srv/dz/mpmissions' is not a directory.",
+            ],
+            "paths": [
+              "configuredPath="/srv/dz" resolvedPath="/srv/dz" status="valid" exists=true isDirectory=true executablePath="/srv/dz/DayZServer" executablePresent=true executableRunnable=true",
+              "configuredPath="profiles" resolvedPath="/srv/dz/profiles" status="valid" exists=true isDirectory=true writable=true",
+              "configuredPath="/srv/dz/profiles/BattlEye" resolvedPath="/srv/dz/profiles/BattlEye" status="valid" exists=true isDirectory=true writable=true",
+              "configuredPath="" resolvedPath=null status="skipped" exists=false isDirectory=null hasInitScript=null hasEconomyDb=null",
+            ],
+            "valid": true,
+          },
+          "mpmissions realpath unresolvable": {
+            "issues": [
+              "missionPath warning MPMISSIONS_DIR_MISSING path=/srv/dz/mpmissions :: Unable to resolve 'mpmissions' directory at '/srv/dz/mpmissions'.",
+            ],
+            "paths": [
+              "configuredPath="/srv/dz" resolvedPath="/srv/dz" status="valid" exists=true isDirectory=true executablePath="/srv/dz/DayZServer" executablePresent=true executableRunnable=true",
+              "configuredPath="profiles" resolvedPath="/srv/dz/profiles" status="valid" exists=true isDirectory=true writable=true",
+              "configuredPath="/srv/dz/profiles/BattlEye" resolvedPath="/srv/dz/profiles/BattlEye" status="valid" exists=true isDirectory=true writable=true",
+              "configuredPath="" resolvedPath=null status="skipped" exists=false isDirectory=null hasInitScript=null hasEconomyDb=null",
+            ],
+            "valid": true,
+          },
+          "mpmissions unreadable": {
+            "issues": [
+              "missionPath warning MPMISSIONS_DIR_MISSING path=/srv/dz/mpmissions :: Unable to read 'mpmissions' directory at '/srv/dz/mpmissions'.",
+            ],
+            "paths": [
+              "configuredPath="/srv/dz" resolvedPath="/srv/dz" status="valid" exists=true isDirectory=true executablePath="/srv/dz/DayZServer" executablePresent=true executableRunnable=true",
+              "configuredPath="profiles" resolvedPath="/srv/dz/profiles" status="valid" exists=true isDirectory=true writable=true",
+              "configuredPath="/srv/dz/profiles/BattlEye" resolvedPath="/srv/dz/profiles/BattlEye" status="valid" exists=true isDirectory=true writable=true",
+              "configuredPath="" resolvedPath=null status="skipped" exists=false isDirectory=null hasInitScript=null hasEconomyDb=null",
+            ],
+            "valid": true,
+          },
+          "profile dir missing": {
+            "issues": [
+              "profilePath error PROFILE_DIR_MISSING path=/srv/dz/profiles :: Profile directory '/srv/dz/profiles' does not exist.",
+            ],
+            "paths": [
+              "configuredPath="/srv/dz" resolvedPath="/srv/dz" status="valid" exists=true isDirectory=true executablePath="/srv/dz/DayZServer" executablePresent=true executableRunnable=true",
+              "configuredPath="profiles" resolvedPath="/srv/dz/profiles" status="error" exists=false isDirectory=false writable=false",
+              "configuredPath="/srv/dz/profiles/BattlEye" resolvedPath=null status="skipped" exists=false isDirectory=null writable=null",
+              "configuredPath="m1" resolvedPath="/srv/dz/mpmissions/m1" status="valid" exists=true isDirectory=true hasInitScript=true hasEconomyDb=true",
+            ],
+            "valid": false,
+          },
+          "profile dir not writable": {
+            "issues": [
+              "profilePath error PROFILE_DIR_NOT_WRITABLE path=/srv/dz/profiles :: Profile directory '/srv/dz/profiles' is not writable by the DSM service.",
+            ],
+            "paths": [
+              "configuredPath="/srv/dz" resolvedPath="/srv/dz" status="valid" exists=true isDirectory=true executablePath="/srv/dz/DayZServer" executablePresent=true executableRunnable=true",
+              "configuredPath="profiles" resolvedPath="/srv/dz/profiles" status="error" exists=true isDirectory=true writable=false",
+              "configuredPath="/srv/dz/profiles/BattlEye" resolvedPath="/srv/dz/profiles/BattlEye" status="valid" exists=true isDirectory=true writable=true",
+              "configuredPath="m1" resolvedPath="/srv/dz/mpmissions/m1" status="valid" exists=true isDirectory=true hasInitScript=true hasEconomyDb=true",
+            ],
+            "valid": false,
+          },
+          "profile path not a directory": {
+            "issues": [
+              "profilePath error PROFILE_PATH_NOT_DIRECTORY path=/srv/dz/profiles :: Profile path '/srv/dz/profiles' exists but is not a directory.",
+            ],
+            "paths": [
+              "configuredPath="/srv/dz" resolvedPath="/srv/dz" status="valid" exists=true isDirectory=true executablePath="/srv/dz/DayZServer" executablePresent=true executableRunnable=true",
+              "configuredPath="profiles" resolvedPath="/srv/dz/profiles" status="error" exists=true isDirectory=false writable=false",
+              "configuredPath="/srv/dz/profiles/BattlEye" resolvedPath=null status="skipped" exists=false isDirectory=null writable=null",
+              "configuredPath="m1" resolvedPath="/srv/dz/mpmissions/m1" status="valid" exists=true isDirectory=true hasInitScript=true hasEconomyDb=true",
+            ],
+            "valid": false,
+          },
+          "profile path not relative": {
+            "issues": [
+              "profilePath error PROFILE_PATH_NOT_RELATIVE path=/abs/profiles :: Profile path must be relative to the installation path (e.g. profiles).",
+            ],
+            "paths": [
+              "configuredPath="/srv/dz" resolvedPath="/srv/dz" status="valid" exists=true isDirectory=true executablePath="/srv/dz/DayZServer" executablePresent=true executableRunnable=true",
+              "configuredPath="/abs/profiles" resolvedPath=null status="error" exists=false isDirectory=null writable=null",
+              "configuredPath="/abs/profiles/BattlEye" resolvedPath=null status="skipped" exists=false isDirectory=null writable=null",
+              "configuredPath="m1" resolvedPath="/srv/dz/mpmissions/m1" status="valid" exists=true isDirectory=true hasInitScript=true hasEconomyDb=true",
+            ],
+            "valid": false,
+          },
+          "profile skipped when install is missing": {
+            "issues": [
+              "installPath error INSTALL_DIR_MISSING path=/srv/dz :: Installation directory '/srv/dz' does not exist.",
+            ],
+            "paths": [
+              "configuredPath="/srv/dz" resolvedPath="/srv/dz" status="error" exists=false isDirectory=false executablePath="/srv/dz/DayZServer" executablePresent=false executableRunnable=false",
+              "configuredPath="profiles" resolvedPath=null status="skipped" exists=false isDirectory=null writable=null",
+              "configuredPath="profiles/BattlEye" resolvedPath=null status="skipped" exists=false isDirectory=null writable=null",
+              "configuredPath="m1" resolvedPath=null status="skipped" exists=false isDirectory=null hasInitScript=null hasEconomyDb=null",
+            ],
+            "valid": false,
+          },
+          "profile symlink escape": {
+            "issues": [
+              "profilePath error PROFILE_SYMLINK_ESCAPE path=/elsewhere/profiles :: Profile directory resolves outside the installation directory.",
+            ],
+            "paths": [
+              "configuredPath="/srv/dz" resolvedPath="/srv/dz" status="valid" exists=true isDirectory=true executablePath="/srv/dz/DayZServer" executablePresent=true executableRunnable=true",
+              "configuredPath="profiles" resolvedPath="/elsewhere/profiles" status="error" exists=true isDirectory=true writable=null",
+              "configuredPath="/srv/dz/profiles/BattlEye" resolvedPath=null status="skipped" exists=false isDirectory=null writable=null",
+              "configuredPath="m1" resolvedPath="/srv/dz/mpmissions/m1" status="valid" exists=true isDirectory=true hasInitScript=true hasEconomyDb=true",
+            ],
+            "valid": false,
+          },
+          "valid host": {
+            "issues": [],
+            "paths": [
+              "configuredPath="/srv/dz" resolvedPath="/srv/dz" status="valid" exists=true isDirectory=true executablePath="/srv/dz/DayZServer" executablePresent=true executableRunnable=true",
+              "configuredPath="profiles" resolvedPath="/srv/dz/profiles" status="valid" exists=true isDirectory=true writable=true",
+              "configuredPath="/srv/dz/profiles/BattlEye" resolvedPath="/srv/dz/profiles/BattlEye" status="valid" exists=true isDirectory=true writable=true",
+              "configuredPath="m1" resolvedPath="/srv/dz/mpmissions/m1" status="valid" exists=true isDirectory=true hasInitScript=true hasEconomyDb=true",
+            ],
+            "valid": true,
+          },
+        }
+      `);
+    });
+  });
+
+  describe('platform input (R-FS-3)', () => {
+    const buildPlatformHost = (installPath: string, exePath: string) => {
+      vi.spyOn(fs, 'statSync').mockImplementation(target => {
+        const key = String(target);
+        if (key === installPath)
+          return { isDirectory: () => true, isFile: () => false } as fs.Stats;
+        if (key === exePath) return { isDirectory: () => false, isFile: () => true } as fs.Stats;
+        throw Object.assign(new Error('ENOENT'), { code: 'ENOENT' });
+      });
+      vi.spyOn(fs, 'realpathSync').mockImplementation(target => String(target));
+      vi.spyOn(fs, 'accessSync').mockImplementation(() => undefined);
+      vi.spyOn(fs, 'readdirSync').mockReturnValue(
+        [] as unknown as ReturnType<typeof fs.readdirSync>,
+      );
+    };
+
+    it('uses the win32 executable name when platform is win32 even if the host reports linux', () => {
+      buildPlatformHost('C:\\dz', 'C:\\dz\\DayZServer_x64.exe');
+
+      const result = withMockedPlatform('linux', () =>
+        inspectHost({
+          serverId: TEST_SERVER_ID,
+          platform: 'win32',
+          installPath: 'C:\\dz',
+          profilePath: 'profiles',
+        }),
+      );
+
+      expect(result.platform).toBe('win32');
+      expect(result.paths.installPath.executablePath).toBe('C:\\dz\\DayZServer_x64.exe');
+      expect(result.paths.installPath.executableRunnable).toBe(true);
+    });
+
+    it('uses the linux executable name when platform is linux even if the host reports win32', () => {
+      buildPlatformHost('/srv/dz', '/srv/dz/DayZServer');
+
+      const result = withMockedPlatform('win32', () =>
+        inspectHost({
+          serverId: TEST_SERVER_ID,
+          platform: 'linux',
+          installPath: '/srv/dz',
+          profilePath: 'profiles',
+        }),
+      );
+
+      expect(result.platform).toBe('linux');
+      expect(result.paths.installPath.executablePath).toBe('/srv/dz/DayZServer');
+      expect(result.paths.installPath.executableRunnable).toBe(true);
     });
   });
 

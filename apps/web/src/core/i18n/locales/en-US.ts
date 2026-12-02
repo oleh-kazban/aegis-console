@@ -598,6 +598,8 @@ export const enUSTranslations: TranslationCatalog = {
     INSTALL_PATH_NOT_ABSOLUTE: 'Installation path must be an absolute filesystem path.',
     INSTALL_DIR_MISSING:
       'Server installation directory does not exist or is not accessible on the host.',
+    INSTALL_DIR_NOT_READABLE:
+      'The installation folder exists but Aegis cannot read it. Check the folder permissions.',
     INSTALL_PATH_NOT_DIRECTORY: 'Server installation path points to a file instead of a directory.',
     EXECUTABLE_MISSING:
       'DayZ dedicated server executable was not found in the installation directory.',

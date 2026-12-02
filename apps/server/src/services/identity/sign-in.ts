@@ -33,7 +33,7 @@ export interface SignInContext {
   now: Date;
 }
 
-function clientAddress(ip: string | undefined): string {
+export function clientAddress(ip: string | undefined): string {
   if (!ip) return '127.0.0.1';
   return isIP(ip) === 0 ? 'unknown' : ip;
 }

@@ -1,6 +1,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
+import { pathExists } from './steam-fs';
+
 const CONFIG_FILES = ['config.vdf', 'config.vdf.bak'];
 
 /**
@@ -8,13 +10,14 @@ const CONFIG_FILES = ['config.vdf', 'config.vdf.bak'];
  * The platform parameter exists so a verified Linux location can be added here.
  * shortcut: the folder of the binary on every platform, and none when the path is not a file; the Linux location is unverified.
  */
-export function getSteamSessionDirs(
+export async function getSteamSessionDirs(
   binaryPath: string,
   _platform: NodeJS.Platform = process.platform,
-): string[] {
+): Promise<string[]> {
   try {
-    return fs.statSync(binaryPath).isFile() ? [path.dirname(binaryPath)] : [];
+    return (await fs.promises.stat(binaryPath)).isFile() ? [path.dirname(binaryPath)] : [];
   } catch {
+    // The binary path does not exist: there is no session folder.
     return [];
   }
 }
@@ -32,44 +35,46 @@ function accountsBlock(vdf: string): string {
   return vdf.slice(open, end);
 }
 
-function listsAccount(vdfPath: string, username: string): boolean {
+async function listsAccount(vdfPath: string, username: string): Promise<boolean> {
   const wanted = `"${username}"`.toLowerCase();
-  return accountsBlock(fs.readFileSync(vdfPath, 'utf8'))
+  return accountsBlock(await fs.promises.readFile(vdfPath, 'utf8'))
     .split('\n')
     .some(line => line.trim().toLowerCase() === wanted);
 }
 
 /** True when SteamCMD kept a login: an `ssfn*` file, or `config.vdf` that lists the account. */
-export function hasSteamSession(dirs: string[], username: string): boolean {
-  return dirs.some(dir => {
+export async function hasSteamSession(dirs: string[], username: string): Promise<boolean> {
+  for (const dir of dirs) {
     try {
-      return (
-        fs
-          .readdirSync(dir, { withFileTypes: true })
-          .some(entry => entry.isFile() && entry.name.startsWith('ssfn')) ||
-        listsAccount(path.join(dir, 'config', 'config.vdf'), username)
-      );
+      const entries = await fs.promises.readdir(dir, { withFileTypes: true });
+      if (
+        entries.some(entry => entry.isFile() && entry.name.startsWith('ssfn')) ||
+        (await listsAccount(path.join(dir, 'config', 'config.vdf'), username))
+      ) {
+        return true;
+      }
     } catch {
-      return false;
+      // an unreadable folder holds no session
     }
-  });
+  }
+  return false;
 }
 
 /** Removes `ssfn*` files and `config/config.vdf` (with its backup). Returns the number of files removed. */
-export function clearSteamSessionFiles(dirs: string[]): number {
+export async function clearSteamSessionFiles(dirs: string[]): Promise<number> {
   let cleared = 0;
   for (const dir of dirs) {
-    if (!fs.existsSync(dir)) continue;
-    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    if (!(await pathExists(dir))) continue;
+    for (const entry of await fs.promises.readdir(dir, { withFileTypes: true })) {
       if (entry.isFile() && entry.name.startsWith('ssfn')) {
-        fs.unlinkSync(path.join(dir, entry.name));
+        await fs.promises.unlink(path.join(dir, entry.name));
         cleared++;
       }
     }
     for (const name of CONFIG_FILES) {
       const file = path.join(dir, 'config', name);
-      if (fs.existsSync(file)) {
-        fs.unlinkSync(file);
+      if (await pathExists(file)) {
+        await fs.promises.unlink(file);
         cleared++;
       }
     }

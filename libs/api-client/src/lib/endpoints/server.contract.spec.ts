@@ -96,8 +96,8 @@ describe('Server Contracts', () => {
       maxPlayers: 60,
       rconIp: '127.0.0.1',
       rconPassword: null,
-      createdAt: new Date(),
-      updatedAt: new Date(),
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
     };
 
     const parsed = serverDetailSchema.safeParse(detail);

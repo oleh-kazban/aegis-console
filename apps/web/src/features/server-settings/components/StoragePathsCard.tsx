@@ -233,16 +233,22 @@ export function StoragePathsCard({
       title="Storage & File System Paths"
       subtitle="Host machine installation directory and derived server data paths"
       actions={
-        <Button
-          type="button"
-          variant="secondary"
-          leftIcon={FolderSearch}
-          isLoading={isValidating}
-          disabled={isValidating}
-          onClick={onValidatePaths}
-        >
-          Validate Paths
-        </Button>
+        <div className="flex flex-col items-end gap-1.5">
+          <Button
+            type="button"
+            variant="secondary"
+            leftIcon={FolderSearch}
+            isLoading={isValidating}
+            disabled={isValidating}
+            onClick={onValidatePaths}
+          >
+            Validate Paths
+          </Button>
+          <p className="max-w-xs text-right text-xs text-[var(--color-text-secondary)]">
+            The check briefly writes and removes a small temporary file in the profile and BattlEye
+            folders.
+          </p>
+        </div>
       }
     >
       <div className="p-1 sm:p-2 space-y-4">

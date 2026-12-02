@@ -135,16 +135,18 @@ function getPresetWorkshopIds(preset: ModPresetDto): Set<string> {
 }
 
 function findRemovedMods(installedMods: ServerModDto[], presetIds: Set<string>): DiffItem[] {
-  return installedMods
-    .filter(
-      mod => mod.sourceType === 'workshop' && mod.workshopId && !presetIds.has(mod.workshopId),
-    )
-    .map(mod => ({
-      workshopId: mod.workshopId!,
-      name: mod.name,
-      targetLabel: getTargetLabel(mod.loadTarget).label,
-      status: 'removed' as const,
-    }));
+  return installedMods.flatMap(mod =>
+    mod.sourceType === 'workshop' && mod.workshopId && !presetIds.has(mod.workshopId)
+      ? [
+          {
+            workshopId: mod.workshopId,
+            name: mod.name,
+            targetLabel: getTargetLabel(mod.loadTarget).label,
+            status: 'removed' as const,
+          },
+        ]
+      : [],
+  );
 }
 
 function computeDiff(
@@ -371,9 +373,9 @@ function useInstalledWorkshopIds(
   return useMemo(() => {
     if (installedWorkshopIds) return installedWorkshopIds;
     return new Set(
-      installedMods
-        .filter(m => m.sourceType === 'workshop' && Boolean(m.workshopId))
-        .map(m => m.workshopId!),
+      installedMods.flatMap(m =>
+        m.sourceType === 'workshop' && m.workshopId ? [m.workshopId] : [],
+      ),
     );
   }, [installedMods, installedWorkshopIds]);
 }
