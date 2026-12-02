@@ -45,7 +45,7 @@ export function HeroBannerEyebrow({
   return (
     <div
       ref={ref}
-      className={`inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-white/10 backdrop-blur-md border border-white/15 text-[10px] font-medium text-white tracking-wider ${className}`.trim()}
+      className={`inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-on-image-surface backdrop-blur-md border border-on-image/15 text-micro font-medium text-on-image tracking-wider ${className}`.trim()}
       {...props}
     >
       {children}
@@ -63,7 +63,7 @@ export function HeroBannerTitle({
   return (
     <Tag
       ref={ref}
-      className={`text-2xl sm:text-[32px] font-semibold text-white tracking-tight leading-tight ${className}`.trim()}
+      className={`text-2xl sm:text-display font-semibold text-on-image tracking-tight leading-tight ${className}`.trim()}
       {...props}
     >
       {children}
@@ -80,7 +80,7 @@ export function HeroBannerDescription({
   return (
     <p
       ref={ref}
-      className={`text-xs sm:text-[13px] text-white/80 leading-relaxed ${className}`.trim()}
+      className={`text-xs text-on-image/80 leading-relaxed ${className}`.trim()}
       {...props}
     >
       {children}
@@ -92,7 +92,7 @@ export function HeroBannerAside({ ref, className = '', children, ...props }: Her
   return (
     <div
       ref={ref}
-      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/10 backdrop-blur-md border border-white/15 text-xs text-white shrink-0 self-start ${className}`.trim()}
+      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-on-image-surface backdrop-blur-md border border-on-image/15 text-xs text-on-image shrink-0 self-start ${className}`.trim()}
       {...props}
     >
       {children}
@@ -109,7 +109,7 @@ export function HeroBannerBottom({
   return (
     <div
       ref={ref}
-      className={`flex flex-col lg:flex-row lg:items-center justify-between gap-4 pt-6 border-t border-white/10 ${className}`.trim()}
+      className={`flex flex-col lg:flex-row lg:items-center justify-between gap-4 pt-6 border-t border-on-image/10 ${className}`.trim()}
       {...props}
     >
       {children}
@@ -121,7 +121,7 @@ export function HeroBannerMeta({ ref, className = '', children, ...props }: Hero
   return (
     <div
       ref={ref}
-      className={`flex items-center gap-4 sm:gap-6 flex-wrap text-xs text-white/90 ${className}`.trim()}
+      className={`flex items-center gap-4 sm:gap-6 flex-wrap text-xs text-on-image/90 ${className}`.trim()}
       {...props}
     >
       {children}
@@ -143,7 +143,7 @@ export function HeroBannerActions({
 }
 
 const DEFAULT_SCRIM_GRADIENT =
-  'linear-gradient(135deg, rgba(16, 29, 41, 0.92) 0%, rgba(20, 37, 52, 0.80) 50%, rgba(14, 25, 36, 0.94) 100%)';
+  'linear-gradient(135deg, var(--color-hero-start) 0%, var(--color-hero-mid) 50%, var(--color-hero-end) 100%)';
 
 export function HeroBanner({
   ref,
@@ -177,7 +177,7 @@ export function HeroBanner({
       data-testid={dataTestId}
       aria-label={ariaLabel}
       aria-labelledby={ariaLabelledBy}
-      className={`relative rounded-2xl overflow-hidden min-h-[180px] p-6 sm:p-7 flex flex-col justify-between shadow-[var(--shadow-card)] border border-[var(--color-border-subtle)] bg-[var(--color-surface-elevated)] text-white ${className}`.trim()}
+      className={`relative rounded-2xl overflow-hidden min-h-[180px] p-6 sm:p-7 flex flex-col justify-between shadow-[var(--shadow-card)] border border-[var(--color-border-subtle)] bg-[var(--color-surface-elevated)] text-on-image ${className}`.trim()}
     >
       {/* Chernarus Panorama Scrim & Wallpaper */}
       {backgroundImage && (

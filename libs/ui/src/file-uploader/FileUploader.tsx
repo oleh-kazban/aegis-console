@@ -63,7 +63,7 @@ function SelectedFileCard({
           <span className="text-xs font-medium text-[var(--color-text-main)] truncate">
             {file.name}
           </span>
-          <span className="text-[11px] text-[var(--color-text-muted)]">
+          <span className="text-caption text-[var(--color-text-muted)]">
             {formatFileSize(file.size)}
           </span>
         </div>
@@ -74,7 +74,7 @@ function SelectedFileCard({
         aria-label="Remove file"
         disabled={disabled}
         onClick={onClear}
-        className="p-1.5 rounded-md text-[var(--color-text-muted)] hover:text-[var(--color-text-main)] hover:bg-[var(--color-surface-hover)] transition-colors disabled:opacity-50 disabled:cursor-not-allowed shrink-0 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--color-primary)]"
+        className="p-1.5 rounded-md text-[var(--color-text-muted)] hover:text-[var(--color-text-main)] hover:bg-[var(--color-surface-hover)] transition-colors disabled:opacity-50 disabled:cursor-not-allowed shrink-0 focus-visible:focus-ring"
       >
         <X className="w-4 h-4" aria-hidden="true" />
       </button>
@@ -140,7 +140,7 @@ function DropZonePrompt({
         Click to upload or drag and drop
       </span>
       {constraintsHint && (
-        <span className="text-[11px] text-[var(--color-text-muted)] mt-1">{constraintsHint}</span>
+        <span className="text-caption text-[var(--color-text-muted)] mt-1">{constraintsHint}</span>
       )}
     </div>
   );
@@ -327,7 +327,7 @@ export function FileUploader({
       {label && (
         <label
           htmlFor={currentFile ? undefined : inputId}
-          className={`block text-xs font-medium select-none ${
+          className={`block text-form-label font-medium select-none ${
             disabled
               ? 'cursor-not-allowed opacity-50 text-[var(--color-text-muted)]'
               : 'text-[var(--color-text-main)]'

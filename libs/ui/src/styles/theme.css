@@ -55,8 +55,52 @@
   --color-scrollbar-thumb: var(--color-scrollbar-thumb);
   --color-scrollbar-thumb-hover: var(--color-scrollbar-thumb-hover);
 
+  --color-scrim: var(--color-scrim);
+  --color-toggle-knob: var(--color-toggle-knob);
+  --color-on-image: var(--color-on-image);
+  --color-on-image-surface: var(--color-on-image-surface);
+
   --radius-card: 12px;
   --radius-banner: 16px;
+}
+
+@theme {
+  --text-caption: 11px;
+  --text-caption--line-height: 1rem;
+  --text-micro: 10px;
+  --text-micro--line-height: 0.875rem;
+  --text-metric: 27px;
+  --text-metric--line-height: 1;
+  --text-display: 32px;
+  --text-display--line-height: 1.25;
+  --text-logo: 18px;
+  --text-logo--line-height: 1.5;
+  --text-logo-sub: 8px;
+  --text-logo-sub--line-height: 1.5;
+  --text-form-label: 12px;
+  --text-form-label--line-height: 1rem;
+  --text-form-hint: 11px;
+  --text-form-hint--line-height: 1rem;
+}
+
+/* Z-index scale: popups (menus, selects, tooltips) < toasts < modals */
+:root {
+  --z-popup: 50;
+  --z-toast: 60;
+  --z-modal: 70;
+}
+
+/* One focus ring for every focusable kit component. Apply with a variant:
+   focus-visible:focus-ring, focus-within:focus-ring, peer-focus-visible:focus-ring. */
+@utility focus-ring {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+/* For a focusable element flush inside an overflow-hidden or scrolling parent, where an outside ring would be clipped. */
+@utility focus-inset-ring {
+  outline: 2px solid var(--color-primary);
+  outline-offset: -2px;
 }
 
 body {
@@ -98,6 +142,23 @@ input:-webkit-autofill:active {
   -webkit-text-fill-color: var(--color-text-main) !important;
   caret-color: var(--color-text-main);
   transition: background-color 5000s ease-in-out 0s;
+}
+
+/* Reduced motion: animations and transitions end at once. The loader spin stays, slowed. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  .animate-spin {
+    animation-duration: 1.5s !important;
+    animation-iteration-count: infinite !important;
+  }
 }
 
 /* Prevent staggered color-smearing across components during runtime theme switches */

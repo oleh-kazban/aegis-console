@@ -121,7 +121,7 @@ export function DotsFloatingMenu({
         aria-label={ariaLabel}
         disabled={disabled}
         onClick={toggle}
-        className={`inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-text-muted)] shadow-xs transition-colors hover:bg-[var(--color-surface-subtle)] hover:text-[var(--color-text-main)] focus-visible:outline-none focus-visible:border-[var(--color-primary)] focus-visible:ring-1 focus-visible:ring-[var(--color-primary)] disabled:cursor-not-allowed disabled:opacity-50 ${customClassName}`.trim()}
+        className={`inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-text-muted)] shadow-xs transition-colors hover:bg-[var(--color-surface-subtle)] hover:text-[var(--color-text-main)] focus-visible:border-[var(--color-primary)] focus-visible:focus-ring disabled:cursor-not-allowed disabled:opacity-50 ${customClassName}`.trim()}
       >
         {icon ?? <MoreVertical className="h-4 w-4" />}
       </button>
@@ -133,7 +133,7 @@ export function DotsFloatingMenu({
             id={menuId}
             role="menu"
             aria-label={ariaLabel}
-            className="fixed z-50 min-w-40 overflow-y-auto rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-1 font-sans text-xs text-[var(--color-text-main)] shadow-[var(--shadow-dropdown)]"
+            className="fixed z-[var(--z-popup)] min-w-40 overflow-y-auto rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-1 font-sans text-xs text-[var(--color-text-main)] shadow-[var(--shadow-dropdown)]"
             style={{
               top: popupPosition?.top ?? 0,
               left: popupPosition?.left ?? 0,

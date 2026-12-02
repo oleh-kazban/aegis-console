@@ -214,6 +214,15 @@ describe('Tabs', () => {
     expect(activeTab.className).toContain('border-[var(--color-primary)]');
   });
 
+  it('renders segmented tabs at the 36px control height (h-9)', () => {
+    render(<Tabs items={defaultItems} variant="segmented" ariaLabel="t" />);
+
+    for (const tab of screen.getAllByRole('tab')) {
+      expect(tab).toHaveClass('h-9');
+      expect(tab).not.toHaveClass('h-8');
+    }
+  });
+
   it('forwards container ref', () => {
     const ref = createRef<HTMLDivElement>();
     render(<Tabs items={defaultItems} ref={ref} containerClassName="custom-container" />);

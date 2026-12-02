@@ -112,7 +112,7 @@ export function FloatingMenu<T extends string>({
         aria-label={ariaLabel}
         disabled={disabled}
         onClick={toggle}
-        className={`inline-flex h-9 items-center justify-between gap-2.5 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3.5 text-xs font-sans font-medium text-[var(--color-text-main)] shadow-xs transition-colors hover:bg-[var(--color-surface-subtle)] focus-visible:outline-none focus-visible:border-[var(--color-primary)] focus-visible:ring-1 focus-visible:ring-[var(--color-primary)] disabled:cursor-not-allowed disabled:opacity-50 ${customClassName} ${
+        className={`inline-flex h-9 items-center justify-between gap-2.5 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3.5 text-xs font-sans font-medium text-[var(--color-text-main)] shadow-xs transition-colors hover:bg-[var(--color-surface-subtle)] focus-visible:border-[var(--color-primary)] focus-visible:focus-ring disabled:cursor-not-allowed disabled:opacity-50 ${customClassName} ${
           currentSelectedOption?.className ?? ''
         }`.trim()}
       >
@@ -132,7 +132,7 @@ export function FloatingMenu<T extends string>({
             id={menuId}
             role="menu"
             aria-label={ariaLabel}
-            className="fixed z-50 min-w-36 overflow-y-auto rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-1 font-sans text-xs text-[var(--color-text-main)] shadow-[var(--shadow-dropdown)]"
+            className="fixed z-[var(--z-popup)] min-w-36 overflow-y-auto rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-1 font-sans text-xs text-[var(--color-text-main)] shadow-[var(--shadow-dropdown)]"
             style={{
               top: popupPosition?.top ?? 0,
               left: popupPosition?.left ?? 0,

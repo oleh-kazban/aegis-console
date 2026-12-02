@@ -52,7 +52,7 @@ export function Input({
       {label && (
         <label
           htmlFor={inputId}
-          className={`block text-xs font-medium select-none ${
+          className={`block text-form-label font-medium select-none ${
             disabled
               ? 'cursor-not-allowed opacity-50 text-[var(--color-text-muted)]'
               : 'text-[var(--color-text-main)]'
@@ -69,8 +69,8 @@ export function Input({
           disabled ? 'opacity-50 cursor-not-allowed bg-[var(--color-surface-subtle)]' : ''
         } ${
           error
-            ? 'border-[var(--color-status-danger)] focus-within:border-[var(--color-status-danger)] focus-within:ring-1 focus-within:ring-[var(--color-status-danger)]'
-            : 'border-[var(--color-border)] focus-within:border-[var(--color-primary)] focus-within:ring-1 focus-within:ring-[var(--color-primary)]'
+            ? 'border-[var(--color-status-danger)] focus-within:border-[var(--color-status-danger)] focus-within:focus-ring'
+            : 'border-[var(--color-border)] focus-within:border-[var(--color-primary)] focus-within:focus-ring'
         }`}
       >
         {LeftIcon && (
@@ -100,7 +100,7 @@ export function Input({
         <p
           id={`${inputId}-error`}
           role="alert"
-          className="text-[11px] font-sans text-[var(--color-status-danger)] leading-tight"
+          className="text-form-hint font-sans text-[var(--color-status-danger)] leading-tight"
         >
           {error}
         </p>

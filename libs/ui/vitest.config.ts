@@ -19,8 +19,10 @@ export default mergeConfig(
     },
     test: {
       environment: 'jsdom',
+      // Vitest blanks css modules by default; the token tests read the css files as text (?raw).
+      css: { include: [/\.css\?raw$/] },
       setupFiles: [path.join(projectDir, 'test-setup.ts')],
-      include: ['src/**/*.{test,spec}.tsx'],
+      include: ['src/**/*.{test,spec}.{ts,tsx}'],
       coverage: {
         reportsDirectory: coverageDirectory(projectDir),
         include: ['src/**/*.tsx'],

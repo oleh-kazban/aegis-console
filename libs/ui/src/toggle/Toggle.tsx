@@ -79,20 +79,12 @@ export function Toggle({
   const knobTranslateClass = isChecked ? 'translate-x-3.5' : 'translate-x-0';
 
   const labelContent = (label || description) && (
-    <span className="select-none text-xs font-sans">
-      {label && (
-        <span
-          className={`font-medium transition-colors ${
-            isChecked ? 'text-[var(--color-text-main)]' : 'text-[var(--color-text-secondary)]'
-          }`}
-        >
-          {label}
-        </span>
-      )}
+    <span className="select-none text-form-label font-sans">
+      {label && <span className="font-medium text-[var(--color-text-main)]">{label}</span>}
       {description && (
         <span
           id={descriptionId}
-          className="block text-[10px] text-[var(--color-text-muted)] mt-0.5 leading-normal"
+          className="block text-form-hint text-[var(--color-text-secondary)] mt-0.5 leading-normal"
         >
           {description}
         </span>
@@ -134,13 +126,13 @@ export function Toggle({
       {/* Visual Toggle Track */}
       <span
         aria-hidden="true"
-        className={`relative inline-flex shrink-0 rounded-full transition-colors duration-200 ease-in-out peer-focus-visible:ring-1 peer-focus-visible:ring-[var(--color-primary)] peer-focus-visible:ring-offset-1 w-8 h-[18px] p-0.5 ${
+        className={`relative inline-flex shrink-0 rounded-full transition-colors duration-200 ease-in-out peer-focus-visible:focus-ring w-8 h-[18px] p-0.5 ${
           disabled ? 'cursor-not-allowed' : 'cursor-pointer'
         } ${trackBgClass}`}
       >
         {/* Visual Sliding Knob */}
         <span
-          className={`inline-block rounded-full bg-white shadow-xs pointer-events-none transform transition-transform duration-200 ease-in-out w-3.5 h-3.5 ${
+          className={`inline-block rounded-full bg-toggle-knob shadow-xs pointer-events-none transform transition-transform duration-200 ease-in-out w-3.5 h-3.5 ${
             disabled ? '' : 'active:scale-95'
           } ${knobTranslateClass}`}
         />

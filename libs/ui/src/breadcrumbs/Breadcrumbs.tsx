@@ -52,7 +52,7 @@ export function BreadcrumbLink({
   title,
 }: BreadcrumbLinkProps) {
   const baseClasses =
-    `hover:text-[var(--color-text-main)] transition-colors inline-flex items-center gap-1.5 font-medium focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--color-primary)] rounded ${className}`.trim();
+    `hover:text-[var(--color-text-main)] transition-colors inline-flex items-center gap-1.5 font-medium focus-visible:focus-ring rounded ${className}`.trim();
 
   if (asChild && isValidElement(children)) {
     return cloneElement(children as ReactElement<{ className?: string }>, {
@@ -157,7 +157,7 @@ export function BreadcrumbEllipsis({
       type="button"
       aria-label="Show more breadcrumbs"
       onClick={onClick}
-      className={`p-0.5 rounded text-[var(--color-text-muted)] hover:text-[var(--color-text-main)] hover:bg-[var(--color-surface-subtle)] transition-colors inline-flex items-center justify-center focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--color-primary)] ${className}`.trim()}
+      className={`p-0.5 rounded text-[var(--color-text-muted)] hover:text-[var(--color-text-main)] hover:bg-[var(--color-surface-subtle)] transition-colors inline-flex items-center justify-center focus-visible:focus-ring ${className}`.trim()}
       {...props}
     >
       <MoreHorizontal className="w-3.5 h-3.5" />

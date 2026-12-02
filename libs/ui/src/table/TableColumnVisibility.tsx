@@ -53,7 +53,7 @@ function ColumnRowTrailingIcon({
         aria-label={`Reorder ${label} column`}
         title={`Drag or use arrow keys to reorder ${label}`}
         {...handleProps}
-        className="p-1 -mr-1 rounded hover:bg-[var(--color-surface-hover)] focus:outline-none focus-visible:ring-1 focus-visible:ring-[var(--color-primary)] cursor-grab active:cursor-grabbing text-[var(--color-text-muted)] opacity-40 group-hover:opacity-80 shrink-0"
+        className="p-1 -mr-1 rounded hover:bg-[var(--color-surface-hover)] focus-visible:focus-ring cursor-grab active:cursor-grabbing text-[var(--color-text-muted)] opacity-40 group-hover:opacity-80 shrink-0"
       >
         <GripVertical aria-hidden="true" className="w-3.5 h-3.5" />
       </button>
@@ -220,7 +220,7 @@ export function TableColumnVisibility({
         {hiddenCount > 0 && (
           <span
             aria-label={`${hiddenCount} columns hidden`}
-            className="px-1.5 py-0.5 text-[10px] font-mono font-semibold rounded-full bg-[var(--color-surface-subtle)] border border-[var(--color-border)] text-[var(--color-text-secondary)]"
+            className="px-1.5 py-0.5 text-micro font-mono font-semibold rounded-full bg-[var(--color-surface-subtle)] border border-[var(--color-border)] text-[var(--color-text-secondary)]"
           >
             {hiddenCount}
           </span>
@@ -249,17 +249,17 @@ export function TableColumnVisibility({
               opacity: popupPosition ? undefined : 0,
               pointerEvents: popupPosition ? undefined : 'none',
             }}
-            className={`z-50 w-72 bg-[var(--color-surface)] border border-[var(--color-border)] rounded-xl shadow-[var(--shadow-dropdown)] p-3 flex flex-col gap-2.5 font-sans select-none animate-in fade-in zoom-in-95 duration-100 ${popupClassName}`.trim()}
+            className={`z-[var(--z-popup)] w-72 bg-[var(--color-surface)] border border-[var(--color-border)] rounded-xl shadow-[var(--shadow-dropdown)] p-3 flex flex-col gap-2.5 font-sans select-none animate-in fade-in zoom-in-95 duration-100 ${popupClassName}`.trim()}
           >
             {/* Header matching Editor.png */}
             <div className="flex flex-col gap-0.5 px-0.5 pt-0.5">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-semibold text-[var(--color-text-main)]">{title}</span>
-                <span className="text-[11px] font-mono text-[var(--color-text-muted)]">
+                <span className="text-caption font-mono text-[var(--color-text-muted)]">
                   {columns.length - hiddenCount} of {columns.length}
                 </span>
               </div>
-              <p className="text-[11px] text-[var(--color-text-muted)]">{subtitle}</p>
+              <p className="text-caption text-[var(--color-text-muted)]">{subtitle}</p>
             </div>
 
             {/* Search Input */}
@@ -276,14 +276,14 @@ export function TableColumnVisibility({
                 value={searchQuery}
                 onChange={e => setSearchQuery(e.target.value)}
                 placeholder={searchPlaceholder}
-                className="w-full pl-8 pr-7 py-1 text-xs rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-subtle)]/50 text-[var(--color-text-main)] placeholder:text-[var(--color-text-muted)] focus:outline-none focus:ring-1 focus:ring-[var(--color-primary)] focus:border-[var(--color-primary)] transition-colors"
+                className="w-full pl-8 pr-7 py-1 text-xs rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-subtle)]/50 text-[var(--color-text-main)] placeholder:text-[var(--color-text-muted)] focus:focus-ring focus:border-[var(--color-primary)] transition-colors"
               />
               {searchQuery && (
                 <button
                   type="button"
                   onClick={() => setSearchQuery('')}
                   aria-label="Clear column search"
-                  className="absolute right-2 p-0.5 rounded text-[var(--color-text-muted)] hover:text-[var(--color-text-main)] focus:outline-none"
+                  className="absolute right-2 p-0.5 rounded text-[var(--color-text-muted)] hover:text-[var(--color-text-main)] focus-visible:focus-ring"
                 >
                   <X className="w-3 h-3" />
                 </button>

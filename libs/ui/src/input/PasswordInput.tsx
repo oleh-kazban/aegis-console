@@ -26,7 +26,7 @@ export function PasswordInput({
             disabled={props.disabled}
             onClick={() => setShow(prev => !prev)}
             aria-label={show ? 'Hide password' : 'Show password'}
-            className="cursor-pointer rounded p-0.5 text-[var(--color-text-muted)] transition-colors hover:text-[var(--color-text-secondary)] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--color-primary)] disabled:cursor-not-allowed disabled:opacity-50 shrink-0"
+            className="cursor-pointer rounded p-0.5 text-[var(--color-text-muted)] transition-colors hover:text-[var(--color-text-secondary)] focus-visible:focus-ring disabled:cursor-not-allowed disabled:opacity-50 shrink-0"
           >
             {show ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
           </button>

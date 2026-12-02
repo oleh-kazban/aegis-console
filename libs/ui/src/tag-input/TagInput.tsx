@@ -23,9 +23,9 @@ function normalizeSuggestions(suggestions?: (string | TagOption)[]): TagOption[]
 
 function getContainerBorderClasses(hasError: boolean): string {
   if (hasError) {
-    return 'border-[var(--color-status-danger)] focus-within:border-[var(--color-status-danger)] focus-within:ring-1 focus-within:ring-[var(--color-status-danger)]';
+    return 'border-[var(--color-status-danger)] focus-within:border-[var(--color-status-danger)] focus-within:focus-ring';
   }
-  return 'border-[var(--color-border)] focus-within:border-[var(--color-primary)] focus-within:ring-1 focus-within:ring-[var(--color-primary)]';
+  return 'border-[var(--color-border)] focus-within:border-[var(--color-primary)] focus-within:focus-ring';
 }
 
 function getSuggestionItemClasses(isHighlighted: boolean, isDisabled: boolean): string {
@@ -90,10 +90,10 @@ function SuggestionsPopup({
         width: popupWidth,
         maxWidth: popupMaxWidth,
         maxHeight: popupMaxHeight,
-        zIndex: 50,
+        zIndex: 'var(--z-popup)',
         visibility: popupPosition ? 'visible' : 'hidden',
       }}
-      className={`bg-[var(--color-surface)] border border-[var(--color-border)] rounded-xl shadow-lg p-1 max-h-60 overflow-y-auto font-sans animate-in fade-in zoom-in-95 duration-100 space-y-0.5 ${popupClassName}`.trim()}
+      className={`bg-[var(--color-surface)] border border-[var(--color-border)] rounded-xl shadow-[var(--shadow-dropdown)] p-1 max-h-60 overflow-y-auto font-sans animate-in fade-in zoom-in-95 duration-100 space-y-0.5 ${popupClassName}`.trim()}
     >
       {filteredSuggestions.map((opt, idx) => {
         const isHighlighted = idx === highlightedIndex;
@@ -125,7 +125,7 @@ function SuggestionsPopup({
               <div className="min-w-0 flex-1">
                 <span className="truncate block font-medium">{opt.label}</span>
                 {opt.description && (
-                  <span className="text-[11px] text-[var(--color-text-muted)] block truncate mt-0.5 font-normal">
+                  <span className="text-caption text-[var(--color-text-muted)] block truncate mt-0.5 font-normal">
                     {opt.description}
                   </span>
                 )}
@@ -361,7 +361,7 @@ export function TagInput({
       {label && (
         <label
           htmlFor={inputId}
-          className={`block text-xs font-medium select-none ${
+          className={`block text-form-label font-medium select-none ${
             disabled
               ? 'cursor-not-allowed opacity-50 text-[var(--color-text-muted)]'
               : 'text-[var(--color-text-main)]'
@@ -434,7 +434,7 @@ export function TagInput({
       {displayError && (
         <p
           id={`${inputId}-error`}
-          className="text-[11px] font-sans text-[var(--color-status-danger)] leading-tight"
+          className="text-form-hint font-sans text-[var(--color-status-danger)] leading-tight"
         >
           {displayError}
         </p>

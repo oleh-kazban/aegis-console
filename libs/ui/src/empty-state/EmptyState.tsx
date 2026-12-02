@@ -48,7 +48,7 @@ export function EmptyStateDescription({
   return (
     <p
       ref={ref}
-      className={`text-xs sm:text-[13px] text-[var(--color-text-muted)] leading-relaxed max-w-sm mt-1 ${className}`.trim()}
+      className={`text-xs text-[var(--color-text-muted)] leading-relaxed max-w-sm mt-1 ${className}`.trim()}
       {...props}
     >
       {children}

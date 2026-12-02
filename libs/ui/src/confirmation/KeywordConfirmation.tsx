@@ -63,7 +63,7 @@ export function KeywordConfirmation({
       onCancel={handleCancelEvent}
       onClose={handleClose}
       onClick={handleDialogClick}
-      className="m-auto w-full max-w-md rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] p-0 text-[var(--color-text-main)] shadow-[var(--shadow-card)] backdrop:bg-black/50 backdrop:backdrop-blur-xs"
+      className="m-auto w-full max-w-md rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] p-0 text-[var(--color-text-main)] shadow-[var(--shadow-card)] backdrop:bg-scrim backdrop:backdrop-blur-xs"
     >
       <div className="p-6">
         <div className="flex items-start justify-between gap-4">

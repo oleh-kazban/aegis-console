@@ -61,7 +61,7 @@ function NotificationHeader({ unreadCount, onMarkAllAsRead }: NotificationHeader
           Notifications
         </span>
         {unreadCount > 0 && (
-          <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[var(--color-primary-light)] text-[var(--color-primary)]">
+          <span className="px-2 py-0.5 rounded-full text-micro font-semibold bg-[var(--color-primary-light)] text-[var(--color-primary)]">
             {unreadCount} new
           </span>
         )}
@@ -71,7 +71,7 @@ function NotificationHeader({ unreadCount, onMarkAllAsRead }: NotificationHeader
         <button
           type="button"
           onClick={onMarkAllAsRead}
-          className="flex items-center gap-1.5 text-[11px] font-medium text-[var(--color-text-muted)] hover:text-[var(--color-primary)] transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--color-primary)] rounded cursor-pointer"
+          className="flex items-center gap-1.5 text-caption font-medium text-[var(--color-text-muted)] hover:text-[var(--color-primary)] transition-colors focus-visible:focus-ring rounded cursor-pointer"
         >
           <Check className="w-3 h-3 stroke-[2.5]" aria-hidden="true" />
           <span>Mark all as read</span>
@@ -120,7 +120,7 @@ function NotificationItemRow({
           <button
             type="button"
             onClick={() => onItemClick(item)}
-            className="block w-full text-left focus-visible:outline-none cursor-pointer"
+            className="block w-full text-left focus-visible:focus-ring rounded-lg cursor-pointer"
           >
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-1.5 min-w-0">
@@ -140,13 +140,13 @@ function NotificationItemRow({
                   {item.title}
                 </span>
               </div>
-              <span className="text-[10px] text-[var(--color-text-muted)] font-normal shrink-0">
+              <span className="text-micro text-[var(--color-text-muted)] font-normal shrink-0">
                 {formatTimestamp(item.timestamp)}
               </span>
             </div>
 
             {item.description && (
-              <p className="text-[11px] text-[var(--color-text-muted)] line-clamp-2 mt-0.5 leading-relaxed">
+              <p className="text-caption text-[var(--color-text-muted)] line-clamp-2 mt-0.5 leading-relaxed">
                 {item.description}
               </p>
             )}
@@ -171,13 +171,13 @@ function NotificationItemRow({
                   {item.title}
                 </span>
               </div>
-              <span className="text-[10px] text-[var(--color-text-muted)] font-normal shrink-0">
+              <span className="text-micro text-[var(--color-text-muted)] font-normal shrink-0">
                 {formatTimestamp(item.timestamp)}
               </span>
             </div>
 
             {item.description && (
-              <p className="text-[11px] text-[var(--color-text-muted)] line-clamp-2 mt-0.5 leading-relaxed">
+              <p className="text-caption text-[var(--color-text-muted)] line-clamp-2 mt-0.5 leading-relaxed">
                 {item.description}
               </p>
             )}
@@ -191,7 +191,7 @@ function NotificationItemRow({
               item.onAction?.(item);
               onActionClose?.();
             }}
-            className="mt-2 self-start inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-semibold bg-[var(--color-primary-light)] text-[var(--color-primary)] hover:bg-[var(--color-primary)] hover:text-[var(--color-primary-fg)] transition-colors cursor-pointer"
+            className="mt-2 self-start inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-caption font-semibold bg-[var(--color-primary-light)] text-[var(--color-primary)] hover:bg-[var(--color-primary)] hover:text-[var(--color-primary-fg)] transition-colors cursor-pointer"
           >
             <span>{item.actionLabel}</span>
             <span aria-hidden="true">&rarr;</span>
@@ -205,7 +205,7 @@ function NotificationItemRow({
           type="button"
           aria-label={`Dismiss notification: ${item.title}`}
           onClick={() => onDismissItem(item.id)}
-          className="p-1 rounded-md text-[var(--color-text-muted)] hover:text-[var(--color-text-main)] hover:bg-[var(--color-surface-hover)] transition-[color,background-color] cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--color-primary)]"
+          className="p-1 rounded-md text-[var(--color-text-muted)] hover:text-[var(--color-text-main)] hover:bg-[var(--color-surface-hover)] transition-[color,background-color] cursor-pointer shrink-0 focus-visible:focus-ring"
         >
           <X className="w-3.5 h-3.5" aria-hidden="true" />
         </button>
@@ -229,7 +229,7 @@ function NotificationEmptyState({
       <p className="text-xs font-semibold text-[var(--color-text-main)]">
         {emptyText ?? 'No notifications'}
       </p>
-      <p className="text-[11px] text-[var(--color-text-muted)] mt-0.5">
+      <p className="text-caption text-[var(--color-text-muted)] mt-0.5">
         {emptyDescription ?? "You're all caught up with server activity"}
       </p>
     </div>
@@ -321,7 +321,7 @@ export function NotificationMenu({
         aria-label={computedAriaLabel}
         disabled={disabled}
         onClick={toggle}
-        className={`relative flex items-center justify-center h-9 w-9 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] shadow-xs transition-colors hover:bg-[var(--color-surface-hover)] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--color-primary)] disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer ${
+        className={`relative flex items-center justify-center h-9 w-9 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] shadow-xs transition-colors hover:bg-[var(--color-surface-hover)] focus-visible:focus-ring disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer ${
           isOpen ? 'bg-[var(--color-surface-hover)] border-[var(--color-border-hover)]' : ''
         } ${className}`.trim()}
       >
@@ -338,7 +338,7 @@ export function NotificationMenu({
 
         {unreadCount > 0 && (
           <span
-            className="absolute -top-1.5 -right-1.5 flex h-4 min-w-4 px-1 items-center justify-center rounded-full bg-[var(--color-primary)] text-[10px] font-bold text-[var(--color-primary-fg)] shadow-xs ring-2 ring-[var(--color-surface)] pointer-events-none leading-none"
+            className="absolute -top-1.5 -right-1.5 flex h-4 min-w-4 px-1 items-center justify-center rounded-full bg-[var(--color-primary)] text-micro font-bold text-[var(--color-primary-fg)] shadow-xs ring-2 ring-[var(--color-surface)] pointer-events-none leading-none"
             aria-hidden="true"
           >
             {unreadCount > 99 ? '99+' : unreadCount}
@@ -359,7 +359,7 @@ export function NotificationMenu({
               position: 'fixed',
               top: popupPosition ? `${popupPosition.top}px` : '-9999px',
               left: popupPosition ? `${popupPosition.left}px` : '-9999px',
-              zIndex: 50,
+              zIndex: 'var(--z-popup)',
               visibility: isPositioned ? 'visible' : 'hidden',
               opacity: isPositioned ? 1 : 0,
               pointerEvents: isPositioned ? 'auto' : 'none',
@@ -368,7 +368,7 @@ export function NotificationMenu({
             }}
             className={`w-[min(24rem,100vw-1rem)] rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] shadow-[var(--shadow-dropdown)] overflow-hidden font-sans select-none ${
               isPositioned ? 'animate-popup-enter' : ''
-            } flex flex-col focus:outline-none ${popupClassName}`.trim()}
+            } flex flex-col focus-visible:focus-ring ${popupClassName}`.trim()}
           >
             {/* Header */}
             <NotificationHeader unreadCount={unreadCount} onMarkAllAsRead={onMarkAllAsRead} />
@@ -396,7 +396,7 @@ export function NotificationMenu({
                 <button
                   type="button"
                   onClick={onViewAll}
-                  className="w-full py-1.5 text-xs font-medium text-[var(--color-text-secondary)] hover:text-[var(--color-primary)] hover:bg-[var(--color-surface-subtle)] transition-colors rounded-lg focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--color-primary)] cursor-pointer text-center"
+                  className="w-full py-1.5 text-xs font-medium text-[var(--color-text-secondary)] hover:text-[var(--color-primary)] hover:bg-[var(--color-surface-subtle)] transition-colors rounded-lg focus-visible:focus-ring cursor-pointer text-center"
                 >
                   {viewAllLabel} &rarr;
                 </button>

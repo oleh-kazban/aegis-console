@@ -50,7 +50,7 @@ export function KpiCardBody({ ref, className = '', children, ...props }: KpiCard
 export function KpiCardValue({ ref, unit, className = '', children, ...props }: KpiCardValueProps) {
   return (
     <div ref={ref} className={`flex items-baseline gap-1 ${className}`.trim()} {...props}>
-      <span className="text-2xl sm:text-[27px] font-semibold text-[var(--color-text-main)] leading-none tracking-tight">
+      <span className="text-2xl sm:text-metric font-semibold text-[var(--color-text-main)] leading-none tracking-tight">
         {children}
       </span>
       {unit && <span className="text-xs text-[var(--color-text-muted)] font-normal">{unit}</span>}
@@ -68,7 +68,7 @@ export function KpiCardDelta({
   return (
     <div
       ref={ref}
-      className={`text-[11px] font-medium mt-1.5 flex items-center gap-0.5 ${getTrendColorClass(trend)} ${className}`.trim()}
+      className={`text-caption font-medium mt-1.5 flex items-center gap-0.5 ${getTrendColorClass(trend)} ${className}`.trim()}
       {...props}
     >
       {children}

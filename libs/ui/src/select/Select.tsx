@@ -19,9 +19,9 @@ import { type SelectOption, type SelectProps } from './Select.types';
 
 function getTriggerBorderClasses(hasError: boolean): string {
   if (hasError) {
-    return 'border-[var(--color-status-danger)] focus-within:border-[var(--color-status-danger)] focus-within:ring-1 focus-within:ring-[var(--color-status-danger)]';
+    return 'border-[var(--color-status-danger)] focus-within:border-[var(--color-status-danger)] focus-within:focus-ring';
   }
-  return 'border-[var(--color-border)] focus-within:border-[var(--color-primary)] focus-within:ring-1 focus-within:ring-[var(--color-primary)]';
+  return 'border-[var(--color-border)] focus-within:border-[var(--color-primary)] focus-within:focus-ring';
 }
 
 function getOptionItemClasses(
@@ -237,7 +237,7 @@ function OptionListItem<T>({
           <div className="min-w-0 flex-1">
             <span className="truncate block">{option.label}</span>
             {option.description && (
-              <span className="text-[11px] text-[var(--color-text-muted)] block truncate mt-0.5">
+              <span className="text-caption text-[var(--color-text-muted)] block truncate mt-0.5">
                 {option.description}
               </span>
             )}
@@ -247,7 +247,7 @@ function OptionListItem<T>({
 
       <div className="flex items-center gap-2 shrink-0 ml-2">
         {option.badge !== undefined && (
-          <span className="text-[11px] font-mono px-1.5 py-0.5 rounded-full bg-[var(--color-surface-subtle)] text-[var(--color-text-muted)] border border-[var(--color-border)]/50">
+          <span className="text-caption font-mono px-1.5 py-0.5 rounded-full bg-[var(--color-surface-subtle)] text-[var(--color-text-muted)] border border-[var(--color-border)]/50">
             {option.badge}
           </span>
         )}
@@ -322,7 +322,7 @@ function SelectPopup<T>({
         maxHeight: popupMaxHeight,
         visibility: popupPosition ? 'visible' : 'hidden',
       }}
-      className={`z-50 bg-[var(--color-surface)] border border-[var(--color-border)] rounded-xl shadow-lg p-1 overflow-y-auto ${popupClassName}`.trim()}
+      className={`z-[var(--z-popup)] bg-[var(--color-surface)] border border-[var(--color-border)] rounded-xl shadow-[var(--shadow-dropdown)] p-1 overflow-y-auto ${popupClassName}`.trim()}
     >
       {options.length === 0 ? (
         <div className="px-3 py-4 text-xs text-center text-[var(--color-text-muted)] select-none">
@@ -499,7 +499,7 @@ export function Select<T = string>({
       {label && (
         <label
           htmlFor={selectId}
-          className={`block text-xs font-medium select-none ${
+          className={`block text-form-label font-medium select-none ${
             disabled
               ? 'cursor-not-allowed opacity-50 text-[var(--color-text-muted)]'
               : 'text-[var(--color-text-main)]'
@@ -599,7 +599,7 @@ export function Select<T = string>({
       )}
 
       {helperText && !error && (
-        <p id={helperId} className="text-xs text-[var(--color-text-muted)]">
+        <p id={helperId} className="text-form-hint text-[var(--color-text-secondary)]">
           {helperText}
         </p>
       )}

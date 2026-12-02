@@ -265,7 +265,7 @@ export function Autosuggest<T>({
       {label && (
         <label
           htmlFor={inputId}
-          className={`block text-xs font-medium select-none ${
+          className={`block text-form-label font-medium select-none ${
             disabled
               ? 'cursor-not-allowed opacity-50 text-[var(--color-text-muted)]'
               : 'text-[var(--color-text-main)]'
@@ -311,8 +311,8 @@ export function Autosuggest<T>({
             !disabled && value.length > 0 ? 'pl-9 pr-8' : 'pl-9 pr-3.5'
           } ${
             error
-              ? 'border-[var(--color-status-danger)] focus:border-[var(--color-status-danger)] focus:ring-1 focus:ring-[var(--color-status-danger)]'
-              : 'border-[var(--color-border)] focus:border-[var(--color-primary)] focus:ring-1 focus:ring-[var(--color-primary)]'
+              ? 'border-[var(--color-status-danger)] focus:border-[var(--color-status-danger)] focus:focus-ring'
+              : 'border-[var(--color-border)] focus:border-[var(--color-primary)] focus:focus-ring'
           } ${className}`.trim()}
         />
 
@@ -337,7 +337,7 @@ export function Autosuggest<T>({
       {error && (
         <p
           id={`${inputId}-error`}
-          className="text-[11px] font-sans text-[var(--color-status-danger)] leading-tight"
+          className="text-form-hint font-sans text-[var(--color-status-danger)] leading-tight"
         >
           {error}
         </p>
@@ -347,7 +347,7 @@ export function Autosuggest<T>({
         createPortal(
           <div
             ref={popupRef}
-            className="fixed z-50 overflow-y-auto rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-1 text-[var(--color-text-main)] shadow-[var(--shadow-card)]"
+            className="fixed z-[var(--z-popup)] overflow-y-auto rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-1 text-[var(--color-text-main)] shadow-[var(--shadow-dropdown)]"
             style={{
               top: popupPosition?.top ?? 0,
               left: popupPosition?.left ?? 0,

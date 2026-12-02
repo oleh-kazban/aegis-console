@@ -111,7 +111,7 @@ export function LogViewer({
         tabIndex={0} // NOSONAR: keyboard users must focus the log to scroll it (TD-UI-063)
         onScroll={handleScroll}
         style={{ height }}
-        className="overflow-auto font-mono text-xs text-[var(--color-text-main)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--color-primary)]"
+        className="overflow-auto font-mono text-xs text-[var(--color-text-main)] focus-visible:focus-inset-ring"
       >
         {lines.length === 0 ? (
           <p className="p-4 font-sans text-[var(--color-text-muted)]">{emptyMessage}</p>

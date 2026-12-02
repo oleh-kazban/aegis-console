@@ -10,9 +10,9 @@ import { type TagOption, type TagSelectProps } from './TagInput.types';
 
 function getTriggerBorderClasses(hasError: boolean): string {
   if (hasError) {
-    return 'border-[var(--color-status-danger)] focus-visible:border-[var(--color-status-danger)] focus-visible:ring-1 focus-visible:ring-[var(--color-status-danger)]';
+    return 'border-[var(--color-status-danger)] focus-visible:border-[var(--color-status-danger)] focus-visible:focus-ring';
   }
-  return 'border-[var(--color-border)] focus-visible:border-[var(--color-primary)] focus-visible:ring-1 focus-visible:ring-[var(--color-primary)]';
+  return 'border-[var(--color-border)] focus-visible:border-[var(--color-primary)] focus-visible:focus-ring';
 }
 
 interface TagSelectOptionItemProps {
@@ -79,7 +79,7 @@ function TagSelectOptionItem({
         <div className="min-w-0 flex-1">
           <span className="truncate block font-medium">{option.label}</span>
           {option.description && (
-            <span className="text-[11px] text-[var(--color-text-muted)] block truncate mt-0.5 font-normal">
+            <span className="text-caption text-[var(--color-text-muted)] block truncate mt-0.5 font-normal">
               {option.description}
             </span>
           )}
@@ -252,7 +252,7 @@ export function TagSelect({
       {label && (
         <label
           htmlFor={selectId}
-          className={`block text-xs font-medium select-none ${
+          className={`block text-form-label font-medium select-none ${
             disabled
               ? 'cursor-not-allowed opacity-50 text-[var(--color-text-muted)]'
               : 'text-[var(--color-text-main)]'
@@ -279,7 +279,7 @@ export function TagSelect({
         tabIndex={disabled ? -1 : 0}
         onClick={!disabled && !readOnly ? toggle : undefined}
         onKeyDown={handleTriggerKeyDown}
-        className={`flex items-center justify-between min-h-9 px-2.5 py-1 gap-1.5 rounded-lg border bg-[var(--color-surface)] shadow-xs transition-colors focus-visible:outline-none ${borderClasses} ${disabledClasses} ${className}`.trim()}
+        className={`flex items-center justify-between min-h-9 px-2.5 py-1 gap-1.5 rounded-lg border bg-[var(--color-surface)] shadow-xs transition-colors ${borderClasses} ${disabledClasses} ${className}`.trim()}
       >
         <div className="flex flex-wrap items-center gap-1.5 flex-1 min-w-0">
           {value.length === 0 ? (
@@ -313,7 +313,7 @@ export function TagSelect({
               type="button"
               aria-label="Clear all selections"
               onClick={handleClearAll}
-              className="p-0.5 rounded hover:text-[var(--color-text-main)] hover:bg-[var(--color-surface-hover)] focus:outline-none"
+              className="p-0.5 rounded hover:text-[var(--color-text-main)] hover:bg-[var(--color-surface-hover)] focus-visible:focus-ring"
             >
               <X className="w-3.5 h-3.5" />
             </button>
@@ -339,10 +339,10 @@ export function TagSelect({
               top: popupPosition?.top ?? 0,
               left: popupPosition?.left ?? 0,
               width: Math.max(popupPosition?.width ?? 0, 220),
-              zIndex: 50,
+              zIndex: 'var(--z-popup)',
               visibility: popupPosition ? 'visible' : 'hidden',
             }}
-            className={`bg-[var(--color-surface)] border border-[var(--color-border)] rounded-xl shadow-lg p-2 font-sans select-none animate-in fade-in zoom-in-95 duration-100 flex flex-col gap-1.5 ${popupClassName}`.trim()}
+            className={`bg-[var(--color-surface)] border border-[var(--color-border)] rounded-xl shadow-[var(--shadow-dropdown)] p-2 font-sans select-none animate-in fade-in zoom-in-95 duration-100 flex flex-col gap-1.5 ${popupClassName}`.trim()}
           >
             {/* Search filter input */}
             <div className="relative flex items-center">
@@ -359,14 +359,14 @@ export function TagSelect({
                   setHighlightedIndex(0);
                 }}
                 placeholder={searchPlaceholder}
-                className="w-full pl-7 pr-7 py-1 text-xs rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-subtle)]/50 text-[var(--color-text-main)] placeholder:text-[var(--color-text-muted)] focus:outline-none focus:ring-1 focus:ring-[var(--color-primary)] focus:border-[var(--color-primary)]"
+                className="w-full pl-7 pr-7 py-1 text-xs rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-subtle)]/50 text-[var(--color-text-main)] placeholder:text-[var(--color-text-muted)] focus:focus-ring focus:border-[var(--color-primary)]"
               />
               {searchQuery && (
                 <button
                   type="button"
                   aria-label="Clear search query"
                   onClick={() => setSearchQuery('')}
-                  className="absolute right-2 p-0.5 rounded text-[var(--color-text-muted)] hover:text-[var(--color-text-main)] focus:outline-none"
+                  className="absolute right-2 p-0.5 rounded text-[var(--color-text-muted)] hover:text-[var(--color-text-main)] focus-visible:focus-ring"
                 >
                   <X className="w-3 h-3" />
                 </button>
@@ -405,7 +405,7 @@ export function TagSelect({
       {error && (
         <p
           id={`${selectId}-error`}
-          className="text-[11px] font-sans text-[var(--color-status-danger)] leading-tight"
+          className="text-form-hint font-sans text-[var(--color-status-danger)] leading-tight"
         >
           {error}
         </p>

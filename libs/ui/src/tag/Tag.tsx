@@ -156,7 +156,7 @@ export function Tag({
           aria-label={computedRemoveAriaLabel}
           className={`${REMOVE_BUTTON_SHAPE_CLASSES[shape]} ${
             shape === 'pill' ? '-mr-1' : '-mr-[7px]'
-          } p-0.5 text-inherit transition-opacity focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-current ${
+          } p-0.5 text-inherit transition-opacity focus-visible:focus-ring ${
             disabled
               ? 'cursor-not-allowed opacity-40'
               : 'opacity-60 hover:opacity-100 hover:bg-current/10 cursor-pointer'

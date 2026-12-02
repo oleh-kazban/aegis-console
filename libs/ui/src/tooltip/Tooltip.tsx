@@ -183,7 +183,7 @@ export function Tooltip({
               left: coords ? `${coords.left}px` : '-9999px',
               opacity: coords ? 1 : 0,
             }}
-            className={`z-50 px-2.5 py-1 text-xs font-medium text-[var(--color-text-main)] bg-[var(--color-surface-elevated)] border border-[var(--color-border)] rounded-md shadow-md select-none transition-opacity duration-150 ${className}`.trim()}
+            className={`z-[var(--z-popup)] px-2.5 py-1 text-xs font-medium text-[var(--color-text-main)] bg-[var(--color-surface-elevated)] border border-[var(--color-border)] rounded-md shadow-[var(--shadow-dropdown)] select-none transition-opacity duration-150 ${className}`.trim()}
           >
             {content}
           </div>,

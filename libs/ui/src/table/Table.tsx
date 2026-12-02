@@ -100,7 +100,7 @@ export function Table({
           role="region"
           aria-label={ariaLabel ?? 'Scrollable table'}
           tabIndex={0}
-          className="w-full overflow-x-auto focus:outline-none focus-visible:ring-1 focus-visible:ring-[var(--color-primary)]"
+          className="w-full overflow-x-auto focus-visible:focus-inset-ring"
         >
           <table
             ref={ref}
@@ -210,7 +210,7 @@ export function TableHead({
         <button
           type="button"
           onClick={onSort}
-          className={`group flex w-full items-center gap-1.5 cursor-pointer font-semibold hover:text-[var(--color-text-main)] transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)] ${justifyClass}`}
+          className={`group flex w-full items-center gap-1.5 cursor-pointer font-semibold hover:text-[var(--color-text-main)] transition-colors focus-visible:focus-ring ${justifyClass}`}
         >
           {label}
         </button>

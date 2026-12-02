@@ -90,24 +90,24 @@ export function Checkbox({
           aria-describedby={computedDescribedBy}
           aria-label={ariaLabel}
           aria-labelledby={ariaLabelledBy}
-          className={`w-4 h-4 rounded border border-[var(--color-border)] text-[var(--color-primary)] accent-[var(--color-primary)] focus:ring-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--color-surface)] shrink-0 transition-opacity ${
+          className={`w-4 h-4 rounded border border-[var(--color-border)] text-[var(--color-primary)] accent-[var(--color-primary)] focus:ring-0 focus-visible:focus-ring shrink-0 transition-opacity ${
             disabled ? 'cursor-not-allowed opacity-50' : 'cursor-pointer'
           } ${description ? 'mt-0.5' : ''} ${className}`}
         />
         {label && (
           <label
             htmlFor={inputId}
-            className={`text-[11px] select-none ${
+            className={`text-form-label font-medium select-none ${
               disabled
                 ? 'cursor-not-allowed opacity-50 text-[var(--color-text-muted)]'
-                : 'cursor-pointer text-[var(--color-text-secondary)]'
+                : 'cursor-pointer text-[var(--color-text-main)]'
             } ${description ? 'leading-tight' : 'leading-none'}`}
           >
             {label}
             {description && (
               <span
                 id={descriptionId}
-                className="block text-[10px] text-[var(--color-text-muted)] mt-0.5 leading-normal"
+                className="block text-form-hint text-[var(--color-text-secondary)] mt-0.5 leading-normal"
               >
                 {description}
               </span>
@@ -119,7 +119,7 @@ export function Checkbox({
         <p
           id={errorId}
           role="alert"
-          className="text-[11px] text-[var(--color-status-danger)] leading-tight pl-6.5"
+          className="text-form-hint text-[var(--color-status-danger)] leading-tight pl-6.5"
         >
           {error}
         </p>

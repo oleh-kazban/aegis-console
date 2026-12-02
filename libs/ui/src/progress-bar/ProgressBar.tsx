@@ -76,7 +76,7 @@ export function ProgressBar({
             </span>
           )}
           {displayedValue && (
-            <span className="font-mono text-[11px] text-[var(--color-text-secondary)] shrink-0 ml-2 select-none">
+            <span className="font-mono text-caption text-[var(--color-text-secondary)] shrink-0 ml-2 select-none">
               {displayedValue}
             </span>
           )}
@@ -106,7 +106,7 @@ export function ProgressBar({
       </div>
 
       {helperText && (
-        <p className="text-[11px] text-[var(--color-text-muted)] leading-tight select-none">
+        <p className="text-caption text-[var(--color-text-muted)] leading-tight select-none">
           {helperText}
         </p>
       )}

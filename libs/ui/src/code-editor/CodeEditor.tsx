@@ -140,7 +140,7 @@ export function CodeEditor({
 
   const surfaceClasses = readOnly
     ? 'bg-[var(--color-surface-subtle)]/50'
-    : 'bg-[var(--color-surface)] focus-within:border-[var(--color-primary)] focus-within:ring-1 focus-within:ring-[var(--color-primary)]';
+    : 'bg-[var(--color-surface)] focus-within:border-[var(--color-primary)] focus-within:focus-ring';
 
   return (
     <div

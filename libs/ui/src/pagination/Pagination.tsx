@@ -57,7 +57,7 @@ export function Pagination({
     totalItems !== undefined ? Math.min(safePage * pageSize, totalItems) : safePage * pageSize;
 
   const navButtonBase =
-    'inline-flex items-center justify-center h-9 min-w-9 px-2 text-xs font-medium rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-text-secondary)] transition-colors select-none focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]';
+    'inline-flex items-center justify-center h-9 min-w-9 px-2 text-xs font-medium rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-text-secondary)] transition-colors select-none focus-visible:focus-ring';
   const navButtonInteractive =
     'hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text-main)] active:bg-[var(--color-surface-subtle)] cursor-pointer';
   const navButtonDisabled = 'opacity-40 cursor-not-allowed';
@@ -169,7 +169,7 @@ export function Pagination({
                 aria-disabled={disabled || undefined}
                 aria-current={isCurrent ? 'page' : undefined}
                 aria-label={`Page ${item}`}
-                className={`inline-flex items-center justify-center h-9 min-w-9 px-2 text-xs font-mono font-medium rounded-lg border transition-colors select-none focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)] ${
+                className={`inline-flex items-center justify-center h-9 min-w-9 px-2 text-xs font-mono font-medium rounded-lg border transition-colors select-none focus-visible:focus-ring ${
                   isCurrent
                     ? 'border-[var(--color-primary)] bg-[var(--color-primary)] text-[var(--color-primary-fg)] shadow-xs font-semibold'
                     : 'border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-text-secondary)] hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text-main)] active:bg-[var(--color-surface-subtle)] cursor-pointer'

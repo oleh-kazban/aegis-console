@@ -121,7 +121,7 @@ export function Notice({
           type="button"
           onClick={onClose}
           aria-label={closeLabel}
-          className="shrink-0 -mr-2 -mt-2 h-9 w-9 inline-flex items-center justify-center rounded-lg text-[var(--color-text-muted)] hover:text-[var(--color-text-main)] hover:bg-[var(--color-surface-hover)] transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--color-primary)] cursor-pointer"
+          className="shrink-0 -mr-2 -mt-2 h-9 w-9 inline-flex items-center justify-center rounded-lg text-[var(--color-text-muted)] hover:text-[var(--color-text-main)] hover:bg-[var(--color-surface-hover)] transition-colors focus-visible:focus-ring cursor-pointer"
         >
           <X className="w-4 h-4" />
         </button>

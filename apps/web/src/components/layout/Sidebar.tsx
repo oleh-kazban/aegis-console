@@ -82,7 +82,7 @@ function SidebarContent({
           >
             <ArrowLeft className="w-4 h-4 shrink-0 text-[var(--color-primary)] transition-transform group-hover:-translate-x-0.5" />
             <div className="flex flex-col min-w-0">
-              <span className="text-[9px] font-semibold tracking-wider text-[var(--color-text-muted)] uppercase">
+              <span className="text-micro font-semibold tracking-wider text-[var(--color-text-muted)] uppercase">
                 {scope === 'user' ? 'Operator Scope' : 'Console Scope'}
               </span>
               <span className="font-semibold text-[var(--color-text-main)] truncate text-xs">
@@ -98,7 +98,7 @@ function SidebarContent({
         <div className="space-y-4">
           {visibleSections.map(section => (
             <nav key={section.id} aria-label={section.ariaLabel} className="space-y-1">
-              <div className="px-3 pb-1 text-[10px] font-semibold tracking-wider text-[var(--color-text-muted)] uppercase">
+              <div className="px-3 pb-1 text-micro font-semibold tracking-wider text-[var(--color-text-muted)] uppercase">
                 {section.title}
               </div>
               {section.items.map(item => {
@@ -131,7 +131,7 @@ function SidebarContent({
             <div className="text-xs font-semibold text-[var(--color-text-main)]">
               Operations Guide
             </div>
-            <p className="text-[10px] text-[var(--color-text-muted)] leading-relaxed">
+            <p className="text-micro text-[var(--color-text-muted)] leading-relaxed">
               DayZ dedicated server control plane &amp; diagnostic telemetry.
             </p>
           </div>
@@ -190,7 +190,7 @@ export function Sidebar() {
   const linkInactiveClasses =
     'text-[var(--color-text-secondary)] hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text-main)]';
   const linkBaseClasses =
-    'flex items-center gap-3 px-3 py-2 rounded-lg text-xs transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)] focus-visible:ring-offset-1 focus-visible:ring-offset-[var(--color-sidebar)]';
+    'flex items-center gap-3 px-3 py-2 rounded-lg text-xs transition-colors focus-visible:focus-ring';
 
   const visibleSections = sections
     .map(section => {
@@ -221,7 +221,7 @@ export function Sidebar() {
           <div
             data-testid="mobile-sidebar-backdrop"
             onClick={closeMobileSidebar}
-            className="fixed inset-0 bg-black/60 backdrop-blur-xs z-40 lg:hidden cursor-pointer"
+            className="fixed inset-0 bg-scrim backdrop-blur-xs z-40 lg:hidden cursor-pointer"
             aria-hidden="true"
           />
           <aside
@@ -242,10 +242,10 @@ export function Sidebar() {
               >
                 <Logo className="w-[30px] h-[31px] shrink-0" animateOnHover />
                 <div className="flex flex-col leading-none">
-                  <span className="font-semibold text-[18px] tracking-tight text-[var(--color-text-main)]">
+                  <span className="font-semibold text-logo tracking-tight text-[var(--color-text-main)]">
                     AEGIS
                   </span>
-                  <span className="text-[8px] font-semibold tracking-[0.25em] text-[var(--color-text-muted)] mt-0.5">
+                  <span className="text-logo-sub font-semibold tracking-[0.25em] text-[var(--color-text-muted)] mt-0.5">
                     CONSOLE
                   </span>
                 </div>
@@ -286,10 +286,10 @@ export function Sidebar() {
         >
           <Logo className="w-[30px] h-[31px] shrink-0" animateOnHover />
           <div className="flex flex-col leading-none">
-            <span className="font-semibold text-[18px] tracking-tight text-[var(--color-text-main)]">
+            <span className="font-semibold text-logo tracking-tight text-[var(--color-text-main)]">
               AEGIS
             </span>
-            <span className="text-[8px] font-semibold tracking-[0.25em] text-[var(--color-text-muted)] mt-0.5">
+            <span className="text-logo-sub font-semibold tracking-[0.25em] text-[var(--color-text-muted)] mt-0.5">
               CONSOLE
             </span>
           </div>

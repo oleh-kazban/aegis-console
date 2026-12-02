@@ -47,7 +47,7 @@ function TabCountBadge({
 
   return (
     <span
-      className={`inline-flex items-center justify-center px-1.5 py-0.5 text-[11px] font-mono leading-none rounded-full transition-colors ${badgeClasses}`}
+      className={`inline-flex items-center justify-center px-1.5 py-0.5 text-caption font-mono leading-none rounded-full transition-colors ${badgeClasses}`}
       aria-hidden="true"
     >
       {count}
@@ -116,7 +116,10 @@ export function TabTrigger({
   // Base styling per variant
   const variantStyles = getTriggerVariantStyles(variant, isActive);
 
-  const sizeStyles = variant === 'segmented' ? 'h-8 px-3 rounded-lg' : 'px-1.5 py-3';
+  const sizeStyles =
+    variant === 'segmented'
+      ? 'h-9 px-3 rounded-lg focus-visible:focus-ring'
+      : 'px-1.5 py-3 focus-visible:focus-inset-ring';
 
   return (
     <button
@@ -129,7 +132,7 @@ export function TabTrigger({
       tabIndex={isActive ? 0 : -1}
       disabled={disabled}
       onClick={handleClick}
-      className={`inline-flex items-center justify-center gap-2 text-xs font-sans whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--color-primary)] disabled:opacity-40 disabled:cursor-not-allowed ${sizeStyles} ${variantStyles} ${
+      className={`inline-flex items-center justify-center gap-2 text-xs font-sans whitespace-nowrap transition-colors disabled:opacity-40 disabled:cursor-not-allowed ${sizeStyles} ${variantStyles} ${
         fullWidth ? 'flex-1' : ''
       } ${className}`.trim()}
     >
@@ -272,7 +275,7 @@ export function TabContent({
       aria-labelledby={tabId}
       tabIndex={0}
       hidden={!isActive}
-      className={`focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--color-primary)] rounded-lg ${className}`.trim()}
+      className={`focus-visible:focus-ring rounded-lg ${className}`.trim()}
     >
       {children}
     </div>

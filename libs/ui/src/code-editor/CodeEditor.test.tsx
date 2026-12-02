@@ -187,7 +187,7 @@ describe('CodeEditor', () => {
       const wrapper = container.firstElementChild;
       expect(wrapper).toHaveClass('bg-[var(--color-surface-subtle)]/50');
       expect(wrapper).not.toHaveClass('focus-within:border-[var(--color-primary)]');
-      expect(wrapper).not.toHaveClass('focus-within:ring-1');
+      expect(wrapper).not.toHaveClass('focus-within:focus-ring');
 
       act(() => {
         view.dispatch({ selection: { anchor: CONFIG.length } });
@@ -223,7 +223,7 @@ describe('CodeEditor', () => {
       expect(container.firstElementChild).not.toHaveClass(
         'focus-within:border-[var(--color-primary)]',
       );
-      expect(container.firstElementChild).not.toHaveClass('focus-within:ring-1');
+      expect(container.firstElementChild).not.toHaveClass('focus-within:focus-ring');
 
       rerenderWith({ readOnly: false });
       act(() => {
@@ -237,8 +237,7 @@ describe('CodeEditor', () => {
       expect(container.firstElementChild).toHaveClass(
         'bg-[var(--color-surface)]',
         'focus-within:border-[var(--color-primary)]',
-        'focus-within:ring-1',
-        'focus-within:ring-[var(--color-primary)]',
+        'focus-within:focus-ring',
       );
       expect(deleteCharBackward(view)).toBe(true);
       expect(view.state.doc.toString()).toBe(CONFIG.slice(0, -1));

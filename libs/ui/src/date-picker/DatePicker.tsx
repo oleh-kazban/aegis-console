@@ -25,12 +25,12 @@ const RDP_CLASS_NAMES: Partial<ClassNames> = {
   month_grid: 'w-full border-collapse',
   weekdays: '',
   weekday:
-    'w-8 h-7 text-center align-middle text-[10px] font-medium text-[var(--color-text-muted)] uppercase tracking-wider select-none',
+    'w-8 h-7 text-center align-middle text-micro font-medium text-[var(--color-text-muted)] uppercase tracking-wider select-none',
   weeks: '',
   week: '',
   day: 'w-8 h-8 text-center align-middle p-0',
   day_button:
-    'w-7 h-7 mx-auto flex items-center justify-center rounded-lg text-xs font-normal text-[var(--color-text-main)] hover:bg-[var(--color-surface-hover)] transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--color-primary)] select-none',
+    'w-7 h-7 mx-auto flex items-center justify-center rounded-lg text-xs font-normal text-[var(--color-text-main)] hover:bg-[var(--color-surface-hover)] transition-colors focus-visible:focus-ring select-none',
   today: '[&>button]:font-semibold [&>button]:text-[var(--color-primary)]',
   selected:
     '[&>button]:bg-[var(--color-primary)] [&>button]:text-[var(--color-primary-fg)] [&>button]:font-medium [&>button]:hover:bg-[var(--color-primary-hover)]',
@@ -138,7 +138,7 @@ export function DatePicker({
       {label && (
         <label
           htmlFor={inputId}
-          className={`block text-xs font-medium select-none ${
+          className={`block text-form-label font-medium select-none ${
             disabled
               ? 'cursor-not-allowed opacity-50 text-[var(--color-text-muted)]'
               : 'text-[var(--color-text-main)]'
@@ -176,12 +176,12 @@ export function DatePicker({
           onClick={toggle}
           onBlur={onBlur}
           disabled={disabled}
-          className={`inline-flex h-9 w-full items-center justify-between gap-2 rounded-lg border bg-[var(--color-surface)] shadow-xs font-sans text-xs text-[var(--color-text-main)] transition-colors hover:bg-[var(--color-surface-subtle)] focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50 ${
+          className={`inline-flex h-9 w-full items-center justify-between gap-2 rounded-lg border bg-[var(--color-surface)] shadow-xs font-sans text-xs text-[var(--color-text-main)] transition-colors hover:bg-[var(--color-surface-subtle)] disabled:cursor-not-allowed disabled:opacity-50 ${
             value && !disabled ? 'pl-3.5 pr-8' : 'px-3.5'
           } ${
             displayedError
-              ? 'border-[var(--color-status-danger)] focus-visible:border-[var(--color-status-danger)] focus-visible:ring-1 focus-visible:ring-[var(--color-status-danger)]'
-              : 'border-[var(--color-border)] focus-visible:border-[var(--color-primary)] focus-visible:ring-1 focus-visible:ring-[var(--color-primary)]'
+              ? 'border-[var(--color-status-danger)] focus-visible:border-[var(--color-status-danger)] focus-visible:focus-ring'
+              : 'border-[var(--color-border)] focus-visible:border-[var(--color-primary)] focus-visible:focus-ring'
           } ${className}`.trim()}
         >
           <span className="flex items-center gap-2 truncate">
@@ -208,7 +208,7 @@ export function DatePicker({
       {displayedError && (
         <p
           id={`${inputId}-error`}
-          className="text-[11px] font-sans text-[var(--color-status-danger)] leading-tight"
+          className="text-form-hint font-sans text-[var(--color-status-danger)] leading-tight"
         >
           {displayedError}
         </p>
@@ -221,7 +221,7 @@ export function DatePicker({
             id={popupId}
             role="dialog"
             aria-label={ariaLabel}
-            className="fixed z-50 overflow-y-auto rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] font-sans text-xs text-[var(--color-text-main)] shadow-[var(--shadow-card)] [&_.rdp-month_caption]:text-xs [&_.rdp-month_caption]:font-semibold [&_.rdp-weekday]:text-[10px] [&_.rdp-weekday]:font-medium [&_.rdp-day]:text-xs [&_.rdp-selected]:text-xs"
+            className="fixed z-[var(--z-popup)] overflow-y-auto rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] font-sans text-xs text-[var(--color-text-main)] shadow-[var(--shadow-dropdown)] [&_.rdp-month_caption]:text-xs [&_.rdp-month_caption]:font-semibold [&_.rdp-weekday]:text-micro [&_.rdp-weekday]:font-medium [&_.rdp-day]:text-xs [&_.rdp-selected]:text-xs"
             style={
               {
                 top: popupPosition?.top ?? 0,

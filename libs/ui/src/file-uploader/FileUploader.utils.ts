@@ -76,9 +76,9 @@ export function getDropZoneBorderClasses(
     return 'cursor-pointer border-[var(--color-primary)] bg-[var(--color-surface-hover)] ring-2 ring-[var(--color-primary)]/20';
   }
   if (hasError) {
-    return 'cursor-pointer border-[var(--color-status-danger)] bg-[var(--color-surface)] focus-visible:border-[var(--color-status-danger)] focus-visible:ring-1 focus-visible:ring-[var(--color-status-danger)]';
+    return 'cursor-pointer border-[var(--color-status-danger)] bg-[var(--color-surface)] focus-visible:border-[var(--color-status-danger)] focus-visible:focus-ring';
   }
-  return 'cursor-pointer border-[var(--color-border)] bg-[var(--color-surface)] hover:bg-[var(--color-surface-hover)] hover:border-[var(--color-text-muted)] focus-visible:border-[var(--color-primary)] focus-visible:ring-1 focus-visible:ring-[var(--color-primary)]';
+  return 'cursor-pointer border-[var(--color-border)] bg-[var(--color-surface)] hover:bg-[var(--color-surface-hover)] hover:border-[var(--color-text-muted)] focus-visible:border-[var(--color-primary)] focus-visible:focus-ring';
 }
 
 export function getFileCardBorderClasses(
