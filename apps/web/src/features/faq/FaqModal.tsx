@@ -129,13 +129,7 @@ function FaqModalDialog() {
               </p>
             </div>
           </div>
-          <Button
-            variant="ghost"
-            isIconOnly
-            leftIcon={X}
-            aria-label="Close documentation"
-            onClick={closeModal}
-          />
+          <Button variant="ghost" icon={X} aria-label="Close documentation" onClick={closeModal} />
         </div>
 
         {/* Toolbar: Navigation Tabs & Search Filter */}

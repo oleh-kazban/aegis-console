@@ -113,7 +113,10 @@ export interface BreadcrumbSeparatorProps extends HTMLAttributes<HTMLLIElement> 
   className?: string;
 }
 
-export interface BreadcrumbEllipsisProps extends ButtonHTMLAttributes<HTMLButtonElement> {
+export interface BreadcrumbEllipsisProps extends Omit<
+  ButtonHTMLAttributes<HTMLButtonElement>,
+  'children'
+> {
   ref?: Ref<HTMLButtonElement>;
   className?: string;
 }

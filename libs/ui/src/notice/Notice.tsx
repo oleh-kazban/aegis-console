@@ -2,6 +2,8 @@ import { type ComponentType, isValidElement, type ReactNode, useId } from 'react
 
 import { AlertTriangle, CheckCircle2, CircleAlert, Info, type LucideIcon, X } from 'lucide-react';
 
+import { Button } from '../button/Button';
+
 import { type NoticeProps } from './Notice.types';
 
 type NormalizedVariant = 'info' | 'warning' | 'error' | 'success';
@@ -117,14 +119,13 @@ export function Notice({
       </div>
 
       {onClose && (
-        <button
-          type="button"
+        <Button
+          variant="ghost"
+          icon={X}
           onClick={onClose}
           aria-label={closeLabel}
-          className="shrink-0 -mr-2 -mt-2 h-9 w-9 inline-flex items-center justify-center rounded-lg text-[var(--color-text-muted)] hover:text-[var(--color-text-main)] hover:bg-[var(--color-surface-hover)] transition-colors focus-visible:focus-ring cursor-pointer"
-        >
-          <X className="w-4 h-4" />
-        </button>
+          className="shrink-0 -mr-2 -mt-2"
+        />
       )}
     </div>
   );

@@ -210,7 +210,6 @@ export function TableColumnVisibility({
         aria-haspopup="dialog"
         aria-expanded={isOpen}
         aria-controls={isOpen ? menuId : undefined}
-        className="flex items-center gap-1.5 font-medium"
       >
         <SlidersHorizontal
           aria-hidden="true"
@@ -279,14 +278,13 @@ export function TableColumnVisibility({
                 className="w-full pl-8 pr-7 py-1 text-xs rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-subtle)]/50 text-[var(--color-text-main)] placeholder:text-[var(--color-text-muted)] focus:focus-ring focus:border-[var(--color-primary)] transition-colors"
               />
               {searchQuery && (
-                <button
-                  type="button"
+                <Button
+                  variant="ghost"
+                  icon={X}
                   onClick={() => setSearchQuery('')}
                   aria-label="Clear column search"
-                  className="absolute right-2 p-0.5 rounded text-[var(--color-text-muted)] hover:text-[var(--color-text-main)] focus-visible:focus-ring"
-                >
-                  <X className="w-3 h-3" />
-                </button>
+                  className="h-6! w-6! min-h-6 min-w-6 absolute right-0.5"
+                />
               )}
             </div>
 
@@ -317,21 +315,13 @@ export function TableColumnVisibility({
 
             {/* Footer Actions */}
             <div className="pt-2 border-t border-[var(--color-border)]/60 flex items-center justify-between text-xs px-1">
-              <button
-                type="button"
-                onClick={handleShowAll}
-                className="text-[var(--color-primary)] hover:underline font-medium cursor-pointer"
-              >
+              <Button variant="text" onClick={handleShowAll}>
                 Show all
-              </button>
+              </Button>
               {onReset && (
-                <button
-                  type="button"
-                  onClick={onReset}
-                  className="text-[var(--color-text-muted)] hover:text-[var(--color-text-main)] hover:underline cursor-pointer"
-                >
+                <Button variant="text" onClick={onReset}>
                   Reset to default
-                </button>
+                </Button>
               )}
             </div>
           </div>,

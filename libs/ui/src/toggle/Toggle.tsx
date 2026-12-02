@@ -97,7 +97,7 @@ export function Toggle({
   return (
     <label
       htmlFor={inputId}
-      className={`inline-flex items-center gap-2.5 select-none ${
+      className={`inline-flex min-h-6 min-w-6 items-center gap-2.5 select-none ${
         disabled ? 'cursor-not-allowed opacity-50' : 'cursor-pointer'
       } ${resolvedContainerClass}`.trim()}
     >

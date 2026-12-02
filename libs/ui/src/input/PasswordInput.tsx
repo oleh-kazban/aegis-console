@@ -2,6 +2,8 @@ import { useState } from 'react';
 
 import { Eye, EyeOff, Lock } from 'lucide-react';
 
+import { Button } from '../button/Button';
+
 import { Input } from './Input';
 import type { PasswordInputProps } from './Input.types';
 
@@ -21,15 +23,14 @@ export function PasswordInput({
       leftIcon={leftIcon}
       rightAction={
         showToggle ? (
-          <button
-            type="button"
+          <Button
+            variant="ghost"
+            icon={show ? EyeOff : Eye}
             disabled={props.disabled}
             onClick={() => setShow(prev => !prev)}
             aria-label={show ? 'Hide password' : 'Show password'}
-            className="cursor-pointer rounded p-0.5 text-[var(--color-text-muted)] transition-colors hover:text-[var(--color-text-secondary)] focus-visible:focus-ring disabled:cursor-not-allowed disabled:opacity-50 shrink-0"
-          >
-            {show ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-          </button>
+            className="h-6! w-6! min-h-6 min-w-6 shrink-0"
+          />
         ) : undefined
       }
     />

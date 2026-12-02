@@ -2,6 +2,8 @@ import { type Toast, toast } from 'react-hot-toast';
 
 import { AlertCircle, AlertTriangle, CheckCircle2, Info, X } from 'lucide-react';
 
+import { Button } from '../button/Button';
+
 export type ToastType = 'success' | 'error' | 'info' | 'warning';
 
 export interface CustomToastProps {
@@ -92,14 +94,13 @@ export function CustomToast({
             </p>
           )}
         </div>
-        <button
-          type="button"
+        <Button
+          variant="ghost"
+          icon={X}
           aria-label="Dismiss notification"
           onClick={() => toast.dismiss(t.id)}
-          className="shrink-0 rounded-lg p-1 text-[var(--color-text-muted)] transition-colors hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text-main)] focus-visible:focus-ring cursor-pointer"
-        >
-          <X className="h-3.5 w-3.5" />
-        </button>
+          className="h-6! w-6! min-h-6 min-w-6 shrink-0"
+        />
       </div>
     </div>
   );

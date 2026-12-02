@@ -1,10 +1,10 @@
 import type { MouseEvent } from 'react';
 
-import { Button, type ButtonProps, Tooltip } from '@aegis/ui';
+import { Button, type LabelledButtonProps, Tooltip } from '@aegis/ui';
 
 export const NO_CHANGES_HINT = 'No changes to save';
 
-export interface SaveButtonProps extends Omit<ButtonProps, 'disabled' | 'isLoading'> {
+export interface SaveButtonProps extends Omit<LabelledButtonProps, 'disabled' | 'isLoading'> {
   /** False while the form matches its saved values; the button is then inert. */
   hasChanges: boolean;
   isPending: boolean;

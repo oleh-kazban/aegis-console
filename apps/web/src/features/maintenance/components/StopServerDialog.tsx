@@ -88,8 +88,7 @@ export function StopServerDialog({
           </div>
           <Button
             variant="ghost"
-            isIconOnly
-            leftIcon={X}
+            icon={X}
             aria-label="Close dialog"
             disabled={isPending}
             onClick={onClose}

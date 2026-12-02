@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 
 import { Check, ChevronDown, Search, X } from 'lucide-react';
 
+import { Button } from '../button/Button';
 import { usePopup } from '../hooks';
 import { getTagDotColor, Tag } from '../tag';
 
@@ -309,14 +310,13 @@ export function TagSelect({
 
         <div className="flex items-center gap-1 shrink-0 text-[var(--color-text-muted)] ml-1">
           {clearable && value.length > 0 && !disabled && !readOnly && (
-            <button
-              type="button"
+            <Button
+              variant="ghost"
+              icon={X}
               aria-label="Clear all selections"
               onClick={handleClearAll}
-              className="p-0.5 rounded hover:text-[var(--color-text-main)] hover:bg-[var(--color-surface-hover)] focus-visible:focus-ring"
-            >
-              <X className="w-3.5 h-3.5" />
-            </button>
+              className="h-6! w-6! min-h-6 min-w-6"
+            />
           )}
           <ChevronDown
             className={`w-4 h-4 transition-transform duration-150 ${isOpen ? 'rotate-180' : ''}`}
@@ -362,14 +362,13 @@ export function TagSelect({
                 className="w-full pl-7 pr-7 py-1 text-xs rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-subtle)]/50 text-[var(--color-text-main)] placeholder:text-[var(--color-text-muted)] focus:focus-ring focus:border-[var(--color-primary)]"
               />
               {searchQuery && (
-                <button
-                  type="button"
+                <Button
+                  variant="ghost"
+                  icon={X}
                   aria-label="Clear search query"
                   onClick={() => setSearchQuery('')}
-                  className="absolute right-2 p-0.5 rounded text-[var(--color-text-muted)] hover:text-[var(--color-text-main)] focus-visible:focus-ring"
-                >
-                  <X className="w-3 h-3" />
-                </button>
+                  className="h-6! w-6! min-h-6 min-w-6 absolute right-0.5"
+                />
               )}
             </div>
 

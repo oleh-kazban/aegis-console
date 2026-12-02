@@ -88,8 +88,7 @@ export function KeywordConfirmation({
           </div>
           <Button
             variant="ghost"
-            isIconOnly
-            leftIcon={X}
+            icon={X}
             aria-label="Close dialog"
             disabled={isLoading}
             onClick={() => closeDialog('cancel')}

@@ -2,6 +2,8 @@ import { cloneElement, Fragment, isValidElement, type ReactElement, useState } f
 
 import { ChevronRight, MoreHorizontal } from 'lucide-react';
 
+import { Button } from '../button/Button';
+
 import {
   type BreadcrumbEllipsisProps,
   type BreadcrumbItemData,
@@ -152,16 +154,15 @@ export function BreadcrumbEllipsis({
   ...props
 }: BreadcrumbEllipsisProps) {
   return (
-    <button
+    <Button
+      {...props}
       ref={ref}
-      type="button"
+      variant="ghost"
+      icon={MoreHorizontal}
       aria-label="Show more breadcrumbs"
       onClick={onClick}
-      className={`p-0.5 rounded text-[var(--color-text-muted)] hover:text-[var(--color-text-main)] hover:bg-[var(--color-surface-subtle)] transition-colors inline-flex items-center justify-center focus-visible:focus-ring ${className}`.trim()}
-      {...props}
-    >
-      <MoreHorizontal className="w-3.5 h-3.5" />
-    </button>
+      className={`h-6! w-6! min-h-6 min-w-6 ${className}`.trim()}
+    />
   );
 }
 

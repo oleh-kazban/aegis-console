@@ -2,6 +2,8 @@ import { type ElementType, isValidElement, type MouseEvent } from 'react';
 
 import { X } from 'lucide-react';
 
+import { Button } from '../button/Button';
+
 import {
   type SemanticTagColor,
   type TagColor,
@@ -22,8 +24,8 @@ const SHAPE_CLASSES: Record<TagShape, string> = {
 };
 
 const REMOVE_BUTTON_SHAPE_CLASSES: Record<TagShape, string> = {
-  rounded: 'rounded-sm',
-  pill: 'rounded-full',
+  rounded: 'rounded-sm!',
+  pill: 'rounded-full!',
 };
 
 /* Color mapping for SUBTLE variant (Tinted background, matching subtle border, colored text) */
@@ -149,21 +151,16 @@ export function Tag({
 
       {/* Dismiss / Remove Button */}
       {onRemove && (
-        <button
-          type="button"
+        <Button
+          variant="ghost"
+          icon={X}
           disabled={disabled}
           onClick={handleRemove}
           aria-label={computedRemoveAriaLabel}
           className={`${REMOVE_BUTTON_SHAPE_CLASSES[shape]} ${
-            shape === 'pill' ? '-mr-1' : '-mr-[7px]'
-          } p-0.5 text-inherit transition-opacity focus-visible:focus-ring ${
-            disabled
-              ? 'cursor-not-allowed opacity-40'
-              : 'opacity-60 hover:opacity-100 hover:bg-current/10 cursor-pointer'
-          }`}
-        >
-          <X className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-        </button>
+            shape === 'pill' ? '-mr-1' : '-mr-1.5'
+          } h-5! w-5! after:absolute after:-inset-0.5 text-inherit! opacity-60 hover:opacity-100 hover:bg-current/10!`}
+        />
       )}
     </span>
   );

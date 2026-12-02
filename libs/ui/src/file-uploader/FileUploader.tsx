@@ -10,6 +10,8 @@ import {
 
 import { AlertCircle, FileText, UploadCloud, X } from 'lucide-react';
 
+import { Button } from '../button/Button';
+
 import type { FileUploaderProps } from './FileUploader.types';
 import {
   formatFileSize,
@@ -69,15 +71,14 @@ function SelectedFileCard({
         </div>
       </div>
 
-      <button
-        type="button"
+      <Button
+        variant="ghost"
+        icon={X}
         aria-label="Remove file"
         disabled={disabled}
         onClick={onClear}
-        className="p-1.5 rounded-md text-[var(--color-text-muted)] hover:text-[var(--color-text-main)] hover:bg-[var(--color-surface-hover)] transition-colors disabled:opacity-50 disabled:cursor-not-allowed shrink-0 focus-visible:focus-ring"
-      >
-        <X className="w-4 h-4" aria-hidden="true" />
-      </button>
+        className="shrink-0"
+      />
     </div>
   );
 }

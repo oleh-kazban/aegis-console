@@ -2,6 +2,7 @@ import { useId, useMemo } from 'react';
 
 import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from 'lucide-react';
 
+import { Button } from '../button/Button';
 import { Select, type SelectOption } from '../select';
 
 import { type PaginationProps } from './Pagination.types';
@@ -56,10 +57,6 @@ export function Pagination({
   const toItem =
     totalItems !== undefined ? Math.min(safePage * pageSize, totalItems) : safePage * pageSize;
 
-  const navButtonBase =
-    'inline-flex items-center justify-center h-9 min-w-9 px-2 text-xs font-medium rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-text-secondary)] transition-colors select-none focus-visible:focus-ring';
-  const navButtonInteractive =
-    'hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text-main)] active:bg-[var(--color-surface-subtle)] cursor-pointer';
   const navButtonDisabled = 'opacity-40 cursor-not-allowed';
 
   const go = (target: number) => {
@@ -117,33 +114,23 @@ export function Pagination({
         <div className="flex items-center gap-1">
           {/* Quick First page button */}
           {showFirstLast && (
-            <button
-              type="button"
+            <Button
+              icon={ChevronsLeft}
               onClick={() => go(1)}
               disabled={isFirstPage}
               aria-disabled={disabled || undefined}
               aria-label="Go to first page"
-              className={`${navButtonBase} ${
-                disabled || isFirstPage ? navButtonDisabled : navButtonInteractive
-              }`}
-            >
-              <ChevronsLeft className="w-3.5 h-3.5" aria-hidden="true" />
-            </button>
+            />
           )}
 
           {/* Previous page button */}
-          <button
-            type="button"
+          <Button
+            icon={ChevronLeft}
             onClick={() => go(safePage - 1)}
             disabled={isFirstPage}
             aria-disabled={disabled || undefined}
             aria-label="Go to previous page"
-            className={`${navButtonBase} ${
-              disabled || isFirstPage ? navButtonDisabled : navButtonInteractive
-            }`}
-          >
-            <ChevronLeft className="w-3.5 h-3.5" aria-hidden="true" />
-          </button>
+          />
 
           {/* Numbered page buttons & Ellipses */}
           {paginationItems.map(item => {
@@ -181,33 +168,23 @@ export function Pagination({
           })}
 
           {/* Next page button */}
-          <button
-            type="button"
+          <Button
+            icon={ChevronRight}
             onClick={() => go(safePage + 1)}
             disabled={isLastPage}
             aria-disabled={disabled || undefined}
             aria-label="Go to next page"
-            className={`${navButtonBase} ${
-              disabled || isLastPage ? navButtonDisabled : navButtonInteractive
-            }`}
-          >
-            <ChevronRight className="w-3.5 h-3.5" aria-hidden="true" />
-          </button>
+          />
 
           {/* Quick Last page button */}
           {showFirstLast && (
-            <button
-              type="button"
+            <Button
+              icon={ChevronsRight}
               onClick={() => go(totalPages)}
               disabled={isLastPage}
               aria-disabled={disabled || undefined}
               aria-label="Go to last page"
-              className={`${navButtonBase} ${
-                disabled || isLastPage ? navButtonDisabled : navButtonInteractive
-              }`}
-            >
-              <ChevronsRight className="w-3.5 h-3.5" aria-hidden="true" />
-            </button>
+            />
           )}
         </div>
       </div>

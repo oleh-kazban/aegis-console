@@ -611,14 +611,14 @@ export const CentralEconomyWorkbench: Story = {
           >
             <Button
               variant="ghost"
-              leftIcon={<Edit3 className="w-3.5 h-3.5" />}
+              leftIcon={Edit3}
               className="h-7 px-2 text-xs text-[var(--color-primary)] font-medium"
             >
               Bulk edit
             </Button>
             <Button
               variant="ghost"
-              leftIcon={<Copy className="w-3.5 h-3.5" />}
+              leftIcon={Copy}
               className="h-7 px-2 text-xs text-[var(--color-primary)] font-medium"
             >
               Duplicate
@@ -626,7 +626,7 @@ export const CentralEconomyWorkbench: Story = {
             <Button
               variant="ghost"
               destructive
-              leftIcon={<Trash2 className="w-3.5 h-3.5" />}
+              leftIcon={Trash2}
               className="h-7 px-2 text-xs font-medium"
             >
               Delete

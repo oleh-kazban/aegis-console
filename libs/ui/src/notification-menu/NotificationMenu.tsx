@@ -13,6 +13,7 @@ import {
   X,
 } from 'lucide-react';
 
+import { Button } from '../button/Button';
 import { type Alignment, type PopupPosition, usePopup } from '../hooks';
 import { formatTimestamp } from '../utils';
 
@@ -201,14 +202,13 @@ function NotificationItemRow({
 
       {/* Dismiss button */}
       {onDismissItem && (
-        <button
-          type="button"
+        <Button
+          variant="ghost"
+          icon={X}
           aria-label={`Dismiss notification: ${item.title}`}
           onClick={() => onDismissItem(item.id)}
-          className="p-1 rounded-md text-[var(--color-text-muted)] hover:text-[var(--color-text-main)] hover:bg-[var(--color-surface-hover)] transition-[color,background-color] cursor-pointer shrink-0 focus-visible:focus-ring"
-        >
-          <X className="w-3.5 h-3.5" aria-hidden="true" />
-        </button>
+          className="h-6! w-6! min-h-6 min-w-6 shrink-0"
+        />
       )}
     </div>
   );

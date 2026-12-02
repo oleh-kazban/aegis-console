@@ -44,7 +44,7 @@ export const Default: Story = {
   },
   render: args => (
     <Tooltip {...args}>
-      <Button variant="secondary" leftIcon={<Copy aria-hidden="true" className="w-3.5 h-3.5" />}>
+      <Button variant="secondary" leftIcon={Copy}>
         Copy IP:Port
       </Button>
     </Tooltip>

@@ -7,132 +7,330 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { Button } from './Button';
 
+const classesOf = (el: Element): string[] => (el.getAttribute('class') ?? '').split(/\s+/);
+
+// Type-level contract (R-BTN-1, R-BTN-2). Never rendered: `pnpm typecheck` checks it.
+// A directive that no longer matches an error makes typecheck fail, so the contract cannot rot.
+export function typeContract() {
+  return (
+    <>
+      <Button icon={Trash2} aria-label="Delete" />
+      <Button leftIcon={Trash2} rightIcon={ArrowRight}>
+        Label
+      </Button>
+      {/* @ts-expect-error icon-only form requires aria-label */}
+      <Button icon={Trash2} />
+      {/* @ts-expect-error icon-only form forbids children */}
+      <Button icon={Trash2} aria-label="Delete">
+        Text
+      </Button>
+      {/* @ts-expect-error icon-only form forbids leftIcon */}
+      <Button icon={Trash2} aria-label="Delete" leftIcon={ArrowRight} />
+      {/* @ts-expect-error icon-only form forbids rightIcon */}
+      <Button icon={Trash2} aria-label="Delete" rightIcon={ArrowRight} />
+      {/* @ts-expect-error labelled form forbids icon */}
+      <Button icon={Trash2} aria-label="Delete">
+        Label
+      </Button>
+      {/* @ts-expect-error isIconOnly is removed */}
+      <Button isIconOnly aria-label="Delete" leftIcon={Trash2} />
+      {/* @ts-expect-error ButtonIcon accepts components only, not elements */}
+      <Button leftIcon={<Trash2 />}>Label</Button>
+      {/* @ts-expect-error ButtonIcon accepts components only, not elements */}
+      <Button rightIcon={<Trash2 />}>Label</Button>
+    </>
+  );
+}
+
 describe('Button', () => {
-  it('renders with children text and default secondary variant', () => {
-    render(<Button>Click me</Button>);
-    const button = screen.getByRole('button', { name: /click me/i });
-
-    expect(button).toBeInTheDocument();
-    expect(button).toHaveAttribute('type', 'button');
-    expect(button.className).toContain('bg-[var(--color-surface)]');
+  it('has a type-level contract that typecheck verifies', () => {
+    expect(typeContract).toBeTypeOf('function');
   });
 
-  it('renders primary and destructive variants', () => {
-    const { rerender } = render(
-      <Button variant="primary" destructive>
-        Delete Server
-      </Button>,
+  describe('rendering and names', () => {
+    it('is a button of type "button" named by its label', () => {
+      render(<Button>Click me</Button>);
+
+      expect(screen.getByRole('button', { name: 'Click me' })).toHaveAttribute('type', 'button');
+    });
+
+    it('lets the caller set type="submit"', () => {
+      render(<Button type="submit">Send</Button>);
+
+      expect(screen.getByRole('button', { name: 'Send' })).toHaveAttribute('type', 'submit');
+    });
+
+    it('keeps the label as the accessible name when icons are present and hides the icons', () => {
+      render(
+        <Button leftIcon={Trash2} rightIcon={ArrowRight}>
+          Proceed
+        </Button>,
+      );
+      const button = screen.getByRole('button', { name: 'Proceed' });
+      const icons = button.querySelectorAll('svg');
+
+      expect(icons).toHaveLength(2);
+      icons.forEach(icon => expect(icon).toHaveAttribute('aria-hidden', 'true'));
+    });
+
+    it('forwards the ref to the button element', () => {
+      const ref = createRef<HTMLButtonElement>();
+      render(<Button ref={ref}>Ref Target</Button>);
+
+      expect(ref.current).toBe(screen.getByRole('button', { name: 'Ref Target' }));
+    });
+
+    it('passes native attributes through', () => {
+      render(
+        <Button data-testid="passthrough" title="Hint">
+          Native
+        </Button>,
+      );
+
+      expect(screen.getByTestId('passthrough')).toHaveAttribute('title', 'Hint');
+    });
+  });
+
+  describe('icon-only form (R-BTN-1)', () => {
+    it('is named by aria-label and renders one hidden icon and no text', () => {
+      render(<Button icon={Trash2} aria-label="Delete item" />);
+      const button = screen.getByRole('button', { name: 'Delete item' });
+      const icons = button.querySelectorAll('svg');
+
+      expect(icons).toHaveLength(1);
+      expect(icons[0]).toHaveAttribute('aria-hidden', 'true');
+      expect(button).toHaveTextContent('');
+    });
+
+    it('invokes onClick', async () => {
+      const user = userEvent.setup();
+      const onClick = vi.fn();
+      render(<Button icon={Trash2} aria-label="Delete item" onClick={onClick} />);
+
+      await user.click(screen.getByRole('button', { name: 'Delete item' }));
+
+      expect(onClick).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not leak the icon prop to the DOM', () => {
+      render(<Button icon={Trash2} aria-label="Delete item" />);
+
+      expect(screen.getByRole('button', { name: 'Delete item' })).not.toHaveAttribute('icon');
+    });
+
+    it('stays named and disabled while loading, with the spinner as its only icon', () => {
+      render(<Button icon={Trash2} aria-label="Delete item" isLoading />);
+      const button = screen.getByRole('button', { name: 'Delete item' });
+
+      expect(button).toBeDisabled();
+      expect(button).toHaveAttribute('aria-busy', 'true');
+      expect(button.querySelectorAll('svg.animate-spin')).toHaveLength(1);
+    });
+  });
+
+  describe('activation', () => {
+    it('invokes onClick on click', async () => {
+      const user = userEvent.setup();
+      const onClick = vi.fn();
+      render(<Button onClick={onClick}>Trigger</Button>);
+
+      await user.click(screen.getByRole('button', { name: 'Trigger' }));
+
+      expect(onClick).toHaveBeenCalledTimes(1);
+    });
+
+    it('activates with Enter when focused', async () => {
+      const user = userEvent.setup();
+      const onClick = vi.fn();
+      render(<Button onClick={onClick}>Trigger</Button>);
+
+      await user.tab();
+      await user.keyboard('{Enter}');
+
+      expect(screen.getByRole('button', { name: 'Trigger' })).toHaveFocus();
+      expect(onClick).toHaveBeenCalledTimes(1);
+    });
+
+    it('activates with Space when focused', async () => {
+      const user = userEvent.setup();
+      const onClick = vi.fn();
+      render(<Button onClick={onClick}>Trigger</Button>);
+
+      await user.tab();
+      await user.keyboard(' ');
+
+      expect(onClick).toHaveBeenCalledTimes(1);
+    });
+
+    it.each([
+      ['disabled', { disabled: true }],
+      ['loading', { isLoading: true }],
+    ])('does not activate by click, Enter or Space while %s', async (_name, props) => {
+      const user = userEvent.setup();
+      const onClick = vi.fn();
+      render(
+        <Button onClick={onClick} {...props}>
+          Blocked
+        </Button>,
+      );
+      const button = screen.getByRole('button', { name: 'Blocked' });
+
+      expect(button).toBeDisabled();
+      await user.click(button);
+      button.focus();
+      await user.keyboard('{Enter}');
+      await user.keyboard(' ');
+
+      expect(onClick).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('loading state (R-BTN-4, R-BTN-7)', () => {
+    it('is disabled and aria-busy while loading', () => {
+      render(<Button isLoading>Save</Button>);
+      const button = screen.getByRole('button', { name: 'Save' });
+
+      expect(button).toBeDisabled();
+      expect(button).toHaveAttribute('aria-busy', 'true');
+    });
+
+    it('has no aria-busy attribute at all when not loading', () => {
+      render(<Button>Save</Button>);
+
+      expect(screen.getByRole('button', { name: 'Save' })).not.toHaveAttribute('aria-busy');
+    });
+
+    it('drops aria-busy again when loading ends', () => {
+      const { rerender } = render(<Button isLoading>Save</Button>);
+      rerender(<Button>Save</Button>);
+
+      const button = screen.getByRole('button', { name: 'Save' });
+      expect(button).not.toHaveAttribute('aria-busy');
+      expect(button).toBeEnabled();
+    });
+
+    it('keeps the label in the DOM and the accessibility tree, faded out, with the spinner overlaid, so the width holds', () => {
+      render(<Button isLoading>Save</Button>);
+      const button = screen.getByRole('button', { name: 'Save' });
+      const spinners = button.querySelectorAll('svg.animate-spin');
+
+      expect(spinners).toHaveLength(1);
+      expect(spinners[0]).toHaveAttribute('aria-hidden', 'true');
+      expect(spinners[0].closest('.opacity-0')).toBeNull();
+      expect(screen.getByText('Save').closest('.opacity-0')).not.toBeNull();
+    });
+
+    it('never hides the label from the accessibility tree while loading', () => {
+      render(<Button isLoading>Save</Button>);
+      const button = screen.getByRole('button', { name: 'Save' });
+
+      for (
+        let n: Element | null = screen.getByText('Save');
+        n && n !== button;
+        n = n.parentElement
+      ) {
+        const classes = classesOf(n);
+        expect(classes).not.toContain('invisible');
+        expect(classes).not.toContain('hidden');
+        expect(classes).not.toContain('sr-only');
+      }
+    });
+
+    it('keeps both icons in the DOM, faded out, while loading', () => {
+      render(
+        <Button isLoading leftIcon={Trash2} rightIcon={ArrowRight}>
+          Save
+        </Button>,
+      );
+      const button = screen.getByRole('button', { name: 'Save' });
+      const icons = [...button.querySelectorAll('svg:not(.animate-spin)')];
+
+      expect(icons).toHaveLength(2);
+      icons.forEach(icon => expect(icon.closest('.opacity-0')).not.toBeNull());
+      expect(button.querySelectorAll('svg.animate-spin')).toHaveLength(1);
+    });
+
+    it('shows nothing faded when not loading', () => {
+      render(
+        <Button leftIcon={Trash2} rightIcon={ArrowRight}>
+          Save
+        </Button>,
+      );
+      const button = screen.getByRole('button', { name: 'Save' });
+
+      expect(button.querySelector('.opacity-0')).toBeNull();
+      expect(button.querySelector('.animate-spin')).toBeNull();
+      expect(button.querySelectorAll('svg')).toHaveLength(2);
+    });
+  });
+
+  describe('aria-disabled path used by SaveButton', () => {
+    it('stays a focusable, natively enabled button', async () => {
+      const user = userEvent.setup();
+      render(<Button aria-disabled="true">Save</Button>);
+      const button = screen.getByRole('button', { name: 'Save' });
+
+      await user.tab();
+
+      expect(button).toBeEnabled();
+      expect(button).toHaveAttribute('aria-disabled', 'true');
+      expect(button).toHaveFocus();
+    });
+
+    it('leaves blocking the action to the caller: onClick is still wired', async () => {
+      const user = userEvent.setup();
+      const onClick = vi.fn();
+      render(
+        <Button aria-disabled="true" onClick={onClick}>
+          Save
+        </Button>,
+      );
+
+      await user.click(screen.getByRole('button', { name: 'Save' }));
+
+      expect(onClick).toHaveBeenCalledTimes(1);
+    });
+
+    it('is natively disabled once loading, even with aria-disabled', () => {
+      render(
+        <Button aria-disabled="true" isLoading>
+          Save
+        </Button>,
+      );
+
+      expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+    });
+  });
+
+  // jsdom cannot measure layout, so for R-BTN-3 these classes stand in for the layout contract:
+  // the `text` button keeps its line height (h-auto), gets a larger hit area from a pseudo-element
+  // (after:-inset-*, so the line box does not grow) and has the standard focus ring.
+  describe('text variant (R-BTN-3)', () => {
+    it.each([false, true])(
+      'keeps its line height and gets a hit area (destructive: %s)',
+      destructive => {
+        render(
+          <Button variant="text" destructive={destructive}>
+            Inline action
+          </Button>,
+        );
+        const classes = classesOf(screen.getByRole('button', { name: 'Inline action' }));
+
+        expect(classes).toContain('h-auto');
+        expect(classes).not.toContain('min-h-6');
+        expect(classes.some(c => /after:-inset/.test(c))).toBe(true);
+      },
     );
-    let button = screen.getByRole('button', { name: /delete server/i });
-    expect(button.className).toContain('bg-[var(--color-status-danger)]');
-    expect(button.className).toContain('text-[var(--color-status-danger-fg)]');
 
-    rerender(<Button variant="primary">Save Changes</Button>);
-    button = screen.getByRole('button', { name: /save changes/i });
-    expect(button.className).toContain('bg-[var(--color-primary)]');
-    expect(button.className).toContain('text-[var(--color-primary-fg)]');
-  });
+    it.each(['primary', 'secondary', 'ghost', 'text'] as const)(
+      'the %s variant has the standard focus ring',
+      variant => {
+        render(<Button variant={variant}>Action</Button>);
 
-  it('renders ghost and text variants', () => {
-    const { rerender } = render(<Button variant="ghost">Ghost Button</Button>);
-    let button = screen.getByRole('button', { name: /ghost button/i });
-    expect(button.className).toContain('bg-transparent');
-
-    rerender(
-      <Button variant="text" destructive>
-        Remove link
-      </Button>,
+        expect(classesOf(screen.getByRole('button', { name: 'Action' }))).toContain(
+          'focus-visible:focus-ring',
+        );
+      },
     );
-    button = screen.getByRole('button', { name: /remove link/i });
-    expect(button.className).toContain('text-[var(--color-status-danger)]');
-    expect(button.className).toContain('p-0');
-
-    rerender(<Button variant="text">Plain text link</Button>);
-    button = screen.getByRole('button', { name: /plain text link/i });
-    expect(button.className).toContain('text-[var(--color-primary)]');
-  });
-
-  it('renders leading and trailing icons as component and as element', () => {
-    render(
-      <Button
-        leftIcon={Trash2}
-        rightIcon={<ArrowRight data-testid="custom-arrow" className="custom-icon" />}
-      >
-        Proceed
-      </Button>,
-    );
-
-    expect(screen.getByRole('button', { name: /proceed/i })).toBeInTheDocument();
-    expect(screen.getByTestId('custom-arrow')).toBeInTheDocument();
-  });
-
-  it('handles loading state with spinner and disables button', async () => {
-    const user = userEvent.setup();
-    const handleClick = vi.fn();
-
-    render(
-      <Button isLoading leftIcon={Trash2} onClick={handleClick}>
-        Save
-      </Button>,
-    );
-
-    const button = screen.getByRole('button', { name: /save/i });
-    expect(button).toBeDisabled();
-    expect(button).toHaveAttribute('aria-busy', 'true');
-
-    await user.click(button);
-    expect(handleClick).not.toHaveBeenCalled();
-  });
-
-  it('handles icon-only detection when no children provided', () => {
-    render(<Button leftIcon={Trash2} aria-label="Delete item" />);
-    const button = screen.getByRole('button', { name: /delete item/i });
-
-    expect(button.className).toContain('w-9');
-  });
-
-  it('supports explicit isIconOnly override and fullWidth', () => {
-    render(
-      <Button isIconOnly fullWidth aria-label="Expand action">
-        Hidden Label
-      </Button>,
-    );
-    const button = screen.getByRole('button', { name: /expand action/i });
-
-    expect(button.className).toContain('w-full');
-    expect(button.className).toContain('justify-center');
-  });
-
-  it('forwards React 19 native ref to button element', () => {
-    const ref = createRef<HTMLButtonElement>();
-    render(<Button ref={ref}>Ref Target</Button>);
-
-    expect(ref.current).toBeInstanceOf(HTMLButtonElement);
-  });
-
-  it('invokes onClick callback when clicked', async () => {
-    const user = userEvent.setup();
-    const handleClick = vi.fn();
-
-    render(<Button onClick={handleClick}>Trigger Action</Button>);
-    await user.click(screen.getByRole('button', { name: /trigger action/i }));
-
-    expect(handleClick).toHaveBeenCalledTimes(1);
-  });
-
-  it('prevents click events when disabled', async () => {
-    const user = userEvent.setup();
-    const handleClick = vi.fn();
-
-    render(
-      <Button disabled onClick={handleClick}>
-        Disabled Action
-      </Button>,
-    );
-    const button = screen.getByRole('button', { name: /disabled action/i });
-
-    expect(button).toBeDisabled();
-    await user.click(button);
-    expect(handleClick).not.toHaveBeenCalled();
   });
 });

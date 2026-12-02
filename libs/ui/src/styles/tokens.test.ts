@@ -150,7 +150,6 @@ describe('one focus ring (R-TOK-3)', () => {
     '/date-picker/DatePicker.tsx',
     '/file-uploader/FileUploader.utils.ts',
     '/input/Input.tsx',
-    '/input/PasswordInput.tsx',
     '/menu/FloatingMenu.tsx',
     '/pagination/Pagination.tsx',
     '/select/Select.tsx',
@@ -159,12 +158,8 @@ describe('one focus ring (R-TOK-3)', () => {
     '/toggle/Toggle.tsx',
     '/table/Table.tsx',
     '/log-viewer/LogViewer.tsx',
-    '/tag/Tag.tsx',
-    '/notice/Notice.tsx',
     '/notification-menu/NotificationMenu.tsx',
-    '/table/TableBulkActions.tsx',
     '/table/TableColumnVisibility.tsx',
-    '/toast/CustomToast.tsx',
     '/layout/Sidebar.tsx',
   ])('%s uses the shared focus-ring or focus-inset-ring', file => {
     const source = scanned.find(([p]) => p.endsWith(file))?.[1];

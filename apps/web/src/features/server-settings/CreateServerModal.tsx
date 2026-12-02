@@ -212,13 +212,7 @@ function CreateServerDialog({ onClose }: { onClose: () => void }) {
               </p>
             </div>
           </div>
-          <Button
-            variant="ghost"
-            isIconOnly
-            leftIcon={X}
-            aria-label="Close dialog"
-            onClick={requestClose}
-          />
+          <Button variant="ghost" icon={X} aria-label="Close dialog" onClick={requestClose} />
         </div>
 
         <form

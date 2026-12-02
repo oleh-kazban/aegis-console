@@ -120,13 +120,7 @@ function ExportPresetDialog({
               </p>
             </div>
           </div>
-          <Button
-            variant="ghost"
-            isIconOnly
-            leftIcon={X}
-            aria-label="Close dialog"
-            onClick={onClose}
-          />
+          <Button variant="ghost" icon={X} aria-label="Close dialog" onClick={onClose} />
         </div>
 
         <div className="p-3 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-subtle)] space-y-2">

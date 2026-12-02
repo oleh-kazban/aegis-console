@@ -4,6 +4,7 @@ import { createPortal } from 'react-dom';
 
 import { Calendar, ChevronLeft, ChevronRight, X } from 'lucide-react';
 
+import { Button } from '../button/Button';
 import { usePopup } from '../hooks';
 import { formatDateOnly, parseDateOnly, toDateOnlyString } from '../utils';
 
@@ -191,17 +192,16 @@ export function DatePicker({
         </button>
 
         {value && !disabled && (
-          <button
-            type="button"
+          <Button
+            variant="ghost"
+            icon={X}
             aria-label="Clear date"
             onClick={e => {
               e.stopPropagation();
               handleSelect(undefined);
             }}
-            className="absolute right-2 top-1/2 -translate-y-1/2 p-1 rounded-md text-[var(--color-text-muted)] transition-colors hover:bg-[var(--color-surface-subtle)] hover:text-[var(--color-text-main)]"
-          >
-            <X className="h-3.5 w-3.5" />
-          </button>
+            className="h-6! w-6! min-h-6 min-w-6 absolute right-1.5 top-1/2 -translate-y-1/2"
+          />
         )}
       </div>
 

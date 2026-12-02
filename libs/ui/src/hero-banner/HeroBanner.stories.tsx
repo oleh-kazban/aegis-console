@@ -97,23 +97,13 @@ export const ServerHero: Story = {
             </HeroBanner.Meta>
 
             <HeroBanner.Actions>
-              <Button
-                variant="secondary"
-                leftIcon={<Terminal aria-hidden="true" className="w-3.5 h-3.5" />}
-              >
+              <Button variant="secondary" leftIcon={Terminal}>
                 Console
               </Button>
-              <Button
-                variant="secondary"
-                leftIcon={<RefreshCw aria-hidden="true" className="w-3.5 h-3.5" />}
-              >
+              <Button variant="secondary" leftIcon={RefreshCw}>
                 Restart
               </Button>
-              <Button
-                variant="secondary"
-                destructive
-                leftIcon={<Square aria-hidden="true" className="w-3.5 h-3.5" />}
-              >
+              <Button variant="secondary" destructive leftIcon={Square}>
                 Stop
               </Button>
             </HeroBanner.Actions>

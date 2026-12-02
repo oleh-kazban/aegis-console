@@ -110,13 +110,7 @@ function SteamGuardChallengeDialog({
               </p>
             </div>
           </div>
-          <Button
-            variant="ghost"
-            isIconOnly
-            leftIcon={X}
-            aria-label="Close dialog"
-            onClick={onAbort}
-          />
+          <Button variant="ghost" icon={X} aria-label="Close dialog" onClick={onAbort} />
         </div>
 
         <div className="space-y-2">

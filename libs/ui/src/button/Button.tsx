@@ -1,5 +1,3 @@
-import { cloneElement, type ComponentType, isValidElement, type ReactElement } from 'react';
-
 import { Loader2 } from 'lucide-react';
 
 import type { ButtonIcon, ButtonProps, ButtonVariant } from './Button.types';
@@ -31,30 +29,19 @@ const VARIANT_CLASSES: Record<ButtonVariant, { standard: string; destructive: st
   },
   text: {
     standard:
-      'border-0 bg-transparent text-[var(--color-primary)] enabled:not-aria-disabled:hover:underline enabled:not-aria-disabled:active:opacity-80 p-0 h-auto font-medium shadow-none focus-visible:focus-ring',
+      'border-0 bg-transparent text-[var(--color-primary)] enabled:not-aria-disabled:hover:underline enabled:not-aria-disabled:active:opacity-80 p-0 h-auto font-medium after:absolute after:-inset-1 shadow-none focus-visible:focus-ring',
     destructive:
-      'border-0 bg-transparent text-[var(--color-status-danger)] enabled:not-aria-disabled:hover:underline enabled:not-aria-disabled:active:opacity-80 p-0 h-auto font-medium shadow-none focus-visible:focus-ring',
+      'border-0 bg-transparent text-[var(--color-status-danger)] enabled:not-aria-disabled:hover:underline enabled:not-aria-disabled:active:opacity-80 p-0 h-auto font-medium after:absolute after:-inset-1 shadow-none focus-visible:focus-ring',
   },
 };
 
 const BUTTON_DIMENSION_CLASS = 'h-9 px-3.5 py-1.5 text-xs gap-2 rounded-lg font-medium';
 const ICON_ONLY_DIMENSION_CLASS = 'h-9 w-9 p-0 rounded-lg justify-center shrink-0';
-const TEXT_DIMENSION_CLASS = 'text-xs gap-1.5 font-medium';
+const TEXT_DIMENSION_CLASS = 'text-xs gap-1.5';
 const ICON_CLASS = 'w-4 h-4 shrink-0';
 
-function renderIcon(icon: ButtonIcon | undefined) {
-  if (!icon) return null;
-
-  if (isValidElement(icon)) {
-    const element = icon as ReactElement<{ className?: string; 'aria-hidden'?: boolean }>;
-    return cloneElement(element, {
-      className: `${ICON_CLASS} ${element.props.className ?? ''}`.trim(),
-      'aria-hidden': true,
-    });
-  }
-
-  const IconComponent = icon as ComponentType<{ className?: string; 'aria-hidden'?: boolean }>;
-  return <IconComponent className={ICON_CLASS} aria-hidden={true} />;
+function renderIcon(Icon: ButtonIcon | undefined) {
+  return Icon ? <Icon className={ICON_CLASS} aria-hidden={true} /> : null;
 }
 
 /* --------------------------------------------------------------------------
@@ -66,9 +53,9 @@ export function Button({
   type = 'button',
   variant = 'secondary',
   destructive = false,
+  icon,
   leftIcon,
   rightIcon,
-  isIconOnly: explicitIconOnly,
   isLoading = false,
   fullWidth = false,
   disabled = false,
@@ -78,34 +65,24 @@ export function Button({
 }: ButtonProps) {
   const isButtonDisabled = disabled || isLoading;
   const isText = variant === 'text';
-
-  const hasChildren =
-    children !== undefined &&
-    children !== null &&
-    children !== false &&
-    children !== '' &&
-    (!Array.isArray(children) || children.length > 0);
-
-  // Automatically determine if the button is icon-only (when no content children provided).
-  // The text variant is an inline hyperlink action, so isIconOnly does not apply to it.
-  const isIconOnly =
-    !isText && (explicitIconOnly ?? (!hasChildren && Boolean(leftIcon || rightIcon)));
+  const iconOnly = icon !== undefined;
 
   let dimensionClass = BUTTON_DIMENSION_CLASS;
   if (isText) {
     dimensionClass = TEXT_DIMENSION_CLASS;
-  } else if (isIconOnly) {
+  } else if (iconOnly) {
     dimensionClass = ICON_ONLY_DIMENSION_CLASS;
   }
 
   let alignmentClass = '';
   if (fullWidth) {
     alignmentClass = 'w-full justify-center';
-  } else if (isIconOnly) {
+  } else if (iconOnly) {
     alignmentClass = 'justify-center';
   }
 
   const variantStyle = VARIANT_CLASSES[variant][destructive ? 'destructive' : 'standard'];
+  const hasChildren = children !== undefined && children !== null && children !== false;
 
   return (
     <button
@@ -113,20 +90,22 @@ export function Button({
       ref={ref}
       type={type}
       disabled={isButtonDisabled}
-      aria-busy={isLoading}
-      className={`inline-flex items-center whitespace-nowrap select-none transition-colors duration-150 cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none aria-disabled:cursor-not-allowed aria-disabled:opacity-50 aria-disabled:shadow-none focus-visible:focus-ring ${alignmentClass} ${variantStyle} ${dimensionClass} ${className}`.trim()}
+      aria-busy={isLoading || undefined}
+      className={`relative inline-flex items-center whitespace-nowrap select-none transition-colors duration-150 cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none aria-disabled:cursor-not-allowed aria-disabled:opacity-50 aria-disabled:shadow-none focus-visible:focus-ring ${alignmentClass} ${variantStyle} ${dimensionClass} ${className}`.trim()}
     >
-      {isLoading ? (
-        <Loader2 className={`animate-spin ${ICON_CLASS}`} aria-hidden="true" />
-      ) : (
-        renderIcon(leftIcon)
+      <span
+        className={`inline-flex items-center justify-center ${isText ? 'gap-1.5' : 'gap-2'} ${isLoading ? 'opacity-0' : ''}`.trim()}
+      >
+        {renderIcon(icon ?? leftIcon)}
+        {hasChildren && <span className="inline-flex items-center gap-1.5">{children}</span>}
+        {renderIcon(rightIcon)}
+      </span>
+      {isLoading && (
+        <Loader2
+          className={`absolute inset-0 m-auto animate-spin ${ICON_CLASS}`}
+          aria-hidden="true"
+        />
       )}
-
-      {hasChildren && (
-        <span className="inline-flex items-center gap-1.5 whitespace-nowrap">{children}</span>
-      )}
-
-      {!isLoading && renderIcon(rightIcon)}
     </button>
   );
 }

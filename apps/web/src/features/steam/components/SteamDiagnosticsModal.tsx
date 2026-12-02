@@ -135,13 +135,7 @@ function SteamDiagnosticsDialog({
               </p>
             </div>
           </div>
-          <Button
-            variant="ghost"
-            isIconOnly
-            leftIcon={X}
-            aria-label="Close dialog"
-            onClick={onClose}
-          />
+          <Button variant="ghost" icon={X} aria-label="Close dialog" onClick={onClose} />
         </div>
 
         {isLoading && (

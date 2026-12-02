@@ -13,6 +13,7 @@ import { createPortal } from 'react-dom';
 
 import { Check, ChevronDown, X } from 'lucide-react';
 
+import { Button } from '../button/Button';
 import { usePopup } from '../hooks';
 
 import { type SelectOption, type SelectProps } from './Select.types';
@@ -563,14 +564,13 @@ export function Select<T = string>({
         </button>
 
         {clearable && selectedOption && !disabled && (
-          <button
-            type="button"
+          <Button
+            variant="ghost"
+            icon={X}
             aria-label="Clear selection"
             onClick={handleClear}
-            className="p-0.5 rounded text-[var(--color-text-muted)] hover:text-[var(--color-text-main)] transition-colors shrink-0"
-          >
-            <X className="w-3.5 h-3.5" />
-          </button>
+            className="h-6! w-6! min-h-6 min-w-6 shrink-0"
+          />
         )}
       </div>
 

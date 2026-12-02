@@ -1,3 +1,5 @@
+import { Button } from '../button/Button';
+
 import { type TableBulkActionsProps } from './Table.types';
 
 export function TableBulkActions({
@@ -34,13 +36,9 @@ export function TableBulkActions({
       </div>
 
       {onClearSelection && (
-        <button
-          type="button"
-          onClick={onClearSelection}
-          className="inline-flex items-center h-9 px-2 text-xs font-medium text-[var(--color-primary)] hover:underline whitespace-nowrap shrink-0 focus-visible:focus-ring rounded-lg cursor-pointer"
-        >
+        <Button variant="text" onClick={onClearSelection} className="shrink-0">
           {clearLabel}
-        </button>
+        </Button>
       )}
     </div>
   );

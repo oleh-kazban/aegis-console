@@ -24,7 +24,7 @@ export {
 } from './breadcrumbs';
 
 // Button
-export type { ButtonIcon, ButtonProps, ButtonVariant } from './button';
+export type { ButtonIcon, ButtonProps, ButtonVariant, LabelledButtonProps } from './button';
 export { Button } from './button';
 
 // Card

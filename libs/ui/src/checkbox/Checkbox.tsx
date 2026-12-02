@@ -71,29 +71,36 @@ export function Checkbox({
   return (
     <div className={`space-y-1 ${resolvedContainerClass}`}>
       <div className={`flex gap-2.5 ${description ? 'items-start' : 'items-center'}`}>
-        <input
-          ref={handleInputRef}
-          id={inputId}
-          name={name}
-          type="checkbox"
-          value={value}
-          checked={checked}
-          defaultChecked={defaultChecked}
-          onChange={onChange}
-          onBlur={onBlur}
-          onFocus={onFocus}
-          disabled={disabled}
-          required={required}
-          tabIndex={tabIndex}
-          aria-checked={indeterminate ? 'mixed' : undefined}
-          aria-invalid={Boolean(error)}
-          aria-describedby={computedDescribedBy}
-          aria-label={ariaLabel}
-          aria-labelledby={ariaLabelledBy}
-          className={`w-4 h-4 rounded border border-[var(--color-border)] text-[var(--color-primary)] accent-[var(--color-primary)] focus:ring-0 focus-visible:focus-ring shrink-0 transition-opacity ${
-            disabled ? 'cursor-not-allowed opacity-50' : 'cursor-pointer'
-          } ${description ? 'mt-0.5' : ''} ${className}`}
-        />
+        <label
+          htmlFor={inputId}
+          className={`inline-flex size-6 shrink-0 items-center justify-center ${
+            description ? '-mx-1 -mb-1 -mt-0.5' : '-m-1'
+          } ${disabled ? 'cursor-not-allowed' : 'cursor-pointer'}`}
+        >
+          <input
+            ref={handleInputRef}
+            id={inputId}
+            name={name}
+            type="checkbox"
+            value={value}
+            checked={checked}
+            defaultChecked={defaultChecked}
+            onChange={onChange}
+            onBlur={onBlur}
+            onFocus={onFocus}
+            disabled={disabled}
+            required={required}
+            tabIndex={tabIndex}
+            aria-checked={indeterminate ? 'mixed' : undefined}
+            aria-invalid={Boolean(error)}
+            aria-describedby={computedDescribedBy}
+            aria-label={ariaLabel}
+            aria-labelledby={ariaLabelledBy}
+            className={`w-4 h-4 rounded border border-[var(--color-border)] text-[var(--color-primary)] accent-[var(--color-primary)] focus:ring-0 focus-visible:focus-ring shrink-0 transition-opacity ${
+              disabled ? 'cursor-not-allowed opacity-50' : 'cursor-pointer'
+            } ${className}`}
+          />
+        </label>
         {label && (
           <label
             htmlFor={inputId}

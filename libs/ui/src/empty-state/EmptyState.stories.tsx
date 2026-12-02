@@ -50,10 +50,7 @@ export const Default: Story = {
       <EmptyState
         {...args}
         action={
-          <Button
-            variant="secondary"
-            leftIcon={<RefreshCw aria-hidden="true" className="w-3.5 h-3.5" />}
-          >
+          <Button variant="secondary" leftIcon={RefreshCw}>
             Refresh session list
           </Button>
         }
@@ -70,10 +67,7 @@ export const FilteredSearch: Story = {
         title="No matching items found"
         description="We couldn't find any items matching 'M4A1_Camo' in the current economy catalog. Check spelling or clear active filters."
         action={
-          <Button
-            variant="secondary"
-            leftIcon={<RotateCcw aria-hidden="true" className="w-3.5 h-3.5" />}
-          >
+          <Button variant="secondary" leftIcon={RotateCcw}>
             Reset all filters
           </Button>
         }
@@ -91,7 +85,7 @@ export const DashedContainer: Story = {
         title="No server snapshots yet"
         description="Protect your world state and economy configurations. Automated backups can be scheduled or triggered manually before applying mods."
         action={
-          <Button variant="primary" leftIcon={<Plus aria-hidden="true" className="w-3.5 h-3.5" />}>
+          <Button variant="primary" leftIcon={Plus}>
             Create first backup
           </Button>
         }
