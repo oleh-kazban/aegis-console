@@ -138,13 +138,12 @@ describe('Input', () => {
 
     const input = screen.getByPlaceholderText('Cannot type');
     expect(input).toBeDisabled();
-    expect(input).toHaveAttribute('aria-disabled', 'true');
 
     await user.type(input, 'test');
     expect(handleChange).not.toHaveBeenCalled();
   });
 
-  it('supports containerClassName and customClassName', () => {
+  it('puts containerClassName on the outer wrapper', () => {
     const { container } = render(<Input containerClassName="col-span-2" placeholder="Custom" />);
 
     expect(container.firstChild).toHaveClass('col-span-2');

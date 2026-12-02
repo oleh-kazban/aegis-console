@@ -7,7 +7,7 @@ export interface ShowToastOptions {
   description?: string;
   type?: ToastType;
   duration?: number;
-  customClassName?: string;
+  className?: string;
 }
 
 export function showToast({
@@ -15,7 +15,7 @@ export function showToast({
   description,
   type = 'info',
   duration = 4000,
-  customClassName,
+  className,
 }: ShowToastOptions): string {
   return toast.custom(
     t => (
@@ -24,7 +24,7 @@ export function showToast({
         title={title}
         description={description}
         type={type}
-        customClassName={customClassName}
+        className={className}
       />
     ),
     { duration },

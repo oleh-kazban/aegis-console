@@ -1,4 +1,7 @@
-import { type RefObject, useCallback, useEffect, useId, useRef } from 'react';
+import { useEffect, useId, useRef } from 'react';
+
+import { FormField, getFieldDescribedBy } from '../form-field/FormField';
+import { useMergedRef } from '../hooks';
 
 import type { CheckboxProps } from './Checkbox.types';
 
@@ -26,27 +29,15 @@ export function Checkbox({
   'aria-labelledby': ariaLabelledBy,
   'aria-describedby': externalDescribedBy,
   containerClassName = '',
-  customClassName = '',
   className = '',
 }: CheckboxProps) {
   const generatedId = useId();
   const inputId = externalId ?? generatedId;
   const descriptionId = `${inputId}-description`;
-  const errorId = `${inputId}-error`;
 
   const internalInputRef = useRef<HTMLInputElement>(null);
 
-  const handleInputRef = useCallback(
-    (element: HTMLInputElement | null) => {
-      internalInputRef.current = element;
-      if (typeof ref === 'function') {
-        ref(element);
-      } else if (ref) {
-        (ref as RefObject<HTMLInputElement | null>).current = element;
-      }
-    },
-    [ref],
-  );
+  const handleInputRef = useMergedRef(internalInputRef, ref);
 
   useEffect(() => {
     if (autoFocus) {
@@ -60,16 +51,21 @@ export function Checkbox({
     }
   }, [indeterminate]);
 
-  const describedByParts = [
-    externalDescribedBy,
-    description ? descriptionId : null,
-    error ? errorId : null,
-  ].filter(Boolean);
-  const computedDescribedBy = describedByParts.length > 0 ? describedByParts.join(' ') : undefined;
-  const resolvedContainerClass = containerClassName || customClassName;
+  const computedDescribedBy = getFieldDescribedBy({
+    id: inputId,
+    error,
+    describedBy: [externalDescribedBy, description ? descriptionId : null]
+      .filter(Boolean)
+      .join(' '),
+  });
 
   return (
-    <div className={`space-y-1 ${resolvedContainerClass}`}>
+    <FormField
+      id={inputId}
+      error={error}
+      containerClassName={containerClassName}
+      messageClassName="pl-6.5"
+    >
       <div className={`flex gap-2.5 ${description ? 'items-start' : 'items-center'}`}>
         <label
           htmlFor={inputId}
@@ -122,15 +118,6 @@ export function Checkbox({
           </label>
         )}
       </div>
-      {error && (
-        <p
-          id={errorId}
-          role="alert"
-          className="text-form-hint text-[var(--color-status-danger)] leading-tight pl-6.5"
-        >
-          {error}
-        </p>
-      )}
-    </div>
+    </FormField>
   );
 }

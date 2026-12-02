@@ -5,7 +5,10 @@ import { createPortal } from 'react-dom';
 import { Calendar, ChevronLeft, ChevronRight, X } from 'lucide-react';
 
 import { Button } from '../button/Button';
-import { usePopup } from '../hooks';
+import { controlSurfaceClasses } from '../form-field/control-surface.utils';
+import { FormField, getFieldDescribedBy } from '../form-field/FormField';
+import { useMergedRef, usePopup } from '../hooks';
+import { PopupSurface } from '../popup/PopupSurface';
 import { formatDateOnly, parseDateOnly, toDateOnlyString } from '../utils';
 
 import type { DatePickerProps } from './DatePicker.types';
@@ -67,7 +70,6 @@ export function DatePicker({
   label,
   error,
   className = '',
-  customClassName = '',
   containerClassName = '',
   ariaLabel = 'Select date',
   alignment = 'start',
@@ -92,14 +94,7 @@ export function DatePicker({
   const formValidationMessage = getCurrentFormValidationMessage(formValidation, value);
   const displayedError = error ?? formValidationMessage;
 
-  const handleTriggerRef = (element: HTMLButtonElement | null) => {
-    triggerRef.current = element;
-    if (typeof ref === 'function') {
-      ref(element);
-    } else if (ref && 'current' in ref) {
-      (ref as { current: HTMLButtonElement | null }).current = element;
-    }
-  };
+  const handleTriggerRef = useMergedRef(triggerRef, ref);
 
   useEffect(() => {
     if (isPopupOpen && isPositioned) {
@@ -132,23 +127,14 @@ export function DatePicker({
   };
 
   return (
-    <div
+    <FormField
       ref={containerRef}
-      className={`space-y-1.5 text-left ${containerClassName || customClassName}`.trim()}
+      id={inputId}
+      label={label}
+      error={displayedError}
+      disabled={disabled}
+      containerClassName={containerClassName}
     >
-      {label && (
-        <label
-          htmlFor={inputId}
-          className={`block text-form-label font-medium select-none ${
-            disabled
-              ? 'cursor-not-allowed opacity-50 text-[var(--color-text-muted)]'
-              : 'text-[var(--color-text-main)]'
-          }`}
-        >
-          {label}
-        </label>
-      )}
-
       <div className="relative">
         <input
           type="date"
@@ -173,17 +159,13 @@ export function DatePicker({
           aria-controls={popupId}
           aria-label={getTriggerAccessibleName(ariaLabel, value, required)}
           aria-invalid={Boolean(displayedError)}
-          aria-describedby={displayedError ? `${inputId}-error` : undefined}
+          aria-describedby={getFieldDescribedBy({ id: inputId, error: displayedError })}
           onClick={toggle}
           onBlur={onBlur}
           disabled={disabled}
-          className={`inline-flex h-9 w-full items-center justify-between gap-2 rounded-lg border bg-[var(--color-surface)] shadow-xs font-sans text-xs text-[var(--color-text-main)] transition-colors hover:bg-[var(--color-surface-subtle)] disabled:cursor-not-allowed disabled:opacity-50 ${
+          className={`inline-flex h-9 w-full items-center justify-between gap-2 font-sans text-xs text-[var(--color-text-main)] hover:bg-[var(--color-surface-subtle)] ${
             value && !disabled ? 'pl-3.5 pr-8' : 'px-3.5'
-          } ${
-            displayedError
-              ? 'border-[var(--color-status-danger)] focus-visible:border-[var(--color-status-danger)] focus-visible:focus-ring'
-              : 'border-[var(--color-border)] focus-visible:border-[var(--color-primary)] focus-visible:focus-ring'
-          } ${className}`.trim()}
+          } ${controlSurfaceClasses({ error: Boolean(displayedError), disabled })} ${className}`.trim()}
         >
           <span className="flex items-center gap-2 truncate">
             <Calendar className="h-4 w-4 shrink-0 text-[var(--color-text-muted)]" />
@@ -205,23 +187,14 @@ export function DatePicker({
         )}
       </div>
 
-      {displayedError && (
-        <p
-          id={`${inputId}-error`}
-          className="text-form-hint font-sans text-[var(--color-status-danger)] leading-tight"
-        >
-          {displayedError}
-        </p>
-      )}
-
       {isPopupOpen &&
         createPortal(
-          <div
+          <PopupSurface
             ref={popupRef}
             id={popupId}
             role="dialog"
             aria-label={ariaLabel}
-            className="fixed z-[var(--z-popup)] overflow-y-auto rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] font-sans text-xs text-[var(--color-text-main)] shadow-[var(--shadow-dropdown)] [&_.rdp-month_caption]:text-xs [&_.rdp-month_caption]:font-semibold [&_.rdp-weekday]:text-micro [&_.rdp-weekday]:font-medium [&_.rdp-day]:text-xs [&_.rdp-selected]:text-xs"
+            className="text-xs [&_.rdp-month_caption]:text-xs [&_.rdp-month_caption]:font-semibold [&_.rdp-weekday]:text-micro [&_.rdp-weekday]:font-medium [&_.rdp-day]:text-xs [&_.rdp-selected]:text-xs"
             style={
               {
                 top: popupPosition?.top ?? 0,
@@ -267,9 +240,9 @@ export function DatePicker({
                 ...(endDate ? [{ after: endDate }] : []),
               ]}
             />
-          </div>,
+          </PopupSurface>,
           document.body,
         )}
-    </div>
+    </FormField>
   );
 }

@@ -71,5 +71,4 @@ export interface CheckboxProps {
    */
   className?: string;
   containerClassName?: string;
-  customClassName?: string;
 }

@@ -82,6 +82,9 @@ export function Button({
   }
 
   const variantStyle = VARIANT_CLASSES[variant][destructive ? 'destructive' : 'standard'];
+  // A caller that positions the button itself (absolute, fixed, sticky) keeps its position;
+  // `relative` is only the default anchor for the spinner overlay and the text hit area.
+  const positionClass = /(^|\s)(absolute|fixed|sticky)(\s|$)/.test(className) ? '' : 'relative';
   const hasChildren = children !== undefined && children !== null && children !== false;
 
   return (
@@ -91,7 +94,7 @@ export function Button({
       type={type}
       disabled={isButtonDisabled}
       aria-busy={isLoading || undefined}
-      className={`relative inline-flex items-center whitespace-nowrap select-none transition-colors duration-150 cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none aria-disabled:cursor-not-allowed aria-disabled:opacity-50 aria-disabled:shadow-none focus-visible:focus-ring ${alignmentClass} ${variantStyle} ${dimensionClass} ${className}`.trim()}
+      className={`${positionClass} inline-flex items-center whitespace-nowrap select-none transition-colors duration-150 cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none aria-disabled:cursor-not-allowed aria-disabled:opacity-50 aria-disabled:shadow-none focus-visible:focus-ring ${alignmentClass} ${variantStyle} ${dimensionClass} ${className}`.trim()}
     >
       <span
         className={`inline-flex items-center justify-center ${isText ? 'gap-1.5' : 'gap-2'} ${isLoading ? 'opacity-0' : ''}`.trim()}

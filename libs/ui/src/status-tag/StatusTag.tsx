@@ -159,7 +159,6 @@ export function StatusTag({
   uppercase = false,
   mono = false,
   className = '',
-  customClassName = '',
   id,
   role = 'status',
   'aria-label': ariaLabel,
@@ -167,7 +166,6 @@ export function StatusTag({
   const semanticStatus = STATUS_ALIAS_MAP[status] ?? 'neutral';
   const colorClass = getStatusTagColorClass(variant, semanticStatus);
   const dotColorClass = DOT_COLOR_CLASSES[semanticStatus][variant];
-  const mergedClass = customClassName || className;
   const isRestarting = status === 'restarting';
   const shouldPing = ping !== undefined ? ping : isRestarting;
   const renderedContent = children ?? label ?? STATUS_DEFAULT_LABELS[status];
@@ -182,7 +180,7 @@ export function StatusTag({
         SHAPE_CLASSES[shape]
       } ${colorClass} ${
         uppercase ? 'uppercase tracking-wider' : ''
-      } ${mono ? 'font-mono' : ''} ${mergedClass}`.trim()}
+      } ${mono ? 'font-mono' : ''} ${className}`.trim()}
     >
       {/* Telemetry Status Dot Indicator */}
       {dot && (

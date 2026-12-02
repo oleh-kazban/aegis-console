@@ -45,7 +45,7 @@ export function Loader({
   showLabel = false,
   size = 'md',
   variant = 'spinner',
-  customClassName = '',
+  className = '',
 }: LoaderProps) {
   const sizeConfig = SIZE_MAP[size];
 
@@ -54,7 +54,7 @@ export function Loader({
       ref={ref}
       role="status"
       aria-live="polite"
-      className={`flex flex-col items-center justify-center gap-2.5 text-[var(--color-primary)] ${customClassName}`.trim()}
+      className={`flex flex-col items-center justify-center gap-2.5 text-[var(--color-primary)] ${className}`.trim()}
     >
       <span className="sr-only">{label}</span>
 

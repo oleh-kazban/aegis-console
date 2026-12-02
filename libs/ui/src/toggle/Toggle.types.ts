@@ -83,12 +83,8 @@ export interface ToggleProps {
   'aria-describedby'?: string;
 
   /**
-   * Single external class escape hatch for container positioning.
-   */
-  customClassName?: string;
-
-  /**
-   * Standard container styling escape hatch.
+   * Styles the outer wrapper around the label, not the label itself. The wrapper is an
+   * `inline-block`, so use it for placement (margin, width, grid span).
    */
   containerClassName?: string;
 }

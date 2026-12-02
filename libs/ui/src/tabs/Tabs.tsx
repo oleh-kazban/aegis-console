@@ -1,4 +1,14 @@
-import { type KeyboardEvent, type ReactNode, useEffect, useId, useRef, useState } from 'react';
+import {
+  type KeyboardEvent,
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+} from 'react';
+
+import { useMergedRef } from '../hooks';
 
 import type {
   TabContentProps,
@@ -97,16 +107,15 @@ export function TabTrigger({
     mounted.current = true;
   }, [isActive]);
 
-  const handleRef = (element: HTMLButtonElement | null) => {
-    internalButtonRef.current = element;
-    tabRefs.current.set(value, element);
-
-    if (typeof ref === 'function') {
-      ref(element);
-    } else if (ref && 'current' in ref) {
-      (ref as { current: HTMLButtonElement | null }).current = element;
-    }
-  };
+  // The tab registry is a ref map; the callback stays stable so the merged ref does not churn.
+  const registerTab = useCallback(
+    // eslint-disable-next-line react-hooks/preserve-manual-memoization
+    (element: HTMLButtonElement | null) => {
+      tabRefs.current.set(value, element);
+    },
+    [tabRefs, value],
+  );
+  const handleRef = useMergedRef(internalButtonRef, registerTab, ref);
 
   const handleClick = () => {
     if (disabled) return;

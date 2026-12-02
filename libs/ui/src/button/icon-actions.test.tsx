@@ -307,10 +307,6 @@ const kit = Object.entries(kitGlob)
 const RAW_BUTTON_ALLOWLIST: Readonly<Record<string, number>> = {
   // The kit Button itself.
   'button/Button.tsx': 1,
-  // Option rows inside popups (role="option") are list items, not actions.
-  'autosuggest/Autosuggest.tsx': 1,
-  'tag-input/TagInput.tsx': 1,
-  'tag-input/TagSelect.tsx': 1,
   // Combobox-style field triggers: the whole field surface opens a popup, they are not icon actions.
   'select/Select.tsx': 1,
   'date-picker/DatePicker.tsx': 1,

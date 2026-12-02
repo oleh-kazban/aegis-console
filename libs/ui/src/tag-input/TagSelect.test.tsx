@@ -223,6 +223,8 @@ describe('TagSelect', () => {
 
     const clearBtn = screen.getByRole('button', { name: 'Clear search query' });
     expect(clearBtn).toBeInTheDocument();
+    expect(clearBtn.className.split(/\s+/)).toContain('absolute');
+    expect(clearBtn.className.split(/\s+/)).not.toContain('relative');
 
     fireEvent.click(clearBtn);
     expect(searchInput).toHaveValue('');
@@ -330,13 +332,13 @@ describe('TagSelect', () => {
     expect(combobox).toHaveAttribute('aria-expanded', 'false');
   });
 
-  it('applies customClassName to the container wrapper', () => {
+  it('applies containerClassName to the container wrapper', () => {
     const { container } = render(
       <TagSelect
         options={sampleOptions}
         value={[]}
         onChange={vi.fn()}
-        customClassName="tagselect-custom-wrapper"
+        containerClassName="tagselect-custom-wrapper"
       />,
     );
 

@@ -31,7 +31,7 @@ export interface LoaderProps {
   /**
    * Root container styling escape hatch.
    */
-  customClassName?: string;
+  className?: string;
 
   /**
    * React 19 native ref forwarded directly to the root element.

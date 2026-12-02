@@ -74,9 +74,9 @@ export interface ProgressBarProps extends Omit<HTMLAttributes<HTMLDivElement>, '
   /** Styling escape hatch for the active fill indicator */
   barClassName?: string;
 
+  /** Root element styling escape hatch */
+  className?: string;
+
   /** Outer wrapper container styling escape hatch */
   containerClassName?: string;
-
-  /** Legacy alias for containerClassName */
-  customClassName?: string;
 }

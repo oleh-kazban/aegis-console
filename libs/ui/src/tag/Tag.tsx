@@ -112,7 +112,6 @@ export function Tag({
   mono = false,
   disabled = false,
   className = '',
-  customClassName = '',
   children,
 }: TagProps) {
   const colorClass = getTagColorClass(variant, color);
@@ -126,7 +125,6 @@ export function Tag({
 
   const computedRemoveAriaLabel =
     removeAriaLabelProp || (typeof children === 'string' ? `Remove ${children}` : 'Remove tag');
-  const mergedClass = customClassName || className;
 
   return (
     <span
@@ -138,7 +136,7 @@ export function Tag({
         SHAPE_CLASSES[shape]
       } ${colorClass} ${uppercase ? 'uppercase tracking-wider' : ''} ${
         mono ? 'font-mono' : ''
-      } ${disabled ? 'opacity-50' : ''} ${mergedClass}`.trim()}
+      } ${disabled ? 'opacity-50' : ''} ${className}`.trim()}
     >
       {/* Left Icon */}
       {renderTagIcon(leftIcon)}

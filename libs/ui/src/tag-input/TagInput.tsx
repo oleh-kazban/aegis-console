@@ -11,7 +11,11 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 
-import { usePopup } from '../hooks';
+import { controlSurfaceClasses } from '../form-field/control-surface.utils';
+import { FormField, getFieldDescribedBy } from '../form-field/FormField';
+import { useMergedRef, usePopup } from '../hooks';
+import { OptionRow } from '../popup/OptionRow';
+import { PopupSurface } from '../popup/PopupSurface';
 import { getTagDotColor, Tag } from '../tag';
 
 import { type TagInputProps, type TagOption } from './TagInput.types';
@@ -19,23 +23,6 @@ import { type TagInputProps, type TagOption } from './TagInput.types';
 function normalizeSuggestions(suggestions?: (string | TagOption)[]): TagOption[] {
   if (!suggestions) return [];
   return suggestions.map(s => (typeof s === 'string' ? { value: s, label: s } : s));
-}
-
-function getContainerBorderClasses(hasError: boolean): string {
-  if (hasError) {
-    return 'border-[var(--color-status-danger)] focus-within:border-[var(--color-status-danger)] focus-within:focus-ring';
-  }
-  return 'border-[var(--color-border)] focus-within:border-[var(--color-primary)] focus-within:focus-ring';
-}
-
-function getSuggestionItemClasses(isHighlighted: boolean, isDisabled: boolean): string {
-  if (isDisabled) {
-    return 'opacity-40 cursor-not-allowed pointer-events-none text-[var(--color-text-muted)]';
-  }
-  if (isHighlighted) {
-    return 'bg-[var(--color-surface-subtle)] text-[var(--color-text-main)]';
-  }
-  return 'text-[var(--color-text-main)] hover:bg-[var(--color-surface-subtle)]';
 }
 
 interface SuggestionsPopupProps {
@@ -78,34 +65,30 @@ function SuggestionsPopup({
   const popupLeft = popupPosition ? `${popupPosition.left}px` : '0px';
 
   return createPortal(
-    <div
+    <PopupSurface
       ref={popupRef}
       id={id}
       role="listbox"
       aria-label="Tag suggestions"
       style={{
-        position: 'fixed',
         top: popupTop,
         left: popupLeft,
         width: popupWidth,
         maxWidth: popupMaxWidth,
         maxHeight: popupMaxHeight,
-        zIndex: 'var(--z-popup)',
         visibility: popupPosition ? 'visible' : 'hidden',
       }}
-      className={`bg-[var(--color-surface)] border border-[var(--color-border)] rounded-xl shadow-[var(--shadow-dropdown)] p-1 max-h-60 overflow-y-auto font-sans animate-in fade-in zoom-in-95 duration-100 space-y-0.5 ${popupClassName}`.trim()}
+      className={`p-1 max-h-60 space-y-0.5 ${popupClassName}`.trim()}
     >
       {filteredSuggestions.map((opt, idx) => {
         const isHighlighted = idx === highlightedIndex;
-        const itemClass = getSuggestionItemClasses(isHighlighted, Boolean(opt.disabled));
 
         return (
-          <button
+          <OptionRow
             key={opt.value}
+            as="button"
             id={`${id}-option-${idx}`}
-            type="button"
-            role="option"
-            aria-selected={isHighlighted}
+            highlighted={isHighlighted}
             disabled={opt.disabled}
             onMouseEnter={() => {
               if (!opt.disabled) {
@@ -118,7 +101,17 @@ function SuggestionsPopup({
                 onSelect(opt);
               }
             }}
-            className={`w-full flex items-center justify-between px-3 py-2 text-xs font-sans rounded-lg transition-colors text-left cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${itemClass}`}
+            trailing={
+              opt.color && (
+                <span
+                  aria-hidden="true"
+                  className="w-2 h-2 rounded-full shrink-0"
+                  style={{
+                    backgroundColor: getTagDotColor(opt.color),
+                  }}
+                />
+              )
+            }
           >
             <div className="flex items-center gap-2.5 min-w-0 flex-1">
               {opt.icon && <span className="shrink-0 text-current">{opt.icon}</span>}
@@ -131,20 +124,10 @@ function SuggestionsPopup({
                 )}
               </div>
             </div>
-
-            {opt.color && (
-              <span
-                aria-hidden="true"
-                className="w-2 h-2 rounded-full shrink-0 ml-2"
-                style={{
-                  backgroundColor: getTagDotColor(opt.color),
-                }}
-              />
-            )}
-          </button>
+          </OptionRow>
         );
       })}
-    </div>,
+    </PopupSurface>,
     document.body,
   );
 }
@@ -192,7 +175,6 @@ export function TagInput({
   disabled = false,
   readOnly = false,
   containerClassName = '',
-  customClassName = '',
   popupClassName = '',
   className = '',
 }: TagInputProps) {
@@ -236,14 +218,7 @@ export function TagInput({
     }
   }, [showSuggestions, value, updatePosition]);
 
-  const handleInputRef = (element: HTMLInputElement | null) => {
-    inputRef.current = element;
-    if (typeof ref === 'function') {
-      ref(element);
-    } else if (ref && 'current' in ref) {
-      (ref as { current: HTMLInputElement | null }).current = element;
-    }
-  };
+  const handleInputRef = useMergedRef(inputRef, ref);
 
   const commitTag = useCallback(
     (rawTag: string) => {
@@ -350,30 +325,24 @@ export function TagInput({
   };
 
   const displayError = error ?? localError;
-  const borderClasses = getContainerBorderClasses(Boolean(displayError));
-  const disabledClasses = disabled
-    ? 'opacity-50 cursor-not-allowed bg-[var(--color-surface-subtle)]'
-    : '';
-  const resolvedContainerClass = containerClassName || customClassName || '';
+  const surfaceClasses = controlSurfaceClasses({
+    error: Boolean(displayError),
+    disabled,
+    focusWithin: true,
+  });
 
   return (
-    <div ref={containerRef} className={`space-y-1.5 text-left ${resolvedContainerClass}`.trim()}>
-      {label && (
-        <label
-          htmlFor={inputId}
-          className={`block text-form-label font-medium select-none ${
-            disabled
-              ? 'cursor-not-allowed opacity-50 text-[var(--color-text-muted)]'
-              : 'text-[var(--color-text-main)]'
-          }`}
-        >
-          {label}
-        </label>
-      )}
-
+    <FormField
+      ref={containerRef}
+      id={inputId}
+      label={label}
+      error={displayError ?? undefined}
+      disabled={disabled}
+      containerClassName={containerClassName}
+    >
       <div
         ref={triggerRef}
-        className={`flex flex-wrap items-center min-h-9 px-2.5 py-1 gap-1.5 rounded-lg border bg-[var(--color-surface)] shadow-xs transition-colors cursor-text ${borderClasses} ${disabledClasses}`}
+        className={`flex flex-wrap items-center min-h-9 px-2.5 py-1 gap-1.5 cursor-text ${surfaceClasses}`}
       >
         {leftIcon && <span className="text-[var(--color-text-muted)] shrink-0">{leftIcon}</span>}
 
@@ -413,7 +382,10 @@ export function TagInput({
             readOnly={readOnly}
             placeholder={value.length === 0 ? placeholder : ''}
             aria-invalid={Boolean(displayError)}
-            aria-describedby={displayError ? `${inputId}-error` : undefined}
+            aria-describedby={getFieldDescribedBy({
+              id: inputId,
+              error: displayError ?? undefined,
+            })}
             className={`min-w-20 flex-1 bg-transparent border-0 p-0 text-xs text-[var(--color-text-main)] placeholder:text-[var(--color-text-muted)] outline-none focus:outline-none focus:ring-0 font-sans disabled:cursor-not-allowed ${className}`.trim()}
           />
         )}
@@ -430,15 +402,6 @@ export function TagInput({
         onSelect={opt => commitTag(opt.value)}
         onHighlight={setHighlightedIndex}
       />
-
-      {displayError && (
-        <p
-          id={`${inputId}-error`}
-          className="text-form-hint font-sans text-[var(--color-status-danger)] leading-tight"
-        >
-          {displayError}
-        </p>
-      )}
-    </div>
+    </FormField>
   );
 }

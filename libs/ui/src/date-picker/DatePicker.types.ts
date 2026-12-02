@@ -39,10 +39,7 @@ export interface DatePickerProps {
   /** Enables native required-value validation within a form */
   required?: boolean;
 
-  /** Root container styling escape hatch */
-  customClassName?: string;
-
-  /** Standard container styling escape hatch */
+  /** Outer wrapper styling escape hatch */
   containerClassName?: string;
 
   /** Styling class applied directly to the trigger button */

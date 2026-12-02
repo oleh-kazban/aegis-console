@@ -1,5 +1,9 @@
 import { type MouseEvent, useId, useRef } from 'react';
 
+import { controlSurfaceClasses } from '../form-field/control-surface.utils';
+import { FormField, getFieldDescribedBy } from '../form-field/FormField';
+import { useMergedRef } from '../hooks';
+
 import type { InputProps } from './Input.types';
 
 export type { InputProps };
@@ -13,26 +17,15 @@ export function Input({
   error,
   disabled = false,
   className = '',
-  customClassName = '',
   containerClassName = '',
   'aria-describedby': externalDescribedBy,
   ...props
 }: InputProps) {
   const generatedId = useId();
   const inputId = externalId ?? generatedId;
-  const computedDescribedBy =
-    [externalDescribedBy, error ? `${inputId}-error` : null].filter(Boolean).join(' ') || undefined;
 
   const internalInputRef = useRef<HTMLInputElement | null>(null);
-
-  const handleInputRef = (element: HTMLInputElement | null) => {
-    internalInputRef.current = element;
-    if (typeof ref === 'function') {
-      ref(element);
-    } else if (ref && 'current' in ref) {
-      (ref as { current: HTMLInputElement | null }).current = element;
-    }
-  };
+  const handleInputRef = useMergedRef(internalInputRef, ref);
 
   const handleContainerMouseDown = (e: MouseEvent<HTMLDivElement>) => {
     if (disabled) return;
@@ -45,33 +38,22 @@ export function Input({
     }
   };
 
-  const resolvedContainerClass = containerClassName || customClassName || '';
-
   return (
-    <div className={`space-y-1.5 text-left ${resolvedContainerClass}`.trim()}>
-      {label && (
-        <label
-          htmlFor={inputId}
-          className={`block text-form-label font-medium select-none ${
-            disabled
-              ? 'cursor-not-allowed opacity-50 text-[var(--color-text-muted)]'
-              : 'text-[var(--color-text-main)]'
-          }`}
-        >
-          {label}
-        </label>
-      )}
-
+    <FormField
+      id={inputId}
+      label={label}
+      error={error}
+      disabled={disabled}
+      containerClassName={containerClassName}
+    >
       <div
         role="presentation"
         onMouseDown={handleContainerMouseDown}
-        className={`flex items-center rounded-lg border bg-[var(--color-surface)] shadow-xs transition-colors cursor-text h-9 px-3.5 gap-2.5 ${
-          disabled ? 'opacity-50 cursor-not-allowed bg-[var(--color-surface-subtle)]' : ''
-        } ${
-          error
-            ? 'border-[var(--color-status-danger)] focus-within:border-[var(--color-status-danger)] focus-within:focus-ring'
-            : 'border-[var(--color-border)] focus-within:border-[var(--color-primary)] focus-within:focus-ring'
-        }`}
+        className={`flex items-center cursor-text h-9 px-3.5 gap-2.5 ${controlSurfaceClasses({
+          error: Boolean(error),
+          disabled,
+          focusWithin: true,
+        })}`}
       >
         {LeftIcon && (
           <LeftIcon
@@ -87,24 +69,17 @@ export function Input({
           ref={handleInputRef}
           id={inputId}
           disabled={disabled}
-          aria-disabled={disabled}
           aria-invalid={Boolean(error)}
-          aria-describedby={computedDescribedBy}
+          aria-describedby={getFieldDescribedBy({
+            id: inputId,
+            error,
+            describedBy: externalDescribedBy,
+          })}
           className={`w-full h-full min-w-0 self-stretch bg-transparent border-0 p-0 font-sans text-xs text-[var(--color-text-main)] placeholder:text-[var(--color-text-muted)] outline-none focus:outline-none focus:ring-0 disabled:cursor-not-allowed ${className}`.trim()}
         />
 
         {rightAction && <div className="shrink-0 flex items-center">{rightAction}</div>}
       </div>
-
-      {error && (
-        <p
-          id={`${inputId}-error`}
-          role="alert"
-          className="text-form-hint font-sans text-[var(--color-status-danger)] leading-tight"
-        >
-          {error}
-        </p>
-      )}
-    </div>
+    </FormField>
   );
 }

@@ -3,7 +3,8 @@ import { createPortal } from 'react-dom';
 
 import { MoreVertical } from 'lucide-react';
 
-import { usePopup } from '../hooks';
+import { useMergedRef, usePopup } from '../hooks';
+import { PopupSurface } from '../popup/PopupSurface';
 
 import type { DotsFloatingMenuOption, DotsFloatingMenuProps } from './FloatingMenu.types';
 
@@ -25,7 +26,7 @@ export function DotsFloatingMenu({
   ariaLabel,
   alignment = 'end',
   disabled = false,
-  customClassName = '',
+  className = '',
   containerClassName = '',
   icon,
 }: DotsFloatingMenuProps) {
@@ -35,14 +36,7 @@ export function DotsFloatingMenu({
     usePopup(alignment);
   const isPositioned = popupPosition !== null;
 
-  const handleTriggerRef = (element: HTMLButtonElement | null) => {
-    triggerRef.current = element;
-    if (typeof ref === 'function') {
-      ref(element);
-    } else if (ref && 'current' in ref) {
-      (ref as { current: HTMLButtonElement | null }).current = element;
-    }
-  };
+  const handleTriggerRef = useMergedRef(triggerRef, ref);
 
   useEffect(() => {
     if (disabled && isOpen) {
@@ -121,19 +115,19 @@ export function DotsFloatingMenu({
         aria-label={ariaLabel}
         disabled={disabled}
         onClick={toggle}
-        className={`inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-text-muted)] shadow-xs transition-colors hover:bg-[var(--color-surface-subtle)] hover:text-[var(--color-text-main)] focus-visible:border-[var(--color-primary)] focus-visible:focus-ring disabled:cursor-not-allowed disabled:opacity-50 ${customClassName}`.trim()}
+        className={`inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-text-muted)] shadow-xs transition-colors hover:bg-[var(--color-surface-subtle)] hover:text-[var(--color-text-main)] focus-visible:border-[var(--color-primary)] focus-visible:focus-ring disabled:cursor-not-allowed disabled:opacity-50 ${className}`.trim()}
       >
         {icon ?? <MoreVertical className="h-4 w-4" />}
       </button>
 
       {isOpen &&
         createPortal(
-          <div
+          <PopupSurface
             ref={popupRef}
             id={menuId}
             role="menu"
             aria-label={ariaLabel}
-            className="fixed z-[var(--z-popup)] min-w-40 overflow-y-auto rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-1 font-sans text-xs text-[var(--color-text-main)] shadow-[var(--shadow-dropdown)]"
+            className="min-w-40 p-1 text-xs"
             style={{
               top: popupPosition?.top ?? 0,
               left: popupPosition?.left ?? 0,
@@ -163,7 +157,7 @@ export function DotsFloatingMenu({
                 </button>
               );
             })}
-          </div>,
+          </PopupSurface>,
           document.body,
         )}
     </div>

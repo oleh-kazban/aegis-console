@@ -90,7 +90,4 @@ export interface SelectProps<T = string> {
 
   /** Outer wrapper container styling escape hatch */
   containerClassName?: string;
-
-  /** Legacy container className alias */
-  customClassName?: string;
 }

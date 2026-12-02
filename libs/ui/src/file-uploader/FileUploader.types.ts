@@ -48,9 +48,6 @@ export interface FileUploaderProps {
   /** Styling classes applied to the outer wrapper container */
   containerClassName?: string;
 
-  /** Legacy styling classes alias for the outer container */
-  customClassName?: string;
-
   /** Accessible label for screen readers */
   ariaLabel?: string;
 

@@ -333,4 +333,26 @@ describe('Button', () => {
       },
     );
   });
+
+  describe('positioning', () => {
+    it('is relative by default', () => {
+      render(<Button>Go</Button>);
+      expect(classesOf(screen.getByRole('button'))).toContain('relative');
+    });
+
+    it.each(['absolute', 'fixed', 'sticky'])(
+      'keeps a caller %s position and drops the base relative class',
+      position => {
+        render(<Button className={`${position} right-1`}>Go</Button>);
+        const classes = classesOf(screen.getByRole('button'));
+        expect(classes).toContain(position);
+        expect(classes).not.toContain('relative');
+      },
+    );
+
+    it('keeps relative when the caller class only resembles a position', () => {
+      render(<Button className="not-absolute-x">Go</Button>);
+      expect(classesOf(screen.getByRole('button'))).toContain('relative');
+    });
+  });
 });

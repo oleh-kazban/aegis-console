@@ -72,9 +72,6 @@ export interface TagProps {
   /** Disables interactions and reduces opacity */
   disabled?: boolean;
 
-  /** Single external class escape hatch */
-  customClassName?: string;
-
   children?: ReactNode;
   className?: string;
   id?: string;

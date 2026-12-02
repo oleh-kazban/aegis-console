@@ -3,7 +3,8 @@ import { createPortal } from 'react-dom';
 
 import { Check, ChevronDown } from 'lucide-react';
 
-import { usePopup } from '../hooks';
+import { useMergedRef, usePopup } from '../hooks';
+import { PopupSurface } from '../popup/PopupSurface';
 
 import type { FloatingMenuOption, FloatingMenuProps } from './FloatingMenu.types';
 
@@ -36,7 +37,7 @@ export function FloatingMenu<T extends string>({
   onChange,
   alignment = 'end',
   disabled = false,
-  customClassName = '',
+  className = '',
   containerClassName = '',
 }: FloatingMenuProps<T>) {
   const menuId = useId();
@@ -46,14 +47,7 @@ export function FloatingMenu<T extends string>({
 
   const currentSelectedOption = options.find(option => option.value === value);
 
-  const handleTriggerRef = (element: HTMLButtonElement | null) => {
-    triggerRef.current = element;
-    if (typeof ref === 'function') {
-      ref(element);
-    } else if (ref && 'current' in ref) {
-      (ref as { current: HTMLButtonElement | null }).current = element;
-    }
-  };
+  const handleTriggerRef = useMergedRef(triggerRef, ref);
 
   useEffect(() => {
     if (disabled && isOpen) {
@@ -112,7 +106,7 @@ export function FloatingMenu<T extends string>({
         aria-label={ariaLabel}
         disabled={disabled}
         onClick={toggle}
-        className={`inline-flex h-9 items-center justify-between gap-2.5 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3.5 text-xs font-sans font-medium text-[var(--color-text-main)] shadow-xs transition-colors hover:bg-[var(--color-surface-subtle)] focus-visible:border-[var(--color-primary)] focus-visible:focus-ring disabled:cursor-not-allowed disabled:opacity-50 ${customClassName} ${
+        className={`inline-flex h-9 items-center justify-between gap-2.5 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3.5 text-xs font-sans font-medium text-[var(--color-text-main)] shadow-xs transition-colors hover:bg-[var(--color-surface-subtle)] focus-visible:border-[var(--color-primary)] focus-visible:focus-ring disabled:cursor-not-allowed disabled:opacity-50 ${className} ${
           currentSelectedOption?.className ?? ''
         }`.trim()}
       >
@@ -127,12 +121,12 @@ export function FloatingMenu<T extends string>({
 
       {isOpen &&
         createPortal(
-          <div
+          <PopupSurface
             ref={popupRef}
             id={menuId}
             role="menu"
             aria-label={ariaLabel}
-            className="fixed z-[var(--z-popup)] min-w-36 overflow-y-auto rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-1 font-sans text-xs text-[var(--color-text-main)] shadow-[var(--shadow-dropdown)]"
+            className="min-w-36 p-1 text-xs"
             style={{
               top: popupPosition?.top ?? 0,
               left: popupPosition?.left ?? 0,
@@ -171,7 +165,7 @@ export function FloatingMenu<T extends string>({
                 </button>
               );
             })}
-          </div>,
+          </PopupSurface>,
           document.body,
         )}
     </div>

@@ -2,8 +2,6 @@ import {
   type ChangeEvent,
   type FocusEvent,
   type KeyboardEvent,
-  type RefObject,
-  useCallback,
   useEffect,
   useId,
   useRef,
@@ -14,7 +12,11 @@ import { createPortal } from 'react-dom';
 import { Loader2, Search, X } from 'lucide-react';
 
 import { Button } from '../button/Button';
-import { usePopup } from '../hooks';
+import { controlSurfaceClasses } from '../form-field/control-surface.utils';
+import { FormField, getFieldDescribedBy } from '../form-field/FormField';
+import { useMergedRef, usePopup } from '../hooks';
+import { OptionRow } from '../popup/OptionRow';
+import { PopupSurface } from '../popup/PopupSurface';
 
 import type { AutosuggestProps } from './Autosuggest.types';
 
@@ -41,7 +43,6 @@ export function Autosuggest<T>({
   isLoading = false,
   className = '',
   containerClassName = '',
-  customClassName = '',
   'aria-label': ariaLabel,
 }: AutosuggestProps<T>) {
   const generatedId = useId();
@@ -50,22 +51,12 @@ export function Autosuggest<T>({
 
   const [highlightedIndex, setHighlightedIndex] = useState(-1);
   const [isSelectionCommitted, setIsSelectionCommitted] = useState(false);
-  const optionRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  const optionRefs = useRef<(HTMLElement | null)[]>([]);
 
   const { isOpen, open, close, popupPosition, containerRef, triggerRef, popupRef, updatePosition } =
     usePopup<HTMLInputElement>('start');
 
-  const handleInputRef = useCallback(
-    (element: HTMLInputElement | null) => {
-      triggerRef.current = element;
-      if (typeof ref === 'function') {
-        ref(element);
-      } else if (ref) {
-        (ref as RefObject<HTMLInputElement | null>).current = element;
-      }
-    },
-    [ref, triggerRef],
-  );
+  const handleInputRef = useMergedRef(triggerRef, ref);
 
   const isQueryMet = value.trim().length >= minChars;
   const isPopupOpen = !disabled && isOpen && isQueryMet;
@@ -227,55 +218,41 @@ export function Autosuggest<T>({
       const label = getOptionLabel(item);
 
       return (
-        <button
+        <OptionRow
           key={key}
+          as="button"
           id={`${listboxId}-option-${index}`}
           ref={element => {
             optionRefs.current[index] = element;
           }}
-          type="button"
-          role="option"
           tabIndex={-1}
-          aria-selected={isHighlighted}
+          highlighted={isHighlighted}
+          ariaSelected={isHighlighted}
           onMouseEnter={() => setHighlightedIndex(index)}
           onMouseDown={e => {
             e.preventDefault();
             handleSelect(item);
           }}
-          onClick={() => handleSelect(item)}
-          className={`flex w-full text-left font-sans border-0 outline-none bg-transparent cursor-pointer items-center justify-between gap-2 rounded-lg px-3 py-2 text-xs transition-colors ${
-            isHighlighted
-              ? 'bg-[var(--color-primary)]/10 text-[var(--color-primary)]'
-              : 'text-[var(--color-text-secondary)] hover:bg-[var(--color-surface-subtle)] hover:text-[var(--color-text-main)]'
-          }`}
         >
           {renderOption ? (
             renderOption(item, isHighlighted)
           ) : (
             <span className="truncate">{label}</span>
           )}
-        </button>
+        </OptionRow>
       );
     });
   };
 
-  const resolvedContainerClass = containerClassName || customClassName || '';
-
   return (
-    <div ref={containerRef} className={`space-y-1.5 text-left ${resolvedContainerClass}`.trim()}>
-      {label && (
-        <label
-          htmlFor={inputId}
-          className={`block text-form-label font-medium select-none ${
-            disabled
-              ? 'cursor-not-allowed opacity-50 text-[var(--color-text-muted)]'
-              : 'text-[var(--color-text-main)]'
-          }`}
-        >
-          {label}
-        </label>
-      )}
-
+    <FormField
+      ref={containerRef}
+      id={inputId}
+      label={label}
+      error={error}
+      disabled={disabled}
+      containerClassName={containerClassName}
+    >
       <div className="relative flex items-center">
         <Search
           aria-hidden="true"
@@ -297,9 +274,8 @@ export function Autosuggest<T>({
               : undefined
           }
           aria-invalid={Boolean(error)}
-          aria-describedby={error ? `${inputId}-error` : undefined}
+          aria-describedby={getFieldDescribedBy({ id: inputId, error })}
           disabled={disabled}
-          aria-disabled={disabled}
           required={required}
           value={value}
           onChange={handleInputChange}
@@ -308,13 +284,9 @@ export function Autosuggest<T>({
           onBlur={handleBlur}
           onClick={handleOpen}
           placeholder={placeholder}
-          className={`w-full h-9 rounded-lg border bg-[var(--color-surface)] font-sans text-xs text-[var(--color-text-main)] shadow-xs outline-none transition-colors placeholder:text-[var(--color-text-muted)] disabled:cursor-not-allowed disabled:opacity-50 disabled:bg-[var(--color-surface-subtle)] [&::-webkit-search-cancel-button]:hidden ${
-            !disabled && value.length > 0 ? 'pl-9 pr-8' : 'pl-9 pr-3.5'
-          } ${
-            error
-              ? 'border-[var(--color-status-danger)] focus:border-[var(--color-status-danger)] focus:focus-ring'
-              : 'border-[var(--color-border)] focus:border-[var(--color-primary)] focus:focus-ring'
-          } ${className}`.trim()}
+          className={`w-full h-9 font-sans text-xs text-[var(--color-text-main)] outline-none placeholder:text-[var(--color-text-muted)] [&::-webkit-search-cancel-button]:hidden ${controlSurfaceClasses(
+            { error: Boolean(error), disabled },
+          )} ${!disabled && value.length > 0 ? 'pl-9 pr-8' : 'pl-9 pr-3.5'} ${className}`.trim()}
         />
 
         {!disabled && value.length > 0 && (
@@ -334,20 +306,11 @@ export function Autosuggest<T>({
         )}
       </div>
 
-      {error && (
-        <p
-          id={`${inputId}-error`}
-          className="text-form-hint font-sans text-[var(--color-status-danger)] leading-tight"
-        >
-          {error}
-        </p>
-      )}
-
       {isPopupOpen &&
         createPortal(
-          <div
+          <PopupSurface
             ref={popupRef}
-            className="fixed z-[var(--z-popup)] overflow-y-auto rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-1 text-[var(--color-text-main)] shadow-[var(--shadow-dropdown)]"
+            className="p-1"
             style={{
               top: popupPosition?.top ?? 0,
               left: popupPosition?.left ?? 0,
@@ -361,9 +324,9 @@ export function Autosuggest<T>({
             <div id={listboxId} role="listbox" aria-label={ariaLabel ?? 'Search suggestions'}>
               {hasOptions ? renderOptions() : renderStatus()}
             </div>
-          </div>,
+          </PopupSurface>,
           document.body,
         )}
-    </div>
+    </FormField>
   );
 }

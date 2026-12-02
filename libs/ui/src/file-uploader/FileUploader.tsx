@@ -8,9 +8,10 @@ import {
   useState,
 } from 'react';
 
-import { AlertCircle, FileText, UploadCloud, X } from 'lucide-react';
+import { FileText, UploadCloud, X } from 'lucide-react';
 
 import { Button } from '../button/Button';
+import { FormField } from '../form-field/FormField';
 
 import type { FileUploaderProps } from './FileUploader.types';
 import {
@@ -161,7 +162,6 @@ export function FileUploader({
   helperText,
   className = '',
   containerClassName = '',
-  customClassName = '',
   ariaLabel,
   'aria-describedby': externalDescribedBy,
   name,
@@ -320,24 +320,17 @@ export function FileUploader({
     onChange?.(null);
   };
 
-  const resolvedContainerClass = containerClassName || customClassName || '';
   const constraintsHint = getConstraintsHint(accept, maxSizeBytes);
 
   return (
-    <div className={`space-y-1.5 text-left ${resolvedContainerClass}`.trim()}>
-      {label && (
-        <label
-          htmlFor={currentFile ? undefined : inputId}
-          className={`block text-form-label font-medium select-none ${
-            disabled
-              ? 'cursor-not-allowed opacity-50 text-[var(--color-text-muted)]'
-              : 'text-[var(--color-text-main)]'
-          }`}
-        >
-          {label}
-        </label>
-      )}
-
+    <FormField
+      id={inputId}
+      label={label}
+      labelFor={currentFile ? null : inputId}
+      error={displayError ?? undefined}
+      disabled={disabled}
+      containerClassName={containerClassName}
+    >
       <input
         ref={inputRef}
         type="file"
@@ -385,22 +378,11 @@ export function FileUploader({
         />
       )}
 
-      {displayError && (
-        <p
-          id={errorId}
-          role="alert"
-          className="text-xs text-[var(--color-status-danger)] flex items-center gap-1.5"
-        >
-          <AlertCircle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-          <span>{displayError}</span>
-        </p>
-      )}
-
       {helperText && !displayError && (
         <p id={helperId} className="text-xs text-[var(--color-text-muted)]">
           {helperText}
         </p>
       )}
-    </div>
+    </FormField>
   );
 }

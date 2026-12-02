@@ -37,7 +37,6 @@ export function ProgressBar({
   trackClassName = '',
   barClassName = '',
   containerClassName = '',
-  customClassName = '',
   ...props
 }: ProgressBarProps) {
   const generatedId = useId();
@@ -53,7 +52,6 @@ export function ProgressBar({
 
   const displayedValue = valueLabel ?? (showValue && !indeterminate ? `${percentage}%` : null);
 
-  const resolvedContainerClass = containerClassName || customClassName || '';
   const trackHeightClass = SIZE_CLASSES[size] ?? SIZE_CLASSES.md;
   const barColorClass = VARIANT_CLASSES[variant] ?? VARIANT_CLASSES.primary;
 
@@ -62,7 +60,7 @@ export function ProgressBar({
   return (
     <div
       ref={ref}
-      className={`space-y-1.5 w-full text-left font-sans ${resolvedContainerClass} ${className}`.trim()}
+      className={`space-y-1.5 w-full text-left font-sans ${containerClassName} ${className}`.trim()}
       {...props}
     >
       {(label || displayedValue) && (

@@ -4,17 +4,14 @@ import { createPortal } from 'react-dom';
 import { Check, ChevronDown, Search, X } from 'lucide-react';
 
 import { Button } from '../button/Button';
-import { usePopup } from '../hooks';
+import { controlSurfaceClasses } from '../form-field/control-surface.utils';
+import { FormField, getFieldDescribedBy } from '../form-field/FormField';
+import { useMergedRef, usePopup } from '../hooks';
+import { OptionRow } from '../popup/OptionRow';
+import { PopupSurface } from '../popup/PopupSurface';
 import { getTagDotColor, Tag } from '../tag';
 
 import { type TagOption, type TagSelectProps } from './TagInput.types';
-
-function getTriggerBorderClasses(hasError: boolean): string {
-  if (hasError) {
-    return 'border-[var(--color-status-danger)] focus-visible:border-[var(--color-status-danger)] focus-visible:focus-ring';
-  }
-  return 'border-[var(--color-border)] focus-visible:border-[var(--color-primary)] focus-visible:focus-ring';
-}
 
 interface TagSelectOptionItemProps {
   id?: string;
@@ -26,23 +23,6 @@ interface TagSelectOptionItemProps {
   onMouseEnter: () => void;
 }
 
-function getOptionStateClass(
-  isSelected: boolean,
-  isHighlighted: boolean,
-  isDisabled: boolean,
-): string {
-  if (isDisabled) {
-    return 'opacity-40 cursor-not-allowed pointer-events-none text-[var(--color-text-muted)]';
-  }
-  if (isSelected) {
-    return 'bg-[var(--color-primary)]/10 text-[var(--color-primary)] font-semibold';
-  }
-  if (isHighlighted) {
-    return 'bg-[var(--color-surface-subtle)] text-[var(--color-text-main)]';
-  }
-  return 'text-[var(--color-text-main)] hover:bg-[var(--color-surface-subtle)]';
-}
-
 function TagSelectOptionItem({
   id,
   option,
@@ -52,19 +32,26 @@ function TagSelectOptionItem({
   onToggle,
   onMouseEnter,
 }: TagSelectOptionItemProps) {
-  const isOptionDisabled = disabled || option.disabled;
-  const stateClass = getOptionStateClass(isSelected, isHighlighted, Boolean(isOptionDisabled));
-
   return (
-    <button
+    <OptionRow
+      as="button"
       id={id}
-      type="button"
-      role="option"
-      aria-selected={isSelected}
-      disabled={isOptionDisabled}
+      selected={isSelected}
+      highlighted={isHighlighted}
+      disabled={Boolean(disabled || option.disabled)}
       onMouseEnter={onMouseEnter}
-      onClick={() => onToggle(option)}
-      className={`w-full flex items-center justify-between px-3 py-2 text-xs font-sans rounded-lg transition-colors text-left cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${stateClass}`}
+      onSelect={() => onToggle(option)}
+      trailing={
+        option.color && (
+          <span
+            aria-hidden="true"
+            className="w-2 h-2 rounded-full shrink-0"
+            style={{
+              backgroundColor: getTagDotColor(option.color),
+            }}
+          />
+        )
+      }
     >
       <div className="flex items-center gap-2.5 min-w-0 flex-1">
         <div
@@ -86,17 +73,7 @@ function TagSelectOptionItem({
           )}
         </div>
       </div>
-
-      {option.color && (
-        <span
-          aria-hidden="true"
-          className="w-2 h-2 rounded-full shrink-0 ml-2"
-          style={{
-            backgroundColor: getTagDotColor(option.color),
-          }}
-        />
-      )}
-    </button>
+    </OptionRow>
   );
 }
 
@@ -117,7 +94,6 @@ export function TagSelect({
   disabled = false,
   readOnly = false,
   containerClassName = '',
-  customClassName = '',
   popupClassName = '',
   className = '',
 }: TagSelectProps) {
@@ -144,14 +120,7 @@ export function TagSelect({
     return options.filter(opt => opt.label.toLowerCase().includes(trimmed));
   }, [options, searchQuery]);
 
-  const handleContainerRef = (element: HTMLDivElement | null) => {
-    triggerRef.current = element;
-    if (typeof ref === 'function') {
-      ref(element);
-    } else if (ref && 'current' in ref) {
-      (ref as { current: HTMLDivElement | null }).current = element;
-    }
-  };
+  const handleContainerRef = useMergedRef(triggerRef, ref);
 
   const toggleOption = (option: TagOption) => {
     if (disabled || readOnly || option.disabled) return;
@@ -241,27 +210,18 @@ export function TagSelect({
     }
   };
 
-  const borderClasses = getTriggerBorderClasses(Boolean(error));
-  const disabledClasses = disabled
-    ? 'opacity-50 cursor-not-allowed bg-[var(--color-surface-subtle)]'
-    : 'cursor-pointer';
-  const resolvedContainerClass = containerClassName || customClassName || '';
+  const surfaceClasses = controlSurfaceClasses({ error: Boolean(error), disabled });
 
   return (
-    <div ref={containerRef} className={`space-y-1.5 text-left ${resolvedContainerClass}`.trim()}>
+    <FormField
+      ref={containerRef}
+      id={selectId}
+      label={label}
+      error={error}
+      disabled={disabled}
+      containerClassName={containerClassName}
+    >
       {name && value.map(val => <input key={val} type="hidden" name={name} value={val} />)}
-      {label && (
-        <label
-          htmlFor={selectId}
-          className={`block text-form-label font-medium select-none ${
-            disabled
-              ? 'cursor-not-allowed opacity-50 text-[var(--color-text-muted)]'
-              : 'text-[var(--color-text-main)]'
-          }`}
-        >
-          {label}
-        </label>
-      )}
 
       <div
         ref={handleContainerRef}
@@ -276,11 +236,11 @@ export function TagSelect({
             : undefined
         }
         aria-invalid={Boolean(error)}
-        aria-describedby={error ? `${selectId}-error` : undefined}
+        aria-describedby={getFieldDescribedBy({ id: selectId, error })}
         tabIndex={disabled ? -1 : 0}
         onClick={!disabled && !readOnly ? toggle : undefined}
         onKeyDown={handleTriggerKeyDown}
-        className={`flex items-center justify-between min-h-9 px-2.5 py-1 gap-1.5 rounded-lg border bg-[var(--color-surface)] shadow-xs transition-colors ${borderClasses} ${disabledClasses} ${className}`.trim()}
+        className={`flex items-center justify-between min-h-9 px-2.5 py-1 gap-1.5 ${surfaceClasses} ${disabled ? '' : 'cursor-pointer'} ${className}`.trim()}
       >
         <div className="flex flex-wrap items-center gap-1.5 flex-1 min-w-0">
           {value.length === 0 ? (
@@ -326,7 +286,7 @@ export function TagSelect({
 
       {isOpen &&
         createPortal(
-          <div
+          <PopupSurface
             ref={popupRef}
             id={listboxId}
             role="listbox"
@@ -335,14 +295,12 @@ export function TagSelect({
             aria-label={label ?? 'Options'}
             onKeyDown={handlePopupKeyDown}
             style={{
-              position: 'fixed',
               top: popupPosition?.top ?? 0,
               left: popupPosition?.left ?? 0,
               width: Math.max(popupPosition?.width ?? 0, 220),
-              zIndex: 'var(--z-popup)',
               visibility: popupPosition ? 'visible' : 'hidden',
             }}
-            className={`bg-[var(--color-surface)] border border-[var(--color-border)] rounded-xl shadow-[var(--shadow-dropdown)] p-2 font-sans select-none animate-in fade-in zoom-in-95 duration-100 flex flex-col gap-1.5 ${popupClassName}`.trim()}
+            className={`p-2 select-none flex flex-col gap-1.5 ${popupClassName}`.trim()}
           >
             {/* Search filter input */}
             <div className="relative flex items-center">
@@ -397,18 +355,9 @@ export function TagSelect({
                 ))
               )}
             </div>
-          </div>,
+          </PopupSurface>,
           document.body,
         )}
-
-      {error && (
-        <p
-          id={`${selectId}-error`}
-          className="text-form-hint font-sans text-[var(--color-status-danger)] leading-tight"
-        >
-          {error}
-        </p>
-      )}
-    </div>
+    </FormField>
   );
 }

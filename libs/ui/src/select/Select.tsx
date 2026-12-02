@@ -14,33 +14,13 @@ import { createPortal } from 'react-dom';
 import { Check, ChevronDown, X } from 'lucide-react';
 
 import { Button } from '../button/Button';
-import { usePopup } from '../hooks';
+import { controlSurfaceClasses } from '../form-field/control-surface.utils';
+import { FormField, getFieldDescribedBy } from '../form-field/FormField';
+import { useMergedRef, usePopup } from '../hooks';
+import { OptionRow } from '../popup/OptionRow';
+import { PopupSurface } from '../popup/PopupSurface';
 
 import { type SelectOption, type SelectProps } from './Select.types';
-
-function getTriggerBorderClasses(hasError: boolean): string {
-  if (hasError) {
-    return 'border-[var(--color-status-danger)] focus-within:border-[var(--color-status-danger)] focus-within:focus-ring';
-  }
-  return 'border-[var(--color-border)] focus-within:border-[var(--color-primary)] focus-within:focus-ring';
-}
-
-function getOptionItemClasses(
-  isSelected: boolean,
-  isHighlighted: boolean,
-  isDisabled: boolean,
-): string {
-  if (isDisabled) {
-    return 'opacity-40 cursor-not-allowed pointer-events-none text-[var(--color-text-muted)]';
-  }
-  if (isSelected) {
-    return 'bg-[var(--color-primary)]/10 text-[var(--color-primary)] font-semibold';
-  }
-  if (isHighlighted) {
-    return 'bg-[var(--color-surface-subtle)] text-[var(--color-text-main)]';
-  }
-  return 'text-[var(--color-text-main)] hover:bg-[var(--color-surface-subtle)]';
-}
 
 function renderTriggerContent<T>(
   selectedOption: SelectOption<T> | null,
@@ -107,14 +87,6 @@ function getNavigatedIndex<T>(
       return findLastEnabled(options);
     default:
       return null;
-  }
-}
-
-function assignRef<T>(ref: Ref<T> | undefined, element: T | null) {
-  if (typeof ref === 'function') {
-    ref(element);
-  } else if (ref && 'current' in ref) {
-    (ref as { current: T | null }).current = element;
   }
 }
 
@@ -210,25 +182,31 @@ function OptionListItem<T>({
   onSelect,
   renderOption,
 }: OptionListItemProps<T>) {
-  const itemClass = getOptionItemClasses(isSelected, isHighlighted, Boolean(option.disabled));
-
   return (
-    <li
+    <OptionRow
+      as="li"
       id={id}
-      role="option"
-      aria-selected={isSelected}
-      aria-disabled={option.disabled}
+      selected={isSelected}
+      highlighted={isHighlighted}
+      disabled={option.disabled}
       onMouseEnter={() => {
         if (!option.disabled) {
           onHighlight();
         }
       }}
-      onClick={() => {
-        if (!option.disabled) {
-          onSelect();
-        }
-      }}
-      className={`flex items-center justify-between px-3 py-2 text-xs font-sans rounded-lg cursor-pointer transition-colors ${itemClass}`}
+      onSelect={onSelect}
+      trailing={
+        <div className="flex items-center gap-2 shrink-0">
+          {option.badge !== undefined && (
+            <span className="text-caption font-mono px-1.5 py-0.5 rounded-full bg-[var(--color-surface-subtle)] text-[var(--color-text-muted)] border border-[var(--color-border)]/50">
+              {option.badge}
+            </span>
+          )}
+          {isSelected && (
+            <Check aria-hidden="true" className="w-4 h-4 text-[var(--color-primary)]" />
+          )}
+        </div>
+      }
     >
       {renderOption ? (
         renderOption(option, isSelected, isHighlighted)
@@ -245,16 +223,7 @@ function OptionListItem<T>({
           </div>
         </div>
       )}
-
-      <div className="flex items-center gap-2 shrink-0 ml-2">
-        {option.badge !== undefined && (
-          <span className="text-caption font-mono px-1.5 py-0.5 rounded-full bg-[var(--color-surface-subtle)] text-[var(--color-text-muted)] border border-[var(--color-border)]/50">
-            {option.badge}
-          </span>
-        )}
-        {isSelected && <Check aria-hidden="true" className="w-4 h-4 text-[var(--color-primary)]" />}
-      </div>
-    </li>
+    </OptionRow>
   );
 }
 
@@ -312,10 +281,9 @@ function SelectPopup<T>({
   const popupLeft = popupPosition ? `${popupPosition.left}px` : '0px';
 
   return createPortal(
-    <div
+    <PopupSurface
       ref={popupRef}
       style={{
-        position: 'fixed',
         top: popupTop,
         left: popupLeft,
         width: popupWidth,
@@ -323,7 +291,7 @@ function SelectPopup<T>({
         maxHeight: popupMaxHeight,
         visibility: popupPosition ? 'visible' : 'hidden',
       }}
-      className={`z-[var(--z-popup)] bg-[var(--color-surface)] border border-[var(--color-border)] rounded-xl shadow-[var(--shadow-dropdown)] p-1 overflow-y-auto ${popupClassName}`.trim()}
+      className={`p-1 ${popupClassName}`.trim()}
     >
       {options.length === 0 ? (
         <div className="px-3 py-4 text-xs text-center text-[var(--color-text-muted)] select-none">
@@ -352,7 +320,7 @@ function SelectPopup<T>({
           ))}
         </ul>
       )}
-    </div>,
+    </PopupSurface>,
     document.body,
   );
 }
@@ -380,13 +348,10 @@ export function Select<T = string>({
   className = '',
   popupClassName = '',
   containerClassName = '',
-  customClassName = '',
 }: SelectProps<T>) {
   const generatedId = useId();
   const selectId = externalId ?? generatedId;
   const listboxId = `${selectId}-listbox`;
-  const errorId = `${selectId}-error`;
-  const helperId = `${selectId}-helper`;
 
   const isControlled = value !== undefined;
   const [uncontrolledValue, setUncontrolledValue] = useState<T | null>(defaultValue ?? null);
@@ -411,13 +376,7 @@ export function Select<T = string>({
 
   const selectedOption = options.find(opt => opt.value === activeValue) ?? null;
 
-  const handleButtonRef = useCallback(
-    (element: HTMLButtonElement | null) => {
-      buttonRef.current = element;
-      assignRef(ref, element);
-    },
-    [ref],
-  );
+  const handleButtonRef = useMergedRef(buttonRef, ref);
 
   // Sync position when open and options change
   useEffect(() => {
@@ -485,32 +444,19 @@ export function Select<T = string>({
     }
   }, [isOpen, highlightedIndex]);
 
-  const resolvedContainerClass = containerClassName || customClassName || '';
-  const containerWidthClass = /\bw-\S+/.test(resolvedContainerClass) ? '' : 'w-full';
-  const borderClasses = getTriggerBorderClasses(Boolean(error));
-
-  const describedBy =
-    [error ? errorId : null, helperText ? helperId : null].filter(Boolean).join(' ') || undefined;
+  const containerWidthClass = /\bw-\S+/.test(containerClassName) ? '' : 'w-full';
 
   return (
-    <div
+    <FormField
       ref={containerRef}
-      className={`space-y-1.5 text-left ${containerWidthClass} ${resolvedContainerClass}`.trim()}
+      id={selectId}
+      label={label}
+      hint={helperText}
+      error={error}
+      required={required}
+      disabled={disabled}
+      containerClassName={`${containerWidthClass} ${containerClassName}`}
     >
-      {label && (
-        <label
-          htmlFor={selectId}
-          className={`block text-form-label font-medium select-none ${
-            disabled
-              ? 'cursor-not-allowed opacity-50 text-[var(--color-text-muted)]'
-              : 'text-[var(--color-text-main)]'
-          }`}
-        >
-          {label}
-          {required && <span className="ml-0.5 text-[var(--color-status-danger)]">*</span>}
-        </label>
-      )}
-
       {name && (
         <input
           type="hidden"
@@ -521,9 +467,9 @@ export function Select<T = string>({
 
       <div
         ref={triggerRef}
-        className={`w-full flex items-center justify-between rounded-lg border bg-[var(--color-surface)] shadow-xs transition-colors h-9 px-3.5 gap-2 text-xs font-sans text-left ${borderClasses} ${
-          disabled ? 'opacity-50 cursor-not-allowed bg-[var(--color-surface-subtle)]' : ''
-        } ${className}`.trim()}
+        className={`w-full flex items-center justify-between h-9 px-3.5 gap-2 text-xs font-sans text-left ${controlSurfaceClasses(
+          { error: Boolean(error), disabled, focusWithin: true },
+        )} ${className}`.trim()}
       >
         <button
           ref={handleButtonRef}
@@ -538,7 +484,7 @@ export function Select<T = string>({
           }
           aria-label={ariaLabel}
           aria-invalid={Boolean(error)}
-          aria-describedby={describedBy}
+          aria-describedby={getFieldDescribedBy({ id: selectId, hint: helperText, error })}
           disabled={disabled}
           onClick={toggle}
           onKeyDown={handleKeyDown}
@@ -591,18 +537,6 @@ export function Select<T = string>({
         onSelect={selectOption}
         renderOption={renderOption}
       />
-
-      {error && (
-        <p id={errorId} role="alert" className="text-xs text-[var(--color-status-danger)]">
-          {error}
-        </p>
-      )}
-
-      {helperText && !error && (
-        <p id={helperId} className="text-form-hint text-[var(--color-text-secondary)]">
-          {helperText}
-        </p>
-      )}
-    </div>
+    </FormField>
   );
 }

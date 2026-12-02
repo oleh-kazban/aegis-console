@@ -1,5 +1,7 @@
 import { type ChangeEvent, useId, useState } from 'react';
 
+import { FormField } from '../form-field/FormField';
+
 import type { ToggleColor, ToggleProps } from './Toggle.types';
 
 /* --------------------------------------------------------------------------
@@ -52,7 +54,6 @@ export function Toggle({
   onFocus,
   'aria-label': ariaLabel,
   'aria-describedby': ariaDescribedByAttr,
-  customClassName = '',
   containerClassName = '',
 }: ToggleProps) {
   const generatedId = useId();
@@ -64,8 +65,7 @@ export function Toggle({
   const isChecked = isControlled ? externalChecked : internalChecked;
 
   const computedDescribedBy =
-    [ariaDescribedByAttr, description ? descriptionId : null].filter(Boolean).join(' ') ||
-    undefined;
+    [ariaDescribedByAttr, descriptionId].filter(Boolean).join(' ') || undefined;
 
   const handleChange = (e: ChangeEvent<HTMLInputElement>) => {
     if (disabled) return;
@@ -92,54 +92,54 @@ export function Toggle({
     </span>
   );
 
-  const resolvedContainerClass = containerClassName || customClassName || '';
-
   return (
-    <label
-      htmlFor={inputId}
-      className={`inline-flex min-h-6 min-w-6 items-center gap-2.5 select-none ${
-        disabled ? 'cursor-not-allowed opacity-50' : 'cursor-pointer'
-      } ${resolvedContainerClass}`.trim()}
-    >
-      {/* Hidden Accessible Checkbox Input */}
-      <input
-        ref={ref}
-        id={inputId}
-        name={name}
-        value={value}
-        type="checkbox"
-        role="switch"
-        aria-checked={isChecked}
-        aria-label={ariaLabel}
-        aria-describedby={computedDescribedBy}
-        checked={isChecked}
-        disabled={disabled}
-        onChange={handleChange}
-        onBlur={onBlur}
-        onFocus={onFocus}
-        className="peer sr-only"
-      />
-
-      {/* Optional Left Label */}
-      {labelPosition === 'left' && labelContent}
-
-      {/* Visual Toggle Track */}
-      <span
-        aria-hidden="true"
-        className={`relative inline-flex shrink-0 rounded-full transition-colors duration-200 ease-in-out peer-focus-visible:focus-ring w-8 h-[18px] p-0.5 ${
-          disabled ? 'cursor-not-allowed' : 'cursor-pointer'
-        } ${trackBgClass}`}
+    <FormField id={inputId} containerClassName={`inline-block ${containerClassName}`}>
+      <label
+        htmlFor={inputId}
+        className={`inline-flex min-h-6 min-w-6 items-center gap-2.5 select-none ${
+          disabled ? 'cursor-not-allowed opacity-50' : 'cursor-pointer'
+        }`}
       >
-        {/* Visual Sliding Knob */}
-        <span
-          className={`inline-block rounded-full bg-toggle-knob shadow-xs pointer-events-none transform transition-transform duration-200 ease-in-out w-3.5 h-3.5 ${
-            disabled ? '' : 'active:scale-95'
-          } ${knobTranslateClass}`}
+        {/* Hidden Accessible Checkbox Input */}
+        <input
+          ref={ref}
+          id={inputId}
+          name={name}
+          value={value}
+          type="checkbox"
+          role="switch"
+          aria-checked={isChecked}
+          aria-label={ariaLabel}
+          aria-describedby={computedDescribedBy}
+          checked={isChecked}
+          disabled={disabled}
+          onChange={handleChange}
+          onBlur={onBlur}
+          onFocus={onFocus}
+          className="peer sr-only"
         />
-      </span>
 
-      {/* Optional Right Label */}
-      {labelPosition === 'right' && labelContent}
-    </label>
+        {/* Optional Left Label */}
+        {labelPosition === 'left' && labelContent}
+
+        {/* Visual Toggle Track */}
+        <span
+          aria-hidden="true"
+          className={`relative inline-flex shrink-0 rounded-full transition-colors duration-200 ease-in-out peer-focus-visible:focus-ring w-8 h-[18px] p-0.5 ${
+            disabled ? 'cursor-not-allowed' : 'cursor-pointer'
+          } ${trackBgClass}`}
+        >
+          {/* Visual Sliding Knob */}
+          <span
+            className={`inline-block rounded-full bg-toggle-knob shadow-xs pointer-events-none transform transition-transform duration-200 ease-in-out w-3.5 h-3.5 ${
+              disabled ? '' : 'active:scale-95'
+            } ${knobTranslateClass}`}
+          />
+        </span>
+
+        {/* Optional Right Label */}
+        {labelPosition === 'right' && labelContent}
+      </label>
+    </FormField>
   );
 }

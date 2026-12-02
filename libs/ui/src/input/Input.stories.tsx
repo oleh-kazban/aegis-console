@@ -143,7 +143,7 @@ export const InputDrivenUniformity: Story = {
     <div className="flex flex-col gap-6 p-6 rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] max-w-md w-full">
       <div>
         <h4 className="text-xs font-semibold text-[var(--color-text-main)]">
-          Input & Button Physical Parity (§2.2.1)
+          Input & Button Physical Parity
         </h4>
         <p className="mt-1 text-xs text-[var(--color-text-muted)]">
           Input and Button share identical height (36px / h-9), border radius (8px / rounded-lg),

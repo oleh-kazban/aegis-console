@@ -15,10 +15,7 @@ export interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
   /** Trailing slot for action buttons or indicators */
   rightAction?: ReactNode;
 
-  /** Root container styling escape hatch */
-  customClassName?: string;
-
-  /** Standard container styling escape hatch */
+  /** Outer wrapper styling escape hatch */
   containerClassName?: string;
 
   /** React 19 native DOM ref */
@@ -29,7 +26,6 @@ export interface PasswordInputProps extends InputHTMLAttributes<HTMLInputElement
   label?: string;
   error?: string;
   leftIcon?: LucideIcon | ComponentType<{ className?: string }>;
-  customClassName?: string;
   containerClassName?: string;
   ref?: Ref<HTMLInputElement>;
   showToggle?: boolean;

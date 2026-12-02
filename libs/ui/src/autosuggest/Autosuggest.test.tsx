@@ -146,6 +146,8 @@ describe('Autosuggest', () => {
     );
 
     const clearButton = screen.getByRole('button', { name: /clear search/i });
+    expect(clearButton.className.split(/\s+/)).toContain('absolute');
+    expect(clearButton.className.split(/\s+/)).not.toContain('relative');
     await user.click(clearButton);
 
     expect(handleChange).toHaveBeenCalledWith('');
@@ -316,8 +318,8 @@ describe('Autosuggest', () => {
     expect(ref.current).toBeInstanceOf(HTMLInputElement);
   });
 
-  it('applies className to the input and containerClassName/customClassName to the outer wrapper', () => {
-    const { container, rerender } = render(
+  it('applies className to the input and containerClassName to the outer wrapper', () => {
+    const { container } = render(
       <Autosuggest
         label="Class Test"
         value=""
@@ -334,20 +336,6 @@ describe('Autosuggest', () => {
     const input = screen.getByRole('combobox');
     expect(input).toHaveClass('custom-input-class');
     expect(container.firstChild).toHaveClass('custom-container-class');
-
-    rerender(
-      <Autosuggest
-        label="Class Test"
-        value=""
-        onChange={vi.fn()}
-        items={[]}
-        onSelect={vi.fn()}
-        getOptionKey={item => (item as ModItem).id}
-        getOptionLabel={item => (item as ModItem).name}
-        customClassName="fallback-container-class"
-      />,
-    );
-    expect(container.firstChild).toHaveClass('fallback-container-class');
   });
 
   it('renders option items as button elements with role="option" and type="button"', async () => {

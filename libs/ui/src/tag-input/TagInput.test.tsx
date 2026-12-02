@@ -297,9 +297,9 @@ describe('TagInput', () => {
     expect(onChange).toHaveBeenCalledWith(['opt1']);
   });
 
-  it('applies customClassName to the container wrapper', () => {
+  it('applies containerClassName to the container wrapper', () => {
     const { container } = render(
-      <TagInput value={[]} onChange={vi.fn()} customClassName="taginput-custom-container" />,
+      <TagInput value={[]} onChange={vi.fn()} containerClassName="taginput-custom-container" />,
     );
 
     expect(container.firstChild).toHaveClass('taginput-custom-container');

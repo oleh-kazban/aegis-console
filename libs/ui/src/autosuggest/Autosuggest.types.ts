@@ -43,7 +43,4 @@ export interface AutosuggestProps<T> {
 
   /** Standard container styling escape hatch */
   containerClassName?: string;
-
-  /** Legacy alias for containerClassName */
-  customClassName?: string;
 }

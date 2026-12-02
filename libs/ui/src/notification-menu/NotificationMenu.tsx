@@ -14,7 +14,8 @@ import {
 } from 'lucide-react';
 
 import { Button } from '../button/Button';
-import { type Alignment, type PopupPosition, usePopup } from '../hooks';
+import { type Alignment, type PopupPosition, useMergedRef, usePopup } from '../hooks';
+import { PopupSurface } from '../popup/PopupSurface';
 import { formatTimestamp } from '../utils';
 
 import {
@@ -273,14 +274,7 @@ export function NotificationMenu({
     usePopup(alignment);
   const isPositioned = popupPosition !== null;
 
-  const handleTriggerRef = (element: HTMLButtonElement | null) => {
-    triggerRef.current = element;
-    if (typeof ref === 'function') {
-      ref(element);
-    } else if (ref && 'current' in ref) {
-      (ref as { current: HTMLButtonElement | null }).current = element;
-    }
-  };
+  const handleTriggerRef = useMergedRef(triggerRef, ref);
 
   useEffect(() => {
     if (disabled && isOpen) {
@@ -348,27 +342,24 @@ export function NotificationMenu({
 
       {isOpen &&
         createPortal(
-          <div
+          <PopupSurface
             ref={popupRef}
+            animate={isPositioned}
             id={panelId}
             role="dialog"
             aria-label={ariaLabel ?? 'Notifications'}
             tabIndex={-1}
             onKeyDown={handleKeyDown}
             style={{
-              position: 'fixed',
               top: popupPosition ? `${popupPosition.top}px` : '-9999px',
               left: popupPosition ? `${popupPosition.left}px` : '-9999px',
-              zIndex: 'var(--z-popup)',
               visibility: isPositioned ? 'visible' : 'hidden',
               opacity: isPositioned ? 1 : 0,
               pointerEvents: isPositioned ? 'auto' : 'none',
               transformOrigin,
               maxWidth: popupPosition ? `${popupPosition.maxWidth}px` : undefined,
             }}
-            className={`w-[min(24rem,100vw-1rem)] rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] shadow-[var(--shadow-dropdown)] overflow-hidden font-sans select-none ${
-              isPositioned ? 'animate-popup-enter' : ''
-            } flex flex-col focus-visible:focus-ring ${popupClassName}`.trim()}
+            className={`w-[min(24rem,100vw-1rem)] overflow-hidden! select-none flex flex-col focus-visible:focus-ring ${popupClassName}`.trim()}
           >
             {/* Header */}
             <NotificationHeader unreadCount={unreadCount} onMarkAllAsRead={onMarkAllAsRead} />
@@ -402,7 +393,7 @@ export function NotificationMenu({
                 </button>
               </div>
             )}
-          </div>,
+          </PopupSurface>,
           document.body,
         )}
     </div>

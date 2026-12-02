@@ -40,6 +40,8 @@ describe('DatePicker', () => {
     render(<DatePicker value="2025-10-25" onChange={handleChange} />);
 
     const clearButton = screen.getByRole('button', { name: /clear date/i });
+    expect(clearButton.className.split(/\s+/)).toContain('absolute');
+    expect(clearButton.className.split(/\s+/)).not.toContain('relative');
     await user.click(clearButton);
 
     expect(handleChange).toHaveBeenCalledWith(undefined);

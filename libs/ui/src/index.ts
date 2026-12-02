@@ -75,6 +75,10 @@ export { EmptyState } from './empty-state';
 export type { FileUploaderError, FileUploaderErrorType, FileUploaderProps } from './file-uploader';
 export { FileUploader, formatFileSize, validateFileSize, validateFileType } from './file-uploader';
 
+// Form Field
+export type { ControlSurfaceOptions, FormFieldProps } from './form-field';
+export { controlSurfaceClasses, FormField, getFieldDescribedBy } from './form-field';
+
 // Hero Banner
 export type {
   HeroBannerActionsProps,
@@ -146,6 +150,10 @@ export { NotificationMenu } from './notification-menu';
 // Pagination
 export type { PaginationItem, PaginationProps } from './pagination';
 export { getPaginationItems, Pagination } from './pagination';
+
+// Popup
+export type { OptionRowProps, PopupSurfaceProps } from './popup';
+export { OptionRow, PopupSurface } from './popup';
 
 // Progress Bar
 export type { ProgressBarProps, ProgressBarSize, ProgressBarVariant } from './progress-bar';
@@ -248,7 +256,7 @@ export type {
   UseSortableListOptions,
   UseSortableListReturn,
 } from './hooks';
-export { useDebounce, usePopup, useSortableList } from './hooks';
+export { useDebounce, useMergedRef, usePopup, useSortableList } from './hooks';
 
 // Utilities
 export { formatDateOnly, formatTimestamp, parseDateOnly, toDateOnlyString } from './utils';

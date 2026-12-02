@@ -80,11 +80,6 @@ export interface StatusTagProps {
   mono?: boolean;
 
   /**
-   * Single external class escape hatch.
-   */
-  customClassName?: string;
-
-  /**
    * Standard className escape hatch.
    */
   className?: string;

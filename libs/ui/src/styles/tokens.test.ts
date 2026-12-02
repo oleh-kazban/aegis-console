@@ -143,18 +143,15 @@ describe('one focus ring (R-TOK-3)', () => {
   });
 
   it.each([
-    '/autosuggest/Autosuggest.tsx',
     '/breadcrumbs/Breadcrumbs.tsx',
     '/button/Button.tsx',
     '/checkbox/Checkbox.tsx',
     '/date-picker/DatePicker.tsx',
     '/file-uploader/FileUploader.utils.ts',
-    '/input/Input.tsx',
+    '/form-field/control-surface.utils.ts',
     '/menu/FloatingMenu.tsx',
     '/pagination/Pagination.tsx',
-    '/select/Select.tsx',
     '/tabs/Tabs.tsx',
-    '/tag-input/TagInput.tsx',
     '/toggle/Toggle.tsx',
     '/table/Table.tsx',
     '/log-viewer/LogViewer.tsx',

@@ -16,9 +16,11 @@ import {
   type DropPosition,
   type SortableHandleDOMProps,
   type SortableItemDOMProps,
+  useMergedRef,
   usePopup,
   useSortableList,
 } from '../hooks';
+import { PopupSurface } from '../popup/PopupSurface';
 
 import { type TableColumnItem, type TableColumnVisibilityProps } from './Table.types';
 
@@ -158,14 +160,7 @@ export function TableColumnVisibility({
       isItemLocked: col => col.canHide === false,
     });
 
-  const handleButtonRef = (element: HTMLButtonElement | null) => {
-    triggerRef.current = element;
-    if (typeof ref === 'function') {
-      ref(element);
-    } else if (ref && 'current' in ref) {
-      (ref as { current: HTMLButtonElement | null }).current = element;
-    }
-  };
+  const handleButtonRef = useMergedRef(triggerRef, ref);
 
   const hiddenCount = useMemo(() => columns.filter(col => !col.isVisible).length, [columns]);
 
@@ -232,7 +227,7 @@ export function TableColumnVisibility({
 
       {isOpen &&
         createPortal(
-          <div
+          <PopupSurface
             ref={popupRef}
             id={menuId}
             role="dialog"
@@ -240,7 +235,6 @@ export function TableColumnVisibility({
             aria-label="Toggle column visibility"
             onKeyDown={handleKeyDown}
             style={{
-              position: 'fixed',
               top: popupPosition?.top ?? 0,
               left: popupPosition?.left ?? 0,
               maxHeight: popupPosition?.maxHeight ?? 400,
@@ -248,7 +242,7 @@ export function TableColumnVisibility({
               opacity: popupPosition ? undefined : 0,
               pointerEvents: popupPosition ? undefined : 'none',
             }}
-            className={`z-[var(--z-popup)] w-72 bg-[var(--color-surface)] border border-[var(--color-border)] rounded-xl shadow-[var(--shadow-dropdown)] p-3 flex flex-col gap-2.5 font-sans select-none animate-in fade-in zoom-in-95 duration-100 ${popupClassName}`.trim()}
+            className={`w-72 p-3 overflow-hidden! flex flex-col gap-2.5 select-none ${popupClassName}`.trim()}
           >
             {/* Header matching Editor.png */}
             <div className="flex flex-col gap-0.5 px-0.5 pt-0.5">
@@ -324,7 +318,7 @@ export function TableColumnVisibility({
                 </Button>
               )}
             </div>
-          </div>,
+          </PopupSurface>,
           document.body,
         )}
     </>

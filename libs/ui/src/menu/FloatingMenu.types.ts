@@ -18,7 +18,8 @@ export interface FloatingMenuProps<T extends string> {
   placeholder?: string;
   alignment?: Alignment;
   disabled?: boolean;
-  customClassName?: string;
+  /** Trigger button styling escape hatch */
+  className?: string;
   containerClassName?: string;
   ref?: Ref<HTMLButtonElement>;
 }
@@ -38,7 +39,8 @@ export interface DotsFloatingMenuProps {
   alignment?: Alignment;
   disabled?: boolean;
   icon?: ReactNode;
-  customClassName?: string;
+  /** Trigger button styling escape hatch */
+  className?: string;
   containerClassName?: string;
   ref?: Ref<HTMLButtonElement>;
 }
