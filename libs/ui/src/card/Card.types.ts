@@ -28,7 +28,7 @@ export interface CardProps {
    * Semantic heading level for the title element.
    * @default 'h3'
    */
-  titleLevel?: CardHeadingLevel;
+  titleAs?: CardHeadingLevel;
 
   /**
    * Header action bar slot.

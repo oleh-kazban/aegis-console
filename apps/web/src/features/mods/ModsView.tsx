@@ -832,7 +832,7 @@ export function ModsView() {
   if (modsError || !activeServer || !modsResponse) {
     return (
       <PageContainer>
-        <Notice variant="error" title="Unable to Load Server Mods">
+        <Notice variant="danger" title="Unable to Load Server Mods">
           Could not retrieve the mod inventory for the selected server. Please try again.
         </Notice>
       </PageContainer>

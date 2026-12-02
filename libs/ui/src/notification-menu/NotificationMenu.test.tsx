@@ -162,6 +162,17 @@ describe('NotificationMenu', () => {
     expect(screen.getByText('No server alerts recorded')).toBeInTheDocument();
   });
 
+  it('renders the default empty text, description and a decorative icon (R-BLK-8)', () => {
+    render(<NotificationMenu notifications={[]} />);
+
+    fireEvent.click(screen.getByRole('button', { name: /Notifications/i }));
+
+    expect(screen.getByText('No notifications')).toBeInTheDocument();
+    expect(screen.getByText("You're all caught up with server activity")).toBeInTheDocument();
+    const icon = screen.getByText('No notifications').parentElement?.querySelector('svg');
+    expect(icon?.closest('[aria-hidden="true"]')).not.toBeNull();
+  });
+
   it('triggers onViewAll when clicking footer action', () => {
     const onViewAll = vi.fn();
     render(

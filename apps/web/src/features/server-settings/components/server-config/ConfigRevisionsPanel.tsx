@@ -47,7 +47,7 @@ export function ConfigRevisionsPanel({
 
   if (revisionsQuery.error) {
     return (
-      <Notice variant="error" title="Revision history unavailable">
+      <Notice variant="danger" title="Revision history unavailable">
         {resolveApiErrorMessage(revisionsQuery.error).description}
       </Notice>
     );
@@ -133,7 +133,7 @@ export function ConfigRevisionsPanel({
             </p>
           )}
           {revisionQuery.error && (
-            <Notice variant="error" title="Revision unavailable">
+            <Notice variant="danger" title="Revision unavailable">
               {resolveApiErrorMessage(revisionQuery.error).description}
             </Notice>
           )}

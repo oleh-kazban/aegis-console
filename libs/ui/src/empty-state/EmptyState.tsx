@@ -12,7 +12,6 @@ export function EmptyStateIcon({ ref, className = '', children, ...props }: Empt
     <div
       ref={ref}
       aria-hidden="true"
-      data-testid="empty-state-icon"
       className={`p-3 rounded-full bg-[var(--color-surface-subtle)] text-[var(--color-text-muted)] border border-[var(--color-border)]/60 shadow-xs mb-3.5 shrink-0 ${className}`.trim()}
       {...props}
     >
@@ -81,6 +80,7 @@ export function EmptyState({
   description,
   action,
   variant = 'default',
+  compact = false,
   className = '',
   id,
   style,
@@ -89,8 +89,8 @@ export function EmptyState({
   'aria-label': ariaLabel,
   'aria-labelledby': ariaLabelledBy,
 }: EmptyStateProps) {
-  const variantClasses = getEmptyStateVariantClasses(variant);
-  const titleClasses = getEmptyStateTitleClasses(variant);
+  const variantClasses = getEmptyStateVariantClasses(variant, compact);
+  const titleClasses = getEmptyStateTitleClasses(variant, compact);
 
   return (
     <div

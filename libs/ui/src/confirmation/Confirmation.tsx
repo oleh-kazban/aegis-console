@@ -3,6 +3,7 @@ import { useId, useRef } from 'react';
 import { X } from 'lucide-react';
 
 import { Button } from '../button';
+import { useUiMessages } from '../messages';
 
 import type { ConfirmationProps, ConfirmationVariant } from './Confirmation.types';
 import { useCountdownTimer } from './useCountdownTimer';
@@ -22,6 +23,7 @@ export function Confirmation({
   onCancel,
   onConfirm,
 }: ConfirmationProps) {
+  const messages = useUiMessages();
   const cancelRef = useRef<HTMLButtonElement>(null);
   const { remainingTime } = useCountdownTimer(timerValue);
   const { dialogRef, closeDialog, handleClose, handleDialogClick, handleCancelEvent } =
@@ -66,7 +68,7 @@ export function Confirmation({
           <Button
             variant="ghost"
             icon={X}
-            aria-label="Close dialog"
+            aria-label={messages.confirmation.close}
             disabled={isLoading}
             onClick={() => closeDialog('cancel')}
           />

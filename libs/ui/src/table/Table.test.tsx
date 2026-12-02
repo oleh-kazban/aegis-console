@@ -219,6 +219,28 @@ describe('Table', () => {
     expect(screen.getByRole('cell')).toHaveAttribute('colspan', '5');
   });
 
+  it('renders the TableEmpty icon in a decorative wrapper and a default title (R-BLK-8)', () => {
+    const { rerender } = render(
+      <Table>
+        <TableBody>
+          <TableEmpty colSpan={3} icon={<span>EMPTY-ICON</span>} />
+        </TableBody>
+      </Table>,
+    );
+
+    expect(screen.getByText('No records found')).toBeInTheDocument();
+    expect(screen.getByText('EMPTY-ICON').parentElement).toHaveAttribute('aria-hidden', 'true');
+
+    rerender(
+      <Table>
+        <TableBody>
+          <TableEmpty colSpan={3} title={null} description="Only a description" />
+        </TableBody>
+      </Table>,
+    );
+    expect(screen.getByText('Only a description')).toBeInTheDocument();
+  });
+
   it('forwards ref to table and containerRef to outer div', () => {
     const tableRef = createRef<HTMLTableElement>();
     const containerRef = createRef<HTMLDivElement>();

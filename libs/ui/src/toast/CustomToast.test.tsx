@@ -4,6 +4,8 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
+import { Notice } from '../notice/Notice';
+
 import { CustomToast } from './CustomToast';
 import { showToast } from './toast.utils';
 import { Toaster } from './Toaster';
@@ -70,19 +72,55 @@ describe('CustomToast', () => {
     expect(screen.getByRole('status')).toHaveClass('opacity-0');
   });
 
-  it('renders alert role and assertive aria-live for error toast', () => {
+  it('renders alert role and assertive aria-live for danger toast', () => {
     render(
       <CustomToast
         t={dummyToast}
         title="Server Crash"
         description="DayZ Server process exited with code 1"
-        type="error"
+        type="danger"
       />,
     );
 
     const alertToast = screen.getByRole('alert');
     expect(alertToast).toBeInTheDocument();
     expect(alertToast).toHaveAttribute('aria-live', 'assertive');
+  });
+
+  it('rejects the removed error type (R-BLK-6)', () => {
+    // @ts-expect-error danger is the only name for the severe type
+    render(<CustomToast t={dummyToast} title="Old name" type="error" />);
+    expect(screen.getByText('Old name')).toBeInTheDocument();
+  });
+
+  it('uses the info token for the info type, not the primary token (R-BLK-5)', () => {
+    render(<CustomToast t={dummyToast} title="Info" type="info" />);
+    const root = screen.getByRole('status');
+    const tint = root.firstElementChild;
+    const icon = tint?.querySelector('svg')?.parentElement;
+    const classes = [root, tint, icon].map(el => el?.className ?? '').join(' ');
+    expect(classes).toContain('--color-status-info');
+    expect(classes).not.toContain('--color-primary');
+  });
+
+  it('shares the Notice color classes per severity (R-BLK-5)', () => {
+    for (const type of ['success', 'warning', 'danger', 'info'] as const) {
+      const { unmount } = render(
+        <>
+          <CustomToast t={dummyToast} title="Toast" type={type} />
+          <Notice variant={type}>Notice</Notice>
+        </>,
+      );
+      const notice = screen.getByText('Notice').closest('[role]') as HTMLElement;
+      const toastRoot = screen.getByText('Toast').closest('[role]') as HTMLElement;
+      const toastText = `${toastRoot.className} ${toastRoot.firstElementChild?.className}`;
+      const tokens = new Set(
+        notice.className.match(new RegExp(`--color-status-${type}-(light|border)`, 'g')),
+      );
+      expect(tokens.size, type).toBeGreaterThan(0);
+      for (const token of tokens) expect(toastText, `${type} ${token}`).toContain(token);
+      unmount();
+    }
   });
 
   it('dismisses toast when close button is clicked', async () => {

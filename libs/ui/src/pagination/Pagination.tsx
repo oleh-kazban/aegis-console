@@ -3,17 +3,11 @@ import { useId, useMemo } from 'react';
 import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from 'lucide-react';
 
 import { Button } from '../button/Button';
+import { useUiMessages } from '../messages';
 import { Select, type SelectOption } from '../select';
 
 import { type PaginationProps } from './Pagination.types';
 import { getPaginationItems } from './pagination.utils';
-
-function renderDefaultItemCount(from: number, to: number, total: number) {
-  if (total === 0) {
-    return 'Showing 0 items';
-  }
-  return `Showing ${from.toLocaleString()} to ${to.toLocaleString()} of ${total.toLocaleString()} items`;
-}
 
 export function Pagination({
   ref,
@@ -30,12 +24,14 @@ export function Pagination({
   showFirstLast = false,
   showPageSize = Boolean(onPageSizeChange),
   showItemCount = totalItems !== undefined,
-  formatItemCount = renderDefaultItemCount,
-  pageSizeLabel = 'Rows per page:',
+  formatItemCount,
+  pageSizeLabel,
   disabled = false,
   className = '',
-  'aria-label': ariaLabel = 'Pagination Navigation',
+  'aria-label': ariaLabel,
 }: PaginationProps) {
+  const { pagination: text } = useUiMessages();
+  const rowsLabel = pageSizeLabel ?? text.rowsPerPage;
   const selectId = useId();
 
   const pageSizeSelectOptions: SelectOption<number>[] = useMemo(
@@ -69,7 +65,7 @@ export function Pagination({
       id={id}
       style={style}
       role="navigation"
-      aria-label={ariaLabel}
+      aria-label={ariaLabel ?? text.label}
       className={`flex flex-wrap items-center justify-between gap-4 text-xs font-sans text-[var(--color-text-secondary)] ${className}`.trim()}
     >
       <span role="status" aria-live="polite" className="sr-only">
@@ -79,7 +75,9 @@ export function Pagination({
       {/* Left section: Item range counter */}
       {showItemCount && totalItems !== undefined ? (
         <div className="text-[var(--color-text-muted)] select-none shrink-0">
-          {formatItemCount(fromItem, toItem, totalItems)}
+          {formatItemCount
+            ? formatItemCount(fromItem, toItem, totalItems)
+            : text.showing({ from: fromItem, to: toItem, total: totalItems })}
         </div>
       ) : (
         <div />
@@ -94,7 +92,7 @@ export function Pagination({
               htmlFor={selectId}
               className="text-xs text-[var(--color-text-muted)] select-none shrink-0"
             >
-              {pageSizeLabel}
+              {rowsLabel}
             </label>
             <Select<number>
               id={selectId}
@@ -104,7 +102,7 @@ export function Pagination({
               onChange={val => {
                 if (val !== null) onPageSizeChange(val);
               }}
-              aria-label={pageSizeLabel}
+              aria-label={rowsLabel}
               containerClassName="w-20"
             />
           </div>
@@ -119,7 +117,7 @@ export function Pagination({
               onClick={() => go(1)}
               disabled={isFirstPage}
               aria-disabled={disabled || undefined}
-              aria-label="Go to first page"
+              aria-label={text.goToFirst}
             />
           )}
 
@@ -129,7 +127,7 @@ export function Pagination({
             onClick={() => go(safePage - 1)}
             disabled={isFirstPage}
             aria-disabled={disabled || undefined}
-            aria-label="Go to previous page"
+            aria-label={text.goToPrevious}
           />
 
           {/* Numbered page buttons & Ellipses */}
@@ -155,7 +153,7 @@ export function Pagination({
                 onClick={() => go(item)}
                 aria-disabled={disabled || undefined}
                 aria-current={isCurrent ? 'page' : undefined}
-                aria-label={`Page ${item}`}
+                aria-label={text.page({ page: item })}
                 className={`inline-flex items-center justify-center h-9 min-w-9 px-2 text-xs font-mono font-medium rounded-lg border transition-colors select-none focus-visible:focus-ring ${
                   isCurrent
                     ? 'border-[var(--color-primary)] bg-[var(--color-primary)] text-[var(--color-primary-fg)] shadow-xs font-semibold'
@@ -173,7 +171,7 @@ export function Pagination({
             onClick={() => go(safePage + 1)}
             disabled={isLastPage}
             aria-disabled={disabled || undefined}
-            aria-label="Go to next page"
+            aria-label={text.goToNext}
           />
 
           {/* Quick Last page button */}
@@ -183,7 +181,7 @@ export function Pagination({
               onClick={() => go(totalPages)}
               disabled={isLastPage}
               aria-disabled={disabled || undefined}
-              aria-label="Go to last page"
+              aria-label={text.goToLast}
             />
           )}
         </div>

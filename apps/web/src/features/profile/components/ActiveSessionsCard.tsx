@@ -108,7 +108,7 @@ export function ActiveSessionsCard() {
     if (isLoading) {
       return (
         <div className="py-8 flex justify-center">
-          <Loader size="md" />
+          <Loader size="md" className="text-[var(--color-primary)]" />
         </div>
       );
     }

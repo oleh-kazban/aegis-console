@@ -98,7 +98,7 @@ export function CompiledCommandPanel({ command, isUnsaved }: CompiledCommandPane
           </p>
         </div>
       ) : (
-        <Notice variant="error" title="The server cannot be launched with these settings">
+        <Notice variant="danger" title="The server cannot be launched with these settings">
           <ul className="list-disc space-y-1 pl-4">
             {errors.map(issue => (
               <li key={`${issue.code}-${issue.message}`}>{issue.message}</li>

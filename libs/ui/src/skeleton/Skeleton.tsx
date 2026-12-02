@@ -1,5 +1,7 @@
 import type { CSSProperties } from 'react';
 
+import { useUiMessages } from '../messages';
+
 import type { SkeletonProps } from './Skeleton.types';
 import {
   formatDimension,
@@ -21,9 +23,10 @@ export function Skeleton({
   'aria-hidden': propAriaHidden,
   ...props
 }: SkeletonProps) {
+  const messages = useUiMessages();
   const isAriaHidden = propAriaHidden === true || propAriaHidden === 'true';
   const role = isAriaHidden ? undefined : (propRole ?? 'status');
-  const ariaLabel = isAriaHidden ? undefined : (propAriaLabel ?? 'Loading...');
+  const ariaLabel = isAriaHidden ? undefined : (propAriaLabel ?? messages.loader.label);
 
   const isMultiLine = variant === 'text' && lines > 1;
   const variantClass = getSkeletonVariantClass(variant);
@@ -62,14 +65,7 @@ export function Skeleton({
             width: isLast ? '75%' : '100%',
           };
 
-          return (
-            <div
-              key={index}
-              data-testid="skeleton-line"
-              className={`${baseClasses} h-4 w-full`}
-              style={lineStyle}
-            />
-          );
+          return <div key={index} className={`${baseClasses} h-4 w-full`} style={lineStyle} />;
         })}
       </div>
     );
@@ -84,7 +80,6 @@ export function Skeleton({
       role={role}
       aria-label={ariaLabel}
       aria-hidden={isAriaHidden ? true : undefined}
-      data-testid="skeleton"
       style={inlineStyles}
       className={`${baseClasses} ${defaultHeightClass} ${defaultWidthClass} ${className}`.trim()}
       {...props}

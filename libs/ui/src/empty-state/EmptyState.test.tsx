@@ -108,7 +108,47 @@ describe('EmptyState Component', () => {
   it('marks icon container with aria-hidden="true"', () => {
     render(<EmptyState icon={<span>ICON</span>} title="Empty" />);
 
-    const iconContainer = screen.getByTestId('empty-state-icon');
+    const iconContainer = screen.getByText('ICON').parentElement;
     expect(iconContainer).toHaveAttribute('aria-hidden', 'true');
+  });
+
+  it('puts no fixed data-testid on the icon container (R-BLK-9)', () => {
+    render(<EmptyState icon={<span>ICON</span>} title="Empty" />);
+
+    expect(screen.getByText('ICON').parentElement).not.toHaveAttribute('data-testid');
+  });
+
+  it('lands a caller-passed data-testid on the root element (R-BLK-9)', () => {
+    const { container } = render(<EmptyState title="Empty" data-testid="my-empty" />);
+
+    expect(screen.getByTestId('my-empty')).toBe(container.firstElementChild);
+  });
+
+  it('renders the compact layout from the compact prop on any variant (R-BLK-8)', () => {
+    const { rerender } = render(<EmptyState title="Roomy" data-testid="empty-state" />);
+    expect(screen.getByTestId('empty-state')).toHaveClass('py-10');
+    expect(screen.getByTestId('empty-state')).not.toHaveClass('py-5');
+
+    rerender(<EmptyState title="Tight" compact data-testid="empty-state" />);
+    expect(screen.getByTestId('empty-state')).toHaveClass('py-5');
+    expect(screen.getByTestId('empty-state')).not.toHaveClass('py-10');
+    expect(screen.getByRole('heading', { level: 3 })).toHaveTextContent('Tight');
+  });
+
+  it('keeps title, description, icon and action in compact mode (R-BLK-8)', () => {
+    render(
+      <EmptyState
+        compact
+        icon={<span>ICON</span>}
+        title="Nothing here"
+        description="Add something"
+        action={<button type="button">Add</button>}
+      />,
+    );
+
+    expect(screen.getByText('ICON').parentElement).toHaveAttribute('aria-hidden', 'true');
+    expect(screen.getByText('Nothing here')).toBeInTheDocument();
+    expect(screen.getByText('Add something')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Add' })).toBeInTheDocument();
   });
 });

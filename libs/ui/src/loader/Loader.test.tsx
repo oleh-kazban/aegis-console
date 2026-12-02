@@ -52,4 +52,63 @@ describe('Loader', () => {
 
     expect(ref.current).toBeInstanceOf(HTMLDivElement);
   });
+
+  describe('one shared Loader (R-BLK-7)', () => {
+    it('announces the label through role="status" when not decorative', () => {
+      render(<Loader label="Fetching mods" />);
+
+      expect(screen.getByRole('status')).toHaveTextContent('Fetching mods');
+    });
+
+    it('announces nothing when decorative: aria-hidden, no role, no label text', () => {
+      const { container } = render(<Loader decorative />);
+
+      expect(screen.queryByRole('status')).not.toBeInTheDocument();
+      expect(screen.queryByText('Loading...')).not.toBeInTheDocument();
+      expect(container.firstElementChild).toHaveAttribute('aria-hidden', 'true');
+      expect(container.firstElementChild).not.toHaveAttribute('role');
+      expect(container.firstElementChild).not.toHaveAttribute('aria-label');
+    });
+
+    it('renders every variant, decorative or not', () => {
+      for (const decorative of [false, true]) {
+        const { container, unmount } = render(<Loader variant="spinner" decorative={decorative} />);
+        expect(container.querySelector('svg.animate-spin')).toBeInTheDocument();
+        unmount();
+
+        const dots = render(<Loader variant="dots" decorative={decorative} />);
+        expect(dots.container.querySelector('.animate-loader-bounce')).toBeInTheDocument();
+        dots.unmount();
+
+        const pulse = render(<Loader variant="pulse" decorative={decorative} />);
+        expect(pulse.container.querySelector('.animate-loader-pulse')).toBeInTheDocument();
+        pulse.unmount();
+      }
+    });
+
+    it('applies className to the root element, also when decorative', () => {
+      const { container, rerender } = render(<Loader className="my-loader" />);
+      expect(container.firstElementChild).toHaveClass('my-loader');
+
+      rerender(<Loader className="my-loader" decorative />);
+      expect(container.firstElementChild).toHaveClass('my-loader');
+    });
+
+    it('takes its color from currentColor, with no hardcoded brand color', () => {
+      const { container } = render(<Loader />);
+
+      expect(container.innerHTML).not.toContain('--color-primary');
+    });
+
+    it('gives each size its own dimensions', () => {
+      const classes = (['sm', 'md', 'lg'] as const).map(size => {
+        const { container, unmount } = render(<Loader size={size} />);
+        const svgClass = container.querySelector('svg')?.getAttribute('class') ?? '';
+        unmount();
+        return svgClass;
+      });
+
+      expect(new Set(classes).size).toBe(3);
+    });
+  });
 });

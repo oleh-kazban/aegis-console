@@ -640,7 +640,7 @@ export function ServerSettingsView() {
     return (
       <PageContainer>
         <div>
-          <Notice variant="error" title="Server Not Found">
+          <Notice variant="danger" title="Server Not Found">
             Unable to load configuration for the selected server. It may have been deleted or the ID
             is invalid.
           </Notice>

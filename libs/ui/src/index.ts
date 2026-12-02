@@ -260,3 +260,7 @@ export { useDebounce, useMergedRef, usePopup, useSortableList } from './hooks';
 
 // Utilities
 export { formatDateOnly, formatTimestamp, parseDateOnly, toDateOnlyString } from './utils';
+
+// Messages
+export type { DeepPartial, UiMessages, UiMessagesOverride } from './messages';
+export { defaultMessages, UiMessagesProvider, useUiMessages } from './messages';

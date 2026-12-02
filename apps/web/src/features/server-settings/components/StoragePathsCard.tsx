@@ -97,7 +97,7 @@ function groupIssuesByTarget(
 function renderOverallNotice(result: ValidateServerPathsResponseDto) {
   if (!result.valid) {
     return (
-      <Notice variant="error" title="Issues Detected">
+      <Notice variant="danger" title="Issues Detected">
         One or more configured DayZ paths failed host validation ({result.issues.length} diagnostic
         item{result.issues.length === 1 ? '' : 's'}). Review the highlighted diagnostics below.
       </Notice>

@@ -31,9 +31,13 @@ describe('generateSparklinePath', () => {
   });
 });
 
+// The sparkline svg is aria-hidden, so it is found by tag, not by role or a fixed test id.
+const sparklines = (root: HTMLElement): SVGSVGElement[] =>
+  Array.from(root.querySelectorAll('svg[aria-hidden="true"]'));
+
 describe('KpiCard Component', () => {
   it('renders label, icon, value, unit, and delta correctly via props', () => {
-    render(
+    const { container } = render(
       <KpiCard
         label="Players online"
         icon={<span data-testid="icon">ICON</span>}
@@ -51,7 +55,7 @@ describe('KpiCard Component', () => {
     expect(screen.getByText('48')).toBeInTheDocument();
     expect(screen.getByText('/ 60')).toBeInTheDocument();
     expect(screen.getByText('↗ 12 players from yesterday')).toBeInTheDocument();
-    expect(screen.getByTestId('kpi-sparkline')).toBeInTheDocument();
+    expect(sparklines(container)).toHaveLength(1);
   });
 
   it('applies semantic trend text color classes', () => {
@@ -83,15 +87,17 @@ describe('KpiCard Component', () => {
   });
 
   it('renders loading skeleton when isLoading is true and hides metrics', () => {
-    render(<KpiCard label="Hidden Label" value="Hidden Value" delta="Hidden Delta" isLoading />);
+    const { container } = render(
+      <KpiCard label="Hidden Label" value="Hidden Value" delta="Hidden Delta" isLoading />,
+    );
 
-    expect(screen.getByTestId('kpi-skeleton')).toBeInTheDocument();
+    expect(container.querySelector('.animate-pulse')).toBeInTheDocument();
     expect(screen.queryByText('Hidden Label')).not.toBeInTheDocument();
     expect(screen.queryByText('Hidden Value')).not.toBeInTheDocument();
   });
 
   it('renders slot-based compound components properly', () => {
-    render(
+    const { container } = render(
       <KpiCard data-testid="kpi">
         <KpiCard.Header data-testid="kpi-header">
           <KpiCard.Label>Server FPS</KpiCard.Label>
@@ -114,7 +120,22 @@ describe('KpiCard Component', () => {
     expect(screen.getByText('59.8')).toBeInTheDocument();
     expect(screen.getByText('/ 60')).toBeInTheDocument();
     expect(screen.getByText('Stable · Optimal')).toBeInTheDocument();
-    expect(screen.getByTestId('kpi-sparkline')).toBeInTheDocument();
+    expect(sparklines(container)).toHaveLength(1);
+  });
+
+  it('puts no fixed data-testid on the sparkline or the loading skeleton (R-BLK-9)', () => {
+    const { container, rerender } = render(
+      <KpiCard label="FPS" value={60} sparkline={[50, 55, 60]} />,
+    );
+    expect(container.querySelector('svg')).not.toHaveAttribute('data-testid');
+
+    rerender(<KpiCard label="FPS" value={60} isLoading />);
+    expect(container.querySelector('[data-testid]')).toBeNull();
+  });
+
+  it('lands a caller-passed data-testid on the root element (R-BLK-9)', () => {
+    const { container } = render(<KpiCard label="FPS" value={60} data-testid="my-kpi" />);
+    expect(screen.getByTestId('my-kpi')).toBe(container.firstElementChild);
   });
 
   it('renders named subcomponents identically', () => {
@@ -152,12 +173,12 @@ describe('KpiCard Component', () => {
   });
 
   it('marks sparkline SVG with aria-hidden="true" for data arrays and custom SVG children', () => {
-    const { rerender } = render(
+    const { container, rerender } = render(
       <KpiCard label="Network In" value="45 MB/s" sparkline={[10, 20, 30]} />,
     );
 
-    const arraySparkline = screen.getByTestId('kpi-sparkline');
-    expect(arraySparkline).toHaveAttribute('aria-hidden', 'true');
+    expect(container.querySelectorAll('svg')).toHaveLength(1);
+    expect(sparklines(container)).toHaveLength(1);
 
     rerender(
       <KpiCard
@@ -171,28 +192,28 @@ describe('KpiCard Component', () => {
       />,
     );
 
-    const customSparkline = screen.getByTestId('kpi-sparkline');
-    expect(customSparkline).toHaveAttribute('aria-hidden', 'true');
+    expect(container.querySelectorAll('svg')).toHaveLength(1);
+    expect(sparklines(container)).toHaveLength(1);
   });
 
   it('uses CSS custom property variables for sparkline strokes across trends', () => {
-    const { rerender } = render(
+    const { container, rerender } = render(
       <KpiCard label="FPS" value={60} trend="positive" sparkline={[50, 55, 60]} />,
     );
 
-    let path = screen.getByTestId('kpi-sparkline').querySelector('path');
+    let path = container.querySelector('svg path');
     expect(path).toHaveAttribute('stroke', 'var(--color-status-success)');
 
     rerender(<KpiCard label="FPS" value={20} trend="negative" sparkline={[50, 35, 20]} />);
-    path = screen.getByTestId('kpi-sparkline').querySelector('path');
+    path = container.querySelector('svg path');
     expect(path).toHaveAttribute('stroke', 'var(--color-status-danger)');
 
     rerender(<KpiCard label="FPS" value={40} trend="warning" sparkline={[50, 45, 40]} />);
-    path = screen.getByTestId('kpi-sparkline').querySelector('path');
+    path = container.querySelector('svg path');
     expect(path).toHaveAttribute('stroke', 'var(--color-status-warning)');
 
     rerender(<KpiCard label="FPS" value={50} trend="neutral" sparkline={[50, 50, 50]} />);
-    path = screen.getByTestId('kpi-sparkline').querySelector('path');
+    path = container.querySelector('svg path');
     expect(path).toHaveAttribute('stroke', 'var(--color-chart-teal)');
   });
 });

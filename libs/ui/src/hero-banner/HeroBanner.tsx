@@ -182,13 +182,11 @@ export function HeroBanner({
       {/* Chernarus Panorama Scrim & Wallpaper */}
       {backgroundImage && (
         <div
-          data-testid="hero-banner-bg"
           className="absolute inset-0 bg-cover bg-center pointer-events-none"
           style={{ backgroundImage: `url('${backgroundImage}')` }}
         />
       )}
       <div
-        data-testid="hero-banner-scrim"
         className={`absolute inset-0 pointer-events-none ${scrimClassName}`.trim()}
         style={{
           background: scrimClassName ? undefined : DEFAULT_SCRIM_GRADIENT,

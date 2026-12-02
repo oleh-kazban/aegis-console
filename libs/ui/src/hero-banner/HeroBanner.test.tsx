@@ -28,24 +28,32 @@ describe('HeroBanner Component', () => {
     expect(banner).toBeInTheDocument();
     expect(screen.getByText('Hero Content')).toBeInTheDocument();
 
-    const scrim = screen.getByTestId('hero-banner-scrim');
-    expect(scrim).toBeInTheDocument();
+    // The scrim layer is found by structure, not by a fixed test id.
+    expect(banner.querySelector('.absolute.inset-0')).toBeInTheDocument();
+  });
+
+  it('puts no fixed data-testid on the background or scrim layers (R-BLK-9)', () => {
+    const { container } = render(<HeroBanner backgroundImage="/bg.jpg" data-testid="hero" />);
+    expect(container.querySelectorAll('[data-testid]')).toHaveLength(1);
+    expect(screen.getByTestId('hero')).toBe(container.firstElementChild);
   });
 
   it('renders background image when backgroundImage prop is provided', () => {
     const bgUrl = '/assets/images/misty-chernarus-bg.jpg';
-    render(<HeroBanner backgroundImage={bgUrl} data-testid="hero" />);
+    const { container } = render(<HeroBanner backgroundImage={bgUrl} data-testid="hero" />);
 
-    const bgElement = screen.getByTestId('hero-banner-bg');
+    const bgElement = Array.from(container.querySelectorAll<HTMLElement>('div')).find(
+      el => el.style.backgroundImage !== '',
+    ) as HTMLElement;
     expect(bgElement).toBeInTheDocument();
     expect(bgElement.style.backgroundImage).toBe(`url("${bgUrl}")`);
   });
 
   it('applies custom scrimClassName when provided', () => {
-    render(<HeroBanner scrimClassName="bg-black/80" data-testid="hero" />);
+    const { container } = render(<HeroBanner scrimClassName="bg-black/80" data-testid="hero" />);
 
-    const scrim = screen.getByTestId('hero-banner-scrim');
-    expect(scrim).toHaveClass('bg-black/80');
+    const scrim = container.querySelector('[class*="bg-black/80"]');
+    expect(scrim).toBeInTheDocument();
   });
 
   it('renders full compound slot hierarchy properly', () => {

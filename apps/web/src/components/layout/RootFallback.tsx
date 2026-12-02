@@ -3,6 +3,8 @@ import { useEffect } from 'react';
 import type { ErrorComponentProps } from '@tanstack/react-router';
 import { RefreshCw, RotateCcw, TriangleAlert } from 'lucide-react';
 
+import { Loader } from '@aegis/ui';
+
 import { ErrorPage } from './ErrorPage';
 import { PageContainer } from './PageContainer';
 
@@ -12,7 +14,7 @@ export function RootLoader() {
       data-testid="root-loader"
       className="min-h-screen flex items-center justify-center bg-[var(--color-canvas)]"
     >
-      <div className="w-8 h-8 rounded-full border-2 border-[var(--color-primary)] border-t-transparent animate-spin" />
+      <Loader size="lg" className="text-[var(--color-primary)]" />
     </div>
   );
 }

@@ -4,6 +4,7 @@ import { X } from 'lucide-react';
 
 import { Button } from '../button';
 import { Input } from '../input';
+import { useUiMessages } from '../messages';
 
 import type { KeywordConfirmationProps } from './KeywordConfirmation.types';
 import { useCountdownTimer } from './useCountdownTimer';
@@ -26,6 +27,7 @@ export function KeywordConfirmation({
 }: KeywordConfirmationProps) {
   const [inputValue, setInputValue] = useState('');
   const inputRef = useRef<HTMLInputElement>(null);
+  const messages = useUiMessages();
   const cancelRef = useRef<HTMLButtonElement>(null);
 
   const { remainingTime } = useCountdownTimer(timerValue);
@@ -89,7 +91,7 @@ export function KeywordConfirmation({
           <Button
             variant="ghost"
             icon={X}
-            aria-label="Close dialog"
+            aria-label={messages.confirmation.close}
             disabled={isLoading}
             onClick={() => closeDialog('cancel')}
           />

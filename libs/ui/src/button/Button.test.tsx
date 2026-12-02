@@ -118,6 +118,13 @@ describe('Button', () => {
       expect(screen.getByRole('button', { name: 'Delete item' })).not.toHaveAttribute('icon');
     });
 
+    it('shows a decorative spinner while loading: nothing extra is announced (R-BLK-7)', () => {
+      render(<Button isLoading>Save</Button>);
+
+      expect(screen.queryByRole('status')).not.toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Save' })).toHaveAttribute('aria-busy', 'true');
+    });
+
     it('stays named and disabled while loading, with the spinner as its only icon', () => {
       render(<Button icon={Trash2} aria-label="Delete item" isLoading />);
       const button = screen.getByRole('button', { name: 'Delete item' });

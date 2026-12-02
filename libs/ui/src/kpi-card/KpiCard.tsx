@@ -91,7 +91,6 @@ export function KpiCardSparkline({
       <svg
         ref={ref}
         aria-hidden="true"
-        data-testid="kpi-sparkline"
         width={width}
         height={height}
         viewBox={`0 0 ${width} ${height}`}
@@ -113,7 +112,6 @@ export function KpiCardSparkline({
     <svg
       ref={ref}
       aria-hidden="true"
-      data-testid="kpi-sparkline"
       width={width}
       height={height}
       viewBox={`0 0 ${width} ${height}`}
@@ -166,7 +164,7 @@ export function KpiCard({
       className={`p-4 flex flex-col justify-between min-h-[114px] rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] shadow-[var(--shadow-card)] transition-[color,background-color,border-color,box-shadow] ${className}`.trim()}
     >
       {isLoading ? (
-        <div data-testid="kpi-skeleton" className="animate-pulse space-y-3">
+        <div className="animate-pulse space-y-3">
           <div className="flex items-center justify-between">
             <div className="h-3.5 w-24 rounded bg-[var(--color-surface-subtle)]" />
             <div className="h-4 w-4 rounded bg-[var(--color-surface-subtle)]" />

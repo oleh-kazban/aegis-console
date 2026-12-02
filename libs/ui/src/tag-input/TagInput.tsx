@@ -14,6 +14,7 @@ import { createPortal } from 'react-dom';
 import { controlSurfaceClasses } from '../form-field/control-surface.utils';
 import { FormField, getFieldDescribedBy } from '../form-field/FormField';
 import { useMergedRef, usePopup } from '../hooks';
+import { useUiMessages } from '../messages';
 import { OptionRow } from '../popup/OptionRow';
 import { PopupSurface } from '../popup/PopupSurface';
 import { getTagDotColor, Tag } from '../tag';
@@ -54,6 +55,7 @@ function SuggestionsPopup({
   onSelect,
   onHighlight,
 }: SuggestionsPopupProps) {
+  const messages = useUiMessages();
   if (!isOpen || filteredSuggestions.length === 0) {
     return null;
   }
@@ -69,7 +71,7 @@ function SuggestionsPopup({
       ref={popupRef}
       id={id}
       role="listbox"
-      aria-label="Tag suggestions"
+      aria-label={messages.tagInput.suggestions}
       style={{
         top: popupTop,
         left: popupLeft,
@@ -178,6 +180,7 @@ export function TagInput({
   popupClassName = '',
   className = '',
 }: TagInputProps) {
+  const messages = useUiMessages();
   const generatedId = useId();
   const inputId = externalId ?? generatedId;
   const listboxId = `${inputId}-listbox`;
@@ -352,7 +355,7 @@ export function TagInput({
             variant="subtle"
             shape="rounded"
             onRemove={!disabled && !readOnly ? () => removeTag(tag) : undefined}
-            removeAriaLabel={`Remove ${tag}`}
+            removeAriaLabel={messages.tag.removeNamed({ name: tag })}
             className="text-xs"
           >
             {tag}

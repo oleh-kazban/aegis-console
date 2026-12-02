@@ -38,7 +38,7 @@ const meta: Meta<typeof Card> = {
       control: 'text',
       description: 'Optional card subtitle',
     },
-    titleLevel: {
+    titleAs: {
       control: 'select',
       options: ['h2', 'h3', 'h4', 'h5'],
       description: 'Semantic heading element for card title',

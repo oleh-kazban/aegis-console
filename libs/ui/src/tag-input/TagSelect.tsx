@@ -7,6 +7,7 @@ import { Button } from '../button/Button';
 import { controlSurfaceClasses } from '../form-field/control-surface.utils';
 import { FormField, getFieldDescribedBy } from '../form-field/FormField';
 import { useMergedRef, usePopup } from '../hooks';
+import { useUiMessages } from '../messages';
 import { OptionRow } from '../popup/OptionRow';
 import { PopupSurface } from '../popup/PopupSurface';
 import { getTagDotColor, Tag } from '../tag';
@@ -97,6 +98,7 @@ export function TagSelect({
   popupClassName = '',
   className = '',
 }: TagSelectProps) {
+  const messages = useUiMessages();
   const generatedId = useId();
   const selectId = externalId ?? generatedId;
   const listboxId = `${selectId}-listbox`;
@@ -258,7 +260,7 @@ export function TagSelect({
                   shape="rounded"
                   color={opt?.color}
                   onRemove={!disabled && !readOnly ? e => removeValue(val, e) : undefined}
-                  removeAriaLabel={`Remove ${optLabel}`}
+                  removeAriaLabel={messages.tag.removeNamed({ name: optLabel })}
                   className="text-xs"
                 >
                   {optLabel}
@@ -273,7 +275,7 @@ export function TagSelect({
             <Button
               variant="ghost"
               icon={X}
-              aria-label="Clear all selections"
+              aria-label={messages.tagSelect.clearAll}
               onClick={handleClearAll}
               className="h-6! w-6! min-h-6 min-w-6"
             />
@@ -292,7 +294,7 @@ export function TagSelect({
             role="listbox"
             tabIndex={-1}
             aria-multiselectable="true"
-            aria-label={label ?? 'Options'}
+            aria-label={label ?? messages.tagSelect.options}
             onKeyDown={handlePopupKeyDown}
             style={{
               top: popupPosition?.top ?? 0,
@@ -323,7 +325,7 @@ export function TagSelect({
                 <Button
                   variant="ghost"
                   icon={X}
-                  aria-label="Clear search query"
+                  aria-label={messages.tagSelect.clearSearch}
                   onClick={() => setSearchQuery('')}
                   className="h-6! w-6! min-h-6 min-w-6 absolute right-0.5"
                 />

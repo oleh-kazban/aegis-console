@@ -3,6 +3,7 @@ import { cloneElement, Fragment, isValidElement, type ReactElement, useState } f
 import { ChevronRight, MoreHorizontal } from 'lucide-react';
 
 import { Button } from '../button/Button';
+import { useUiMessages } from '../messages';
 
 import {
   type BreadcrumbEllipsisProps,
@@ -153,13 +154,14 @@ export function BreadcrumbEllipsis({
   onClick,
   ...props
 }: BreadcrumbEllipsisProps) {
+  const messages = useUiMessages();
   return (
     <Button
       {...props}
       ref={ref}
       variant="ghost"
       icon={MoreHorizontal}
-      aria-label="Show more breadcrumbs"
+      aria-label={messages.breadcrumbs.showMore}
       onClick={onClick}
       className={`h-6! w-6! min-h-6 min-w-6 ${className}`.trim()}
     />
@@ -196,10 +198,11 @@ export function Breadcrumbs({
   maxItems,
   itemsBeforeCollapse = 1,
   itemsAfterCollapse = 2,
-  'aria-label': ariaLabel = 'Breadcrumbs',
+  'aria-label': ariaLabel,
   className = '',
   ...props
 }: BreadcrumbsProps) {
+  const messages = useUiMessages();
   const [isExpanded, setIsExpanded] = useState(false);
 
   // Data-driven mode
@@ -233,7 +236,12 @@ export function Breadcrumbs({
     }
 
     return (
-      <nav ref={ref} aria-label={ariaLabel} className={`w-full ${className}`.trim()} {...props}>
+      <nav
+        ref={ref}
+        aria-label={ariaLabel ?? messages.breadcrumbs.label}
+        className={`w-full ${className}`.trim()}
+        {...props}
+      >
         <BreadcrumbList>
           {visibleItems.map((entry, i) => {
             const isLast = i === visibleItems.length - 1;
@@ -265,7 +273,12 @@ export function Breadcrumbs({
 
   // Compound component mode
   return (
-    <nav ref={ref} aria-label={ariaLabel} className={`w-full ${className}`.trim()} {...props}>
+    <nav
+      ref={ref}
+      aria-label={ariaLabel ?? messages.breadcrumbs.label}
+      className={`w-full ${className}`.trim()}
+      {...props}
+    >
       {children}
     </nav>
   );

@@ -74,7 +74,7 @@ export interface PaginationProps {
 
   /**
    * Label for the rows-per-page selector.
-   * @default 'Rows per page:'
+   * Falls back to the `pagination.rowsPerPage` message.
    */
   pageSizeLabel?: string;
 

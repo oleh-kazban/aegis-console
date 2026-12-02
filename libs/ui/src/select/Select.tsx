@@ -17,6 +17,7 @@ import { Button } from '../button/Button';
 import { controlSurfaceClasses } from '../form-field/control-surface.utils';
 import { FormField, getFieldDescribedBy } from '../form-field/FormField';
 import { useMergedRef, usePopup } from '../hooks';
+import { useUiMessages } from '../messages';
 import { OptionRow } from '../popup/OptionRow';
 import { PopupSurface } from '../popup/PopupSurface';
 
@@ -272,6 +273,7 @@ function SelectPopup<T>({
   onSelect,
   renderOption,
 }: SelectPopupProps<T>) {
+  const messages = useUiMessages();
   if (!isOpen) return null;
 
   const popupWidth = popupPosition ? `${popupPosition.width}px` : 'auto';
@@ -302,7 +304,7 @@ function SelectPopup<T>({
           ref={optionsListRef}
           id={listboxId}
           role="listbox"
-          aria-label={label ?? ariaLabel ?? 'Options'}
+          aria-label={label ?? ariaLabel ?? messages.select.options}
           tabIndex={-1}
           className="space-y-0.5 outline-none"
         >
@@ -343,12 +345,13 @@ export function Select<T = string>({
   onChange,
   renderOption,
   renderValue,
-  emptyText = 'No options available',
+  emptyText,
   'aria-label': ariaLabel,
   className = '',
   popupClassName = '',
   containerClassName = '',
 }: SelectProps<T>) {
+  const messages = useUiMessages();
   const generatedId = useId();
   const selectId = externalId ?? generatedId;
   const listboxId = `${selectId}-listbox`;
@@ -513,7 +516,7 @@ export function Select<T = string>({
           <Button
             variant="ghost"
             icon={X}
-            aria-label="Clear selection"
+            aria-label={messages.select.clearSelection}
             onClick={handleClear}
             className="h-6! w-6! min-h-6 min-w-6 shrink-0"
           />
@@ -526,7 +529,7 @@ export function Select<T = string>({
         popupPosition={popupPosition}
         popupClassName={popupClassName}
         options={options}
-        emptyText={emptyText}
+        emptyText={emptyText ?? messages.select.noOptions}
         listboxId={listboxId}
         optionsListRef={optionsListRef}
         label={label}

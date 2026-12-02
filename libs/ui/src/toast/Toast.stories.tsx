@@ -52,7 +52,7 @@ export const StaticVariants: StoryObj = {
       />
       <CustomToast
         t={MOCK_TOAST}
-        type="error"
+        type="danger"
         title="Process Crash Detected"
         description="DayZServer_x64.exe exited unexpectedly with code 0xC0000005."
       />

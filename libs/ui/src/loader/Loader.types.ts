@@ -6,7 +6,7 @@ export type LoaderVariant = 'spinner' | 'dots' | 'pulse';
 export interface LoaderProps {
   /**
    * Accessible description announced by screen readers.
-   * @default 'Loading...'
+   * Falls back to the `loader.label` message.
    */
   label?: string;
 
@@ -27,6 +27,13 @@ export interface LoaderProps {
    * @default 'spinner'
    */
   variant?: LoaderVariant;
+
+  /**
+   * Hides the indicator from assistive technology: no role, no label.
+   * Use it when the parent already announces the busy state.
+   * @default false
+   */
+  decorative?: boolean;
 
   /**
    * Root container styling escape hatch.

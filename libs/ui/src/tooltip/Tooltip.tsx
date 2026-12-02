@@ -155,7 +155,6 @@ export function Tooltip({
     <>
       <span
         ref={triggerRef}
-        data-testid="tooltip-trigger-wrapper"
         className="inline-flex"
         onMouseEnter={() => showTooltip(false)}
         onMouseLeave={scheduleHide}
@@ -174,7 +173,6 @@ export function Tooltip({
             id={tooltipId}
             role="tooltip"
             data-placement={coords?.placement ?? placement}
-            data-testid="tooltip-portal"
             onMouseEnter={clearCloseTimer}
             onMouseLeave={scheduleHide}
             style={{

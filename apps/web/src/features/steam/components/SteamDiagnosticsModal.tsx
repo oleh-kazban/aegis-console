@@ -4,7 +4,7 @@ import {
   STEAM_STORAGE_WARNING_FREE_BYTES,
   type SteamDiagnosticsResultDto,
 } from '@aegis/api-contracts';
-import { Button, StatusTag, Tag } from '@aegis/ui';
+import { Button, Loader, StatusTag, Tag } from '@aegis/ui';
 import { useModalDialog } from '@aegis/web/core';
 
 export interface SteamDiagnosticsModalProps {
@@ -140,7 +140,7 @@ function SteamDiagnosticsDialog({
 
         {isLoading && (
           <div className="py-12 flex flex-col items-center justify-center space-y-3">
-            <div className="w-8 h-8 rounded-full border-2 border-[var(--color-primary)] border-t-transparent animate-spin" />
+            <Loader decorative size="lg" className="text-[var(--color-primary)]" />
             <p className="text-sm text-[var(--color-text-muted)]">
               Running SteamCMD diagnostic probe...
             </p>

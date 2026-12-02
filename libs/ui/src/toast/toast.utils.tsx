@@ -35,7 +35,7 @@ showToast.success = (title: string, description?: string, duration?: number) =>
   showToast({ title, description, type: 'success', duration });
 
 showToast.error = (title: string, description?: string, duration?: number) =>
-  showToast({ title, description, type: 'error', duration });
+  showToast({ title, description, type: 'danger', duration });
 
 showToast.warning = (title: string, description?: string, duration?: number) =>
   showToast({ title, description, type: 'warning', duration });

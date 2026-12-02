@@ -2,6 +2,9 @@ import { useMemo } from 'react';
 
 import { ArrowDown, ArrowUp, ArrowUpDown } from 'lucide-react';
 
+import { EmptyState } from '../empty-state/EmptyState';
+import { useUiMessages } from '../messages';
+
 import {
   type TableAlign,
   type TableBodyProps,
@@ -83,6 +86,7 @@ export function Table({
   'aria-label': ariaLabel,
   ...props
 }: TableProps) {
+  const messages = useUiMessages();
   const contextValue = useMemo(() => ({ density, striped }), [density, striped]);
 
   const containerVariantClass =
@@ -98,7 +102,7 @@ export function Table({
       >
         <div
           role="region"
-          aria-label={ariaLabel ?? 'Scrollable table'}
+          aria-label={ariaLabel ?? messages.table.scrollable}
           tabIndex={0}
           className="w-full overflow-x-auto focus-visible:focus-inset-ring"
         >
@@ -259,34 +263,24 @@ export function TableEmpty({
   ref,
   colSpan,
   icon,
-  title = 'No records found',
+  title,
   description,
   action,
   className = '',
   ...props
 }: TableEmptyProps) {
+  const messages = useUiMessages();
   return (
     <tr className="hover:bg-transparent">
-      <td
-        ref={ref}
-        colSpan={colSpan}
-        className={`py-12 px-4 text-center ${className}`.trim()}
-        {...props}
-      >
-        <div className="flex flex-col items-center justify-center max-w-sm mx-auto text-center space-y-2">
-          {icon && (
-            <div className="p-2.5 rounded-full bg-[var(--color-surface-subtle)] text-[var(--color-text-muted)] border border-[var(--color-border-subtle)]">
-              {icon}
-            </div>
-          )}
-          {title && (
-            <h5 className="text-xs font-semibold text-[var(--color-text-main)]">{title}</h5>
-          )}
-          {description && (
-            <p className="text-xs text-[var(--color-text-muted)] leading-relaxed">{description}</p>
-          )}
-          {action && <div className="pt-2">{action}</div>}
-        </div>
+      <td ref={ref} colSpan={colSpan} className={`px-4 text-center ${className}`.trim()} {...props}>
+        <EmptyState
+          compact
+          icon={icon}
+          title={title === undefined ? messages.table.noRecords : title}
+          titleAs="h5"
+          description={description}
+          action={action}
+        />
       </td>
     </tr>
   );

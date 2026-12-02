@@ -1,4 +1,4 @@
-import { Loader2 } from 'lucide-react';
+import { Loader } from '../loader/Loader';
 
 import type { ButtonIcon, ButtonProps, ButtonVariant } from './Button.types';
 
@@ -103,12 +103,7 @@ export function Button({
         {hasChildren && <span className="inline-flex items-center gap-1.5">{children}</span>}
         {renderIcon(rightIcon)}
       </span>
-      {isLoading && (
-        <Loader2
-          className={`absolute inset-0 m-auto animate-spin ${ICON_CLASS}`}
-          aria-hidden="true"
-        />
-      )}
+      {isLoading && <Loader decorative size="sm" className="absolute inset-0 m-auto" />}
     </button>
   );
 }

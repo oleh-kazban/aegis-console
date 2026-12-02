@@ -8,6 +8,7 @@ import { Button } from '../button/Button';
 import { controlSurfaceClasses } from '../form-field/control-surface.utils';
 import { FormField, getFieldDescribedBy } from '../form-field/FormField';
 import { useMergedRef, usePopup } from '../hooks';
+import { useUiMessages } from '../messages';
 import { PopupSurface } from '../popup/PopupSurface';
 import { formatDateOnly, parseDateOnly, toDateOnlyString } from '../utils';
 
@@ -71,13 +72,14 @@ export function DatePicker({
   error,
   className = '',
   containerClassName = '',
-  ariaLabel = 'Select date',
+  ariaLabel,
   alignment = 'start',
   disabled = false,
   required = false,
   onChange,
   onBlur,
 }: DatePickerProps) {
+  const messages = useUiMessages();
   const generatedId = useId();
   const inputId = externalId ?? generatedId;
   const popupId = useId();
@@ -157,7 +159,11 @@ export function DatePicker({
           aria-haspopup="dialog"
           aria-expanded={isPopupOpen}
           aria-controls={popupId}
-          aria-label={getTriggerAccessibleName(ariaLabel, value, required)}
+          aria-label={getTriggerAccessibleName(
+            ariaLabel ?? messages.datePicker.select,
+            value,
+            required,
+          )}
           aria-invalid={Boolean(displayedError)}
           aria-describedby={getFieldDescribedBy({ id: inputId, error: displayedError })}
           onClick={toggle}
@@ -177,7 +183,7 @@ export function DatePicker({
           <Button
             variant="ghost"
             icon={X}
-            aria-label="Clear date"
+            aria-label={messages.datePicker.clear}
             onClick={e => {
               e.stopPropagation();
               handleSelect(undefined);
@@ -193,7 +199,7 @@ export function DatePicker({
             ref={popupRef}
             id={popupId}
             role="dialog"
-            aria-label={ariaLabel}
+            aria-label={ariaLabel ?? messages.datePicker.select}
             className="text-xs [&_.rdp-month_caption]:text-xs [&_.rdp-month_caption]:font-semibold [&_.rdp-weekday]:text-micro [&_.rdp-weekday]:font-medium [&_.rdp-day]:text-xs [&_.rdp-selected]:text-xs"
             style={
               {

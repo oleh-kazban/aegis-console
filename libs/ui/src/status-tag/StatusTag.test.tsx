@@ -4,6 +4,8 @@ import { render, screen } from '@testing-library/react';
 import { Activity, ShieldCheck } from 'lucide-react';
 import { describe, expect, it } from 'vitest';
 
+import { Tag } from '../tag/Tag';
+
 import { StatusTag } from './StatusTag';
 
 describe('StatusTag', () => {
@@ -34,6 +36,41 @@ describe('StatusTag', () => {
 
     const badge = screen.getByRole('status');
     expect(badge).toHaveTextContent('Deploying');
+  });
+
+  it('shares the Tag color classes for every variant (R-BLK-5)', () => {
+    const variants = ['subtle', 'solid', 'outline'] as const;
+    for (const variant of variants) {
+      const { unmount } = render(
+        <>
+          <Tag color="info" variant={variant}>
+            tag-info
+          </Tag>
+          <StatusTag status="info" variant={variant} label="status-info" />
+        </>,
+      );
+      const tagClasses = screen.getByText('tag-info').parentElement?.classList ?? [];
+      const statusClasses = screen.getByText('status-info').parentElement?.classList;
+      const tone = [...tagClasses].filter(c => c.includes('--color-'));
+      expect(tone.length, variant).toBeGreaterThan(0);
+      for (const c of tone) expect(statusClasses, `${variant} ${c}`).toContain(c);
+      unmount();
+    }
+  });
+
+  it('renders the neutral status with the default Tag look (R-BLK-5)', () => {
+    render(
+      <>
+        <Tag>tag-default</Tag>
+        <StatusTag status="neutral" label="status-neutral" />
+      </>,
+    );
+    const tone = [...(screen.getByText('tag-default').parentElement?.classList ?? [])].filter(c =>
+      c.includes('--color-'),
+    );
+    const statusClasses = screen.getByText('status-neutral').parentElement?.classList;
+    expect(tone.length).toBeGreaterThan(0);
+    for (const c of tone) expect(statusClasses).toContain(c);
   });
 
   it('suppresses telemetry indicator dot when dot={false}', () => {

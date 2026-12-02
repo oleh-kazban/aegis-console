@@ -2,7 +2,9 @@ import type { ElementType, MouseEvent, ReactNode, Ref } from 'react';
 
 import type { LucideIcon } from 'lucide-react';
 
-export type TagVariant = 'subtle' | 'solid' | 'outline' | 'neutral';
+import type { Tone } from '../tone/tone.utils';
+
+export type TagVariant = 'subtle' | 'solid' | 'outline';
 
 export type TagColor =
   | 'default'
@@ -25,7 +27,7 @@ export type TagShape = 'rounded' | 'pill';
 
 export type TagIcon = LucideIcon | ElementType | ReactNode;
 
-export type SemanticTagColor = 'default' | 'primary' | 'success' | 'warning' | 'danger' | 'info';
+export type SemanticTagColor = Tone;
 
 export interface TagProps {
   /**
@@ -75,6 +77,7 @@ export interface TagProps {
   children?: ReactNode;
   className?: string;
   id?: string;
+  role?: string;
   title?: string;
   'aria-label'?: string;
 }

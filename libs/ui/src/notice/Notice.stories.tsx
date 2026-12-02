@@ -39,7 +39,7 @@ export const Warning: Story = {
 
 export const ErrorNotice: Story = {
   args: {
-    variant: 'error',
+    variant: 'danger',
     title: 'Central Economy Schema Validation Error',
     children:
       'types.xml parsing failed: unclosed XML tag at line 1242 for item class "M4A1_Green". Economy loading aborted to prevent item wipes.',
@@ -118,7 +118,7 @@ export const WithoutIcon: Story = {
 
 export const LongFormContent: Story = {
   args: {
-    variant: 'error',
+    variant: 'danger',
     icon: Terminal,
     title: 'Process Signal SIGSEGV in DayZServer_x64',
     children: (

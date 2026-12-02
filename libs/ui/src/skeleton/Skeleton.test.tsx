@@ -55,7 +55,7 @@ describe('Skeleton Component', () => {
     const container = screen.getByRole('status', { name: /loading/i });
     expect(container).toBeInTheDocument();
 
-    const lines = screen.getAllByTestId('skeleton-line');
+    const lines = Array.from(container.children);
     expect(lines).toHaveLength(3);
     expect(lines[0]).toHaveStyle({ width: '100%' });
     expect(lines[1]).toHaveStyle({ width: '100%' });
@@ -68,6 +68,19 @@ describe('Skeleton Component', () => {
     const container = screen.getByRole('status', { name: /loading/i });
     expect(container.style.width).toBe('300px');
     expect(container.style.opacity).toBe('0.8');
+  });
+
+  it('puts no fixed data-testid on the root or the lines (R-BLK-9)', () => {
+    const { container, rerender } = render(<Skeleton />);
+    expect(container.querySelector('[data-testid]')).toBeNull();
+
+    rerender(<Skeleton variant="text" lines={2} />);
+    expect(container.querySelector('[data-testid]')).toBeNull();
+  });
+
+  it('lands a caller-passed data-testid on the root element (R-BLK-9)', () => {
+    const { container } = render(<Skeleton data-testid="my-skeleton" />);
+    expect(screen.getByTestId('my-skeleton')).toBe(container.firstElementChild);
   });
 
   it('forwards ref to the root element', () => {

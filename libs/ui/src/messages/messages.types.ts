@@ -1,0 +1,51 @@
+export interface UiMessages {
+  loader: { label: string };
+  toast: { dismiss: string };
+  notice: { dismiss: string };
+  breadcrumbs: { label: string; showMore: string };
+  confirmation: { close: string };
+  datePicker: { select: string; clear: string };
+  autosuggest: { clear: string; suggestions: string; searching: string };
+  fileUploader: { prompt: string; remove: string; upload: string };
+  notificationMenu: {
+    title: string;
+    empty: string;
+    emptyDescription: string;
+    dismissItem: (params: { title: string }) => string;
+  };
+  pagination: {
+    label: string;
+    goToFirst: string;
+    goToPrevious: string;
+    goToNext: string;
+    goToLast: string;
+    page: (params: { page: number }) => string;
+    rowsPerPage: string;
+    showing: (params: { from: number; to: number; total: number }) => string;
+  };
+  select: { options: string; noOptions: string; clearSelection: string };
+  table: {
+    noRecords: string;
+    scrollable: string;
+    bulkActions: string;
+    lockedColumn: string;
+    reorderColumn: (params: { label: string }) => string;
+    columnsHidden: (params: { count: number }) => string;
+    toggleColumns: string;
+    searchColumns: string;
+    clearColumnSearch: string;
+  };
+  tag: { remove: string; removeNamed: (params: { name: string }) => string };
+  tagInput: { suggestions: string };
+  tagSelect: { options: string; clearAll: string; clearSearch: string };
+}
+
+type AnyMessageFn = (...args: never[]) => unknown;
+
+export type DeepPartial<T> = T extends AnyMessageFn
+  ? T
+  : T extends object
+    ? { [K in keyof T]?: DeepPartial<T[K]> }
+    : T;
+
+export type UiMessagesOverride = DeepPartial<UiMessages>;

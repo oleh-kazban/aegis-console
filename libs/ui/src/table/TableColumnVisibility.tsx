@@ -20,6 +20,7 @@ import {
   usePopup,
   useSortableList,
 } from '../hooks';
+import { useUiMessages } from '../messages';
 import { PopupSurface } from '../popup/PopupSurface';
 
 import { type TableColumnItem, type TableColumnVisibilityProps } from './Table.types';
@@ -37,11 +38,13 @@ function ColumnRowTrailingIcon({
   label,
   handleProps,
 }: ColumnRowTrailingIconProps) {
+  const messages = useUiMessages();
+
   if (isLocked) {
     return (
-      <span title="Locked column">
+      <span title={messages.table.lockedColumn}>
         <Lock
-          aria-label="Locked column"
+          aria-label={messages.table.lockedColumn}
           className="w-3.5 h-3.5 text-[var(--color-text-muted)] opacity-60 shrink-0"
         />
       </span>
@@ -52,7 +55,7 @@ function ColumnRowTrailingIcon({
     return (
       <button
         type="button"
-        aria-label={`Reorder ${label} column`}
+        aria-label={messages.table.reorderColumn({ label })}
         title={`Drag or use arrow keys to reorder ${label}`}
         {...handleProps}
         className="p-1 -mr-1 rounded hover:bg-[var(--color-surface-hover)] focus-visible:focus-ring cursor-grab active:cursor-grabbing text-[var(--color-text-muted)] opacity-40 group-hover:opacity-80 shrink-0"
@@ -137,6 +140,7 @@ export function TableColumnVisibility({
   popupClassName = '',
   disabled = false,
 }: TableColumnVisibilityProps) {
+  const messages = useUiMessages();
   const [searchQuery, setSearchQuery] = useState('');
   const searchInputRef = useRef<HTMLInputElement>(null);
   const menuId = useId();
@@ -213,7 +217,7 @@ export function TableColumnVisibility({
         <span>{triggerLabel}</span>
         {hiddenCount > 0 && (
           <span
-            aria-label={`${hiddenCount} columns hidden`}
+            aria-label={messages.table.columnsHidden({ count: hiddenCount })}
             className="px-1.5 py-0.5 text-micro font-mono font-semibold rounded-full bg-[var(--color-surface-subtle)] border border-[var(--color-border)] text-[var(--color-text-secondary)]"
           >
             {hiddenCount}
@@ -232,7 +236,7 @@ export function TableColumnVisibility({
             id={menuId}
             role="dialog"
             tabIndex={-1}
-            aria-label="Toggle column visibility"
+            aria-label={messages.table.toggleColumns}
             onKeyDown={handleKeyDown}
             style={{
               top: popupPosition?.top ?? 0,
@@ -264,7 +268,7 @@ export function TableColumnVisibility({
               <input
                 ref={searchInputRef}
                 id={searchInputId}
-                aria-label="Search columns"
+                aria-label={messages.table.searchColumns}
                 type="text"
                 value={searchQuery}
                 onChange={e => setSearchQuery(e.target.value)}
@@ -276,7 +280,7 @@ export function TableColumnVisibility({
                   variant="ghost"
                   icon={X}
                   onClick={() => setSearchQuery('')}
-                  aria-label="Clear column search"
+                  aria-label={messages.table.clearColumnSearch}
                   className="h-6! w-6! min-h-6 min-w-6 absolute right-0.5"
                 />
               )}

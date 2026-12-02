@@ -197,7 +197,7 @@ export function ServerConfigCard({ serverId, serverName, isServerRunning }: Serv
     return (
       <Card title="serverDZ.cfg" subtitle="Raw DayZ server configuration">
         <Notice
-          variant="error"
+          variant="danger"
           title="Unable to load serverDZ.cfg"
           action={
             <Button type="button" variant="secondary" onClick={() => void configQuery.refetch()}>

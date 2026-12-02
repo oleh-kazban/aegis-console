@@ -1,4 +1,5 @@
 import { Button } from '../button/Button';
+import { useUiMessages } from '../messages';
 
 import { type TableBulkActionsProps } from './Table.types';
 
@@ -11,6 +12,8 @@ export function TableBulkActions({
   className = '',
   ...props
 }: TableBulkActionsProps) {
+  const messages = useUiMessages();
+
   if (selectedCount <= 0) {
     return null;
   }
@@ -19,7 +22,7 @@ export function TableBulkActions({
     <div
       ref={ref}
       role="region"
-      aria-label="Table bulk actions"
+      aria-label={messages.table.bulkActions}
       className={`flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-5 py-2.5 bg-[var(--color-primary-light)] border-y border-[var(--color-primary-border)] text-xs font-sans transition-colors ${className}`.trim()}
       {...props}
     >

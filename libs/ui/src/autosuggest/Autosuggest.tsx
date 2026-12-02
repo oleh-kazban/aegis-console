@@ -9,12 +9,14 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 
-import { Loader2, Search, X } from 'lucide-react';
+import { Search, X } from 'lucide-react';
 
 import { Button } from '../button/Button';
 import { controlSurfaceClasses } from '../form-field/control-surface.utils';
 import { FormField, getFieldDescribedBy } from '../form-field/FormField';
 import { useMergedRef, usePopup } from '../hooks';
+import { Loader } from '../loader/Loader';
+import { useUiMessages } from '../messages';
 import { OptionRow } from '../popup/OptionRow';
 import { PopupSurface } from '../popup/PopupSurface';
 
@@ -45,6 +47,7 @@ export function Autosuggest<T>({
   containerClassName = '',
   'aria-label': ariaLabel,
 }: AutosuggestProps<T>) {
+  const messages = useUiMessages();
   const generatedId = useId();
   const inputId = externalId ?? generatedId;
   const listboxId = `${inputId}-listbox`;
@@ -194,8 +197,8 @@ export function Autosuggest<T>({
           aria-live="polite"
           className="flex items-center gap-2 px-3 py-2.5 text-xs text-[var(--color-text-muted)]"
         >
-          <Loader2 className="h-3.5 w-3.5 animate-spin text-[var(--color-primary)]" />
-          <span>Searching...</span>
+          <Loader decorative size="sm" className="text-[var(--color-primary)]" />
+          <span>{messages.autosuggest.searching}</span>
         </div>
       );
     }
@@ -293,7 +296,7 @@ export function Autosuggest<T>({
           <Button
             variant="ghost"
             icon={X}
-            aria-label="Clear search"
+            aria-label={messages.autosuggest.clear}
             onClick={() => {
               setIsSelectionCommitted(false);
               onChange('');
@@ -321,7 +324,11 @@ export function Autosuggest<T>({
             }}
             data-placement={popupPosition?.placement}
           >
-            <div id={listboxId} role="listbox" aria-label={ariaLabel ?? 'Search suggestions'}>
+            <div
+              id={listboxId}
+              role="listbox"
+              aria-label={ariaLabel ?? messages.autosuggest.suggestions}
+            >
               {hasOptions ? renderOptions() : renderStatus()}
             </div>
           </PopupSurface>,

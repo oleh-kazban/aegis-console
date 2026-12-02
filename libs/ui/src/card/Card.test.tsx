@@ -17,7 +17,7 @@ describe('Card', () => {
       <Card
         title="Server Health"
         subtitle="Real-time telemetry and resource usage"
-        titleLevel="h2"
+        titleAs="h2"
         actions={<button type="button">Refresh</button>}
       >
         Metrics chart
@@ -29,8 +29,17 @@ describe('Card', () => {
     expect(screen.getByText('Real-time telemetry and resource usage')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /refresh/i })).toBeInTheDocument();
 
-    rerender(<Card title="Default H3" titleLevel="h3" />);
+    rerender(<Card title="Default H3" titleAs="h3" />);
     expect(screen.getByRole('heading', { level: 3, name: /default h3/i })).toBeInTheDocument();
+  });
+
+  it('keeps the title an h3 by default and rejects the old titleLevel prop (R-BLK-6)', () => {
+    const { rerender } = render(<Card title="Default heading" />);
+    expect(screen.getByRole('heading', { level: 3 })).toHaveTextContent('Default heading');
+
+    // @ts-expect-error titleLevel was renamed to titleAs
+    rerender(<Card title="Old prop" titleLevel="h2" />);
+    expect(screen.getByRole('heading', { level: 3 })).toHaveTextContent('Old prop');
   });
 
   it('supports custom semantic HTML tag via "as" prop', () => {

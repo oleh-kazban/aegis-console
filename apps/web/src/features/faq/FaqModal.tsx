@@ -1,8 +1,8 @@
 import { useEffect, useRef } from 'react';
 
-import { BookOpen, FileText, HelpCircle, Loader2, Search, X } from 'lucide-react';
+import { BookOpen, FileText, HelpCircle, Search, X } from 'lucide-react';
 
-import { Button, EmptyState, Tabs } from '@aegis/ui';
+import { Button, EmptyState, Loader, Tabs } from '@aegis/ui';
 import { MarkdownViewer, resolveApiErrorMessage } from '@aegis/web/core';
 
 import type { FaqTab } from './types';
@@ -171,7 +171,7 @@ function FaqModalDialog() {
         <div className="flex-1 overflow-y-auto p-6 min-h-[300px]">
           {isLoading && (
             <div className="flex flex-col items-center justify-center py-24 gap-3 text-[var(--color-text-muted)]">
-              <Loader2 className="w-8 h-8 animate-spin text-[var(--color-primary)]" />
+              <Loader decorative size="lg" className="text-[var(--color-primary)]" />
               <span className="text-xs">Loading documentation...</span>
             </div>
           )}

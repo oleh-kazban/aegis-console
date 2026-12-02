@@ -34,33 +34,68 @@ describe('Notice', () => {
     expect(screen.queryByRole('heading')).not.toBeInTheDocument();
   });
 
-  it('assigns role="status" and polite live region for info and success variants', () => {
+  it('assigns role="status" to info, success and warning variants', () => {
     const { rerender } = render(<Notice variant="info">Info message</Notice>);
-    let notice = screen.getByRole('status');
-    expect(notice).toHaveAttribute('aria-live', 'polite');
+    expect(screen.getByRole('status')).toBeInTheDocument();
 
     rerender(<Notice variant="success">Success message</Notice>);
-    notice = screen.getByRole('status');
-    expect(notice).toHaveAttribute('aria-live', 'polite');
+    expect(screen.getByRole('status')).toBeInTheDocument();
+
+    rerender(<Notice variant="warning">Warning message</Notice>);
+    expect(screen.getByRole('status')).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
-  it('assigns role="alert" for warning, error, and danger variants with appropriate live region', () => {
-    const { rerender } = render(<Notice variant="warning">Warning message</Notice>);
-    let notice = screen.getByRole('alert');
-    expect(notice).toHaveAttribute('aria-live', 'polite');
+  it('assigns role="alert" to the danger variant only', () => {
+    render(<Notice variant="danger">Danger message</Notice>);
+    expect(screen.getByRole('alert')).toBeInTheDocument();
+  });
 
-    rerender(<Notice variant="error">Error message</Notice>);
-    notice = screen.getByRole('alert');
-    expect(notice).toHaveAttribute('aria-live', 'assertive');
+  it('sets no aria-live attribute: the role alone decides how it is announced (R-BLK-6)', () => {
+    const { rerender } = render(<Notice variant="danger">Danger message</Notice>);
+    expect(screen.getByRole('alert')).not.toHaveAttribute('aria-live');
 
-    rerender(<Notice variant="danger">Danger message</Notice>);
-    notice = screen.getByRole('alert');
-    expect(notice).toHaveAttribute('aria-live', 'assertive');
+    for (const variant of ['info', 'success', 'warning'] as const) {
+      rerender(<Notice variant={variant}>Message</Notice>);
+      expect(screen.getByRole('status'), variant).not.toHaveAttribute('aria-live');
+    }
+  });
+
+  it('rejects the removed error variant (R-BLK-6)', () => {
+    // @ts-expect-error danger is the only name for the severe variant
+    render(<Notice variant="error">Old name</Notice>);
+    expect(screen.getByText('Old name')).toBeInTheDocument();
+  });
+
+  it('uses the info token for the info variant, not the primary token (R-BLK-5)', () => {
+    render(<Notice variant="info">Info body</Notice>);
+    const notice = screen.getByRole('status');
+    expect(notice.className).toContain('--color-status-info');
+    expect(notice.className).not.toContain('--color-primary');
+    const icon = notice.querySelector('svg')?.parentElement;
+    expect(icon?.className).toContain('--color-status-info');
+    expect(icon?.className).not.toContain('--color-primary');
+  });
+
+  it('keeps the title an h5 by default and renders the heading level from titleAs (R-BLK-6)', () => {
+    const { rerender } = render(<Notice title="Default heading">Body</Notice>);
+    expect(screen.getByRole('heading', { level: 5 })).toHaveTextContent('Default heading');
+
+    rerender(
+      <Notice title="Chosen heading" titleAs="h2">
+        Body
+      </Notice>,
+    );
+    expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent('Chosen heading');
+    expect(screen.getByRole('status')).toHaveAttribute(
+      'aria-labelledby',
+      screen.getByRole('heading', { level: 2 }).id,
+    );
   });
 
   it('allows overriding role via prop', () => {
     render(
-      <Notice variant="error" role="region">
+      <Notice variant="danger" role="region">
         Custom role message
       </Notice>,
     );

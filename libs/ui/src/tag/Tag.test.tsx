@@ -17,7 +17,7 @@ describe('Tag', () => {
     expect(tag.parentElement?.className).toContain('bg-[var(--color-surface-subtle)]');
   });
 
-  it('supports solid, outline, and neutral variants', () => {
+  it('supports solid and outline variants', () => {
     const { rerender } = render(
       <Tag variant="solid" color="primary">
         Livonia
@@ -35,10 +35,20 @@ describe('Tag', () => {
     badge = screen.getByText('Hardcore').parentElement;
     expect(badge?.className).toContain('border-[var(--color-status-danger)]');
     expect(badge?.className).toContain('bg-transparent');
+  });
 
-    rerender(<Tag variant="neutral">Neutral Tag</Tag>);
-    badge = screen.getByText('Neutral Tag').parentElement;
-    expect(badge?.className).toContain('border-[var(--color-border)]');
+  it('no longer accepts the neutral variant (R-BLK-5)', () => {
+    // @ts-expect-error neutral was removed: the default color already is the neutral look
+    render(<Tag variant="neutral">Neutral Tag</Tag>);
+    expect(screen.getByText('Neutral Tag')).toBeInTheDocument();
+  });
+
+  it('draws info from the info token, never from the primary token (R-BLK-5)', () => {
+    render(<Tag color="info">Info Tag</Tag>);
+    const badge = screen.getByText('Info Tag').parentElement;
+    expect(badge?.className).toContain('bg-[var(--color-status-info-light)]');
+    expect(badge?.className).toContain('text-[var(--color-status-info)]');
+    expect(badge?.className).not.toContain('--color-primary');
   });
 
   it('renders pill shape and typography modifiers', () => {

@@ -2,6 +2,8 @@ import { type CSSProperties } from 'react';
 
 import { Loader2 } from 'lucide-react';
 
+import { useUiMessages } from '../messages';
+
 import type { LoaderProps, LoaderSize, LoaderVariant } from './Loader.types';
 
 export type { LoaderProps, LoaderSize, LoaderVariant };
@@ -41,22 +43,24 @@ const SIZE_MAP: Record<
 
 export function Loader({
   ref,
-  label = 'Loading...',
+  label,
+  decorative = false,
   showLabel = false,
   size = 'md',
   variant = 'spinner',
   className = '',
 }: LoaderProps) {
   const sizeConfig = SIZE_MAP[size];
+  const messages = useUiMessages();
+  const text = label ?? messages.loader.label;
 
   return (
     <div
       ref={ref}
-      role="status"
-      aria-live="polite"
-      className={`flex flex-col items-center justify-center gap-2.5 text-[var(--color-primary)] ${className}`.trim()}
+      {...(decorative ? { 'aria-hidden': true } : { role: 'status', 'aria-live': 'polite' })}
+      className={`flex flex-col items-center justify-center gap-2.5 ${className}`.trim()}
     >
-      <span className="sr-only">{label}</span>
+      {!decorative && <span className="sr-only">{text}</span>}
 
       {variant === 'spinner' && (
         <Loader2 aria-hidden="true" className={`animate-spin ${sizeConfig.icon}`} />
@@ -94,12 +98,12 @@ export function Loader({
         </div>
       )}
 
-      {showLabel && (
+      {showLabel && !decorative && (
         <span
           aria-hidden="true"
           className={`font-medium font-sans text-[var(--color-text-muted)] ${sizeConfig.text}`}
         >
-          {label}
+          {text}
         </span>
       )}
     </div>

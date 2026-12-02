@@ -12,6 +12,7 @@ import { FileText, UploadCloud, X } from 'lucide-react';
 
 import { Button } from '../button/Button';
 import { FormField } from '../form-field/FormField';
+import { useUiMessages } from '../messages';
 
 import type { FileUploaderProps } from './FileUploader.types';
 import {
@@ -48,6 +49,7 @@ function SelectedFileCard({
   onDrop,
   onClear,
 }: SelectedFileCardProps) {
+  const messages = useUiMessages();
   const borderClasses = getFileCardBorderClasses(isDragging, displayError, disabled);
 
   return (
@@ -75,7 +77,7 @@ function SelectedFileCard({
       <Button
         variant="ghost"
         icon={X}
-        aria-label="Remove file"
+        aria-label={messages.fileUploader.remove}
         disabled={disabled}
         onClick={onClear}
         className="shrink-0"
@@ -117,6 +119,7 @@ function DropZonePrompt({
   onDragLeave,
   onDrop,
 }: DropZonePromptProps) {
+  const messages = useUiMessages();
   const borderClasses = getDropZoneBorderClasses(isDragging, displayError, disabled);
 
   return (
@@ -132,14 +135,14 @@ function DropZonePrompt({
       aria-disabled={disabled}
       aria-invalid={displayError}
       aria-describedby={computedDescribedBy}
-      aria-label={ariaLabel ?? label ?? 'Upload file'}
+      aria-label={ariaLabel ?? label ?? messages.fileUploader.upload}
       className={`flex flex-col items-center justify-center p-6 rounded-lg border-2 border-dashed transition-colors select-none text-center outline-none ${borderClasses} ${className}`.trim()}
     >
       <div className="flex items-center justify-center w-10 h-10 rounded-full bg-[var(--color-surface-subtle)] text-[var(--color-text-muted)] mb-3">
         <UploadCloud className="w-5 h-5" aria-hidden="true" />
       </div>
       <span className="text-xs font-medium text-[var(--color-text-main)]">
-        Click to upload or drag and drop
+        {messages.fileUploader.prompt}
       </span>
       {constraintsHint && (
         <span className="text-caption text-[var(--color-text-muted)] mt-1">{constraintsHint}</span>

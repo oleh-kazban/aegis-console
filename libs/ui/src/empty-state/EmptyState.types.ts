@@ -40,6 +40,12 @@ export interface EmptyStateProps {
   variant?: EmptyStateVariant;
 
   /**
+   * Reduced padding and title size for small widgets, table rows and menus. Works with every variant.
+   * @default false
+   */
+  compact?: boolean;
+
+  /**
    * Forwarded React 19 ref for the root container.
    */
   ref?: Ref<HTMLDivElement>;

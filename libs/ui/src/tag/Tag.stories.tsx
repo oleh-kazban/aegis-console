@@ -16,7 +16,7 @@ const meta: Meta<typeof Tag> = {
   argTypes: {
     variant: {
       control: 'select',
-      options: ['subtle', 'solid', 'outline', 'neutral'],
+      options: ['subtle', 'solid', 'outline'],
       description: 'Visual treatment of the tag background and border',
     },
     color: {
@@ -83,7 +83,6 @@ export const Default: Story = {
 export const Removable: Story = {
   args: {
     children: '1PP',
-    variant: 'neutral',
     disabled: false,
     onRemove: () => alert('Tag removed!'),
   },
@@ -266,7 +265,6 @@ function ServerTagsDemo({ disabled = false }: { disabled?: boolean }) {
         {tags.map(tag => (
           <Tag
             key={tag}
-            variant="neutral"
             disabled={disabled}
             onRemove={() => handleRemove(tag)}
             removeAriaLabel={`Remove ${tag}`}
@@ -374,10 +372,8 @@ export const AllVariants: Story = {
       <div className="space-y-1">
         <div className="text-xs font-semibold text-[var(--color-text-secondary)]">Neutral</div>
         <div className="flex flex-wrap gap-2">
-          <Tag variant="neutral" disabled={args.disabled}>
-            Default
-          </Tag>
-          <Tag variant="neutral" disabled={args.disabled} onRemove={() => {}}>
+          <Tag disabled={args.disabled}>Default</Tag>
+          <Tag disabled={args.disabled} onRemove={() => {}}>
             Removable
           </Tag>
         </div>
@@ -410,12 +406,7 @@ export const AllShapesAndIcons: Story = {
           <Tag color="purple" leftIcon={User} disabled={args.disabled}>
             Admin
           </Tag>
-          <Tag
-            variant="neutral"
-            leftIcon={TagIconLucide}
-            disabled={args.disabled}
-            onRemove={() => {}}
-          >
+          <Tag leftIcon={TagIconLucide} disabled={args.disabled} onRemove={() => {}}>
             Chernarus
           </Tag>
         </div>
@@ -447,7 +438,6 @@ export const Disabled: Story = {
           Outline Disabled
         </Tag>
         <Tag
-          variant="neutral"
           disabled={args.disabled ?? true}
           onRemove={() => {}}
           removeAriaLabel="Remove disabled tag"

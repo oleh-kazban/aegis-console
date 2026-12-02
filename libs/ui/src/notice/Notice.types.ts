@@ -2,7 +2,7 @@ import { type ComponentType, type ReactNode, type Ref } from 'react';
 
 import { type LucideIcon } from 'lucide-react';
 
-export type NoticeVariant = 'info' | 'warning' | 'error' | 'danger' | 'success';
+export type NoticeVariant = 'info' | 'warning' | 'danger' | 'success';
 
 export interface NoticeProps {
   /** React 19 native DOM ref forwarded to the root element */
@@ -16,6 +16,12 @@ export interface NoticeProps {
 
   /** Optional heading or strong lead for the notice */
   title?: ReactNode;
+
+  /**
+   * Heading element for the title.
+   * @default 'h5'
+   */
+  titleAs?: 'h2' | 'h3' | 'h4' | 'h5' | 'h6';
 
   /** Main message content */
   children?: ReactNode;
@@ -37,7 +43,7 @@ export interface NoticeProps {
 
   /**
    * Accessible label for the dismiss close button.
-   * @default 'Dismiss notice'
+   * Falls back to the `notice.dismiss` message.
    */
   closeLabel?: string;
 

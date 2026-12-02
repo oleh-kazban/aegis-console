@@ -118,7 +118,7 @@ export function LaunchOptionsCard({
           </div>
         )}
         {contextQuery.isError && (
-          <Notice variant="error" title="Compiled command unavailable">
+          <Notice variant="danger" title="Compiled command unavailable">
             The launch command preview could not be loaded. Saving launch options still works.
           </Notice>
         )}

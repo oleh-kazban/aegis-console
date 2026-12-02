@@ -1,5 +1,7 @@
-import { toast } from 'react-hot-toast';
+import type { ReactElement } from 'react';
+import { type Toast, toast } from 'react-hot-toast';
 
+import { render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
 import { showToast } from './toast.utils';
@@ -36,6 +38,31 @@ describe('toast.utils', () => {
     expect(toast.custom).toHaveBeenCalled();
 
     showToast.info('Info Title');
+    expect(toast.custom).toHaveBeenCalled();
+  });
+
+  it('renders the error helper and the danger type as an alert toast (R-BLK-6)', () => {
+    const rendered = (): ReactElement => {
+      const call = vi.mocked(toast.custom).mock.calls.at(-1);
+      return (call?.[0] as unknown as (t: Toast) => ReactElement)({
+        id: 'x',
+        visible: true,
+      } as Toast);
+    };
+
+    showToast.error('Helper Title');
+    const { unmount } = render(rendered());
+    expect(screen.getByRole('alert')).toHaveTextContent('Helper Title');
+    unmount();
+
+    showToast({ title: 'Typed Title', type: 'danger' });
+    render(rendered());
+    expect(screen.getByRole('alert')).toHaveTextContent('Typed Title');
+  });
+
+  it('rejects the removed error type option (R-BLK-6)', () => {
+    // @ts-expect-error danger is the only name for the severe type
+    showToast({ title: 'Old name', type: 'error' });
     expect(toast.custom).toHaveBeenCalled();
   });
 

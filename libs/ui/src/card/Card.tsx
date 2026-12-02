@@ -9,7 +9,7 @@ export function Card({
   as: Component = 'div',
   title,
   subtitle,
-  titleLevel: TitleTag = 'h3',
+  titleAs: TitleTag = 'h3',
   actions,
   footer,
   id,

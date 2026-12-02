@@ -134,7 +134,7 @@ export function GracefulStopTile({ kind, server }: GracefulStopTileProps) {
         action={
           <div className="space-y-3">
             {notice && (
-              <Notice variant="error" title={notice.title} onClose={clearFailure}>
+              <Notice variant="danger" title={notice.title} onClose={clearFailure}>
                 {notice.body}
               </Notice>
             )}

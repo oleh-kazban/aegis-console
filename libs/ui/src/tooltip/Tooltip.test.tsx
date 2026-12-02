@@ -237,6 +237,23 @@ describe('Tooltip Component', () => {
     expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
   });
 
+  it('puts no fixed data-testid on the trigger wrapper or the tooltip (R-BLK-9)', () => {
+    const { container } = render(
+      <Tooltip content="Hint" delay={0}>
+        <button type="button">Trigger</button>
+      </Tooltip>,
+    );
+    act(() => {
+      fireEvent.mouseEnter(
+        screen.getByRole('button', { name: 'Trigger' }).parentElement as Element,
+      );
+    });
+
+    expect(screen.getByRole('tooltip')).toBeInTheDocument();
+    expect(container.querySelector('[data-testid]')).toBeNull();
+    expect(screen.getByRole('tooltip')).not.toHaveAttribute('data-testid');
+  });
+
   it('keeps tooltip open when pointer moves from trigger to tooltip', () => {
     render(
       <Tooltip content="Hoverable content" delay={0}>
@@ -244,7 +261,7 @@ describe('Tooltip Component', () => {
       </Tooltip>,
     );
 
-    const wrapper = screen.getByTestId('tooltip-trigger-wrapper');
+    const wrapper = screen.getByRole('button', { name: 'Trigger' }).parentElement as HTMLElement;
     act(() => {
       fireEvent.mouseEnter(wrapper);
     });
@@ -254,7 +271,7 @@ describe('Tooltip Component', () => {
     act(() => {
       fireEvent.mouseLeave(wrapper);
     });
-    const portal = screen.getByTestId('tooltip-portal');
+    const portal = screen.getByRole('tooltip');
     act(() => {
       fireEvent.mouseEnter(portal);
       vi.advanceTimersByTime(150);

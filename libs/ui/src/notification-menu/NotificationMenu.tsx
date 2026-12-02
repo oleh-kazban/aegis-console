@@ -14,7 +14,9 @@ import {
 } from 'lucide-react';
 
 import { Button } from '../button/Button';
+import { EmptyState } from '../empty-state/EmptyState';
 import { type Alignment, type PopupPosition, useMergedRef, usePopup } from '../hooks';
+import { useUiMessages } from '../messages';
 import { PopupSurface } from '../popup/PopupSurface';
 import { formatTimestamp } from '../utils';
 
@@ -96,6 +98,7 @@ function NotificationItemRow({
   onDismissItem,
   onActionClose,
 }: NotificationItemRowProps) {
+  const messages = useUiMessages();
   const severity = item.severity ?? 'info';
   const config = SEVERITY_CONFIG[severity];
   const IconComponent = config.icon;
@@ -206,7 +209,7 @@ function NotificationItemRow({
         <Button
           variant="ghost"
           icon={X}
-          aria-label={`Dismiss notification: ${item.title}`}
+          aria-label={messages.notificationMenu.dismissItem({ title: item.title })}
           onClick={() => onDismissItem(item.id)}
           className="h-6! w-6! min-h-6 min-w-6 shrink-0"
         />
@@ -222,18 +225,16 @@ function NotificationEmptyState({
   emptyText?: string;
   emptyDescription?: string;
 }) {
+  const messages = useUiMessages();
   return (
-    <div className="py-10 px-4 text-center select-none">
-      <div className="w-10 h-10 rounded-full bg-[var(--color-surface-subtle)] border border-[var(--color-border)] flex items-center justify-center mx-auto mb-2.5 text-[var(--color-text-muted)]">
-        <BellOff className="w-5 h-5 opacity-60" aria-hidden="true" />
-      </div>
-      <p className="text-xs font-semibold text-[var(--color-text-main)]">
-        {emptyText ?? 'No notifications'}
-      </p>
-      <p className="text-caption text-[var(--color-text-muted)] mt-0.5">
-        {emptyDescription ?? "You're all caught up with server activity"}
-      </p>
-    </div>
+    <EmptyState
+      compact
+      titleAs="h5"
+      className="select-none"
+      icon={<BellOff className="w-5 h-5 opacity-60" />}
+      title={emptyText ?? messages.notificationMenu.empty}
+      description={emptyDescription ?? messages.notificationMenu.emptyDescription}
+    />
   );
 }
 
@@ -267,6 +268,7 @@ export function NotificationMenu({
   className = '',
   popupClassName = '',
 }: NotificationMenuProps) {
+  const messages = useUiMessages();
   const menuId = useId();
   const panelId = `${menuId}-panel`;
 
@@ -347,7 +349,7 @@ export function NotificationMenu({
             animate={isPositioned}
             id={panelId}
             role="dialog"
-            aria-label={ariaLabel ?? 'Notifications'}
+            aria-label={ariaLabel ?? messages.notificationMenu.title}
             tabIndex={-1}
             onKeyDown={handleKeyDown}
             style={{
