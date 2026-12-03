@@ -339,9 +339,11 @@ export function ServerConfigCard({ serverId, serverName, isServerRunning }: Serv
           description={`${dialog.holderName} loses the edit lock and any unsaved changes in their editor.`}
           confirmLabel="Take over"
           onCancel={closeDialog}
+          isLoading={pendingAction === 'takeover'}
           onConfirm={() => {
-            closeDialog();
-            void edit.takeOver();
+            void edit.takeOver().then(started => {
+              if (started) closeDialog();
+            });
           }}
         />
       )}
@@ -367,10 +369,11 @@ export function ServerConfigCard({ serverId, serverName, isServerRunning }: Serv
           description={`serverDZ.cfg is replaced with the revision from ${formatConfigTimestamp(dialog.revision.createdAt)}. Unsaved changes in the editor are discarded.`}
           confirmLabel="Restore"
           onCancel={closeDialog}
+          isLoading={pendingAction === 'restore'}
           onConfirm={() => {
-            const revisionId = dialog.revision.id;
-            closeDialog();
-            void edit.restore(revisionId);
+            void edit.restore(dialog.revision.id).then(restored => {
+              if (restored) closeDialog();
+            });
           }}
         />
       )}
@@ -382,6 +385,7 @@ export function ServerConfigCard({ serverId, serverName, isServerRunning }: Serv
           description="The changes made outside this editor are replaced with your text. A backup of the current file is kept."
           confirmLabel="Overwrite"
           onCancel={() => edit.setConflictStep('prompt')}
+          isLoading={pendingAction === 'save'}
           onConfirm={() => void edit.overwrite()}
         />
       )}

@@ -382,6 +382,61 @@ describe('ModsView', () => {
     });
   });
 
+  describe('Remove Mod confirmation stays open until the removal succeeds (R-MOD-9)', () => {
+    async function openRemoveConfirmation() {
+      renderView();
+      await waitFor(() => expect(screen.getByText('CF')).toBeInTheDocument());
+      fireEvent.click(screen.getByRole('button', { name: 'Actions for CF' }));
+      fireEvent.click(await screen.findByRole('menuitem', { name: 'Delete' }));
+      const dialog = await screen.findByRole('alertdialog', { name: 'Remove Mod from Server' });
+      return {
+        dialog,
+        confirm: () => fireEvent.click(within(dialog).getByRole('button', { name: 'Remove Mod' })),
+      };
+    }
+
+    it('keeps the dialog open with a spinner while the request is pending, then closes on success', async () => {
+      const pending: { resolve?: (value: { success: true }) => void } = {};
+      vi.mocked(apiClient.mods.delete).mockReturnValue(
+        new Promise(done => {
+          pending.resolve = done;
+        }),
+      );
+      const { dialog, confirm } = await openRemoveConfirmation();
+      confirm();
+
+      await waitFor(() =>
+        expect(within(dialog).getByRole('button', { name: 'Remove Mod' })).toHaveAttribute(
+          'aria-busy',
+          'true',
+        ),
+      );
+      expect(screen.getByRole('alertdialog')).toBeInTheDocument();
+      expect(within(dialog).getByRole('button', { name: 'Cancel' })).toBeDisabled();
+
+      pending.resolve?.({ success: true });
+      await waitFor(() => expect(showToast.success).toHaveBeenCalled());
+      await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument());
+    });
+
+    it('keeps the dialog open and shows the red toast when the removal fails', async () => {
+      vi.mocked(apiClient.mods.delete).mockRejectedValueOnce(new Error('Disk is read-only'));
+      const { dialog, confirm } = await openRemoveConfirmation();
+      confirm();
+
+      await waitFor(() =>
+        expect(showToast.error).toHaveBeenCalledWith(
+          'Failed to Remove Mod',
+          'Disk is read-only',
+          undefined,
+        ),
+      );
+      expect(screen.getByRole('alertdialog')).toBeInTheDocument();
+      expect(within(dialog).getByRole('button', { name: 'Remove Mod' })).toBeEnabled();
+      expect(within(dialog).getByRole('button', { name: 'Cancel' })).toBeEnabled();
+    });
+  });
+
   it('does not call reorder or trigger Load Order Saved toast on adjacent no-op drag-and-drop', async () => {
     renderView();
 

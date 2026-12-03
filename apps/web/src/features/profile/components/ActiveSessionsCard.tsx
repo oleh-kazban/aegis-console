@@ -77,7 +77,6 @@ export function ActiveSessionsCard() {
           await navigate({ to: '/sign-in', ignoreBlocker: true });
         },
         onError: (err: unknown) => {
-          setConfirmCurrentId(null);
           notifyApiError(err, 'Sign Out Failed');
         },
         onSettled: () => {

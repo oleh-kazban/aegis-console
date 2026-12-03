@@ -114,6 +114,16 @@ body {
   -moz-osx-font-smoothing: grayscale;
 }
 
+/* Lock page scroll while a modal dialog is open */
+body:has(dialog[open]) {
+  overflow: hidden;
+}
+
+/* Same for the mobile navigation drawer */
+body:has([data-scroll-lock]) {
+  overflow: hidden;
+}
+
 /* Custom Scrollbar */
 ::-webkit-scrollbar {
   width: 6px;

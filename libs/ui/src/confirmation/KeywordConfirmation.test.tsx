@@ -202,6 +202,92 @@ describe('KeywordConfirmation', () => {
     });
   });
 
+  describe('Labelling (R-MOD-10)', () => {
+    it('gives the keyword input a visible label', () => {
+      render(
+        <KeywordConfirmation
+          keyword="DELETE"
+          title="Delete"
+          onCancel={vi.fn()}
+          onConfirm={vi.fn()}
+        />,
+      );
+
+      const input = screen.getByRole<HTMLInputElement>('textbox');
+      expect(input.labels).toHaveLength(1);
+      expect(input.labels?.[0]).toBeVisible();
+      expect(input.labels?.[0].textContent?.trim()).not.toBe('');
+      expect(input).toHaveAccessibleName(input.labels?.[0].textContent?.trim());
+    });
+
+    it('links the instruction text to the input with aria-describedby', () => {
+      render(
+        <KeywordConfirmation
+          keyword="DELETE"
+          title="Delete"
+          onCancel={vi.fn()}
+          onConfirm={vi.fn()}
+        />,
+      );
+
+      const input = screen.getByRole('textbox');
+      expect(input).toHaveAttribute('aria-describedby');
+      expect(input).toHaveAccessibleDescription('Type "DELETE" to confirm this action.');
+    });
+  });
+
+  describe('Confirm flow (R-MOD-9)', () => {
+    it('leaves the dialog open after Confirm, by click and by Enter', async () => {
+      vi.useRealTimers();
+      const user = userEvent.setup();
+      const handleConfirm = vi.fn();
+
+      render(
+        <KeywordConfirmation
+          keyword="GO"
+          title="Go"
+          onCancel={vi.fn()}
+          onConfirm={handleConfirm}
+        />,
+      );
+      await user.type(screen.getByRole('textbox'), 'GO');
+      await user.click(screen.getByRole('button', { name: /^confirm$/i }));
+      await user.type(screen.getByRole('textbox'), '{Enter}');
+
+      expect(handleConfirm).toHaveBeenCalledTimes(2);
+      expect(screen.getByRole('alertdialog')).toHaveAttribute('open');
+    });
+
+    it('calls onCancel on Escape when not loading', () => {
+      vi.useRealTimers();
+      const handleCancel = vi.fn();
+
+      render(
+        <KeywordConfirmation keyword="GO" title="Go" onCancel={handleCancel} onConfirm={vi.fn()} />,
+      );
+      const cancelEvent = new Event('cancel', { cancelable: true });
+      fireEvent(screen.getByRole('alertdialog'), cancelEvent);
+
+      expect(cancelEvent.defaultPrevented).toBe(true);
+      expect(handleCancel).toHaveBeenCalledTimes(1);
+    });
+
+    it('shows the spinner while loading and closes only when the caller unmounts it', () => {
+      vi.useRealTimers();
+      const props = { keyword: 'GO', title: 'Go', onCancel: vi.fn(), onConfirm: vi.fn() };
+      const { rerender } = render(<KeywordConfirmation {...props} isLoading />);
+
+      expect(screen.getByRole('button', { name: /^confirm$/i })).toHaveAttribute(
+        'aria-busy',
+        'true',
+      );
+      expect(screen.getByRole('alertdialog')).toBeInTheDocument();
+
+      rerender(<></>);
+      expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    });
+  });
+
   describe('Scenario 3: Exact Keyword Match (Case-Sensitive)', () => {
     it('enables confirm button only on exact case-sensitive match and disables on mismatch or extra whitespace', async () => {
       vi.useRealTimers();

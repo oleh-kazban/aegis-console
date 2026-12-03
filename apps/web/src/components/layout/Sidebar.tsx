@@ -173,18 +173,6 @@ export function Sidebar() {
     };
   }, [isMobileSidebarOpen, closeMobileSidebar]);
 
-  // Body scroll locking
-  useEffect(() => {
-    if (!isMobileSidebarOpen) return;
-
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-
-    return () => {
-      document.body.style.overflow = previousOverflow;
-    };
-  }, [isMobileSidebarOpen]);
-
   const linkActiveClasses =
     'bg-[var(--color-primary-light)] text-[var(--color-primary)] font-medium';
   const linkInactiveClasses =
@@ -230,6 +218,7 @@ export function Sidebar() {
             aria-modal="true"
             aria-label="Mobile Navigation"
             data-testid="mobile-sidebar-drawer"
+            data-scroll-lock
             className="fixed inset-y-0 left-0 z-50 w-[260px] max-w-[85vw] bg-[var(--color-sidebar)] border-r border-[var(--color-border)] shadow-2xl lg:hidden flex flex-col p-4 select-none overflow-y-auto"
           >
             {/* Header with Logo and Close Button */}

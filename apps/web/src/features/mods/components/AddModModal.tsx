@@ -2,7 +2,7 @@ import { type RefObject, useRef, useState } from 'react';
 
 import { useMutation } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
-import { ExternalLink, FolderPlus, Link2, PackagePlus, Search, X } from 'lucide-react';
+import { ExternalLink, FolderPlus, Link2, PackagePlus, Search } from 'lucide-react';
 
 import { apiClient, ApiError } from '@aegis/api-client';
 import {
@@ -20,6 +20,7 @@ import {
   Button,
   Checkbox,
   Input,
+  Modal,
   Notice,
   Pagination,
   Select,
@@ -35,7 +36,6 @@ import {
   notifySuccess,
   useDiscardGuardSlot,
   useEditableForm,
-  useModalDialog,
   usePublishDiscardGuard,
 } from '@aegis/web/core';
 
@@ -739,7 +739,6 @@ function AddModDialog({
 
   const { slotRef, runGuarded } = useDiscardGuardSlot();
   const requestClose = () => runGuarded(onClose);
-  const { dialogRef, handleBackdropClick } = useModalDialog({ onClose: requestClose });
 
   const updateTabLoadTarget = (tab: AddModTab, target: ModLoadTarget) => {
     setLoadTargetByTab(prev => ({ ...prev, [tab]: target }));
@@ -748,77 +747,55 @@ function AddModDialog({
   const modalTitle = MODAL_TITLE_BY_TARGET[loadTargetByTab[activeTab]];
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="add-mod-title"
-      onClick={handleBackdropClick}
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs"
-    >
-      <div
-        ref={dialogRef}
-        className="w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] shadow-[var(--shadow-card)] p-6 space-y-5"
-      >
-        <div className="flex items-center justify-between pb-4 border-b border-[var(--color-border)]">
-          <div className="flex items-center gap-3">
-            <div className="p-2 rounded-lg bg-[var(--color-primary-light)] text-[var(--color-primary)]">
-              <PackagePlus className="w-5 h-5" />
-            </div>
-            <div>
-              <h2
-                id="add-mod-title"
-                className="text-lg font-semibold text-[var(--color-text-main)]"
-              >
-                {modalTitle}
-              </h2>
-              <p className="text-xs text-[var(--color-text-muted)]">
-                Resolve a Steam Workshop item or collection, search Workshop, or register a local
-                mod
-              </p>
-            </div>
-          </div>
-          <Button variant="ghost" icon={X} aria-label="Close dialog" onClick={requestClose} />
+    <Modal
+      size="lg"
+      title={modalTitle}
+      description="Resolve a Steam Workshop item or collection, search Workshop, or register a local mod"
+      icon={
+        <div className="p-2 rounded-lg bg-[var(--color-primary-light)] text-[var(--color-primary)]">
+          <PackagePlus className="w-5 h-5" />
         </div>
-
-        <Tabs
-          value={activeTab}
-          onChange={val => setActiveTab(val as AddModTab)}
-          items={MODAL_TAB_ITEMS}
-          aria-label="Add mod source"
-        >
-          <TabContent value="url">
-            <UrlLookupTab
-              serverId={serverId}
-              installedWorkshopIds={installedWorkshopIds}
-              loadTarget={loadTargetByTab.url}
-              onLoadTargetChange={target => updateTabLoadTarget('url', target)}
-              onClose={onClose}
-              onCancel={requestClose}
-            />
-          </TabContent>
-          <TabContent value="search">
-            <WorkshopSearchTab
-              serverId={serverId}
-              installedWorkshopIds={installedWorkshopIds}
-              loadTarget={loadTargetByTab.search}
-              onLoadTargetChange={target => updateTabLoadTarget('search', target)}
-              onClose={onClose}
-              onCancel={requestClose}
-            />
-          </TabContent>
-          {/* Kept mounted so typed local-mod input survives tab switches (DSM-00138). */}
-          <TabContent value="local" forceMount>
-            <LocalModTab
-              serverId={serverId}
-              loadTarget={loadTargetByTab.local}
-              onLoadTargetChange={target => updateTabLoadTarget('local', target)}
-              onClose={onClose}
-              discardGuardSlot={slotRef}
-            />
-          </TabContent>
-        </Tabs>
-      </div>
-    </div>
+      }
+      onClose={requestClose}
+    >
+      <Tabs
+        value={activeTab}
+        onChange={val => setActiveTab(val as AddModTab)}
+        items={MODAL_TAB_ITEMS}
+        aria-label="Add mod source"
+      >
+        <TabContent value="url">
+          <UrlLookupTab
+            serverId={serverId}
+            installedWorkshopIds={installedWorkshopIds}
+            loadTarget={loadTargetByTab.url}
+            onLoadTargetChange={target => updateTabLoadTarget('url', target)}
+            onClose={onClose}
+            onCancel={requestClose}
+          />
+        </TabContent>
+        <TabContent value="search">
+          <WorkshopSearchTab
+            serverId={serverId}
+            installedWorkshopIds={installedWorkshopIds}
+            loadTarget={loadTargetByTab.search}
+            onLoadTargetChange={target => updateTabLoadTarget('search', target)}
+            onClose={onClose}
+            onCancel={requestClose}
+          />
+        </TabContent>
+        {/* Kept mounted so typed local-mod input survives tab switches (DSM-00138). */}
+        <TabContent value="local" forceMount>
+          <LocalModTab
+            serverId={serverId}
+            loadTarget={loadTargetByTab.local}
+            onLoadTargetChange={target => updateTabLoadTarget('local', target)}
+            onClose={onClose}
+            discardGuardSlot={slotRef}
+          />
+        </TabContent>
+      </Tabs>
+    </Modal>
   );
 }
 

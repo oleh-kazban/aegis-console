@@ -1,11 +1,10 @@
-import { CheckCircle2, Terminal, X, XCircle } from 'lucide-react';
+import { CheckCircle2, Terminal, XCircle } from 'lucide-react';
 
 import {
   STEAM_STORAGE_WARNING_FREE_BYTES,
   type SteamDiagnosticsResultDto,
 } from '@aegis/api-contracts';
-import { Button, Loader, StatusTag, Tag } from '@aegis/ui';
-import { useModalDialog } from '@aegis/web/core';
+import { Button, Loader, Modal, StatusTag, Tag } from '@aegis/ui';
 
 export interface SteamDiagnosticsModalProps {
   isOpen: boolean;
@@ -103,41 +102,25 @@ function SteamDiagnosticsDialog({
   isLoading,
   onClose,
 }: Omit<SteamDiagnosticsModalProps, 'isOpen'>) {
-  const { dialogRef, handleBackdropClick } = useModalDialog({ onClose, isBusy: isLoading });
-
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="steam-diag-title"
-      onClick={handleBackdropClick}
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs"
-    >
-      <div
-        ref={dialogRef}
-        className="w-full max-w-2xl max-h-[90vh] flex flex-col rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] shadow-[var(--shadow-card)] p-6 space-y-5 animate-in fade-in zoom-in-95 duration-150"
-      >
-        <div className="flex items-center justify-between pb-3 border-b border-[var(--color-border)]">
-          <div className="flex items-center gap-3">
-            <div className="p-2 rounded-lg bg-[var(--color-primary-light)] text-[var(--color-primary)]">
-              <Terminal className="w-5 h-5" />
-            </div>
-            <div>
-              <h2
-                id="steam-diag-title"
-                className="text-base font-semibold text-[var(--color-text-main)]"
-              >
-                SteamCMD Diagnostics & Connectivity
-              </h2>
-              <p className="text-xs text-[var(--color-text-muted)]">
-                Probe results for SteamCMD executable, storage volumes, and Valve CM network
-                connectivity
-              </p>
-            </div>
-          </div>
-          <Button variant="ghost" icon={X} aria-label="Close dialog" onClick={onClose} />
+    <Modal
+      size="lg"
+      title="SteamCMD Diagnostics & Connectivity"
+      description="Probe results for SteamCMD executable, storage volumes, and Valve CM network connectivity"
+      icon={
+        <div className="p-2 rounded-lg bg-[var(--color-primary-light)] text-[var(--color-primary)]">
+          <Terminal className="w-5 h-5" />
         </div>
-
+      }
+      isBusy={isLoading}
+      onClose={onClose}
+      footer={
+        <Button variant="primary" onClick={onClose}>
+          Close
+        </Button>
+      }
+    >
+      <div className="space-y-5">
         {isLoading && (
           <div className="py-12 flex flex-col items-center justify-center space-y-3">
             <Loader decorative size="lg" className="text-[var(--color-primary)]" />
@@ -148,7 +131,7 @@ function SteamDiagnosticsDialog({
         )}
 
         {!isLoading && result && (
-          <div className="space-y-4 overflow-y-auto flex-1 pr-1">
+          <div className="space-y-4">
             <div className="flex items-center justify-between p-3 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface-hover)]">
               <span className="text-sm font-medium text-[var(--color-text-main)]">
                 Overall Probe Status
@@ -202,14 +185,8 @@ function SteamDiagnosticsDialog({
             No diagnostic data available.
           </p>
         )}
-
-        <div className="flex justify-end pt-3 border-t border-[var(--color-border)]">
-          <Button variant="primary" onClick={onClose}>
-            Close
-          </Button>
-        </div>
       </div>
-    </div>
+    </Modal>
   );
 }
 

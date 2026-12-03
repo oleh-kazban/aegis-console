@@ -1,7 +1,7 @@
 import { useId, useMemo, useRef, useState } from 'react';
 
 import { useMutation } from '@tanstack/react-query';
-import { AlertCircle, Upload, X } from 'lucide-react';
+import { AlertCircle, Upload } from 'lucide-react';
 
 import { apiClient } from '@aegis/api-client';
 import {
@@ -13,13 +13,21 @@ import {
   modPresetSchema,
   type ServerModDto,
 } from '@aegis/api-contracts';
-import { Button, Confirmation, FileUploader, Notice, TabContent, Tabs, Tag } from '@aegis/ui';
+import {
+  Button,
+  Confirmation,
+  FileUploader,
+  Modal,
+  Notice,
+  TabContent,
+  Tabs,
+  Tag,
+} from '@aegis/ui';
 import {
   extractApiFieldErrors,
   notifyApiError,
   notifySuccess,
   resolveFieldErrors,
-  useModalDialog,
   useUnsavedChangesGuard,
 } from '@aegis/web/core';
 
@@ -445,20 +453,16 @@ function ImportModsDialog({
       invalidateMods();
       notifyImportSuccess(data, preset, mode);
       releaseGuard();
+      setIsConfirmingReplace(false);
       onClose();
     },
     onError: err => {
-      setIsConfirmingReplace(false);
       setApiFieldErrors(resolveFieldErrors(extractApiFieldErrors(err)));
       notifyApiError(err, 'Failed to Import Mod Preset');
     },
   });
 
   const requestClose = () => confirmDiscard(onClose);
-  const { dialogRef, handleBackdropClick } = useModalDialog({
-    onClose: requestClose,
-    isBusy: importMutation.isPending,
-  });
 
   const submitImport = () => {
     if (!parsedPreset) return;
@@ -477,139 +481,124 @@ function ImportModsDialog({
   const apiErrorMessages = Object.entries(apiFieldErrors);
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="import-preset-title"
-      onClick={handleBackdropClick}
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs"
-    >
-      <div
-        ref={dialogRef}
-        className="w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] shadow-[var(--shadow-card)] p-6 space-y-5 text-left"
-      >
-        <div className="flex items-center justify-between pb-4 border-b border-[var(--color-border)]">
-          <div className="flex items-center gap-3">
-            <div className="p-2 rounded-lg bg-[var(--color-primary-light)] text-[var(--color-primary)]">
-              <Upload className="w-5 h-5" />
-            </div>
-            <div>
-              <h2
-                id="import-preset-title"
-                className="text-lg font-semibold text-[var(--color-text-main)]"
-              >
-                Import Mod Preset
-              </h2>
-              <p className="text-xs text-[var(--color-text-muted)]">
-                Import a DayZ launcher JSON preset containing client and server workshop mods.
-              </p>
-            </div>
+    <>
+      <Modal
+        size="lg"
+        title="Import Mod Preset"
+        description="Import a DayZ launcher JSON preset containing client and server workshop mods."
+        icon={
+          <div className="p-2 rounded-lg bg-[var(--color-primary-light)] text-[var(--color-primary)]">
+            <Upload className="w-5 h-5" />
           </div>
-          <Button variant="ghost" icon={X} aria-label="Close dialog" onClick={requestClose} />
-        </div>
-
-        {isServerLocked && (
-          <Notice variant="warning" title="Server is Active — Mod Configuration Locked">
-            Mod configuration cannot be modified while the server process is active. Stop the server
-            to import presets.
-          </Notice>
-        )}
-
-        <Tabs
-          value={activeTab}
-          onChange={val => setActiveTab(val as 'file' | 'json')}
-          items={TAB_ITEMS}
-          aria-label="Preset intake method"
-        >
-          <TabContent value="file">
-            <div className="pt-2">
-              <FileUploader
-                accept=".json"
-                maxSizeBytes={2 * 1024 * 1024}
-                label="Preset File (.json)"
-                helperText="Select or drop a DayZ launcher preset JSON file up to 2 MB."
-                disabled={isServerLocked}
-                value={selectedFile}
-                onChange={handleFileChange}
-              />
-            </div>
-          </TabContent>
-          <TabContent value="json">
-            <div className="pt-2 space-y-1.5">
-              <label
-                htmlFor="paste-preset-json"
-                className="block text-xs font-medium text-[var(--color-text-main)]"
-              >
-                Preset JSON Content
-              </label>
-              <textarea
-                id="paste-preset-json"
-                rows={7}
-                value={pastedText}
-                aria-invalid={Boolean(validationError) || apiErrorMessages.length > 0}
-                onChange={e => {
-                  clearApiFieldErrors();
-                  setPastedText(e.target.value);
-                }}
-                placeholder='{\n  "steamWsMods": [\n    { "workshopId": "1559212036", "name": "CF" }\n  ],\n  "steamWsServerMods": []\n}'
-                className="w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] p-3 font-mono text-xs text-[var(--color-text-main)] placeholder:text-[var(--color-text-muted)] focus:border-[var(--color-primary)] focus:outline-none focus:ring-1 focus:ring-[var(--color-primary)] disabled:cursor-not-allowed disabled:opacity-50"
-                disabled={isServerLocked}
-              />
-            </div>
-          </TabContent>
-        </Tabs>
-
-        {validationError && (
-          <p
-            role="alert"
-            className="text-xs text-[var(--color-status-danger)] flex items-center gap-1.5"
-          >
-            <AlertCircle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-            <span>{validationError}</span>
-          </p>
-        )}
-
-        {apiErrorMessages.length > 0 && (
-          <ul role="alert" className="space-y-1 text-xs text-[var(--color-status-danger)]">
-            {apiErrorMessages.map(([field, message]) => (
-              <li key={field} className="flex items-center gap-1.5">
-                <AlertCircle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                <span>
-                  {field}: {message}
-                </span>
-              </li>
-            ))}
-          </ul>
-        )}
-
-        {parsedPreset && (
+        }
+        isBusy={importMutation.isPending}
+        onClose={requestClose}
+        footer={
           <>
-            <StrategySelector
-              strategy={strategy}
-              disabled={isServerLocked}
-              onChange={setStrategy}
-            />
-
-            <DiffPreview preset={parsedPreset} diff={diff} strategy={strategy} />
+            <Button variant="secondary" type="button" onClick={requestClose}>
+              Cancel
+            </Button>
+            <Button
+              variant="primary"
+              type="button"
+              isLoading={importMutation.isPending}
+              disabled={!canSubmit}
+              title={isServerLocked ? 'Cannot import mods while server is active' : undefined}
+              onClick={handleImportClick}
+            >
+              Import Preset
+            </Button>
           </>
-        )}
+        }
+      >
+        <div className="space-y-5 text-left">
+          {isServerLocked && (
+            <Notice variant="warning" title="Server is Active — Mod Configuration Locked">
+              Mod configuration cannot be modified while the server process is active. Stop the
+              server to import presets.
+            </Notice>
+          )}
 
-        <div className="flex justify-end gap-3 pt-4 border-t border-[var(--color-border)]">
-          <Button variant="secondary" type="button" onClick={requestClose}>
-            Cancel
-          </Button>
-          <Button
-            variant="primary"
-            type="button"
-            isLoading={importMutation.isPending}
-            disabled={!canSubmit}
-            title={isServerLocked ? 'Cannot import mods while server is active' : undefined}
-            onClick={handleImportClick}
+          <Tabs
+            value={activeTab}
+            onChange={val => setActiveTab(val as 'file' | 'json')}
+            items={TAB_ITEMS}
+            aria-label="Preset intake method"
           >
-            Import Preset
-          </Button>
+            <TabContent value="file">
+              <div className="pt-2">
+                <FileUploader
+                  accept=".json"
+                  maxSizeBytes={2 * 1024 * 1024}
+                  label="Preset File (.json)"
+                  helperText="Select or drop a DayZ launcher preset JSON file up to 2 MB."
+                  disabled={isServerLocked}
+                  value={selectedFile}
+                  onChange={handleFileChange}
+                />
+              </div>
+            </TabContent>
+            <TabContent value="json">
+              <div className="pt-2 space-y-1.5">
+                <label
+                  htmlFor="paste-preset-json"
+                  className="block text-xs font-medium text-[var(--color-text-main)]"
+                >
+                  Preset JSON Content
+                </label>
+                <textarea
+                  id="paste-preset-json"
+                  rows={7}
+                  value={pastedText}
+                  aria-invalid={Boolean(validationError) || apiErrorMessages.length > 0}
+                  onChange={e => {
+                    clearApiFieldErrors();
+                    setPastedText(e.target.value);
+                  }}
+                  placeholder='{\n  "steamWsMods": [\n    { "workshopId": "1559212036", "name": "CF" }\n  ],\n  "steamWsServerMods": []\n}'
+                  className="w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] p-3 font-mono text-xs text-[var(--color-text-main)] placeholder:text-[var(--color-text-muted)] focus:border-[var(--color-primary)] focus:outline-none focus:ring-1 focus:ring-[var(--color-primary)] disabled:cursor-not-allowed disabled:opacity-50"
+                  disabled={isServerLocked}
+                />
+              </div>
+            </TabContent>
+          </Tabs>
+
+          {validationError && (
+            <p
+              role="alert"
+              className="text-xs text-[var(--color-status-danger)] flex items-center gap-1.5"
+            >
+              <AlertCircle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <span>{validationError}</span>
+            </p>
+          )}
+
+          {apiErrorMessages.length > 0 && (
+            <ul role="alert" className="space-y-1 text-xs text-[var(--color-status-danger)]">
+              {apiErrorMessages.map(([field, message]) => (
+                <li key={field} className="flex items-center gap-1.5">
+                  <AlertCircle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  <span>
+                    {field}: {message}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+
+          {parsedPreset && (
+            <>
+              <StrategySelector
+                strategy={strategy}
+                disabled={isServerLocked}
+                onChange={setStrategy}
+              />
+
+              <DiffPreview preset={parsedPreset} diff={diff} strategy={strategy} />
+            </>
+          )}
         </div>
-      </div>
+      </Modal>
 
       {isConfirmingReplace && (
         <Confirmation
@@ -623,7 +612,7 @@ function ImportModsDialog({
           onCancel={() => setIsConfirmingReplace(false)}
         />
       )}
-    </div>
+    </>
   );
 }
 

@@ -5,6 +5,10 @@ import type { SteamChallengeEventDto } from '@aegis/api-contracts';
 
 import { SteamGuardChallengeModal } from './SteamGuardChallengeModal';
 
+// jsdom does not turn the Escape key into the native `cancel` event, so fire it on the dialog.
+const pressEscape = (dialog: HTMLElement = screen.getByRole('dialog')) =>
+  fireEvent(dialog, new Event('cancel', { cancelable: true }));
+
 describe('SteamGuardChallengeModal (REQ-05, REQ-06)', () => {
   const mockOnSubmitOtp = vi.fn();
   const mockOnAbort = vi.fn();
@@ -45,6 +49,57 @@ describe('SteamGuardChallengeModal (REQ-05, REQ-06)', () => {
       expect(screen.getByText('90s remaining')).toBeInTheDocument();
       expect(screen.getByLabelText('Steam Guard Code')).toBeInTheDocument();
       expect(screen.getByRole('button', { name: /Submit Code/i })).toBeDisabled();
+    });
+
+    it('focuses the code input when the challenge opens (TD-WEB-006, R-MOD-4)', () => {
+      render(
+        <SteamGuardChallengeModal
+          challenge={otpChallenge}
+          onSubmitOtp={mockOnSubmitOtp}
+          onAbort={mockOnAbort}
+        />,
+      );
+
+      expect(screen.getByLabelText('Steam Guard Code')).toHaveFocus();
+    });
+
+    it('returns focus to the element that was focused before the challenge appeared', () => {
+      const { rerender } = render(
+        <>
+          <button type="button">Sync mods</button>
+          <SteamGuardChallengeModal
+            challenge={null}
+            onSubmitOtp={mockOnSubmitOtp}
+            onAbort={mockOnAbort}
+          />
+        </>,
+      );
+      const trigger = screen.getByRole('button', { name: 'Sync mods' });
+      trigger.focus();
+
+      rerender(
+        <>
+          <button type="button">Sync mods</button>
+          <SteamGuardChallengeModal
+            challenge={otpChallenge}
+            onSubmitOtp={mockOnSubmitOtp}
+            onAbort={mockOnAbort}
+          />
+        </>,
+      );
+      expect(screen.getByLabelText('Steam Guard Code')).toHaveFocus();
+
+      rerender(
+        <>
+          <button type="button">Sync mods</button>
+          <SteamGuardChallengeModal
+            challenge={null}
+            onSubmitOtp={mockOnSubmitOtp}
+            onAbort={mockOnAbort}
+          />
+        </>,
+      );
+      expect(trigger).toHaveFocus();
     });
 
     it('counts down from the timeout the server sent', () => {
@@ -117,7 +172,7 @@ describe('SteamGuardChallengeModal (REQ-05, REQ-06)', () => {
       expect(mockOnAbort).toHaveBeenCalledTimes(2);
 
       // Escape key and backdrop click also invoke onAbort when not submitting (QA-02)
-      fireEvent.keyDown(window, { key: 'Escape' });
+      pressEscape();
       expect(mockOnAbort).toHaveBeenCalledTimes(3);
 
       fireEvent.click(screen.getByRole('dialog'));

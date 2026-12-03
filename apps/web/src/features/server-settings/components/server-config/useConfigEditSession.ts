@@ -19,7 +19,8 @@ import type {
 } from './server-config.types';
 import { CONFIG_LOCK_HEARTBEAT_MS, isApiErrorCode } from './server-config.utils';
 
-export type ConfigPendingAction = 'save' | 'restore' | 'template' | 'validate' | 'reload' | null;
+export type ConfigPendingAction =
+  'save' | 'restore' | 'template' | 'validate' | 'reload' | 'takeover' | null;
 
 interface UseConfigEditSessionOptions {
   serverId: string;
@@ -159,14 +160,18 @@ export function useConfigEditSession({ serverId, serverName }: UseConfigEditSess
     return result.data;
   };
 
-  const runExclusive = async (action: ConfigPendingAction, task: () => Promise<void>) => {
+  /** Resolves true when the task ran and reported success, so dialogs can close only then. */
+  const runExclusive = async (
+    action: ConfigPendingAction,
+    task: () => Promise<boolean | void>,
+  ): Promise<boolean> => {
     if (busyRef.current) {
-      return;
+      return false;
     }
     busyRef.current = true;
     setPendingAction(action);
     try {
-      await task();
+      return (await task()) === true;
     } finally {
       busyRef.current = false;
       setPendingAction(null);
@@ -231,7 +236,7 @@ export function useConfigEditSession({ serverId, serverName }: UseConfigEditSess
   ) =>
     runExclusive(action, async () => {
       if (session.status === 'editing') {
-        return;
+        return false;
       }
       const nextToken = crypto.randomUUID();
       sessionTokenRef.current = nextToken;
@@ -250,22 +255,23 @@ export function useConfigEditSession({ serverId, serverName }: UseConfigEditSess
         setSession({ status: 'idle' });
         notifyApiError(error, 'Unable to Start Editing');
         void refreshConfig();
-        return;
+        return false;
       }
       const fresh = await refreshConfig();
       const next = toEditingSession(fresh);
       if (!mountedRef.current || !next) {
         releaseDetachedLock(nextToken);
         setSession({ status: 'idle' });
-        return;
+        return false;
       }
       setConflictStep('none');
       setSession(next);
+      return true;
     });
 
   const beginEditing = () => acquireAndEdit(false, null);
 
-  const takeOver = () => acquireAndEdit(true, null);
+  const takeOver = () => acquireAndEdit(true, 'takeover');
 
   const createFromTemplate = () =>
     acquireAndEdit(false, 'template', async token => {
@@ -288,7 +294,7 @@ export function useConfigEditSession({ serverId, serverName }: UseConfigEditSess
     setSession(prev => (prev.status === 'editing' ? { ...prev, draft } : prev));
   };
 
-  const saveWithHash = async (content: string, baseHash: string) => {
+  const saveWithHash = async (content: string, baseHash: string): Promise<boolean> => {
     try {
       const result = await apiClient.serverConfig.saveServerDzConfig(serverId, {
         sessionToken: sessionTokenRef.current,
@@ -299,18 +305,20 @@ export function useConfigEditSession({ serverId, serverName }: UseConfigEditSess
       setConflictStep('none');
       invalidateServerProjections();
       await adoptFreshContent(result, content);
+      return true;
     } catch (error) {
       await handleWriteError(error, {
         content,
         fallbackTitle: 'Save Failed',
         offerOverwrite: true,
       });
+      return false;
     }
   };
 
   const save = () => {
     if (session.status !== 'editing') {
-      return Promise.resolve();
+      return Promise.resolve(false);
     }
     const { draft, baseHash } = session;
     return runExclusive('save', () => saveWithHash(draft, baseHash));
@@ -318,17 +326,16 @@ export function useConfigEditSession({ serverId, serverName }: UseConfigEditSess
 
   const overwrite = () => {
     if (session.status !== 'editing') {
-      return Promise.resolve();
+      return Promise.resolve(false);
     }
     const { draft } = session;
     return runExclusive('save', async () => {
-      setConflictStep('none');
       const fresh = await refreshConfig();
       if (!fresh?.contentHash) {
         notifyApiError(undefined, 'Save Failed', 'serverDZ.cfg could not be reloaded from disk.');
-        return;
+        return false;
       }
-      await saveWithHash(draft, fresh.contentHash);
+      return saveWithHash(draft, fresh.contentHash);
     });
   };
 
@@ -340,7 +347,7 @@ export function useConfigEditSession({ serverId, serverName }: UseConfigEditSess
 
   const restore = (revisionId: string) => {
     if (session.status !== 'editing') {
-      return Promise.resolve();
+      return Promise.resolve(false);
     }
     const { baseHash, draft } = session;
     return runExclusive('restore', async () => {
@@ -352,12 +359,14 @@ export function useConfigEditSession({ serverId, serverName }: UseConfigEditSess
         notifySuccess('SERVER_CONFIG_RESTORED', { name: serverName });
         invalidateServerProjections();
         await adoptFreshContent();
+        return true;
       } catch (error) {
         await handleWriteError(error, {
           content: draft,
           fallbackTitle: 'Restore Failed',
           offerOverwrite: false,
         });
+        return false;
       }
     });
   };

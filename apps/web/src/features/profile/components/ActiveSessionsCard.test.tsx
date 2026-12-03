@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { SessionDto } from '@aegis/api-contracts';
@@ -372,5 +372,89 @@ describe('ActiveSessionsCard', () => {
       'Network error',
       undefined,
     );
+  });
+
+  describe('confirmation dialogs stay open until the action succeeds (R-MOD-9)', () => {
+    const openBulk = () => {
+      fireEvent.click(screen.getByRole('button', { name: /Terminate All Other Active Sessions/i }));
+      fireEvent.click(screen.getByRole('button', { name: 'Terminate Sessions' }));
+    };
+    const openCurrent = () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Sign out' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Sign Out' }));
+    };
+
+    it('bulk: stays open while the request runs, closes on success', () => {
+      render(<ActiveSessionsCard />);
+      openBulk();
+
+      expect(screen.getByRole('alertdialog')).toBeInTheDocument();
+
+      act(() => {
+        mockRevokeBulk.mock.calls[0][1].onSuccess({ revokedCount: 3, message: 'ok' });
+      });
+      expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    });
+
+    it('bulk: stays open on failure and shows the red toast', () => {
+      render(<ActiveSessionsCard />);
+      openBulk();
+
+      act(() => {
+        mockRevokeBulk.mock.calls[0][1].onError(new Error('Network error'));
+      });
+
+      expect(screen.getByRole('alertdialog')).toBeInTheDocument();
+      expect(showToast.error).toHaveBeenCalledWith(
+        'Bulk Revocation Failed',
+        'Network error',
+        undefined,
+      );
+    });
+
+    it('bulk: shows the spinner and locks the dialog while the mutation is pending', () => {
+      const { rerender } = render(<ActiveSessionsCard />);
+      fireEvent.click(screen.getByRole('button', { name: /Terminate All Other Active Sessions/i }));
+      vi.spyOn(mutationsModule, 'useRevokeOtherSessionsMutation').mockReturnValue({
+        mutate: mockRevokeBulk,
+        isPending: true,
+      } as unknown as ReturnType<typeof mutationsModule.useRevokeOtherSessionsMutation>);
+      rerender(<ActiveSessionsCard />);
+
+      const dialog = screen.getByRole('alertdialog');
+      expect(within(dialog).getByRole('button', { name: 'Terminate Sessions' })).toHaveAttribute(
+        'aria-busy',
+        'true',
+      );
+      expect(within(dialog).getByRole('button', { name: 'Keep Active' })).toBeDisabled();
+    });
+
+    it('current session: stays open while the request runs, closes on success', async () => {
+      render(<ActiveSessionsCard />);
+      openCurrent();
+
+      expect(screen.getByRole('alertdialog')).toBeInTheDocument();
+
+      await act(async () => {
+        await mockRevokeSingle.mock.calls[0][1].onSuccess();
+      });
+      expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    });
+
+    it('current session: stays open on failure and shows the red toast', () => {
+      render(<ActiveSessionsCard />);
+      openCurrent();
+
+      act(() => {
+        mockRevokeSingle.mock.calls[0][1].onError(new Error('Session store unavailable'));
+      });
+
+      expect(screen.getByRole('alertdialog')).toBeInTheDocument();
+      expect(showToast.error).toHaveBeenCalledWith(
+        'Sign Out Failed',
+        'Session store unavailable',
+        undefined,
+      );
+    });
   });
 });

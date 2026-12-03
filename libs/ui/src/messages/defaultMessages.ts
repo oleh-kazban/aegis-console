@@ -5,7 +5,7 @@ export const defaultMessages: UiMessages = {
   toast: { dismiss: 'Dismiss notification' },
   notice: { dismiss: 'Dismiss notice' },
   breadcrumbs: { label: 'Breadcrumbs', showMore: 'Show more breadcrumbs' },
-  confirmation: { close: 'Close dialog' },
+  modal: { close: 'Close dialog' },
   datePicker: { select: 'Select date', clear: 'Clear date' },
   autosuggest: {
     clear: 'Clear search',

@@ -20,6 +20,7 @@ type Story = StoryObj<typeof Confirmation>;
 
 function ConfirmationDemo(props: Partial<ConfirmationProps>) {
   const [isOpen, setIsOpen] = useState(false);
+  const [isLoading, setIsLoading] = useState(false);
 
   return (
     <div className="flex flex-col items-center gap-4">
@@ -36,9 +37,13 @@ function ConfirmationDemo(props: Partial<ConfirmationProps>) {
           variant={props.variant ?? 'primary'}
           timerValue={props.timerValue ?? 0}
           onCancel={() => setIsOpen(false)}
+          isLoading={isLoading}
           onConfirm={() => {
-            alert('Confirmed!');
-            setIsOpen(false);
+            setIsLoading(true);
+            setTimeout(() => {
+              setIsLoading(false);
+              setIsOpen(false);
+            }, 1500);
           }}
           {...props}
         />
@@ -77,6 +82,18 @@ export const DangerWithTimer: Story = {
       variant="danger"
       confirmLabel="Wipe Server"
       timerValue={5}
+    />
+  ),
+};
+
+/** Confirm keeps the dialog open with the spinner; the story's own state closes it. */
+export const ConfirmStaysOpenUntilDone: Story = {
+  render: () => (
+    <ConfirmationDemo
+      title="Force Stop Server"
+      description="Confirm to see the spinner for 1.5 seconds before the dialog closes."
+      variant="danger"
+      confirmLabel="Force Stop"
     />
   ),
 };

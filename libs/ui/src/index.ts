@@ -135,6 +135,10 @@ export type {
 } from './menu';
 export { DotsFloatingMenu, FloatingMenu } from './menu';
 
+// Modal
+export type { ModalProps, ModalSize } from './modal';
+export { Modal } from './modal';
+
 // Notice
 export type { NoticeProps, NoticeVariant } from './notice';
 export { Notice } from './notice';

@@ -1,10 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 
-import { KeyRound, Radio, ShieldAlert, X } from 'lucide-react';
+import { KeyRound, Radio, ShieldAlert } from 'lucide-react';
 
 import type { SteamChallengeEventDto } from '@aegis/api-contracts';
-import { Button, Input, ProgressBar } from '@aegis/ui';
-import { useModalDialog } from '@aegis/web/core';
+import { Button, Input, Modal, ProgressBar } from '@aegis/ui';
 
 export interface SteamGuardChallengeModalProps {
   challenge: SteamChallengeEventDto | null;
@@ -27,11 +26,6 @@ function SteamGuardChallengeDialog({
   const [submitting, setSubmitting] = useState(false);
   const submittingRef = useRef(false);
   const [remainingSeconds, setRemainingSeconds] = useState(challenge.timeoutSeconds);
-
-  const { dialogRef, handleBackdropClick } = useModalDialog({
-    onClose: onAbort,
-    isBusy: submitting,
-  });
 
   useEffect(() => {
     const interval = setInterval(() => {
@@ -76,43 +70,23 @@ function SteamGuardChallengeDialog({
   };
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="steam-guard-modal-title"
-      onClick={handleBackdropClick}
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs"
-    >
-      <div
-        ref={dialogRef}
-        className="w-full max-w-md rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] shadow-[var(--shadow-card)] p-6 space-y-5 animate-in fade-in zoom-in-95 duration-150"
-      >
-        <div className="flex items-center justify-between pb-3 border-b border-[var(--color-border)]">
-          <div className="flex items-center gap-3">
-            <div className="p-2 rounded-lg bg-[var(--color-primary-light)] text-[var(--color-primary)]">
-              {isOtp ? (
-                <KeyRound className="w-5 h-5" />
-              ) : (
-                <Radio className="w-5 h-5 animate-pulse" />
-              )}
-            </div>
-            <div>
-              <h2
-                id="steam-guard-modal-title"
-                className="text-base font-semibold text-[var(--color-text-main)]"
-              >
-                {isOtp ? 'Steam Guard Code Required' : 'Steam Mobile Push Confirmation'}
-              </h2>
-              <p className="text-xs text-[var(--color-text-muted)]">
-                {isOtp
-                  ? 'Enter the 5-character OTP verification code'
-                  : 'Approve the login prompt on your mobile device'}
-              </p>
-            </div>
-          </div>
-          <Button variant="ghost" icon={X} aria-label="Close dialog" onClick={onAbort} />
+    <Modal
+      size="sm"
+      title={isOtp ? 'Steam Guard Code Required' : 'Steam Mobile Push Confirmation'}
+      description={
+        isOtp
+          ? 'Enter the 5-character OTP verification code'
+          : 'Approve the login prompt on your mobile device'
+      }
+      icon={
+        <div className="p-2 rounded-lg bg-[var(--color-primary-light)] text-[var(--color-primary)]">
+          {isOtp ? <KeyRound className="w-5 h-5" /> : <Radio className="w-5 h-5 animate-pulse" />}
         </div>
-
+      }
+      isBusy={submitting}
+      onClose={onAbort}
+    >
+      <div className="space-y-5">
         <div className="space-y-2">
           <div className="flex justify-between text-xs text-[var(--color-text-muted)] font-mono">
             <span>Challenge Timeout</span>
@@ -137,7 +111,6 @@ function SteamGuardChallengeDialog({
                 onChange={handleOtpChange}
                 maxLength={5}
                 className="font-mono text-center text-lg tracking-widest uppercase"
-                autoFocus
               />
               <p className="text-xs text-[var(--color-text-muted)]">
                 Check your Steam Mobile Authenticator or associated account email.
@@ -185,7 +158,7 @@ function SteamGuardChallengeDialog({
           </div>
         )}
       </div>
-    </div>
+    </Modal>
   );
 }
 

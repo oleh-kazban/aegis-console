@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { FaqModal } from '../FaqModal';
 import { useFaqStore } from '../useFaqStore';
@@ -11,7 +11,6 @@ vi.mock('../useStaticDoc', () => ({
 
 describe('FaqModal', () => {
   const mockRefetch = vi.fn();
-  let originalOffsetParent: PropertyDescriptor | undefined;
 
   beforeEach(() => {
     vi.clearAllMocks();
@@ -28,30 +27,13 @@ describe('FaqModal', () => {
       error: null,
       refetch: mockRefetch,
     } as unknown as ReturnType<typeof useStaticDocModule.useStaticDoc>);
-
-    originalOffsetParent = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetParent');
-    Object.defineProperty(HTMLElement.prototype, 'offsetParent', {
-      get() {
-        return this.parentNode;
-      },
-      configurable: true,
-    });
-  });
-
-  afterEach(() => {
-    if (originalOffsetParent) {
-      Object.defineProperty(HTMLElement.prototype, 'offsetParent', originalOffsetParent);
-    } else {
-      // @ts-expect-error - reset if not originally defined
-      delete HTMLElement.prototype.offsetParent;
-    }
   });
 
   it('renders nothing when isOpen is false', () => {
     useFaqStore.setState({ isOpen: false });
     render(<FaqModal />);
 
-    expect(screen.queryByTestId('faq-modal')).not.toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
   describe('When isOpen is true', () => {
@@ -59,35 +41,22 @@ describe('FaqModal', () => {
       useFaqStore.setState({ isOpen: true, activeTab: 'faq' });
     });
 
-    it('renders dialog overlay with accessibility attributes and header content', () => {
+    it('renders a native dialog labelled by its title with header content', () => {
       render(<FaqModal />);
 
-      const dialog = screen.getByRole('dialog');
-      expect(dialog).toBeInTheDocument();
-      expect(dialog).toHaveAttribute('aria-modal', 'true');
-      expect(dialog).toHaveAttribute('aria-labelledby', 'faq-modal-title');
-
+      const dialog = screen.getByRole('dialog', { name: 'Documentation & Knowledge Base' });
+      expect(dialog.tagName).toBe('DIALOG');
+      expect(dialog).toHaveAttribute('open');
       expect(
         screen.getByRole('heading', { level: 2, name: 'Documentation & Knowledge Base' }),
       ).toBeInTheDocument();
-      expect(screen.getByLabelText('Close documentation')).toBeInTheDocument();
-    });
-
-    it('locks body scroll on mount and restores on unmount', () => {
-      const { unmount } = render(<FaqModal />);
-
-      expect(document.body.style.overflow).toBe('hidden');
-
-      unmount();
-
-      expect(document.body.style.overflow).toBe('');
+      expect(screen.getByRole('button', { name: 'Close dialog' })).toBeInTheDocument();
     });
 
     it('closes modal when close button is clicked', () => {
       render(<FaqModal />);
 
-      const closeBtn = screen.getByLabelText('Close documentation');
-      fireEvent.click(closeBtn);
+      fireEvent.click(screen.getByRole('button', { name: 'Close dialog' }));
 
       expect(useFaqStore.getState().isOpen).toBe(false);
     });
@@ -95,8 +64,7 @@ describe('FaqModal', () => {
     it('closes modal on backdrop click outside the dialog card', () => {
       render(<FaqModal />);
 
-      const backdrop = screen.getByTestId('faq-modal');
-      fireEvent.click(backdrop);
+      fireEvent.click(screen.getByRole('dialog'));
 
       expect(useFaqStore.getState().isOpen).toBe(false);
     });
@@ -113,8 +81,11 @@ describe('FaqModal', () => {
     it('closes modal when Escape key is pressed', () => {
       render(<FaqModal />);
 
-      fireEvent.keyDown(window, { key: 'Escape' });
+      // jsdom does not turn the Escape key into the native `cancel` event, so fire it on the dialog.
+      const cancelEvent = new Event('cancel', { cancelable: true });
+      fireEvent(screen.getByRole('dialog'), cancelEvent);
 
+      expect(cancelEvent.defaultPrevented).toBe(true);
       expect(useFaqStore.getState().isOpen).toBe(false);
     });
 
@@ -183,33 +154,6 @@ describe('FaqModal', () => {
       fireEvent.click(retryBtn);
 
       expect(mockRefetch).toHaveBeenCalledTimes(1);
-    });
-
-    it('traps tab focus within dialog elements on Tab and Shift+Tab', () => {
-      render(<FaqModal />);
-
-      const dialog = screen.getByTestId('faq-modal');
-      const focusableElements = Array.from(
-        dialog.querySelectorAll<HTMLElement>(
-          'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
-        ),
-      ).filter(el => el.offsetParent !== null);
-
-      expect(focusableElements.length).toBeGreaterThan(1);
-      const firstEl = focusableElements[0];
-      const lastEl = focusableElements[focusableElements.length - 1];
-
-      // Tab on last element wraps to first
-      lastEl.focus();
-      expect(document.activeElement).toBe(lastEl);
-      fireEvent.keyDown(window, { key: 'Tab', shiftKey: false });
-      expect(document.activeElement).toBe(firstEl);
-
-      // Shift+Tab on first element wraps to last
-      firstEl.focus();
-      expect(document.activeElement).toBe(firstEl);
-      fireEvent.keyDown(window, { key: 'Tab', shiftKey: true });
-      expect(document.activeElement).toBe(lastEl);
     });
   });
 });

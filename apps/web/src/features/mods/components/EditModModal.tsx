@@ -1,7 +1,7 @@
 import { type RefObject, useRef, useState } from 'react';
 
 import { useMutation } from '@tanstack/react-query';
-import { Pencil, X } from 'lucide-react';
+import { Pencil } from 'lucide-react';
 
 import { apiClient } from '@aegis/api-client';
 import {
@@ -10,7 +10,7 @@ import {
   type ServerModDto,
   type UpdateServerModDto,
 } from '@aegis/api-contracts';
-import { Button, Input, Select, type SelectOption } from '@aegis/ui';
+import { Button, Input, Modal, Select, type SelectOption } from '@aegis/ui';
 import { SaveButton } from '@aegis/web/components';
 import {
   type DiscardGuard,
@@ -18,7 +18,6 @@ import {
   notifySuccess,
   useDiscardGuardSlot,
   useEditableForm,
-  useModalDialog,
   usePublishDiscardGuard,
 } from '@aegis/web/core';
 
@@ -143,7 +142,7 @@ function EditModForm({
       ref={registerForm}
       noValidate
       onSubmit={e => handleSubmit(e, submitValidForm)}
-      className="mt-5 space-y-4"
+      className="space-y-4"
     >
       <Input
         label="Mod Name"
@@ -212,51 +211,31 @@ function EditModDialog({
 }) {
   const { slotRef, runGuarded } = useDiscardGuardSlot();
   const requestClose = () => runGuarded(onClose);
-  const { dialogRef, handleBackdropClick } = useModalDialog({ onClose: requestClose });
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="edit-mod-title"
-      onClick={handleBackdropClick}
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs"
-    >
-      <div
-        ref={dialogRef}
-        className="w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] shadow-[var(--shadow-card)] p-6"
-      >
-        <div className="flex items-center justify-between pb-4 border-b border-[var(--color-border)]">
-          <div className="flex items-center gap-3">
-            <div className="p-2 rounded-lg bg-[var(--color-primary-light)] text-[var(--color-primary)]">
-              <Pencil className="w-5 h-5" />
-            </div>
-            <div>
-              <h2
-                id="edit-mod-title"
-                className="text-lg font-semibold text-[var(--color-text-main)]"
-              >
-                Edit Mod Configuration
-              </h2>
-              <p className="text-xs text-[var(--color-text-muted)]">
-                Update display name, <code className="font-mono">@folderName</code>, and launch
-                target
-              </p>
-            </div>
-          </div>
-          <Button variant="ghost" icon={X} aria-label="Close dialog" onClick={requestClose} />
+    <Modal
+      title="Edit Mod Configuration"
+      description={
+        <>
+          Update display name, <code className="font-mono">@folderName</code>, and launch target
+        </>
+      }
+      icon={
+        <div className="p-2 rounded-lg bg-[var(--color-primary-light)] text-[var(--color-primary)]">
+          <Pencil className="w-5 h-5" />
         </div>
-
-        <EditModForm
-          key={mod.id}
-          mod={mod}
-          serverId={serverId}
-          isServerLocked={isServerLocked}
-          onClose={onClose}
-          discardGuardSlot={slotRef}
-        />
-      </div>
-    </div>
+      }
+      onClose={requestClose}
+    >
+      <EditModForm
+        key={mod.id}
+        mod={mod}
+        serverId={serverId}
+        isServerLocked={isServerLocked}
+        onClose={onClose}
+        discardGuardSlot={slotRef}
+      />
+    </Modal>
   );
 }
 

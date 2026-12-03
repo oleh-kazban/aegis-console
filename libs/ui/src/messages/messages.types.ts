@@ -3,7 +3,7 @@ export interface UiMessages {
   toast: { dismiss: string };
   notice: { dismiss: string };
   breadcrumbs: { label: string; showMore: string };
-  confirmation: { close: string };
+  modal: { close: string };
   datePicker: { select: string; clear: string };
   autosuggest: { clear: string; suggestions: string; searching: string };
   fileUploader: { prompt: string; remove: string; upload: string };

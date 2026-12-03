@@ -40,6 +40,10 @@ vi.mock('@aegis/api-client', async importOriginal => {
   };
 });
 
+// jsdom does not turn the Escape key into the native `cancel` event, so fire it on the dialog.
+const pressEscape = (dialog: HTMLElement = screen.getByRole('dialog')) =>
+  fireEvent(dialog, new Event('cancel', { cancelable: true }));
+
 describe('CreateServerModal', () => {
   let queryClient: QueryClient;
   const mockOnClose = vi.fn();
@@ -482,7 +486,7 @@ describe('CreateServerModal', () => {
   it('closes modal on Escape key or backdrop click when not submitting (QA-02)', () => {
     renderModal(true);
 
-    fireEvent.keyDown(window, { key: 'Escape' });
+    pressEscape();
     expect(mockOnClose).toHaveBeenCalledTimes(1);
 
     const dialog = screen.getByRole('dialog', { name: /Create DayZ Server/i });
@@ -647,7 +651,7 @@ describe('CreateServerModal', () => {
       renderGuarded();
       fireEvent.change(screen.getByLabelText(/Server Name/i), { target: { value: 'Namalsk' } });
 
-      fireEvent.keyDown(window, { key: 'Escape' });
+      pressEscape();
       fireEvent.click(within(discardDialog()).getByRole('button', { name: 'Keep editing' }));
       await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument());
       expect(mockOnClose).not.toHaveBeenCalled();

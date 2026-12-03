@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Server, X } from 'lucide-react';
+import { Server } from 'lucide-react';
 
 import { apiClient } from '@aegis/api-client';
 import {
@@ -15,7 +15,7 @@ import {
   type ServerSummaryDto,
   type ServerWarningDto,
 } from '@aegis/api-contracts';
-import { Button, Input, PasswordInput, Toggle } from '@aegis/ui';
+import { Button, Input, Modal, PasswordInput, Toggle } from '@aegis/ui';
 import {
   type NotificationCode,
   notifyApiError,
@@ -25,7 +25,6 @@ import {
   useActiveServer,
   useEditableForm,
   useInvalidateServerList,
-  useModalDialog,
 } from '@aegis/web/core';
 
 type ServerWarningCode = ServerWarningDto['code'];
@@ -163,11 +162,6 @@ function CreateServerDialog({ onClose }: { onClose: () => void }) {
 
   const requestClose = () => confirmDiscard(onClose);
 
-  const { dialogRef, handleBackdropClick } = useModalDialog({
-    onClose: requestClose,
-    isBusy: createMutation.isPending,
-  });
-
   const submitValidForm = () => {
     if (inFlightRef.current) return;
     inFlightRef.current = true;
@@ -184,136 +178,116 @@ function CreateServerDialog({ onClose }: { onClose: () => void }) {
   };
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="create-server-title"
-      onClick={handleBackdropClick}
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs"
-    >
-      <div
-        ref={dialogRef}
-        className="w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] shadow-[var(--shadow-card)] p-6"
-      >
-        <div className="flex items-center justify-between pb-4 border-b border-[var(--color-border)]">
-          <div className="flex items-center gap-3">
-            <div className="p-2 rounded-lg bg-[var(--color-primary-light)] text-[var(--color-primary)]">
-              <Server className="w-5 h-5" />
-            </div>
-            <div>
-              <h2
-                id="create-server-title"
-                className="text-lg font-semibold text-[var(--color-text-main)]"
-              >
-                Create DayZ Server
-              </h2>
-              <p className="text-xs text-[var(--color-text-muted)]">
-                Register a new managed DayZ Dedicated Server instance
-              </p>
-            </div>
-          </div>
-          <Button variant="ghost" icon={X} aria-label="Close dialog" onClick={requestClose} />
+    <Modal
+      size="lg"
+      title="Create DayZ Server"
+      description="Register a new managed DayZ Dedicated Server instance"
+      icon={
+        <div className="p-2 rounded-lg bg-[var(--color-primary-light)] text-[var(--color-primary)]">
+          <Server className="w-5 h-5" />
         </div>
-
-        <form
-          ref={registerForm}
-          noValidate
-          onSubmit={e => handleSubmit(e, submitValidForm)}
-          className="mt-5 space-y-4"
-        >
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <Input
-              label="Server Name"
-              placeholder="e.g. DayZ Namalsk Hardcore"
-              value={name}
-              error={fieldErrors.name}
-              onChange={e => {
-                setName(e.target.value);
-              }}
-            />
-            <Input
-              label="Description"
-              placeholder="Optional summary or notes"
-              value={description}
-              error={fieldErrors.description}
-              onChange={e => {
-                setDescription(e.target.value);
-              }}
-            />
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <Input
-              label="Game Port"
-              type="number"
-              value={gamePort}
-              error={fieldErrors.gamePort}
-              onChange={e => {
-                setGamePort(Number(e.target.value));
-              }}
-            />
-            <Input
-              label="RCON Port"
-              type="number"
-              value={rconPort}
-              error={fieldErrors.rconPort}
-              onChange={e => {
-                setRconPort(Number(e.target.value));
-              }}
-            />
-          </div>
-
-          <PasswordInput
-            label="RCON Password"
-            placeholder="Min 6 characters"
-            value={rconPassword}
-            error={fieldErrors.rconPassword}
+      }
+      isBusy={createMutation.isPending}
+      onClose={requestClose}
+    >
+      <form
+        ref={registerForm}
+        noValidate
+        onSubmit={e => handleSubmit(e, submitValidForm)}
+        className="space-y-4"
+      >
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <Input
+            label="Server Name"
+            placeholder="e.g. DayZ Namalsk Hardcore"
+            value={name}
+            error={fieldErrors.name}
             onChange={e => {
-              setRconPassword(e.target.value);
+              setName(e.target.value);
             }}
           />
+          <Input
+            label="Description"
+            placeholder="Optional summary or notes"
+            value={description}
+            error={fieldErrors.description}
+            onChange={e => {
+              setDescription(e.target.value);
+            }}
+          />
+        </div>
 
-          <div className="space-y-3 pt-2 border-t border-[var(--color-border)]">
-            <h3 className="text-xs font-semibold uppercase tracking-wider text-[var(--color-text-secondary)]">
-              Storage & Paths
-            </h3>
-            <Input
-              label="Installation Path"
-              placeholder="e.g. C:\DayZServer"
-              value={installPath}
-              error={fieldErrors.installPath}
-              onChange={e => {
-                setInstallPath(e.target.value);
-              }}
-            />
-          </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <Input
+            label="Game Port"
+            type="number"
+            value={gamePort}
+            error={fieldErrors.gamePort}
+            onChange={e => {
+              setGamePort(Number(e.target.value));
+            }}
+          />
+          <Input
+            label="RCON Port"
+            type="number"
+            value={rconPort}
+            error={fieldErrors.rconPort}
+            onChange={e => {
+              setRconPort(Number(e.target.value));
+            }}
+          />
+        </div>
 
-          <p className="text-xs text-[var(--color-text-muted)]">
-            New servers start with the default engine launch options (
-            <code className="font-mono">-cpuCount=4 -doLogs -adminLog -netLog</code>). Adjust them
-            in Server Settings after creation.
-          </p>
+        <PasswordInput
+          label="RCON Password"
+          placeholder="Min 6 characters"
+          value={rconPassword}
+          error={fieldErrors.rconPassword}
+          onChange={e => {
+            setRconPassword(e.target.value);
+          }}
+        />
 
-          <div className="pt-2">
-            <Toggle
-              checked={isDefault}
-              onChange={e => setIsDefault(e.target.checked)}
-              label="Default Instance"
-              description="Make this server the primary default instance for the workspace"
-            />
-          </div>
+        <div className="space-y-3 pt-2 border-t border-[var(--color-border)]">
+          <h3 className="text-xs font-semibold uppercase tracking-wider text-[var(--color-text-secondary)]">
+            Storage & Paths
+          </h3>
+          <Input
+            label="Installation Path"
+            placeholder="e.g. C:\DayZServer"
+            value={installPath}
+            error={fieldErrors.installPath}
+            onChange={e => {
+              setInstallPath(e.target.value);
+            }}
+          />
+        </div>
 
-          <div className="flex justify-end gap-3 pt-4 border-t border-[var(--color-border)]">
-            <Button variant="secondary" type="button" onClick={requestClose}>
-              Cancel
-            </Button>
-            <Button variant="primary" type="submit" isLoading={createMutation.isPending}>
-              Create Server
-            </Button>
-          </div>
-        </form>
-      </div>
-    </div>
+        <p className="text-xs text-[var(--color-text-muted)]">
+          New servers start with the default engine launch options (
+          <code className="font-mono">-cpuCount=4 -doLogs -adminLog -netLog</code>). Adjust them in
+          Server Settings after creation.
+        </p>
+
+        <div className="pt-2">
+          <Toggle
+            checked={isDefault}
+            onChange={e => setIsDefault(e.target.checked)}
+            label="Default Instance"
+            description="Make this server the primary default instance for the workspace"
+          />
+        </div>
+
+        <div className="flex justify-end gap-3 pt-4 border-t border-[var(--color-border)]">
+          <Button variant="secondary" type="button" onClick={requestClose}>
+            Cancel
+          </Button>
+          <Button variant="primary" type="submit" isLoading={createMutation.isPending}>
+            Create Server
+          </Button>
+        </div>
+      </form>
+    </Modal>
   );
 }
 

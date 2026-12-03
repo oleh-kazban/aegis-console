@@ -668,6 +668,39 @@ describe('ServerSettingsView', () => {
         ignoreBlocker: true,
       });
     });
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument());
+  });
+
+  it('keeps KeywordConfirmation open with a spinner while the deletion is pending (R-MOD-9)', async () => {
+    const pending: { resolve?: (value: { success: true }) => void } = {};
+    vi.mocked(apiClient.servers.delete).mockReturnValueOnce(
+      new Promise(done => {
+        pending.resolve = done;
+      }),
+    );
+    renderView();
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: /Delete server/i })).not.toBeDisabled();
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: /Delete server/i }));
+    const dialog = screen.getByRole('alertdialog');
+    fireEvent.change(within(dialog).getByRole('textbox'), {
+      target: { value: mockActiveServerSummary.name },
+    });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Delete server' }));
+
+    await waitFor(() =>
+      expect(within(dialog).getByRole('button', { name: 'Delete server' })).toHaveAttribute(
+        'aria-busy',
+        'true',
+      ),
+    );
+    expect(screen.getByRole('alertdialog')).toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: 'Cancel' })).toBeDisabled();
+
+    pending.resolve?.({ success: true });
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument());
   });
 
   it('closes KeywordConfirmation modal when Cancel button is clicked', async () => {
@@ -724,6 +757,9 @@ describe('ServerSettingsView', () => {
         undefined,
       );
     });
+    // On failure the dialog stays open so the operator can retry or cancel (R-MOD-9).
+    expect(screen.getByRole('alertdialog')).toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: 'Cancel' })).toBeEnabled();
   });
 
   it('navigates to dashboard and clears serverId search param when last server is deleted', async () => {

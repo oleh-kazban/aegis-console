@@ -27,6 +27,7 @@ function KeywordConfirmationDemo({
   ...props
 }: Partial<KeywordConfirmationProps> & { keyword: string }) {
   const [isOpen, setIsOpen] = useState(false);
+  const [isLoading, setIsLoading] = useState(false);
 
   return (
     <div className="flex flex-col items-center gap-4">
@@ -42,9 +43,13 @@ function KeywordConfirmationDemo({
           variant={variant}
           timerValue={timerValue}
           onCancel={() => setIsOpen(false)}
+          isLoading={isLoading}
           onConfirm={() => {
-            alert('Confirmed!');
-            setIsOpen(false);
+            setIsLoading(true);
+            setTimeout(() => {
+              setIsLoading(false);
+              setIsOpen(false);
+            }, 1500);
           }}
           {...props}
         />
@@ -74,6 +79,18 @@ export const DangerWithTimer: Story = {
       variant="danger"
       confirmLabel="Wipe Storage"
       timerValue={5}
+    />
+  ),
+};
+
+/** Confirm keeps the dialog open with the spinner; the story's own state closes it. */
+export const ConfirmStaysOpenUntilDone: Story = {
+  render: () => (
+    <KeywordConfirmationDemo
+      title="Delete Server"
+      description="Type the keyword and confirm to see the spinner for 1.5 seconds before the dialog closes."
+      keyword="DELETE"
+      confirmLabel="Delete"
     />
   ),
 };

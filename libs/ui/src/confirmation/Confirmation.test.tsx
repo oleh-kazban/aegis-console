@@ -154,7 +154,7 @@ describe('Confirmation', () => {
     expect(readyButton).not.toBeDisabled();
   });
 
-  it('invokes onConfirm when confirm button is clicked', async () => {
+  it('invokes onConfirm when confirm button is clicked and leaves the dialog open', async () => {
     vi.useRealTimers();
     const user = userEvent.setup();
     const handleConfirm = vi.fn();
@@ -165,8 +165,51 @@ describe('Confirmation', () => {
     );
 
     await user.click(screen.getByRole('button', { name: /confirm/i }));
+
     expect(handleConfirm).toHaveBeenCalledTimes(1);
     expect(handleCancel).not.toHaveBeenCalled();
+    // The caller closes the dialog when its action succeeds (R-MOD-9).
+    expect(screen.getByRole('alertdialog')).toHaveAttribute('open');
+  });
+
+  it('shows the spinner on the confirm button while the caller reports loading, then closes when the caller unmounts it', () => {
+    vi.useRealTimers();
+    const handleConfirm = vi.fn();
+    const props = { title: 'Applying', onCancel: vi.fn(), onConfirm: handleConfirm };
+    const { rerender } = render(<Confirmation {...props} />);
+
+    fireEvent.click(screen.getByRole('button', { name: /^confirm$/i }));
+    rerender(<Confirmation {...props} isLoading />);
+
+    expect(screen.getByRole('alertdialog')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^confirm$/i })).toHaveAttribute('aria-busy', 'true');
+
+    rerender(<></>);
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+  });
+
+  it('does not call onConfirm again while loading', () => {
+    vi.useRealTimers();
+    const handleConfirm = vi.fn();
+
+    render(
+      <Confirmation title="Applying" isLoading onCancel={vi.fn()} onConfirm={handleConfirm} />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: /^confirm$/i }));
+
+    expect(handleConfirm).not.toHaveBeenCalled();
+  });
+
+  it('invokes onCancel on Escape and keeps the native dialog from closing itself', () => {
+    vi.useRealTimers();
+    const handleCancel = vi.fn();
+
+    render(<Confirmation title="Escape" onCancel={handleCancel} onConfirm={vi.fn()} />);
+    const cancelEvent = new Event('cancel', { cancelable: true });
+    fireEvent(screen.getByRole('alertdialog'), cancelEvent);
+
+    expect(cancelEvent.defaultPrevented).toBe(true);
+    expect(handleCancel).toHaveBeenCalledTimes(1);
   });
 
   it('invokes onCancel when cancel button is clicked', async () => {
@@ -195,7 +238,7 @@ describe('Confirmation', () => {
     expect(handleCancel).toHaveBeenCalledTimes(1);
   });
 
-  it('locks dialog and buttons when isLoading is true', () => {
+  it('locks close, cancel, Escape and backdrop when isLoading is true', () => {
     const handleCancel = vi.fn();
     const handleConfirm = vi.fn();
 
@@ -214,11 +257,17 @@ describe('Confirmation', () => {
 
     expect(cancelButton).toBeDisabled();
     expect(closeButton).toBeDisabled();
+    expect(screen.getByRole('button', { name: /^confirm$/i })).toHaveAttribute('aria-busy', 'true');
 
-    // Attempt native escape / cancel event
     const cancelEvent = new Event('cancel', { cancelable: true });
     fireEvent(dialog, cancelEvent);
+    fireEvent.click(dialog);
+    fireEvent.click(cancelButton);
+    fireEvent.click(closeButton);
+
     expect(cancelEvent.defaultPrevented).toBe(true);
+    expect(handleCancel).not.toHaveBeenCalled();
+    expect(handleConfirm).not.toHaveBeenCalled();
   });
 
   it('dismisses dialog when clicking backdrop', () => {

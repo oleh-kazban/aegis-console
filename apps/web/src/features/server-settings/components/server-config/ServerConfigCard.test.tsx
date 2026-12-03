@@ -209,6 +209,10 @@ function makeApiError(
   });
 }
 
+// The Restore button of the history panel, not the Restore button of an open confirmation dialog.
+const pageRestoreButton = () =>
+  screen.getAllByRole('button', { name: 'Restore' }).filter(button => !button.closest('dialog'))[0];
+
 function renderCard(
   queryClient: QueryClient,
   props: Partial<{ serverId: string; serverName: string; isServerRunning: boolean }> = {},
@@ -287,6 +291,23 @@ describe('ServerConfigCard', () => {
   afterEach(() => {
     vi.useRealTimers();
   });
+
+  async function openRestoreDialog() {
+    const rev1 = buildRevisionSummary({ id: REV_1, createdAt: '2026-11-14T11:00:00.000Z' });
+    vi.mocked(apiClient.serverConfig.listConfigRevisions).mockResolvedValue([rev1]);
+    vi.mocked(apiClient.serverConfig.getConfigRevision).mockResolvedValue({
+      ...rev1,
+      content: `${VALID_CFG}\n// revision 1`,
+    });
+    renderCard(queryClient);
+    fireEvent.click(await screen.findByRole('button', { name: 'History' }));
+    fireEvent.click(await screen.findByRole('button', { name: /Saved in editor/i }));
+    await screen.findByTestId('code-diff-view');
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    await waitFor(() => expect(pageRestoreButton()).toBeEnabled());
+    fireEvent.click(pageRestoreButton());
+    return screen.findByRole('alertdialog', { name: 'Restore this revision?' });
+  }
 
   it('renders loading skeleton and handles load failure with Retry', async () => {
     let rejectFirstLoad!: (err: Error) => void;
@@ -535,6 +556,7 @@ describe('ServerConfigCard', () => {
     });
     const editor = await screen.findByLabelText('serverDZ.cfg contents');
     expect(editor).not.toHaveAttribute('readonly');
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument());
   });
 
   it('handles beginEditing failure by releasing detached lock and showing error toast', async () => {
@@ -588,6 +610,8 @@ describe('ServerConfigCard', () => {
     await waitFor(() => {
       expect(apiClient.serverConfig.releaseConfigLock).toHaveBeenCalledTimes(2);
     });
+    // Discarding is synchronous: nothing is pending, so the dialog closes at once.
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
     expect(screen.getByLabelText('serverDZ.cfg contents')).toHaveValue(VALID_CFG);
 
     // Re-enter edit mode and verify pagehide + unmount release lock once cleanly
@@ -961,6 +985,7 @@ describe('ServerConfigCard', () => {
     expect(within(restoreDialog).getByText('Restore this revision?')).toBeInTheDocument();
     const invalidateSpy = vi.spyOn(queryClient, 'invalidateQueries');
     fireEvent.click(within(restoreDialog).getByRole('button', { name: 'Restore' }));
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument());
 
     await waitFor(() => {
       expect(apiClient.serverConfig.restoreConfigRevision).toHaveBeenCalledWith(SERVER_ID, REV_1, {
@@ -1066,7 +1091,10 @@ describe('ServerConfigCard', () => {
       );
     });
     expect(apiClient.serverConfig.saveServerDzConfig).toHaveBeenCalledTimes(1);
-    expect(screen.queryByText('serverDZ.cfg changed on disk')).not.toBeInTheDocument();
+    // The overwrite failed, so the conflict notice and the confirmation stay for a retry (R-MOD-9).
+    expect(screen.getByText('serverDZ.cfg changed on disk')).toBeInTheDocument();
+    expect(overwriteDialog).toBeInTheDocument();
+    expect(within(overwriteDialog).getByRole('button', { name: 'Overwrite' })).toBeEnabled();
     expect(invalidateSpy).not.toHaveBeenCalledWith({ queryKey: serverQueryKeys.detail(SERVER_ID) });
     expect(invalidateSpy).not.toHaveBeenCalledWith({ queryKey: serverQueryKeys.list() });
   });
@@ -1171,7 +1199,7 @@ describe('ServerConfigCard', () => {
       });
       expect(screen.queryByText('serverDZ.cfg changed on disk')).not.toBeInTheDocument();
       expect(editor).not.toHaveAttribute('readonly');
-      expect(screen.getByRole('button', { name: 'Restore' })).toBeEnabled();
+      expect(pageRestoreButton()).toBeEnabled();
       expect(invalidateSpy).not.toHaveBeenCalledWith({
         queryKey: serverQueryKeys.detail(SERVER_ID),
       });
@@ -1211,11 +1239,284 @@ describe('ServerConfigCard', () => {
       );
       expect(editor).toHaveValue(draftText);
       expect(editor).toHaveAttribute('readonly');
-      expect(screen.getByRole('button', { name: 'Restore' })).toBeDisabled();
+      expect(pageRestoreButton()).toBeDisabled();
       expect(invalidateSpy).not.toHaveBeenCalledWith({
         queryKey: serverQueryKeys.detail(SERVER_ID),
       });
       expect(invalidateSpy).not.toHaveBeenCalledWith({ queryKey: serverQueryKeys.list() });
+    });
+  });
+
+  describe('confirmation dialogs stay open until the action succeeds (R-MOD-9)', () => {
+    const dialogConfirm = (dialog: HTMLElement, name: string) =>
+      within(dialog).getByRole('button', { name });
+
+    async function openOverwriteDialog() {
+      vi.mocked(apiClient.serverConfig.saveServerDzConfig).mockRejectedValueOnce(
+        makeApiError('CONFIG_HASH_MISMATCH', 409, 'Hash mismatch'),
+      );
+      renderCard(queryClient);
+      fireEvent.click(await screen.findByRole('button', { name: 'Edit' }));
+      const editor = await screen.findByLabelText('serverDZ.cfg contents');
+      await waitFor(() => expect(editor).not.toHaveAttribute('readonly'));
+      fireEvent.change(editor, { target: { value: `${VALID_CFG}\n// local change` } });
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+      await screen.findByText('serverDZ.cfg changed on disk');
+      fireEvent.click(screen.getByRole('button', { name: 'Overwrite' }));
+      return screen.findByRole('alertdialog', { name: 'Overwrite changes on disk?' });
+    }
+
+    function lockedByAlice() {
+      vi.mocked(apiClient.serverConfig.getServerDzConfig).mockResolvedValue(
+        buildConfigResponse({
+          lock: {
+            holderUserId: 'usr-2',
+            holderName: 'Alice',
+            acquiredAt: '2026-11-14T12:15:00.000Z',
+            expiresAt: '2026-11-14T12:20:00.000Z',
+            heldByYou: false,
+          },
+        }),
+      );
+    }
+
+    it('take over: keeps the dialog open and shows the red toast when the lock cannot be taken', async () => {
+      lockedByAlice();
+      vi.mocked(apiClient.serverConfig.acquireConfigLock).mockRejectedValueOnce(
+        makeApiError('CONFIG_LOCK_CONFLICT', 409, 'Already locked'),
+      );
+      renderCard(queryClient);
+      await screen.findByText(/Being edited by Alice since/i);
+      fireEvent.click(screen.getByRole('button', { name: 'Take over' }));
+      const dialog = await screen.findByRole('alertdialog', { name: 'Take over editing?' });
+
+      fireEvent.click(dialogConfirm(dialog, 'Take over'));
+
+      await waitFor(() =>
+        expect(showToast.error).toHaveBeenCalledWith(
+          'Unable to Start Editing',
+          'Already locked',
+          undefined,
+        ),
+      );
+      expect(screen.getByRole('alertdialog', { name: 'Take over editing?' })).toBeInTheDocument();
+      expect(dialogConfirm(dialog, 'Take over')).toBeEnabled();
+    });
+
+    it('take over: keeps the dialog open while the lock request is pending', async () => {
+      lockedByAlice();
+      const pending: { reject?: (reason: Error) => void } = {};
+      vi.mocked(apiClient.serverConfig.acquireConfigLock).mockReturnValueOnce(
+        new Promise((_, reject) => {
+          pending.reject = reject;
+        }),
+      );
+      renderCard(queryClient);
+      await screen.findByText(/Being edited by Alice since/i);
+      fireEvent.click(screen.getByRole('button', { name: 'Take over' }));
+      const dialog = await screen.findByRole('alertdialog', { name: 'Take over editing?' });
+
+      fireEvent.click(dialogConfirm(dialog, 'Take over'));
+
+      await waitFor(() =>
+        expect(dialogConfirm(dialog, 'Take over')).toHaveAttribute('aria-busy', 'true'),
+      );
+      expect(screen.getByRole('alertdialog', { name: 'Take over editing?' })).toBeInTheDocument();
+      await act(async () => {
+        pending.reject?.(new Error('Gave up'));
+      });
+    });
+
+    it('restore: keeps the dialog open with a spinner while the request is pending, then closes on success', async () => {
+      const pending: { resolve?: (value: SaveServerDzConfigResponseDto) => void } = {};
+      vi.mocked(apiClient.serverConfig.restoreConfigRevision).mockReturnValueOnce(
+        new Promise(done => {
+          pending.resolve = done;
+        }),
+      );
+      const dialog = await openRestoreDialog();
+
+      fireEvent.click(dialogConfirm(dialog, 'Restore'));
+
+      await waitFor(() =>
+        expect(dialogConfirm(dialog, 'Restore')).toHaveAttribute('aria-busy', 'true'),
+      );
+      expect(
+        screen.getByRole('alertdialog', { name: 'Restore this revision?' }),
+      ).toBeInTheDocument();
+      expect(dialogConfirm(dialog, 'Cancel')).toBeDisabled();
+
+      await act(async () => {
+        pending.resolve?.(
+          buildSaveResponse({ revision: buildRevisionSummary({ source: 'restore' }) }),
+        );
+      });
+      await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument());
+    });
+
+    it('restore: keeps the dialog open and shows the red toast on failure', async () => {
+      vi.mocked(apiClient.serverConfig.restoreConfigRevision).mockRejectedValueOnce(
+        makeApiError('CONFIG_HASH_MISMATCH', 409, 'Hash mismatch'),
+      );
+      const dialog = await openRestoreDialog();
+
+      fireEvent.click(dialogConfirm(dialog, 'Restore'));
+
+      await waitFor(() => expect(showToast.error).toHaveBeenCalled());
+      expect(
+        screen.getByRole('alertdialog', { name: 'Restore this revision?' }),
+      ).toBeInTheDocument();
+      expect(dialogConfirm(dialog, 'Restore')).toBeEnabled();
+    });
+
+    it('overwrite: keeps the dialog open with a spinner while the save is pending, then closes on success', async () => {
+      const pending: { resolve?: (value: SaveServerDzConfigResponseDto) => void } = {};
+      const dialog = await openOverwriteDialog();
+      vi.mocked(apiClient.serverConfig.saveServerDzConfig).mockReturnValueOnce(
+        new Promise(done => {
+          pending.resolve = done;
+        }),
+      );
+
+      fireEvent.click(dialogConfirm(dialog, 'Overwrite'));
+
+      await waitFor(() =>
+        expect(dialogConfirm(dialog, 'Overwrite')).toHaveAttribute('aria-busy', 'true'),
+      );
+      expect(
+        screen.getByRole('alertdialog', { name: 'Overwrite changes on disk?' }),
+      ).toBeInTheDocument();
+      expect(dialogConfirm(dialog, 'Cancel')).toBeDisabled();
+
+      await act(async () => {
+        pending.resolve?.(buildSaveResponse());
+      });
+      await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument());
+    });
+
+    it('overwrite: keeps the dialog open and shows the red toast on failure', async () => {
+      const dialog = await openOverwriteDialog();
+      vi.mocked(apiClient.serverConfig.saveServerDzConfig).mockRejectedValueOnce(
+        new Error('Disk is full'),
+      );
+
+      fireEvent.click(dialogConfirm(dialog, 'Overwrite'));
+
+      await waitFor(() =>
+        expect(showToast.error).toHaveBeenCalledWith('Save Failed', 'Disk is full', undefined),
+      );
+      expect(
+        screen.getByRole('alertdialog', { name: 'Overwrite changes on disk?' }),
+      ).toBeInTheDocument();
+      expect(dialogConfirm(dialog, 'Overwrite')).toBeEnabled();
+    });
+  });
+
+  describe('confirm paths that report failure keep the dialog open (R-MOD-9)', () => {
+    const loseLock = async () => {
+      vi.mocked(apiClient.serverConfig.heartbeatConfigLock).mockRejectedValueOnce(
+        makeApiError('CONFIG_LOCK_NOT_HELD', 409, 'Lock taken over'),
+      );
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(30_000);
+      });
+      await screen.findByText('Edit lock lost');
+    };
+
+    it('restore: does nothing and keeps the dialog open when the edit lock was lost meanwhile', async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      const dialog = await openRestoreDialog();
+      await loseLock();
+
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Restore' }));
+
+      expect(apiClient.serverConfig.restoreConfigRevision).not.toHaveBeenCalled();
+      expect(
+        screen.getByRole('alertdialog', { name: 'Restore this revision?' }),
+      ).toBeInTheDocument();
+    });
+
+    it('restore: does nothing and keeps the dialog open while another action is running', async () => {
+      const pending: { resolve?: (value: SaveServerDzConfigResponseDto) => void } = {};
+      vi.mocked(apiClient.serverConfig.saveServerDzConfig).mockReturnValueOnce(
+        new Promise(done => {
+          pending.resolve = done;
+        }),
+      );
+      const dialog = await openRestoreDialog();
+      fireEvent.change(screen.getByLabelText('serverDZ.cfg contents'), {
+        target: { value: `${VALID_CFG}\n// edited` },
+      });
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+      await waitFor(() =>
+        expect(apiClient.serverConfig.saveServerDzConfig).toHaveBeenCalledTimes(1),
+      );
+
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Restore' }));
+
+      expect(apiClient.serverConfig.restoreConfigRevision).not.toHaveBeenCalled();
+      expect(
+        screen.getByRole('alertdialog', { name: 'Restore this revision?' }),
+      ).toBeInTheDocument();
+      await act(async () => {
+        pending.resolve?.(buildSaveResponse());
+      });
+    });
+
+    it('overwrite: sends no second save and keeps the dialog open when the edit lock was lost meanwhile', async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      vi.mocked(apiClient.serverConfig.saveServerDzConfig).mockRejectedValueOnce(
+        makeApiError('CONFIG_HASH_MISMATCH', 409, 'Hash mismatch'),
+      );
+      renderCard(queryClient);
+      fireEvent.click(await screen.findByRole('button', { name: 'Edit' }));
+      const editor = await screen.findByLabelText('serverDZ.cfg contents');
+      await waitFor(() => expect(editor).not.toHaveAttribute('readonly'));
+      fireEvent.change(editor, { target: { value: `${VALID_CFG}\n// local change` } });
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+      await screen.findByText('serverDZ.cfg changed on disk');
+      fireEvent.click(screen.getByRole('button', { name: 'Overwrite' }));
+      const dialog = await screen.findByRole('alertdialog', { name: 'Overwrite changes on disk?' });
+      await loseLock();
+
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Overwrite' }));
+
+      expect(apiClient.serverConfig.saveServerDzConfig).toHaveBeenCalledTimes(1);
+      expect(
+        screen.getByRole('alertdialog', { name: 'Overwrite changes on disk?' }),
+      ).toBeInTheDocument();
+    });
+
+    it('take over: keeps the dialog open when the fresh file cannot be loaded after the lock was taken', async () => {
+      vi.mocked(apiClient.serverConfig.getServerDzConfig)
+        .mockResolvedValueOnce(
+          buildConfigResponse({
+            lock: {
+              holderUserId: 'usr-2',
+              holderName: 'Alice',
+              acquiredAt: '2026-11-14T12:15:00.000Z',
+              expiresAt: '2026-11-14T12:20:00.000Z',
+              heldByYou: false,
+            },
+          }),
+        )
+        .mockResolvedValue(
+          buildConfigResponse({
+            exists: false,
+            content: null,
+            contentHash: null,
+            projection: null,
+          }),
+        );
+      renderCard(queryClient);
+      await screen.findByText(/Being edited by Alice since/i);
+      fireEvent.click(screen.getByRole('button', { name: 'Take over' }));
+      const dialog = await screen.findByRole('alertdialog', { name: 'Take over editing?' });
+
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Take over' }));
+
+      await waitFor(() => expect(apiClient.serverConfig.releaseConfigLock).toHaveBeenCalled());
+      expect(screen.getByRole('alertdialog', { name: 'Take over editing?' })).toBeInTheDocument();
     });
   });
 

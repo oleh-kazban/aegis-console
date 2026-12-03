@@ -42,8 +42,7 @@ export function ForceStopServerTile({ server }: ForceStopServerTileProps) {
   };
 
   const handleConfirm = () => {
-    setConfirmOpen(false);
-    forceStop.run();
+    forceStop.run(undefined, { onSuccess: () => setConfirmOpen(false) });
   };
 
   return (
@@ -76,6 +75,7 @@ export function ForceStopServerTile({ server }: ForceStopServerTileProps) {
           variant="danger"
           confirmLabel="Force-stop"
           cancelLabel="Keep running"
+          isLoading={forceStop.isPending}
           onConfirm={handleConfirm}
           onCancel={() => setConfirmOpen(false)}
         />

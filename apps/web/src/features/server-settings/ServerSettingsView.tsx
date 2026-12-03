@@ -549,10 +549,7 @@ export function ServerSettingsView() {
         });
       }
     },
-    onError: (err: Error) => {
-      setShowDeleteConfirm(false);
-      notifyApiError(err, 'Delete Failed');
-    },
+    onError: (err: Error) => notifyApiError(err, 'Delete Failed'),
     onSettled: () => {
       deleteInFlightRef.current = false;
     },

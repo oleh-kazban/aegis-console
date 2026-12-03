@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { type ReactNode, useState } from 'react';
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
@@ -98,6 +98,10 @@ const createdMod: ServerModDto = {
   updatedAt: NOW_ISO,
 };
 
+// jsdom does not turn the Escape key into the native `cancel` event, so fire it on the dialog.
+const pressEscape = (dialog: HTMLElement = screen.getByRole('dialog')) =>
+  fireEvent(dialog, new Event('cancel', { cancelable: true }));
+
 describe('AddModModal', () => {
   let queryClient: QueryClient;
   const mockOnClose = vi.fn();
@@ -126,6 +130,96 @@ describe('AddModModal', () => {
   it('renders nothing when isOpen is false', () => {
     const { container } = renderModal(new Set(), false);
     expect(container).toBeEmptyDOMElement();
+  });
+
+  describe('focus (TD-WEB-006, R-MOD-4)', () => {
+    it('moves focus into the dialog, onto the first field, when it opens', () => {
+      renderModal();
+
+      const dialog = screen.getByRole('dialog');
+      expect(dialog).toContainElement(document.activeElement as HTMLElement);
+      expect(screen.getByLabelText('Steam Workshop URL or PublishedFileId')).toHaveFocus();
+    });
+
+    it('returns focus to the button that opened it when it closes', () => {
+      function Opener() {
+        const [open, setOpen] = useState(false);
+        return (
+          <QueryClientProvider client={queryClient}>
+            <button type="button" onClick={() => setOpen(true)}>
+              Add Mod
+            </button>
+            <AddModModal
+              isOpen={open}
+              serverId={SERVER_ID}
+              installedWorkshopIds={new Set()}
+              onClose={() => setOpen(false)}
+            />
+          </QueryClientProvider>
+        );
+      }
+      render(<Opener />);
+      const opener = screen.getByRole('button', { name: 'Add Mod' });
+      opener.focus();
+      fireEvent.click(opener);
+      expect(screen.getByLabelText('Steam Workshop URL or PublishedFileId')).toHaveFocus();
+
+      fireEvent.click(screen.getByRole('button', { name: 'Close dialog' }));
+
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      expect(opener).toHaveFocus();
+    });
+  });
+
+  it.each([
+    ['URL / ID / Collection', /URL \/ ID/i],
+    ['Search Workshop', /Search Workshop/i],
+  ])('closes from the Cancel button of the %s tab', (_name, tab) => {
+    renderModal();
+    fireEvent.click(screen.getByRole('tab', { name: tab }));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+
+    expect(mockOnClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('changes the Load Target after a Workshop lookup', async () => {
+    vi.mocked(apiClient.mods.lookupWorkshop).mockResolvedValueOnce({
+      kind: 'item',
+      collectionTitle: null,
+      items: [itemCF],
+      skippedCount: 0,
+    });
+    renderModal();
+    fireEvent.change(screen.getByLabelText('Steam Workshop URL or PublishedFileId'), {
+      target: { value: '1559212036' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Lookup' }));
+    await screen.findByLabelText('Select CF');
+
+    // The kept-mounted Local Mod tab has a Load Target too; the active tab comes first.
+    fireEvent.click(screen.getAllByLabelText('Load Target')[0]);
+    fireEvent.click(await screen.findByRole('option', { name: /Server Only/i }));
+
+    expect(await screen.findByRole('heading', { name: 'Add Server-Only Mod' })).toBeInTheDocument();
+  });
+
+  it('changes the Load Target after a Workshop search', async () => {
+    vi.mocked(apiClient.mods.searchWorkshop).mockResolvedValueOnce({
+      items: [itemCF],
+      total: 1,
+      page: 1,
+      pageSize: 10,
+    });
+    renderModal();
+    fireEvent.click(screen.getByRole('tab', { name: /Search Workshop/i }));
+    fireEvent.click(screen.getByRole('button', { name: 'Search' }));
+    await screen.findByLabelText('Select CF');
+
+    fireEvent.click(screen.getAllByLabelText('Load Target')[0]);
+    fireEvent.click(await screen.findByRole('option', { name: /Server Only/i }));
+
+    expect(screen.getByRole('heading', { name: 'Add Server-Only Mod' })).toBeInTheDocument();
   });
 
   it('derives modal heading dynamically from active tab and selected Load Target', async () => {
@@ -611,7 +705,7 @@ describe('AddModModal', () => {
         </QueryClientProvider>,
       );
 
-      fireEvent.keyDown(window, { key: 'Escape' });
+      pressEscape();
       expect(mockOnClose).toHaveBeenCalledTimes(1);
 
       const dialog = screen.getByRole('dialog');
@@ -697,7 +791,7 @@ describe('AddModModal', () => {
       await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument());
       expect(mockOnClose).not.toHaveBeenCalled();
 
-      fireEvent.keyDown(window, { key: 'Escape' });
+      pressEscape();
       fireEvent.click(within(discardDialog()).getByRole('button', { name: 'Discard changes' }));
       await waitFor(() => expect(mockOnClose).toHaveBeenCalledTimes(1));
     });

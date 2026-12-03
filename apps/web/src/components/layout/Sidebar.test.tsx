@@ -397,31 +397,27 @@ describe('Sidebar', () => {
       expect(useLayoutStore.getState().isMobileSidebarOpen).toBe(false);
     });
 
-    it('locks body scroll when mobile drawer is open and restores it when closed or unmounted', () => {
-      expect(document.body.style.overflow).toBe('');
-
+    it('marks the drawer for the global scroll lock only while it is open', () => {
       const { unmount } = renderSidebar();
+      expect(document.querySelector('[data-scroll-lock]')).toBeNull();
 
       act(() => {
         useLayoutStore.getState().openMobileSidebar();
       });
-
-      expect(document.body.style.overflow).toBe('hidden');
+      expect(screen.getByTestId('mobile-sidebar-drawer')).toHaveAttribute('data-scroll-lock');
 
       act(() => {
         useLayoutStore.getState().closeMobileSidebar();
       });
+      expect(document.querySelector('[data-scroll-lock]')).toBeNull();
 
-      expect(document.body.style.overflow).toBe('');
-
-      // Also verify unmount cleanup
       act(() => {
         useLayoutStore.getState().openMobileSidebar();
       });
-      expect(document.body.style.overflow).toBe('hidden');
+      expect(document.querySelector('[data-scroll-lock]')).not.toBeNull();
 
       unmount();
-      expect(document.body.style.overflow).toBe('');
+      expect(document.querySelector('[data-scroll-lock]')).toBeNull();
     });
 
     it('auto-closes mobile drawer on route pathname change', () => {

@@ -740,10 +740,7 @@ export function ModsView() {
       invalidateMods();
       notifySuccess('MOD_DELETED', { name: mod.name });
     },
-    onError: (err: Error) => {
-      setDeletingMod(null);
-      notifyApiError(err, 'Failed to Remove Mod');
-    },
+    onError: (err: Error) => notifyApiError(err, 'Failed to Remove Mod'),
   });
 
   const reorderMutation = useMutation({

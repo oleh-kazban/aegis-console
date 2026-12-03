@@ -44,6 +44,10 @@ const sampleMod: ServerModDto = {
   updatedAt: '2026-11-10T10:00:00.000Z',
 };
 
+// jsdom does not turn the Escape key into the native `cancel` event, so fire it on the dialog.
+const pressEscape = (dialog: HTMLElement = screen.getByRole('dialog')) =>
+  fireEvent(dialog, new Event('cancel', { cancelable: true }));
+
 describe('EditModModal', () => {
   let queryClient: QueryClient;
   const mockOnClose = vi.fn();
@@ -189,7 +193,7 @@ describe('EditModModal', () => {
 
     renderModal();
 
-    fireEvent.keyDown(window, { key: 'Escape' });
+    pressEscape();
     expect(mockOnClose).toHaveBeenCalledTimes(1);
 
     const dialog = screen.getByRole('dialog');
@@ -235,7 +239,7 @@ describe('EditModModal', () => {
       renderGuarded();
 
       fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
-      fireEvent.keyDown(window, { key: 'Escape' });
+      pressEscape();
 
       expect(mockOnClose).toHaveBeenCalledTimes(2);
       expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
@@ -248,7 +252,7 @@ describe('EditModModal', () => {
       const closeAttempts = [
         () => fireEvent.click(screen.getByRole('button', { name: 'Cancel' })),
         () => fireEvent.click(screen.getByRole('button', { name: 'Close dialog' })),
-        () => fireEvent.keyDown(window, { key: 'Escape' }),
+        () => pressEscape(),
         () => fireEvent.click(screen.getByRole('dialog')),
       ];
       for (const attempt of closeAttempts) {
@@ -261,22 +265,19 @@ describe('EditModModal', () => {
       expect(screen.getByLabelText('Mod Name')).toHaveValue('CF Renamed');
     });
 
-    it('closes after "Discard changes" and ignores Escape pressed inside the confirmation', async () => {
+    it('Escape inside the confirmation keeps editing without closing the modal, then Discard closes it', async () => {
       renderGuarded();
       fireEvent.change(screen.getByLabelText('Mod Name'), { target: { value: 'CF Renamed' } });
 
       fireEvent.click(screen.getByRole('button', { name: 'Close dialog' }));
-      const confirmation = discardDialog();
-      fireEvent.keyDown(confirmation, { key: 'Escape' });
-      expect(mockOnClose).not.toHaveBeenCalled();
-      // Focus may also sit on <body> (e.g. after tabbing past the last control)
-      const escapeOnBody = new KeyboardEvent('keydown', { key: 'Escape', cancelable: true });
-      window.dispatchEvent(escapeOnBody);
-      expect(escapeOnBody.defaultPrevented).toBe(false);
-      expect(mockOnClose).not.toHaveBeenCalled();
-      expect(screen.getAllByRole('alertdialog')).toHaveLength(1);
+      pressEscape(discardDialog());
 
-      fireEvent.click(within(confirmation).getByRole('button', { name: 'Discard changes' }));
+      await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument());
+      expect(mockOnClose).not.toHaveBeenCalled();
+      expect(screen.getByLabelText('Mod Name')).toHaveValue('CF Renamed');
+
+      fireEvent.click(screen.getByRole('button', { name: 'Close dialog' }));
+      fireEvent.click(within(discardDialog()).getByRole('button', { name: 'Discard changes' }));
       await waitFor(() => expect(mockOnClose).toHaveBeenCalledTimes(1));
     });
 

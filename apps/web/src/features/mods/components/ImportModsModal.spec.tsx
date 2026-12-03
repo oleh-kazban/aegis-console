@@ -96,6 +96,10 @@ function createPresetJsonFile(content: object, filename = 'dayz_preset.json'): F
   return file;
 }
 
+// jsdom does not turn the Escape key into the native `cancel` event, so fire it on the dialog.
+const pressEscape = (dialog: HTMLElement = screen.getByRole('dialog')) =>
+  fireEvent(dialog, new Event('cancel', { cancelable: true }));
+
 describe('ImportModsModal (DSM-00355)', () => {
   let queryClient: QueryClient;
   const mockOnClose = vi.fn();
@@ -421,6 +425,82 @@ describe('ImportModsModal (DSM-00355)', () => {
       expect(mockOnClose).not.toHaveBeenCalled();
     });
 
+    describe('Replace confirmation stays open until the import succeeds (R-MOD-9)', () => {
+      const importResult = {
+        added: [],
+        skippedCount: 0,
+        removedCount: 1,
+        mods: [sampleInstalledModCF],
+        launchPreview: {
+          modFlag: '-mod=@CF',
+          serverModFlag: '',
+          combinedArgs: ['-mod=@CF'],
+          missingFolderCount: 0,
+        },
+        updateAvailableCount: 0,
+      };
+
+      async function confirmReplace() {
+        renderModal({
+          installedMods: [sampleInstalledModCF, sampleInstalledOldWorkshop],
+          installedWorkshopIds: new Set(['1559212036', '99999']),
+        });
+        fireEvent.click(screen.getByRole('tab', { name: 'Paste JSON' }));
+        fireEvent.change(screen.getByLabelText('Preset JSON Content'), {
+          target: {
+            value: JSON.stringify({ steamWsMods: [{ workshopId: '1559212036', name: 'CF' }] }),
+          },
+        });
+        await screen.findByText('Diff Preview');
+        fireEvent.click(screen.getByLabelText(/Replace all workshop mods/i));
+        fireEvent.click(screen.getByRole('button', { name: 'Import Preset' }));
+        const dialog = screen.getByRole('alertdialog', { name: 'Replace Workshop Mods' });
+        fireEvent.click(within(dialog).getByRole('button', { name: 'Replace Mods' }));
+        return dialog;
+      }
+
+      it('keeps the dialog open with a spinner while the import runs, then closes it on success', async () => {
+        const pending: { resolve?: (value: typeof importResult) => void } = {};
+        vi.mocked(apiClient.mods.importPreset).mockReturnValue(
+          new Promise(done => {
+            pending.resolve = done;
+          }),
+        );
+        const dialog = await confirmReplace();
+
+        await waitFor(() =>
+          expect(within(dialog).getByRole('button', { name: 'Replace Mods' })).toHaveAttribute(
+            'aria-busy',
+            'true',
+          ),
+        );
+        expect(
+          screen.getByRole('alertdialog', { name: 'Replace Workshop Mods' }),
+        ).toBeInTheDocument();
+        expect(within(dialog).getByRole('button', { name: 'Cancel' })).toBeDisabled();
+
+        pending.resolve?.(importResult);
+        await waitFor(() => expect(mockOnClose).toHaveBeenCalledTimes(1));
+        await waitFor(() =>
+          expect(
+            screen.queryByRole('alertdialog', { name: 'Replace Workshop Mods' }),
+          ).not.toBeInTheDocument(),
+        );
+      });
+
+      it('keeps the dialog open and shows the red toast when the import fails', async () => {
+        vi.mocked(apiClient.mods.importPreset).mockRejectedValueOnce(new Error('Import failed'));
+        const dialog = await confirmReplace();
+
+        await waitFor(() => expect(showToast.error).toHaveBeenCalled());
+        expect(
+          screen.getByRole('alertdialog', { name: 'Replace Workshop Mods' }),
+        ).toBeInTheDocument();
+        expect(within(dialog).getByRole('button', { name: 'Replace Mods' })).toBeEnabled();
+        expect(mockOnClose).not.toHaveBeenCalled();
+      });
+    });
+
     it('imports in replace mode without confirmation when nothing would be removed', async () => {
       vi.mocked(apiClient.mods.importPreset).mockResolvedValue({
         added: [],
@@ -599,7 +679,7 @@ describe('ImportModsModal (DSM-00355)', () => {
       expect(mockOnClose).not.toHaveBeenCalled();
 
       // 2. Press Escape key
-      fireEvent.keyDown(window, { key: 'Escape' });
+      pressEscape();
       expect(getDiscardDialog()).toBeInTheDocument();
 
       // Click "Discard changes"

@@ -1,12 +1,12 @@
 import { useMemo, useState } from 'react';
 
 import { useMutation } from '@tanstack/react-query';
-import { Download, X } from 'lucide-react';
+import { Download } from 'lucide-react';
 
 import { apiClient } from '@aegis/api-client';
 import type { ModPresetDto, ServerModDto } from '@aegis/api-contracts';
-import { Button, Checkbox, Notice, Tag } from '@aegis/ui';
-import { notifyApiError, notifySuccess, useModalDialog } from '@aegis/web/core';
+import { Button, Checkbox, Modal, Notice, Tag } from '@aegis/ui';
+import { notifyApiError, notifySuccess } from '@aegis/web/core';
 
 import { sanitizePresetFilename } from './ExportPresetModal.utils';
 
@@ -60,11 +60,6 @@ function ExportPresetDialog({
     onError: err => notifyApiError(err, 'Failed to Export Mod Preset'),
   });
 
-  const { dialogRef, handleBackdropClick } = useModalDialog({
-    onClose,
-    isBusy: exportMutation.isPending,
-  });
-
   const workshopMods = useMemo(() => {
     return mods
       .filter(m => m.sourceType === 'workshop' && Boolean(m.workshopId))
@@ -92,37 +87,36 @@ function ExportPresetDialog({
   }, [eligibleMods]);
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="export-preset-title"
-      onClick={handleBackdropClick}
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs"
-    >
-      <div
-        ref={dialogRef}
-        className="w-full max-w-xl max-h-[90vh] overflow-y-auto rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] shadow-[var(--shadow-card)] p-6 space-y-5 text-left"
-      >
-        <div className="flex items-center justify-between pb-4 border-b border-[var(--color-border)]">
-          <div className="flex items-center gap-3">
-            <div className="p-2 rounded-lg bg-[var(--color-primary-light)] text-[var(--color-primary)]">
-              <Download className="w-5 h-5" />
-            </div>
-            <div>
-              <h2
-                id="export-preset-title"
-                className="text-lg font-semibold text-[var(--color-text-main)]"
-              >
-                Export Mod Preset
-              </h2>
-              <p className="text-xs text-[var(--color-text-muted)]">
-                Generate and download a DayZ launcher JSON preset containing workshop mods.
-              </p>
-            </div>
-          </div>
-          <Button variant="ghost" icon={X} aria-label="Close dialog" onClick={onClose} />
+    <Modal
+      size="lg"
+      title="Export Mod Preset"
+      description="Generate and download a DayZ launcher JSON preset containing workshop mods."
+      icon={
+        <div className="p-2 rounded-lg bg-[var(--color-primary-light)] text-[var(--color-primary)]">
+          <Download className="w-5 h-5" />
         </div>
-
+      }
+      isBusy={exportMutation.isPending}
+      onClose={onClose}
+      footer={
+        <>
+          <Button variant="secondary" type="button" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button
+            variant="primary"
+            type="button"
+            leftIcon={Download}
+            disabled={eligibleMods.length === 0}
+            isLoading={exportMutation.isPending}
+            onClick={() => exportMutation.mutate()}
+          >
+            Download Preset
+          </Button>
+        </>
+      }
+    >
+      <div className="space-y-5 text-left">
         <div className="p-3 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-subtle)] space-y-2">
           <Checkbox
             id="include-disabled-mods"
@@ -200,24 +194,8 @@ function ExportPresetDialog({
             </div>
           </div>
         )}
-
-        <div className="flex justify-end gap-3 pt-4 border-t border-[var(--color-border)]">
-          <Button variant="secondary" type="button" onClick={onClose}>
-            Cancel
-          </Button>
-          <Button
-            variant="primary"
-            type="button"
-            leftIcon={Download}
-            disabled={eligibleMods.length === 0}
-            isLoading={exportMutation.isPending}
-            onClick={() => exportMutation.mutate()}
-          >
-            Download Preset
-          </Button>
-        </div>
       </div>
-    </div>
+    </Modal>
   );
 }
 

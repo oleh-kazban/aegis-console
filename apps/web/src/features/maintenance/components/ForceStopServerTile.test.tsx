@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { apiClient, ApiError } from '@aegis/api-client';
@@ -91,7 +91,7 @@ describe('ForceStopServerTile', () => {
     );
     expect(apiClient.servers.forceStop).toHaveBeenCalledTimes(1);
     expect(apiClient.servers.forceStop).toHaveBeenCalledWith(SERVER_ID);
-    expect(dialog()).not.toBeInTheDocument();
+    await waitFor(() => expect(dialog()).not.toBeInTheDocument());
     expect(queryClient.getQueryData(serverQueryKeys.detail(SERVER_ID))).toEqual(stoppedDetail);
     expect(
       queryClient
@@ -104,7 +104,7 @@ describe('ForceStopServerTile', () => {
     expect(showToast.error).not.toHaveBeenCalled();
   });
 
-  it('is inert while the request is in flight', async () => {
+  it('keeps the dialog open with a spinner while the request is in flight, then closes it on success', async () => {
     const pending: { resolve?: (value: typeof stoppedDetail) => void } = {};
     vi.mocked(apiClient.servers.forceStop).mockReturnValue(
       new Promise(done => {
@@ -114,12 +114,22 @@ describe('ForceStopServerTile', () => {
     renderTile();
     confirmForceStop();
 
-    await waitFor(() => expect(forceStopButton()).toHaveAttribute('aria-disabled', 'true'));
-    fireEvent.click(forceStopButton());
-    expect(dialog()).not.toBeInTheDocument();
+    await waitFor(() =>
+      expect(
+        within(dialog() as HTMLElement).getByRole('button', { name: 'Force-stop' }),
+      ).toHaveAttribute('aria-busy', 'true'),
+    );
+    expect(dialog()).toBeInTheDocument();
+    expect(
+      within(dialog() as HTMLElement).getByRole('button', { name: 'Keep running' }),
+    ).toBeDisabled();
+    expect(showToast.success).not.toHaveBeenCalled();
 
-    pending.resolve?.(stoppedDetail);
+    await act(async () => {
+      pending.resolve?.(stoppedDetail);
+    });
     await waitFor(() => expect(showToast.success).toHaveBeenCalled());
+    await waitFor(() => expect(dialog()).not.toBeInTheDocument());
     expect(apiClient.servers.forceStop).toHaveBeenCalledTimes(1);
   });
 
@@ -144,7 +154,14 @@ describe('ForceStopServerTile', () => {
       ),
     );
     expect(showToast.success).not.toHaveBeenCalled();
-    expect(forceStopButton()).not.toHaveAttribute('aria-disabled');
+    // On failure the dialog stays open so the operator can retry or cancel (R-MOD-9).
+    expect(dialog()).toBeInTheDocument();
+    expect(
+      within(dialog() as HTMLElement).getByRole('button', { name: 'Force-stop' }),
+    ).toBeEnabled();
+    expect(
+      within(dialog() as HTMLElement).getByRole('button', { name: 'Keep running' }),
+    ).toBeEnabled();
   });
 
   it.each(['starting', 'stopping'] as const)('is available while %s', status => {

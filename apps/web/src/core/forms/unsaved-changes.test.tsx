@@ -143,6 +143,8 @@ describe('UnsavedChangesProvider route guard', () => {
 
     expect(await screen.findByText('Other page')).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/other');
+    // Special case of R-MOD-9: confirming resolves the guard at once, so the dialog closes right away.
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
   });
 
   it('does not ask again once the edits are reverted', async () => {
@@ -234,6 +236,7 @@ describe('confirmDiscard', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Close form' }));
     fireEvent.click(within(discardDialog()).getByRole('button', { name: 'Discard changes' }));
     await waitFor(() => expect(onDiscarded).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument());
   });
 
   it('shares one dialog between concurrent requests', async () => {

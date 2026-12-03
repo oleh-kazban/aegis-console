@@ -67,6 +67,10 @@ function renderSteamView(client: QueryClient) {
   );
 }
 
+// jsdom does not turn the Escape key into the native `cancel` event, so fire it on the dialog.
+const pressEscape = (dialog: HTMLElement = screen.getByRole('dialog')) =>
+  fireEvent(dialog, new Event('cancel', { cancelable: true }));
+
 describe('SteamSettingsView (REQ-01, REQ-02, REQ-03, REQ-04, REQ-07)', () => {
   let queryClient: QueryClient;
 
@@ -733,7 +737,7 @@ describe('SteamSettingsView (REQ-01, REQ-02, REQ-03, REQ-04, REQ-07)', () => {
       });
 
       // While diagnostics is in flight (isBusy: true), Escape does not close modal
-      fireEvent.keyDown(window, { key: 'Escape' });
+      pressEscape();
       expect(screen.getByRole('dialog')).toBeInTheDocument();
 
       resolveUpdate(mockDefaultSettings);
@@ -746,7 +750,7 @@ describe('SteamSettingsView (REQ-01, REQ-02, REQ-03, REQ-04, REQ-07)', () => {
       });
 
       // Once diagnostics settles (isBusy: false), Escape closes SteamDiagnosticsModal
-      fireEvent.keyDown(window, { key: 'Escape' });
+      pressEscape();
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     });
   });
