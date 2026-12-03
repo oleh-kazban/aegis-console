@@ -58,9 +58,9 @@ export function CustomToast({
       <div className={`flex w-full items-start gap-3 p-3.5 ${TONE_PARTS[type].bg}`}>
         <ToastIcon type={type} />
         <div className="min-w-0 flex-1">
-          <h3 className="text-xs font-semibold leading-tight text-[var(--color-text-main)]">
+          <p className="text-xs font-semibold leading-tight text-[var(--color-text-main)]">
             {title}
-          </h3>
+          </p>
           {description && (
             <p className="mt-1 text-xs leading-relaxed text-[var(--color-text-secondary)]">
               {description}

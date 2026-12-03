@@ -1,0 +1,2 @@
+export const TOOLTIP_OPEN_DELAY_MS = 250;
+export const TOOLTIP_CLOSE_DELAY_MS = 100;

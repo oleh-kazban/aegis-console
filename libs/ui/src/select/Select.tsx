@@ -9,7 +9,6 @@ import {
   useRef,
   useState,
 } from 'react';
-import { createPortal } from 'react-dom';
 
 import { Check, ChevronDown, X } from 'lucide-react';
 
@@ -230,7 +229,7 @@ function OptionListItem<T>({
 
 interface SelectPopupProps<T> {
   isOpen: boolean;
-  popupRef: Ref<HTMLDivElement>;
+  popupProps: ReturnType<typeof usePopup>['popupProps'];
   popupPosition: {
     top: number;
     left: number;
@@ -258,7 +257,7 @@ interface SelectPopupProps<T> {
 
 function SelectPopup<T>({
   isOpen,
-  popupRef,
+  popupProps,
   popupPosition,
   popupClassName,
   options,
@@ -282,9 +281,10 @@ function SelectPopup<T>({
   const popupTop = popupPosition ? `${popupPosition.top}px` : '0px';
   const popupLeft = popupPosition ? `${popupPosition.left}px` : '0px';
 
-  return createPortal(
+  return (
     <PopupSurface
-      ref={popupRef}
+      {...popupProps}
+      aria-label={label ?? ariaLabel ?? messages.select.options}
       style={{
         top: popupTop,
         left: popupLeft,
@@ -300,14 +300,7 @@ function SelectPopup<T>({
           {emptyText}
         </div>
       ) : (
-        <ul
-          ref={optionsListRef}
-          id={listboxId}
-          role="listbox"
-          aria-label={label ?? ariaLabel ?? messages.select.options}
-          tabIndex={-1}
-          className="space-y-0.5 outline-none"
-        >
+        <ul ref={optionsListRef} role="presentation" className="space-y-0.5 outline-none">
           {options.map((option, index) => (
             <OptionListItem
               key={String(option.value)}
@@ -322,8 +315,7 @@ function SelectPopup<T>({
           ))}
         </ul>
       )}
-    </PopupSurface>,
-    document.body,
+    </PopupSurface>
   );
 }
 
@@ -373,9 +365,10 @@ export function Select<T = string>({
     popupPosition,
     containerRef,
     triggerRef,
-    popupRef,
+    popupProps,
+    triggerProps,
     updatePosition,
-  } = usePopup<HTMLDivElement>('start');
+  } = usePopup<HTMLDivElement>('start', { role: 'listbox', id: listboxId });
 
   const selectedOption = options.find(opt => opt.value === activeValue) ?? null;
 
@@ -475,13 +468,11 @@ export function Select<T = string>({
         )} ${className}`.trim()}
       >
         <button
+          {...triggerProps}
           ref={handleButtonRef}
           id={selectId}
           type="button"
           role="combobox"
-          aria-haspopup="listbox"
-          aria-expanded={isOpen}
-          aria-controls={listboxId}
           aria-activedescendant={
             isOpen && highlightedIndex >= 0 ? `${listboxId}-opt-${highlightedIndex}` : undefined
           }
@@ -525,7 +516,7 @@ export function Select<T = string>({
 
       <SelectPopup
         isOpen={isOpen}
-        popupRef={popupRef}
+        popupProps={popupProps}
         popupPosition={popupPosition}
         popupClassName={popupClassName}
         options={options}

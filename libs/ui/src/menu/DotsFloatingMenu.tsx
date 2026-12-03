@@ -1,5 +1,4 @@
-import { type KeyboardEvent as ReactKeyboardEvent, useEffect, useId, useRef } from 'react';
-import { createPortal } from 'react-dom';
+import { type KeyboardEvent as ReactKeyboardEvent, useEffect, useRef } from 'react';
 
 import { MoreVertical } from 'lucide-react';
 
@@ -30,10 +29,17 @@ export function DotsFloatingMenu({
   containerClassName = '',
   icon,
 }: DotsFloatingMenuProps) {
-  const menuId = useId();
   const optionRefs = useRef<(HTMLButtonElement | null)[]>([]);
-  const { isOpen, close, toggle, popupPosition, containerRef, triggerRef, popupRef } =
-    usePopup(alignment);
+  const {
+    isOpen,
+    close,
+    toggle,
+    popupPosition,
+    containerRef,
+    triggerRef,
+    triggerProps,
+    popupProps,
+  } = usePopup(alignment, { role: 'menu' });
   const isPositioned = popupPosition !== null;
 
   const handleTriggerRef = useMergedRef(triggerRef, ref);
@@ -107,11 +113,9 @@ export function DotsFloatingMenu({
   return (
     <div ref={containerRef} className={`relative inline-block ${containerClassName}`.trim()}>
       <button
+        {...triggerProps}
         ref={handleTriggerRef}
         type="button"
-        aria-haspopup="menu"
-        aria-expanded={isOpen}
-        aria-controls={menuId}
         aria-label={ariaLabel}
         disabled={disabled}
         onClick={toggle}
@@ -120,46 +124,42 @@ export function DotsFloatingMenu({
         {icon ?? <MoreVertical className="h-4 w-4" />}
       </button>
 
-      {isOpen &&
-        createPortal(
-          <PopupSurface
-            ref={popupRef}
-            id={menuId}
-            role="menu"
-            aria-label={ariaLabel}
-            className="min-w-40 p-1 text-xs"
-            style={{
-              top: popupPosition?.top ?? 0,
-              left: popupPosition?.left ?? 0,
-              ...(popupPosition ? { maxHeight: popupPosition.maxHeight } : {}),
-              visibility: popupPosition ? 'visible' : 'hidden',
-            }}
-            data-placement={popupPosition?.placement}
-          >
-            {options.map((option, index) => {
-              const optionClass = getOptionClassName(option);
+      {isOpen && (
+        <PopupSurface
+          {...popupProps}
+          aria-label={ariaLabel}
+          className="min-w-40 p-1 text-xs"
+          style={{
+            top: popupPosition?.top ?? 0,
+            left: popupPosition?.left ?? 0,
+            ...(popupPosition ? { maxHeight: popupPosition.maxHeight } : {}),
+            visibility: popupPosition ? 'visible' : 'hidden',
+          }}
+          data-placement={popupPosition?.placement}
+        >
+          {options.map((option, index) => {
+            const optionClass = getOptionClassName(option);
 
-              return (
-                <button
-                  key={option.label}
-                  ref={element => {
-                    optionRefs.current[index] = element;
-                  }}
-                  type="button"
-                  role="menuitem"
-                  disabled={option.disabled}
-                  onClick={() => selectOption(option)}
-                  onKeyDown={event => handleOptionKeyDown(event, index)}
-                  className={`flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-xs font-sans font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${optionClass}`}
-                >
-                  {option.icon && <span className="shrink-0">{option.icon}</span>}
-                  <span className="truncate">{option.label}</span>
-                </button>
-              );
-            })}
-          </PopupSurface>,
-          document.body,
-        )}
+            return (
+              <button
+                key={option.label}
+                ref={element => {
+                  optionRefs.current[index] = element;
+                }}
+                type="button"
+                role="menuitem"
+                disabled={option.disabled}
+                onClick={() => selectOption(option)}
+                onKeyDown={event => handleOptionKeyDown(event, index)}
+                className={`flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-xs font-sans font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${optionClass}`}
+              >
+                {option.icon && <span className="shrink-0">{option.icon}</span>}
+                <span className="truncate">{option.label}</span>
+              </button>
+            );
+          })}
+        </PopupSurface>
+      )}
     </div>
   );
 }

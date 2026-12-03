@@ -1,5 +1,4 @@
 import { type KeyboardEvent as ReactKeyboardEvent, useEffect, useId } from 'react';
-import { createPortal } from 'react-dom';
 
 import {
   AlertCircle,
@@ -272,8 +271,17 @@ export function NotificationMenu({
   const menuId = useId();
   const panelId = `${menuId}-panel`;
 
-  const { isOpen, close, toggle, popupPosition, containerRef, triggerRef, popupRef } =
-    usePopup(alignment);
+  const {
+    isOpen,
+    close,
+    toggle,
+    popupPosition,
+    containerRef,
+    triggerRef,
+    popupRef,
+    triggerProps,
+    popupProps,
+  } = usePopup(alignment, { role: 'dialog', id: panelId });
   const isPositioned = popupPosition !== null;
 
   const handleTriggerRef = useMergedRef(triggerRef, ref);
@@ -308,12 +316,10 @@ export function NotificationMenu({
   return (
     <div ref={containerRef} className="relative inline-block text-left">
       <button
+        {...triggerProps}
         ref={handleTriggerRef}
         id={menuId}
         type="button"
-        aria-haspopup="dialog"
-        aria-expanded={isOpen}
-        aria-controls={panelId}
         aria-label={computedAriaLabel}
         disabled={disabled}
         onClick={toggle}
@@ -342,62 +348,58 @@ export function NotificationMenu({
         )}
       </button>
 
-      {isOpen &&
-        createPortal(
-          <PopupSurface
-            ref={popupRef}
-            animate={isPositioned}
-            id={panelId}
-            role="dialog"
-            aria-label={ariaLabel ?? messages.notificationMenu.title}
-            tabIndex={-1}
-            onKeyDown={handleKeyDown}
-            style={{
-              top: popupPosition ? `${popupPosition.top}px` : '-9999px',
-              left: popupPosition ? `${popupPosition.left}px` : '-9999px',
-              visibility: isPositioned ? 'visible' : 'hidden',
-              opacity: isPositioned ? 1 : 0,
-              pointerEvents: isPositioned ? 'auto' : 'none',
-              transformOrigin,
-              maxWidth: popupPosition ? `${popupPosition.maxWidth}px` : undefined,
-            }}
-            className={`w-[min(24rem,100vw-1rem)] overflow-hidden! select-none flex flex-col focus-visible:focus-ring ${popupClassName}`.trim()}
-          >
-            {/* Header */}
-            <NotificationHeader unreadCount={unreadCount} onMarkAllAsRead={onMarkAllAsRead} />
+      {isOpen && (
+        <PopupSurface
+          {...popupProps}
+          animate={isPositioned}
+          aria-label={ariaLabel ?? messages.notificationMenu.title}
+          tabIndex={-1}
+          onKeyDown={handleKeyDown}
+          style={{
+            top: popupPosition ? `${popupPosition.top}px` : '-9999px',
+            left: popupPosition ? `${popupPosition.left}px` : '-9999px',
+            visibility: isPositioned ? 'visible' : 'hidden',
+            opacity: isPositioned ? 1 : 0,
+            pointerEvents: isPositioned ? 'auto' : 'none',
+            transformOrigin,
+            maxWidth: popupPosition ? `${popupPosition.maxWidth}px` : undefined,
+          }}
+          className={`w-[min(24rem,100vw-1rem)] overflow-hidden! select-none flex flex-col focus-visible:focus-ring ${popupClassName}`.trim()}
+        >
+          {/* Header */}
+          <NotificationHeader unreadCount={unreadCount} onMarkAllAsRead={onMarkAllAsRead} />
 
-            {/* Notification items list */}
-            <div className="max-h-84 overflow-y-auto p-1.5 space-y-1">
-              {notifications.length === 0 ? (
-                <NotificationEmptyState emptyText={emptyText} emptyDescription={emptyDescription} />
-              ) : (
-                notifications.map(item => (
-                  <NotificationItemRow
-                    key={item.id}
-                    item={item}
-                    onItemClick={onItemClick}
-                    onDismissItem={onDismissItem}
-                    onActionClose={close}
-                  />
-                ))
-              )}
-            </div>
-
-            {/* Footer */}
-            {onViewAll && (
-              <div className="p-2 border-t border-[var(--color-border-subtle)] bg-[var(--color-surface)]">
-                <button
-                  type="button"
-                  onClick={onViewAll}
-                  className="w-full py-1.5 text-xs font-medium text-[var(--color-text-secondary)] hover:text-[var(--color-primary)] hover:bg-[var(--color-surface-subtle)] transition-colors rounded-lg focus-visible:focus-ring cursor-pointer text-center"
-                >
-                  {viewAllLabel} &rarr;
-                </button>
-              </div>
+          {/* Notification items list */}
+          <div className="max-h-84 overflow-y-auto p-1.5 space-y-1">
+            {notifications.length === 0 ? (
+              <NotificationEmptyState emptyText={emptyText} emptyDescription={emptyDescription} />
+            ) : (
+              notifications.map(item => (
+                <NotificationItemRow
+                  key={item.id}
+                  item={item}
+                  onItemClick={onItemClick}
+                  onDismissItem={onDismissItem}
+                  onActionClose={close}
+                />
+              ))
             )}
-          </PopupSurface>,
-          document.body,
-        )}
+          </div>
+
+          {/* Footer */}
+          {onViewAll && (
+            <div className="p-2 border-t border-[var(--color-border-subtle)] bg-[var(--color-surface)]">
+              <button
+                type="button"
+                onClick={onViewAll}
+                className="w-full py-1.5 text-xs font-medium text-[var(--color-text-secondary)] hover:text-[var(--color-primary)] hover:bg-[var(--color-surface-subtle)] transition-colors rounded-lg focus-visible:focus-ring cursor-pointer text-center"
+              >
+                {viewAllLabel} &rarr;
+              </button>
+            </div>
+          )}
+        </PopupSurface>
+      )}
     </div>
   );
 }

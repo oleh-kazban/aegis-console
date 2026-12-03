@@ -1,5 +1,4 @@
 import { type KeyboardEvent, type MouseEvent, useId, useMemo, useState } from 'react';
-import { createPortal } from 'react-dom';
 
 import { Check, ChevronDown, Search, X } from 'lucide-react';
 
@@ -107,8 +106,16 @@ export function TagSelect({
   const [searchQuery, setSearchQuery] = useState('');
   const [highlightedIndex, setHighlightedIndex] = useState(0);
 
-  const { isOpen, toggle, close, containerRef, triggerRef, popupRef, popupPosition } =
-    usePopup<HTMLDivElement>('start');
+  const {
+    isOpen,
+    toggle,
+    close,
+    containerRef,
+    triggerRef,
+    triggerProps,
+    popupProps,
+    popupPosition,
+  } = usePopup<HTMLDivElement>('start', { role: 'listbox', id: listboxId });
 
   const optionsMap = useMemo(() => {
     const map = new Map<string, TagOption>();
@@ -226,12 +233,10 @@ export function TagSelect({
       {name && value.map(val => <input key={val} type="hidden" name={name} value={val} />)}
 
       <div
+        {...triggerProps}
         ref={handleContainerRef}
         id={selectId}
         role="combobox"
-        aria-haspopup="listbox"
-        aria-expanded={isOpen}
-        aria-controls={isOpen ? listboxId : undefined}
         aria-activedescendant={
           isOpen && highlightedIndex >= 0 && filteredOptions.length > 0
             ? `${listboxId}-opt-${highlightedIndex}`
@@ -286,80 +291,76 @@ export function TagSelect({
         </div>
       </div>
 
-      {isOpen &&
-        createPortal(
-          <PopupSurface
-            ref={popupRef}
-            id={listboxId}
-            role="listbox"
-            tabIndex={-1}
-            aria-multiselectable="true"
-            aria-label={label ?? messages.tagSelect.options}
-            onKeyDown={handlePopupKeyDown}
-            style={{
-              top: popupPosition?.top ?? 0,
-              left: popupPosition?.left ?? 0,
-              width: Math.max(popupPosition?.width ?? 0, 220),
-              visibility: popupPosition ? 'visible' : 'hidden',
-            }}
-            className={`p-2 select-none flex flex-col gap-1.5 ${popupClassName}`.trim()}
-          >
-            {/* Search filter input */}
-            <div className="relative flex items-center">
-              <Search
-                aria-hidden="true"
-                className="w-3.5 h-3.5 absolute left-2 text-[var(--color-text-muted)] pointer-events-none"
+      {isOpen && (
+        <PopupSurface
+          {...popupProps}
+          tabIndex={-1}
+          aria-multiselectable="true"
+          aria-label={label ?? messages.tagSelect.options}
+          onKeyDown={handlePopupKeyDown}
+          style={{
+            top: popupPosition?.top ?? 0,
+            left: popupPosition?.left ?? 0,
+            width: Math.max(popupPosition?.width ?? 0, 220),
+            visibility: popupPosition ? 'visible' : 'hidden',
+          }}
+          className={`p-2 select-none flex flex-col gap-1.5 ${popupClassName}`.trim()}
+        >
+          {/* Search filter input */}
+          <div className="relative flex items-center">
+            <Search
+              aria-hidden="true"
+              className="w-3.5 h-3.5 absolute left-2 text-[var(--color-text-muted)] pointer-events-none"
+            />
+            <input
+              id={searchInputId}
+              type="text"
+              value={searchQuery}
+              onChange={e => {
+                setSearchQuery(e.target.value);
+                setHighlightedIndex(0);
+              }}
+              placeholder={searchPlaceholder}
+              className="w-full pl-7 pr-7 py-1 text-xs rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-subtle)]/50 text-[var(--color-text-main)] placeholder:text-[var(--color-text-muted)] focus:focus-ring focus:border-[var(--color-primary)]"
+            />
+            {searchQuery && (
+              <Button
+                variant="ghost"
+                icon={X}
+                aria-label={messages.tagSelect.clearSearch}
+                onClick={() => setSearchQuery('')}
+                className="h-6! w-6! min-h-6 min-w-6 absolute right-0.5"
               />
-              <input
-                id={searchInputId}
-                type="text"
-                value={searchQuery}
-                onChange={e => {
-                  setSearchQuery(e.target.value);
-                  setHighlightedIndex(0);
-                }}
-                placeholder={searchPlaceholder}
-                className="w-full pl-7 pr-7 py-1 text-xs rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-subtle)]/50 text-[var(--color-text-main)] placeholder:text-[var(--color-text-muted)] focus:focus-ring focus:border-[var(--color-primary)]"
-              />
-              {searchQuery && (
-                <Button
-                  variant="ghost"
-                  icon={X}
-                  aria-label={messages.tagSelect.clearSearch}
-                  onClick={() => setSearchQuery('')}
-                  className="h-6! w-6! min-h-6 min-w-6 absolute right-0.5"
-                />
-              )}
-            </div>
+            )}
+          </div>
 
-            {/* Options List */}
-            <div className="max-h-60 overflow-y-auto space-y-0.5 pr-0.5">
-              {filteredOptions.length === 0 ? (
-                <div className="py-4 text-center text-xs text-[var(--color-text-muted)]">
-                  {emptyText}
-                </div>
-              ) : (
-                filteredOptions.map((opt, idx) => (
-                  <TagSelectOptionItem
-                    key={opt.value}
-                    id={`${listboxId}-opt-${idx}`}
-                    option={opt}
-                    isSelected={value.includes(opt.value)}
-                    isHighlighted={idx === highlightedIndex}
-                    disabled={
-                      !value.includes(opt.value) &&
-                      maxSelections !== undefined &&
-                      value.length >= maxSelections
-                    }
-                    onToggle={toggleOption}
-                    onMouseEnter={() => setHighlightedIndex(idx)}
-                  />
-                ))
-              )}
-            </div>
-          </PopupSurface>,
-          document.body,
-        )}
+          {/* Options List */}
+          <div className="max-h-60 overflow-y-auto space-y-0.5 pr-0.5">
+            {filteredOptions.length === 0 ? (
+              <div className="py-4 text-center text-xs text-[var(--color-text-muted)]">
+                {emptyText}
+              </div>
+            ) : (
+              filteredOptions.map((opt, idx) => (
+                <TagSelectOptionItem
+                  key={opt.value}
+                  id={`${listboxId}-opt-${idx}`}
+                  option={opt}
+                  isSelected={value.includes(opt.value)}
+                  isHighlighted={idx === highlightedIndex}
+                  disabled={
+                    !value.includes(opt.value) &&
+                    maxSelections !== undefined &&
+                    value.length >= maxSelections
+                  }
+                  onToggle={toggleOption}
+                  onMouseEnter={() => setHighlightedIndex(idx)}
+                />
+              ))
+            )}
+          </div>
+        </PopupSurface>
+      )}
     </FormField>
   );
 }

@@ -1,6 +1,10 @@
 import {
   cloneElement,
-  type ReactElement,
+  type FocusEvent,
+  isValidElement,
+  type PointerEvent,
+  type Ref,
+  type SyntheticEvent,
   useCallback,
   useEffect,
   useId,
@@ -10,13 +14,29 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 
+import { useMergedRef } from '../hooks/useMergedRef';
+import { useOverlayHost } from '../overlay-host';
+
+import { TOOLTIP_CLOSE_DELAY_MS, TOOLTIP_OPEN_DELAY_MS } from './tooltip.constants';
 import type { TooltipProps } from './Tooltip.types';
 import { calculateTooltipPosition, type TooltipCoordinates } from './tooltip.utils';
+
+interface TriggerProps {
+  ref?: Ref<HTMLElement>;
+  'aria-describedby'?: string;
+  onPointerEnter?: (event: PointerEvent<HTMLElement>) => void;
+  onPointerDown?: (event: PointerEvent<HTMLElement>) => void;
+  onTouchStart?: (event: SyntheticEvent<HTMLElement>) => void;
+  onMouseEnter?: (event: SyntheticEvent<HTMLElement>) => void;
+  onMouseLeave?: (event: SyntheticEvent<HTMLElement>) => void;
+  onFocus?: (event: FocusEvent<HTMLElement>) => void;
+  onBlur?: (event: FocusEvent<HTMLElement>) => void;
+}
 
 export function Tooltip({
   content,
   placement = 'top',
-  delay = 250,
+  delay = TOOLTIP_OPEN_DELAY_MS,
   disabled = false,
   className = '',
   children,
@@ -25,7 +45,9 @@ export function Tooltip({
   const [coords, setCoords] = useState<TooltipCoordinates | null>(null);
 
   const tooltipId = useId();
-  const triggerRef = useRef<HTMLSpanElement | null>(null);
+  const triggerRef = useRef<HTMLElement | null>(null);
+  const isTouchRef = useRef(false);
+  const host = useOverlayHost();
   const tooltipRef = useRef<HTMLDivElement | null>(null);
   const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const closeTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -74,7 +96,7 @@ export function Tooltip({
     closeTimeoutRef.current = setTimeout(() => {
       setIsOpen(false);
       setCoords(null);
-    }, 100);
+    }, TOOLTIP_CLOSE_DELAY_MS);
   }, [clearCloseTimer, clearTimer]);
 
   const isVisible = isOpen && !disabled;
@@ -140,31 +162,63 @@ export function Tooltip({
     };
   }, [isVisible, hideTooltip]);
 
-  const child = children as ReactElement<{
-    'aria-describedby'?: string;
-  }>;
+  const child = isValidElement<TriggerProps>(children) ? children : null;
+  const mergedRef = useMergedRef<HTMLElement>(triggerRef, child?.props.ref);
 
-  const existingDescribedBy = child.props['aria-describedby'];
+  if (!child) return children;
+
+  const own = child.props;
+  const existingDescribedBy = own['aria-describedby'];
   const computedDescribedBy = isVisible
     ? [existingDescribedBy, tooltipId].filter(Boolean).join(' ')
     : existingDescribedBy;
 
-  const shouldRenderTooltip = isVisible && Boolean(content) && typeof document !== 'undefined';
+  const shouldRenderTooltip = isVisible && Boolean(content);
+
+  const markPointer = (event: PointerEvent<HTMLElement>) => {
+    isTouchRef.current = event.pointerType === 'touch';
+    if (isTouchRef.current) hideTooltip();
+  };
 
   return (
     <>
-      <span
-        ref={triggerRef}
-        className="inline-flex"
-        onMouseEnter={() => showTooltip(false)}
-        onMouseLeave={scheduleHide}
-        onFocusCapture={() => showTooltip(true)}
-        onBlurCapture={hideTooltip}
-      >
-        {cloneElement(child, {
-          'aria-describedby': computedDescribedBy,
-        })}
-      </span>
+      {/* eslint-disable-next-line react-hooks/refs -- the refs are read in event handlers only */}
+      {cloneElement(child, {
+        ref: mergedRef,
+        'aria-describedby': computedDescribedBy,
+        onPointerEnter: (event: PointerEvent<HTMLElement>) => {
+          own.onPointerEnter?.(event);
+          markPointer(event);
+        },
+        onPointerDown: (event: PointerEvent<HTMLElement>) => {
+          own.onPointerDown?.(event);
+          markPointer(event);
+        },
+        onTouchStart: (event: SyntheticEvent<HTMLElement>) => {
+          own.onTouchStart?.(event);
+          isTouchRef.current = true;
+          hideTooltip();
+        },
+        // The compatibility mouseenter that follows a touch must not open the tooltip.
+        onMouseEnter: (event: SyntheticEvent<HTMLElement>) => {
+          own.onMouseEnter?.(event);
+          if (!isTouchRef.current) showTooltip(false);
+        },
+        onMouseLeave: (event: SyntheticEvent<HTMLElement>) => {
+          own.onMouseLeave?.(event);
+          scheduleHide();
+        },
+        onFocus: (event: FocusEvent<HTMLElement>) => {
+          own.onFocus?.(event);
+          // A touch tap focuses the control too; only keyboard focus opens the tooltip.
+          if (!isTouchRef.current) showTooltip(true);
+        },
+        onBlur: (event: FocusEvent<HTMLElement>) => {
+          own.onBlur?.(event);
+          isTouchRef.current = false;
+          hideTooltip();
+        },
+      })}
 
       {shouldRenderTooltip &&
         createPortal(
@@ -185,7 +239,7 @@ export function Tooltip({
           >
             {content}
           </div>,
-          document.body,
+          host,
         )}
     </>
   );

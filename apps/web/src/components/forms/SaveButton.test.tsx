@@ -24,6 +24,21 @@ describe('SaveButton', () => {
     expect(screen.getByRole('tooltip')).toHaveTextContent(NO_CHANGES_HINT);
   });
 
+  it('renders the button without a tooltip wrapper and describes it by the hint while focused (R-TOP-6)', () => {
+    const { container } = render(
+      <SaveButton hasChanges={false} isPending={false}>
+        Save
+      </SaveButton>,
+    );
+    const button = screen.getByRole('button', { name: 'Save' });
+    expect(container.firstElementChild).toBe(button);
+
+    act(() => {
+      button.focus();
+    });
+    expect(button).toHaveAttribute('aria-describedby', screen.getByRole('tooltip').id);
+  });
+
   it('prevents form submission while unchanged', () => {
     const onSubmit = vi.fn((e: { preventDefault: () => void }) => e.preventDefault());
     render(

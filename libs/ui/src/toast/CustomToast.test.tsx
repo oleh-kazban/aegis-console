@@ -87,6 +87,39 @@ describe('CustomToast', () => {
     expect(alertToast).toHaveAttribute('aria-live', 'assertive');
   });
 
+  describe('accessibility (R-TOP-5)', () => {
+    it.each(['success', 'info', 'warning', 'danger'] as const)(
+      'the %s title is not a heading element',
+      type => {
+        const { container } = render(
+          <CustomToast t={dummyToast} title="Plain title" description="d" type={type} />,
+        );
+        expect(screen.queryByRole('heading')).not.toBeInTheDocument();
+        expect(container.querySelector('h1,h2,h3,h4,h5,h6')).toBeNull();
+        expect(screen.getByText('Plain title')).toBeInTheDocument();
+      },
+    );
+
+    it.each([
+      ['danger', 'alert', 'assertive'],
+      ['success', 'status', 'polite'],
+      ['info', 'status', 'polite'],
+      ['warning', 'status', 'polite'],
+    ] as const)('%s is one %s live region (%s) with no nested live region', (type, role, live) => {
+      render(<CustomToast t={dummyToast} title="Once" type={type} />);
+      const root = screen.getByRole(role);
+      expect(root).toHaveAttribute('aria-live', live);
+      expect(root.querySelectorAll('[role="alert"],[role="status"],[aria-live]')).toHaveLength(0);
+    });
+
+    it('keeps the close button a target of at least 24px', () => {
+      render(<CustomToast t={dummyToast} title="Close me" />);
+      const button = screen.getByRole('button', { name: /dismiss notification/i });
+      expect(button.className).toMatch(/\b(?:h-6|min-h-6)\b/);
+      expect(button.className).toMatch(/\b(?:w-6|min-w-6)\b/);
+    });
+  });
+
   it('rejects the removed error type (R-BLK-6)', () => {
     // @ts-expect-error danger is the only name for the severe type
     render(<CustomToast t={dummyToast} title="Old name" type="error" />);
@@ -144,13 +177,13 @@ describe('CustomToast', () => {
     it('dispatches error toast with default duration', () => {
       const id = showToast.error('Server Stopped', 'Process terminated unexpectedly');
       expect(id).toBe('mock-toast-id');
-      expect(toast.custom).toHaveBeenCalledWith(expect.any(Function), { duration: 4000 });
+      expect(toast.custom).toHaveBeenCalledWith(expect.any(Function), { duration: Infinity });
     });
 
     it('dispatches warning toast', () => {
       const id = showToast.warning('High Memory Warning', 'Usage above 90%');
       expect(id).toBe('mock-toast-id');
-      expect(toast.custom).toHaveBeenCalledWith(expect.any(Function), { duration: 4000 });
+      expect(toast.custom).toHaveBeenCalledWith(expect.any(Function), { duration: 6000 });
     });
 
     it('dispatches info toast', () => {

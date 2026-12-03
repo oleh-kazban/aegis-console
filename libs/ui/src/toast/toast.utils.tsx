@@ -10,11 +10,18 @@ export interface ShowToastOptions {
   className?: string;
 }
 
+const DEFAULT_DURATION: Record<ToastType, number> = {
+  success: 4000,
+  info: 4000,
+  warning: 6000,
+  danger: Infinity,
+};
+
 export function showToast({
   title,
   description,
   type = 'info',
-  duration = 4000,
+  duration = DEFAULT_DURATION[type],
   className,
 }: ShowToastOptions): string {
   return toast.custom(

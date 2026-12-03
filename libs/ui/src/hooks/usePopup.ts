@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 
 export type Alignment = 'start' | 'end';
 export type Placement = 'top' | 'bottom';
@@ -12,12 +12,25 @@ export interface PopupPosition {
   placement: Placement;
 }
 
+type PopupRole = 'listbox' | 'menu' | 'dialog' | 'tree' | 'grid';
+
+export interface UsePopupOptions {
+  /** Popup role; it is also the trigger's `aria-haspopup` value. The trigger defaults to listbox. */
+  role?: PopupRole;
+  /** Popup id; a generated one is used when omitted. */
+  id?: string;
+}
+
 const POPUP_GAP = 8;
 const VIEWPORT_PADDING = 8;
 
 export function usePopup<TTrigger extends HTMLElement = HTMLButtonElement>(
   alignment: Alignment = 'start',
+  options: UsePopupOptions = {},
 ) {
+  const { role, id } = options;
+  const generatedId = useId();
+  const popupId = id ?? generatedId;
   const [isOpen, setIsOpen] = useState(false);
   const [popupPosition, setPopupPosition] = useState<PopupPosition | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -136,6 +149,8 @@ export function usePopup<TTrigger extends HTMLElement = HTMLButtonElement>(
 
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
+        // Keeps an enclosing native dialog from also closing on this Escape.
+        event.preventDefault();
         close();
         const target = triggerRef.current;
         if (target) {
@@ -176,5 +191,12 @@ export function usePopup<TTrigger extends HTMLElement = HTMLButtonElement>(
     triggerRef,
     popupRef,
     updatePosition: updatePlacement,
+    triggerProps: {
+      ref: triggerRef,
+      'aria-expanded': isOpen,
+      'aria-haspopup': role ?? 'listbox',
+      ...(isOpen ? { 'aria-controls': popupId } : {}),
+    },
+    popupProps: { ref: popupRef, id: popupId, role },
   };
 }

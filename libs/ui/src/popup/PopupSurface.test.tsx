@@ -1,7 +1,9 @@
 import { createRef } from 'react';
 
 import { render, screen } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+
+import { Modal } from '../modal';
 
 import { PopupSurface } from './PopupSurface';
 
@@ -43,5 +45,36 @@ describe('PopupSurface', () => {
     const el = screen.getByRole('listbox');
     expect(el).toHaveAttribute('id', 'pop');
     expect(el).toHaveStyle({ top: '4px' });
+  });
+
+  describe('overlay host (R-TOP-1)', () => {
+    it('renders through a portal into document.body when no modal is open', () => {
+      const { container } = render(<PopupSurface role="listbox">x</PopupSurface>);
+      const el = screen.getByRole('listbox');
+      expect(el.parentElement).toBe(document.body);
+      expect(container).not.toContainElement(el);
+    });
+
+    it('renders inside the topmost open Modal dialog, even from outside its React tree', () => {
+      render(
+        <>
+          <Modal title="Host" onClose={vi.fn()} />
+          <PopupSurface role="listbox">x</PopupSurface>
+        </>,
+      );
+      const dialog = document.querySelector('dialog');
+      expect(dialog).toContainElement(screen.getByRole('listbox'));
+    });
+
+    it('moves back to document.body when the Modal unmounts', () => {
+      const { rerender } = render(
+        <>
+          <Modal title="Host" onClose={vi.fn()} />
+          <PopupSurface role="listbox">x</PopupSurface>
+        </>,
+      );
+      rerender(<PopupSurface role="listbox">x</PopupSurface>);
+      expect(screen.getByRole('listbox').parentElement).toBe(document.body);
+    });
   });
 });

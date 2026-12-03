@@ -344,3 +344,133 @@ describe('usePopup', () => {
     triggerSpy.mockRestore();
   });
 });
+
+// R-TOP-7: usePopup returns props for the trigger and the popup.
+function PropsConsumer({
+  options,
+}: {
+  options?: Parameters<typeof usePopup<HTMLButtonElement>>[1];
+}) {
+  const { isOpen, toggle, containerRef, triggerProps, popupProps, popupPosition } =
+    usePopup<HTMLButtonElement>('start', options);
+
+  return (
+    <div ref={containerRef}>
+      <button {...triggerProps} type="button" onClick={toggle}>
+        Trigger
+      </button>
+      <span data-testid="position">{popupPosition ? 'positioned' : 'null'}</span>
+      {isOpen && (
+        <div {...popupProps} data-testid="popup">
+          Popup
+        </div>
+      )}
+    </div>
+  );
+}
+
+describe('usePopup trigger and popup props (R-TOP-7)', () => {
+  it('closed: aria-expanded is false, aria-haspopup defaults to listbox, aria-controls is absent', () => {
+    render(<PropsConsumer />);
+    const trigger = screen.getByRole('button', { name: 'Trigger' });
+
+    expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    expect(trigger).toHaveAttribute('aria-haspopup', 'listbox');
+    expect(trigger).not.toHaveAttribute('aria-controls');
+  });
+
+  it('open: aria-expanded is true and aria-controls is the id of the popup', async () => {
+    const user = userEvent.setup();
+    render(<PropsConsumer />);
+    const trigger = screen.getByRole('button', { name: 'Trigger' });
+
+    await user.click(trigger);
+
+    const popup = screen.getByTestId('popup');
+    expect(trigger).toHaveAttribute('aria-expanded', 'true');
+    expect(popup.id).not.toBe('');
+    expect(trigger).toHaveAttribute('aria-controls', popup.id);
+  });
+
+  it('popup props carry no role unless options.role is given', async () => {
+    const user = userEvent.setup();
+    render(<PropsConsumer />);
+    await user.click(screen.getByRole('button', { name: 'Trigger' }));
+
+    expect(screen.getByTestId('popup')).not.toHaveAttribute('role');
+  });
+
+  it('options.role sets aria-haspopup on the trigger and role on the popup', async () => {
+    const user = userEvent.setup();
+    render(<PropsConsumer options={{ role: 'menu' }} />);
+    const trigger = screen.getByRole('button', { name: 'Trigger' });
+    expect(trigger).toHaveAttribute('aria-haspopup', 'menu');
+
+    await user.click(trigger);
+    expect(screen.getByTestId('popup')).toHaveAttribute('role', 'menu');
+  });
+
+  it('options.id becomes the popup id and the aria-controls value', async () => {
+    const user = userEvent.setup();
+    render(<PropsConsumer options={{ id: 'my-popup' }} />);
+    const trigger = screen.getByRole('button', { name: 'Trigger' });
+
+    await user.click(trigger);
+
+    expect(screen.getByTestId('popup')).toHaveAttribute('id', 'my-popup');
+    expect(trigger).toHaveAttribute('aria-controls', 'my-popup');
+  });
+
+  it('Escape closes through the hook state: aria-expanded flips and aria-controls goes away', async () => {
+    const user = userEvent.setup();
+    render(<PropsConsumer />);
+    const trigger = screen.getByRole('button', { name: 'Trigger' });
+    await user.click(trigger);
+
+    await user.keyboard('{Escape}');
+
+    expect(screen.queryByTestId('popup')).not.toBeInTheDocument();
+    expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    expect(trigger).not.toHaveAttribute('aria-controls');
+    expect(trigger).toHaveFocus();
+  });
+
+  it('triggerProps.ref and popupProps.ref feed the positioning', async () => {
+    const user = userEvent.setup();
+    render(<PropsConsumer />);
+    const trigger = screen.getByRole('button', { name: 'Trigger' });
+    vi.spyOn(trigger, 'getBoundingClientRect').mockReturnValue({
+      top: 10,
+      bottom: 46,
+      left: 20,
+      right: 120,
+      width: 100,
+      height: 36,
+      x: 20,
+      y: 10,
+      toJSON: () => ({}),
+    });
+
+    await user.click(trigger);
+
+    expect(screen.getByTestId('position')).toHaveTextContent('positioned');
+  });
+});
+
+describe('usePopup Escape (Q-1)', () => {
+  it('prevents the default of an Escape keydown while the popup is open, so a native dialog does not cancel', async () => {
+    const user = userEvent.setup();
+    render(<PropsConsumer />);
+    await user.click(screen.getByRole('button', { name: 'Trigger' }));
+
+    const notPrevented = fireEvent.keyDown(document.body, { key: 'Escape' });
+
+    expect(notPrevented).toBe(false);
+    expect(screen.queryByTestId('popup')).not.toBeInTheDocument();
+  });
+
+  it('leaves Escape alone while the popup is closed', () => {
+    render(<PropsConsumer />);
+    expect(fireEvent.keyDown(document.body, { key: 'Escape' })).toBe(true);
+  });
+});

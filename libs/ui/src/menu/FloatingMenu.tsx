@@ -1,5 +1,4 @@
-import { type KeyboardEvent as ReactKeyboardEvent, useEffect, useId, useRef } from 'react';
-import { createPortal } from 'react-dom';
+import { type KeyboardEvent as ReactKeyboardEvent, useEffect, useRef } from 'react';
 
 import { Check, ChevronDown } from 'lucide-react';
 
@@ -40,10 +39,17 @@ export function FloatingMenu<T extends string>({
   className = '',
   containerClassName = '',
 }: FloatingMenuProps<T>) {
-  const menuId = useId();
   const optionRefs = useRef<(HTMLButtonElement | null)[]>([]);
-  const { isOpen, close, toggle, popupPosition, containerRef, triggerRef, popupRef } =
-    usePopup(alignment);
+  const {
+    isOpen,
+    close,
+    toggle,
+    popupPosition,
+    containerRef,
+    triggerRef,
+    triggerProps,
+    popupProps,
+  } = usePopup(alignment, { role: 'menu' });
 
   const currentSelectedOption = options.find(option => option.value === value);
 
@@ -98,11 +104,9 @@ export function FloatingMenu<T extends string>({
   return (
     <div ref={containerRef} className={`relative inline-block ${containerClassName}`.trim()}>
       <button
+        {...triggerProps}
         ref={handleTriggerRef}
         type="button"
-        aria-haspopup="menu"
-        aria-expanded={isOpen}
-        aria-controls={menuId}
         aria-label={ariaLabel}
         disabled={disabled}
         onClick={toggle}
@@ -119,55 +123,51 @@ export function FloatingMenu<T extends string>({
         <ChevronDown className="h-3.5 w-3.5 text-[var(--color-text-muted)] transition-transform duration-200" />
       </button>
 
-      {isOpen &&
-        createPortal(
-          <PopupSurface
-            ref={popupRef}
-            id={menuId}
-            role="menu"
-            aria-label={ariaLabel}
-            className="min-w-36 p-1 text-xs"
-            style={{
-              top: popupPosition?.top ?? 0,
-              left: popupPosition?.left ?? 0,
-              ...(popupPosition ? { maxHeight: popupPosition.maxHeight } : {}),
-              visibility: popupPosition ? 'visible' : 'hidden',
-            }}
-            data-placement={popupPosition?.placement}
-          >
-            {options.map((option, index) => {
-              const isSelected = option.value === value;
-              return (
-                <button
-                  key={option.value}
-                  ref={element => {
-                    optionRefs.current[index] = element;
-                  }}
-                  type="button"
-                  role="menuitemradio"
-                  aria-checked={isSelected}
-                  onClick={() => selectOption(option.value)}
-                  onKeyDown={event => handleOptionKeyDown(event, index)}
-                  className={`flex w-full items-center justify-between gap-3 rounded-lg px-3 py-2 text-left text-xs font-sans font-medium transition-colors ${
-                    isSelected
-                      ? 'bg-[var(--color-primary)]/10 text-[var(--color-primary)]'
-                      : 'text-[var(--color-text-secondary)] hover:bg-[var(--color-surface-subtle)] hover:text-[var(--color-text-main)]'
-                  }`}
-                >
-                  <div className="flex items-center gap-2 truncate">
-                    {option.icon && <span className="shrink-0">{option.icon}</span>}
-                    <span className="truncate">{option.label}</span>
-                  </div>
-                  <OptionIndicator
-                    isSelected={isSelected}
-                    indicatorClassName={option.indicatorClassName}
-                  />
-                </button>
-              );
-            })}
-          </PopupSurface>,
-          document.body,
-        )}
+      {isOpen && (
+        <PopupSurface
+          {...popupProps}
+          aria-label={ariaLabel}
+          className="min-w-36 p-1 text-xs"
+          style={{
+            top: popupPosition?.top ?? 0,
+            left: popupPosition?.left ?? 0,
+            ...(popupPosition ? { maxHeight: popupPosition.maxHeight } : {}),
+            visibility: popupPosition ? 'visible' : 'hidden',
+          }}
+          data-placement={popupPosition?.placement}
+        >
+          {options.map((option, index) => {
+            const isSelected = option.value === value;
+            return (
+              <button
+                key={option.value}
+                ref={element => {
+                  optionRefs.current[index] = element;
+                }}
+                type="button"
+                role="menuitemradio"
+                aria-checked={isSelected}
+                onClick={() => selectOption(option.value)}
+                onKeyDown={event => handleOptionKeyDown(event, index)}
+                className={`flex w-full items-center justify-between gap-3 rounded-lg px-3 py-2 text-left text-xs font-sans font-medium transition-colors ${
+                  isSelected
+                    ? 'bg-[var(--color-primary)]/10 text-[var(--color-primary)]'
+                    : 'text-[var(--color-text-secondary)] hover:bg-[var(--color-surface-subtle)] hover:text-[var(--color-text-main)]'
+                }`}
+              >
+                <div className="flex items-center gap-2 truncate">
+                  {option.icon && <span className="shrink-0">{option.icon}</span>}
+                  <span className="truncate">{option.label}</span>
+                </div>
+                <OptionIndicator
+                  isSelected={isSelected}
+                  indicatorClassName={option.indicatorClassName}
+                />
+              </button>
+            );
+          })}
+        </PopupSurface>
+      )}
     </div>
   );
 }

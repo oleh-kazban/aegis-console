@@ -7,7 +7,6 @@ import {
   useRef,
   useState,
 } from 'react';
-import { createPortal } from 'react-dom';
 
 import { Search, X } from 'lucide-react';
 
@@ -56,8 +55,18 @@ export function Autosuggest<T>({
   const [isSelectionCommitted, setIsSelectionCommitted] = useState(false);
   const optionRefs = useRef<(HTMLElement | null)[]>([]);
 
-  const { isOpen, open, close, popupPosition, containerRef, triggerRef, popupRef, updatePosition } =
-    usePopup<HTMLInputElement>('start');
+  const {
+    isOpen,
+    open,
+    close,
+    popupPosition,
+    containerRef,
+    triggerRef,
+    popupRef,
+    updatePosition,
+    triggerProps,
+    popupProps,
+  } = usePopup<HTMLInputElement>('start', { role: 'listbox', id: listboxId });
 
   const handleInputRef = useMergedRef(triggerRef, ref);
 
@@ -263,14 +272,15 @@ export function Autosuggest<T>({
         />
 
         <input
+          {...(isPopupOpen
+            ? triggerProps
+            : { ...triggerProps, 'aria-expanded': false, 'aria-controls': undefined })}
           ref={handleInputRef}
           id={inputId}
           name={name}
           type="text"
           role="combobox"
           aria-autocomplete="list"
-          aria-expanded={isPopupOpen}
-          aria-controls={isPopupOpen ? listboxId : undefined}
           aria-activedescendant={
             hasOptions && effectiveHighlightedIndex >= 0
               ? `${listboxId}-option-${effectiveHighlightedIndex}`
@@ -309,31 +319,24 @@ export function Autosuggest<T>({
         )}
       </div>
 
-      {isPopupOpen &&
-        createPortal(
-          <PopupSurface
-            ref={popupRef}
-            className="p-1"
-            style={{
-              top: popupPosition?.top ?? 0,
-              left: popupPosition?.left ?? 0,
-              width: popupPosition?.width ?? 'auto',
-              maxWidth: popupPosition?.maxWidth ?? 'none',
-              ...(popupPosition ? { maxHeight: popupPosition.maxHeight } : {}),
-              visibility: popupPosition ? 'visible' : 'hidden',
-            }}
-            data-placement={popupPosition?.placement}
-          >
-            <div
-              id={listboxId}
-              role="listbox"
-              aria-label={ariaLabel ?? messages.autosuggest.suggestions}
-            >
-              {hasOptions ? renderOptions() : renderStatus()}
-            </div>
-          </PopupSurface>,
-          document.body,
-        )}
+      {isPopupOpen && (
+        <PopupSurface
+          {...popupProps}
+          aria-label={ariaLabel ?? messages.autosuggest.suggestions}
+          className="p-1"
+          style={{
+            top: popupPosition?.top ?? 0,
+            left: popupPosition?.left ?? 0,
+            width: popupPosition?.width ?? 'auto',
+            maxWidth: popupPosition?.maxWidth ?? 'none',
+            ...(popupPosition ? { maxHeight: popupPosition.maxHeight } : {}),
+            visibility: popupPosition ? 'visible' : 'hidden',
+          }}
+          data-placement={popupPosition?.placement}
+        >
+          {hasOptions ? renderOptions() : renderStatus()}
+        </PopupSurface>
+      )}
     </FormField>
   );
 }

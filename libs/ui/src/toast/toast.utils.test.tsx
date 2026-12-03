@@ -27,6 +27,44 @@ describe('toast.utils', () => {
     });
   });
 
+  describe('durations per type (R-TOP-4)', () => {
+    const lastOptions = () => vi.mocked(toast.custom).mock.calls.at(-1)?.[1];
+
+    it.each([
+      ['success', 4000],
+      ['info', 4000],
+      ['warning', 6000],
+      ['danger', Infinity],
+    ] as const)('uses the %s default of %s ms', (type, expected) => {
+      showToast({ title: 'T', type });
+      expect(lastOptions()).toEqual({ duration: expected });
+    });
+
+    it('maps the helpers to the same defaults', () => {
+      showToast.success('T');
+      expect(lastOptions()).toEqual({ duration: 4000 });
+      showToast.info('T');
+      expect(lastOptions()).toEqual({ duration: 4000 });
+      showToast.warning('T');
+      expect(lastOptions()).toEqual({ duration: 6000 });
+      showToast.error('T');
+      expect(lastOptions()).toEqual({ duration: Infinity });
+    });
+
+    it.each(['success', 'info', 'warning', 'danger'] as const)(
+      'lets an explicit duration win for %s',
+      type => {
+        showToast({ title: 'T', type, duration: 1234 });
+        expect(lastOptions()).toEqual({ duration: 1234 });
+      },
+    );
+
+    it('lets an explicit duration win through the error helper', () => {
+      showToast.error('T', undefined, 2500);
+      expect(lastOptions()).toEqual({ duration: 2500 });
+    });
+  });
+
   it('provides convenience helpers: success, error, warning, info', () => {
     showToast.success('Success Title', 'Success Detail', 5000);
     expect(toast.custom).toHaveBeenCalled();

@@ -1,4 +1,4 @@
-import { type Toast, Toaster } from 'react-hot-toast';
+import type { Toast } from 'react-hot-toast';
 
 import type { Meta, StoryObj } from '@storybook/react-vite';
 
@@ -6,6 +6,7 @@ import { Button } from '../button';
 
 import { CustomToast } from './CustomToast';
 import { showToast } from './toast.utils';
+import { Toaster } from './Toaster';
 
 const meta: Meta<typeof CustomToast> = {
   title: 'Feedback/Toast',
@@ -65,7 +66,8 @@ function InteractiveToastDemo() {
     <div className="flex flex-col items-center gap-4">
       <Toaster position="bottom-right" />
       <p className="text-xs text-[var(--color-text-muted)]">
-        Click below to dispatch real animated notifications via shorthand methods:
+        Click below to dispatch real notifications. Success and info close after 4 s, warning after
+        6 s, and error stays until dismissed:
       </p>
       <div className="flex flex-wrap items-center gap-2.5">
         <Button

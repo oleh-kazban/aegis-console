@@ -6,7 +6,6 @@ import {
   useRef,
   useState,
 } from 'react';
-import { createPortal } from 'react-dom';
 
 import { ChevronDown, GripVertical, Lock, Search, SlidersHorizontal, X } from 'lucide-react';
 
@@ -146,8 +145,8 @@ export function TableColumnVisibility({
   const menuId = useId();
   const searchInputId = `${menuId}-search`;
 
-  const { isOpen, toggle, close, popupPosition, triggerRef, popupRef } =
-    usePopup<HTMLButtonElement>(alignment);
+  const { isOpen, toggle, close, popupPosition, triggerRef, triggerProps, popupProps } =
+    usePopup<HTMLButtonElement>(alignment, { role: 'dialog', id: menuId });
 
   useEffect(() => {
     if (isOpen) {
@@ -201,14 +200,12 @@ export function TableColumnVisibility({
   return (
     <>
       <Button
+        {...triggerProps}
         ref={handleButtonRef}
         type="button"
         variant="secondary"
         onClick={toggle}
         disabled={disabled}
-        aria-haspopup="dialog"
-        aria-expanded={isOpen}
-        aria-controls={isOpen ? menuId : undefined}
       >
         <SlidersHorizontal
           aria-hidden="true"
@@ -229,102 +226,98 @@ export function TableColumnVisibility({
         />
       </Button>
 
-      {isOpen &&
-        createPortal(
-          <PopupSurface
-            ref={popupRef}
-            id={menuId}
-            role="dialog"
-            tabIndex={-1}
-            aria-label={messages.table.toggleColumns}
-            onKeyDown={handleKeyDown}
-            style={{
-              top: popupPosition?.top ?? 0,
-              left: popupPosition?.left ?? 0,
-              maxHeight: popupPosition?.maxHeight ?? 400,
-              // Not `visibility: hidden`: a hidden field cannot take focus while the popup is placed.
-              opacity: popupPosition ? undefined : 0,
-              pointerEvents: popupPosition ? undefined : 'none',
-            }}
-            className={`w-72 p-3 overflow-hidden! flex flex-col gap-2.5 select-none ${popupClassName}`.trim()}
-          >
-            {/* Header matching Editor.png */}
-            <div className="flex flex-col gap-0.5 px-0.5 pt-0.5">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold text-[var(--color-text-main)]">{title}</span>
-                <span className="text-caption font-mono text-[var(--color-text-muted)]">
-                  {columns.length - hiddenCount} of {columns.length}
-                </span>
+      {isOpen && (
+        <PopupSurface
+          {...popupProps}
+          tabIndex={-1}
+          aria-label={messages.table.toggleColumns}
+          onKeyDown={handleKeyDown}
+          style={{
+            top: popupPosition?.top ?? 0,
+            left: popupPosition?.left ?? 0,
+            maxHeight: popupPosition?.maxHeight ?? 400,
+            // Not `visibility: hidden`: a hidden field cannot take focus while the popup is placed.
+            opacity: popupPosition ? undefined : 0,
+            pointerEvents: popupPosition ? undefined : 'none',
+          }}
+          className={`w-72 p-3 overflow-hidden! flex flex-col gap-2.5 select-none ${popupClassName}`.trim()}
+        >
+          {/* Header matching Editor.png */}
+          <div className="flex flex-col gap-0.5 px-0.5 pt-0.5">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-semibold text-[var(--color-text-main)]">{title}</span>
+              <span className="text-caption font-mono text-[var(--color-text-muted)]">
+                {columns.length - hiddenCount} of {columns.length}
+              </span>
+            </div>
+            <p className="text-caption text-[var(--color-text-muted)]">{subtitle}</p>
+          </div>
+
+          {/* Search Input */}
+          <div className="relative flex items-center">
+            <Search
+              aria-hidden="true"
+              className="w-3.5 h-3.5 absolute left-2.5 text-[var(--color-text-muted)] pointer-events-none"
+            />
+            <input
+              ref={searchInputRef}
+              id={searchInputId}
+              aria-label={messages.table.searchColumns}
+              type="text"
+              value={searchQuery}
+              onChange={e => setSearchQuery(e.target.value)}
+              placeholder={searchPlaceholder}
+              className="w-full pl-8 pr-7 py-1 text-xs rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-subtle)]/50 text-[var(--color-text-main)] placeholder:text-[var(--color-text-muted)] focus:focus-ring focus:border-[var(--color-primary)] transition-colors"
+            />
+            {searchQuery && (
+              <Button
+                variant="ghost"
+                icon={X}
+                onClick={() => setSearchQuery('')}
+                aria-label={messages.table.clearColumnSearch}
+                className="h-6! w-6! min-h-6 min-w-6 absolute right-0.5"
+              />
+            )}
+          </div>
+
+          {/* Column List */}
+          <div className="max-h-60 overflow-y-auto space-y-0.5 py-0.5 pr-0.5">
+            {filteredColumns.length === 0 ? (
+              <div className="py-4 text-center text-xs text-[var(--color-text-muted)]">
+                No columns found
               </div>
-              <p className="text-caption text-[var(--color-text-muted)]">{subtitle}</p>
-            </div>
+            ) : (
+              filteredColumns.map(col => {
+                const isLocked = col.canHide === false;
+                return (
+                  <ColumnItemRow
+                    key={col.id}
+                    col={col}
+                    canReorder={Boolean(onColumnsReorder)}
+                    isDragging={isItemDragging(col.id)}
+                    dropIndicator={getItemDropIndicator(col.id)}
+                    itemProps={getItemProps(col.id, isLocked)}
+                    handleProps={onColumnsReorder ? getHandleProps(col.id, isLocked) : undefined}
+                    onVisibilityChange={onColumnVisibilityChange}
+                  />
+                );
+              })
+            )}
+          </div>
 
-            {/* Search Input */}
-            <div className="relative flex items-center">
-              <Search
-                aria-hidden="true"
-                className="w-3.5 h-3.5 absolute left-2.5 text-[var(--color-text-muted)] pointer-events-none"
-              />
-              <input
-                ref={searchInputRef}
-                id={searchInputId}
-                aria-label={messages.table.searchColumns}
-                type="text"
-                value={searchQuery}
-                onChange={e => setSearchQuery(e.target.value)}
-                placeholder={searchPlaceholder}
-                className="w-full pl-8 pr-7 py-1 text-xs rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-subtle)]/50 text-[var(--color-text-main)] placeholder:text-[var(--color-text-muted)] focus:focus-ring focus:border-[var(--color-primary)] transition-colors"
-              />
-              {searchQuery && (
-                <Button
-                  variant="ghost"
-                  icon={X}
-                  onClick={() => setSearchQuery('')}
-                  aria-label={messages.table.clearColumnSearch}
-                  className="h-6! w-6! min-h-6 min-w-6 absolute right-0.5"
-                />
-              )}
-            </div>
-
-            {/* Column List */}
-            <div className="max-h-60 overflow-y-auto space-y-0.5 py-0.5 pr-0.5">
-              {filteredColumns.length === 0 ? (
-                <div className="py-4 text-center text-xs text-[var(--color-text-muted)]">
-                  No columns found
-                </div>
-              ) : (
-                filteredColumns.map(col => {
-                  const isLocked = col.canHide === false;
-                  return (
-                    <ColumnItemRow
-                      key={col.id}
-                      col={col}
-                      canReorder={Boolean(onColumnsReorder)}
-                      isDragging={isItemDragging(col.id)}
-                      dropIndicator={getItemDropIndicator(col.id)}
-                      itemProps={getItemProps(col.id, isLocked)}
-                      handleProps={onColumnsReorder ? getHandleProps(col.id, isLocked) : undefined}
-                      onVisibilityChange={onColumnVisibilityChange}
-                    />
-                  );
-                })
-              )}
-            </div>
-
-            {/* Footer Actions */}
-            <div className="pt-2 border-t border-[var(--color-border)]/60 flex items-center justify-between text-xs px-1">
-              <Button variant="text" onClick={handleShowAll}>
-                Show all
+          {/* Footer Actions */}
+          <div className="pt-2 border-t border-[var(--color-border)]/60 flex items-center justify-between text-xs px-1">
+            <Button variant="text" onClick={handleShowAll}>
+              Show all
+            </Button>
+            {onReset && (
+              <Button variant="text" onClick={onReset}>
+                Reset to default
               </Button>
-              {onReset && (
-                <Button variant="text" onClick={onReset}>
-                  Reset to default
-                </Button>
-              )}
-            </div>
-          </PopupSurface>,
-          document.body,
-        )}
+            )}
+          </div>
+        </PopupSurface>
+      )}
     </>
   );
 }

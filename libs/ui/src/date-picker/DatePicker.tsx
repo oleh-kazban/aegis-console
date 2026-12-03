@@ -1,6 +1,5 @@
 import { type CSSProperties, type FormEvent, useEffect, useId, useState } from 'react';
 import { type ClassNames, DayPicker } from 'react-day-picker';
-import { createPortal } from 'react-dom';
 
 import { Calendar, ChevronLeft, ChevronRight, X } from 'lucide-react';
 
@@ -82,9 +81,17 @@ export function DatePicker({
   const messages = useUiMessages();
   const generatedId = useId();
   const inputId = externalId ?? generatedId;
-  const popupId = useId();
-  const { isOpen, close, toggle, popupPosition, containerRef, triggerRef, popupRef } =
-    usePopup(alignment);
+  const {
+    isOpen,
+    close,
+    toggle,
+    popupPosition,
+    containerRef,
+    triggerRef,
+    popupRef,
+    triggerProps,
+    popupProps,
+  } = usePopup(alignment, { role: 'dialog' });
   const isPopupOpen = !disabled && isOpen;
   const isPositioned = popupPosition !== null;
   const [formValidation, setFormValidation] = useState<{ value: string; message: string } | null>(
@@ -153,12 +160,10 @@ export function DatePicker({
           className="sr-only"
         />
         <button
+          {...triggerProps}
           ref={handleTriggerRef}
           id={inputId}
           type="button"
-          aria-haspopup="dialog"
-          aria-expanded={isPopupOpen}
-          aria-controls={popupId}
           aria-label={getTriggerAccessibleName(
             ariaLabel ?? messages.datePicker.select,
             value,
@@ -193,62 +198,58 @@ export function DatePicker({
         )}
       </div>
 
-      {isPopupOpen &&
-        createPortal(
-          <PopupSurface
-            ref={popupRef}
-            id={popupId}
-            role="dialog"
-            aria-label={ariaLabel ?? messages.datePicker.select}
-            className="text-xs [&_.rdp-month_caption]:text-xs [&_.rdp-month_caption]:font-semibold [&_.rdp-weekday]:text-micro [&_.rdp-weekday]:font-medium [&_.rdp-day]:text-xs [&_.rdp-selected]:text-xs"
-            style={
-              {
-                top: popupPosition?.top ?? 0,
-                left: popupPosition?.left ?? 0,
-                ...(popupPosition
-                  ? {
-                      maxHeight: popupPosition.maxHeight,
-                      maxWidth: popupPosition.maxWidth,
-                    }
-                  : {}),
-                visibility: popupPosition ? 'visible' : 'hidden',
-                '--rdp-day-height': '28px',
-                '--rdp-day-width': '28px',
-                '--rdp-day_button-height': '28px',
-                '--rdp-day_button-width': '28px',
-                '--rdp-nav-height': '28px',
-                '--rdp-nav_button-height': '28px',
-                '--rdp-nav_button-width': '28px',
-                '--rdp-accent-color': 'var(--color-primary)',
-                '--rdp-accent-background-color': 'var(--color-primary-light)',
-              } as CSSProperties
-            }
-            data-placement={popupPosition?.placement}
-          >
-            <DayPicker
-              mode="single"
-              selected={selected}
-              onSelect={handleSelect}
-              defaultMonth={selected}
-              startMonth={startDate}
-              endMonth={endDate}
-              classNames={RDP_CLASS_NAMES}
-              components={{
-                Chevron: ({ orientation }) =>
-                  orientation === 'left' ? (
-                    <ChevronLeft className="h-4 w-4" />
-                  ) : (
-                    <ChevronRight className="h-4 w-4" />
-                  ),
-              }}
-              disabled={[
-                ...(startDate ? [{ before: startDate }] : []),
-                ...(endDate ? [{ after: endDate }] : []),
-              ]}
-            />
-          </PopupSurface>,
-          document.body,
-        )}
+      {isPopupOpen && (
+        <PopupSurface
+          {...popupProps}
+          aria-label={ariaLabel ?? messages.datePicker.select}
+          className="text-xs [&_.rdp-month_caption]:text-xs [&_.rdp-month_caption]:font-semibold [&_.rdp-weekday]:text-micro [&_.rdp-weekday]:font-medium [&_.rdp-day]:text-xs [&_.rdp-selected]:text-xs"
+          style={
+            {
+              top: popupPosition?.top ?? 0,
+              left: popupPosition?.left ?? 0,
+              ...(popupPosition
+                ? {
+                    maxHeight: popupPosition.maxHeight,
+                    maxWidth: popupPosition.maxWidth,
+                  }
+                : {}),
+              visibility: popupPosition ? 'visible' : 'hidden',
+              '--rdp-day-height': '28px',
+              '--rdp-day-width': '28px',
+              '--rdp-day_button-height': '28px',
+              '--rdp-day_button-width': '28px',
+              '--rdp-nav-height': '28px',
+              '--rdp-nav_button-height': '28px',
+              '--rdp-nav_button-width': '28px',
+              '--rdp-accent-color': 'var(--color-primary)',
+              '--rdp-accent-background-color': 'var(--color-primary-light)',
+            } as CSSProperties
+          }
+          data-placement={popupPosition?.placement}
+        >
+          <DayPicker
+            mode="single"
+            selected={selected}
+            onSelect={handleSelect}
+            defaultMonth={selected}
+            startMonth={startDate}
+            endMonth={endDate}
+            classNames={RDP_CLASS_NAMES}
+            components={{
+              Chevron: ({ orientation }) =>
+                orientation === 'left' ? (
+                  <ChevronLeft className="h-4 w-4" />
+                ) : (
+                  <ChevronRight className="h-4 w-4" />
+                ),
+            }}
+            disabled={[
+              ...(startDate ? [{ before: startDate }] : []),
+              ...(endDate ? [{ after: endDate }] : []),
+            ]}
+          />
+        </PopupSurface>
+      )}
     </FormField>
   );
 }

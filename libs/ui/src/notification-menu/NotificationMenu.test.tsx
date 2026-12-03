@@ -450,6 +450,8 @@ describe('NotificationMenu', () => {
     it('keeps unpositioned portal off-viewport, hidden, non-animated, and unfocused until popupPosition resolves (REQ-01, GUARD-01)', () => {
       const close = vi.fn();
       const toggle = vi.fn();
+      const triggerRef = { current: null };
+      const popupRef = { current: null as HTMLDivElement | null };
       const basePopupReturn = {
         isOpen: true,
         open: vi.fn(),
@@ -457,8 +459,14 @@ describe('NotificationMenu', () => {
         toggle,
         popupPosition: null as hooks.PopupPosition | null,
         containerRef: { current: null },
-        triggerRef: { current: null },
-        popupRef: { current: null as HTMLDivElement | null },
+        triggerRef,
+        popupRef,
+        triggerProps: {
+          ref: triggerRef,
+          'aria-expanded': true,
+          'aria-haspopup': 'dialog' as const,
+        },
+        popupProps: { ref: popupRef, id: 'popup-id', role: 'dialog' as const },
         updatePosition: vi.fn(),
       };
 
@@ -565,6 +573,8 @@ describe('NotificationMenu', () => {
 
   describe('accessibility (R-NOTE)', () => {
     it('applies the popup maxWidth so the panel never exceeds the viewport (R-NOTE-1)', () => {
+      const triggerRef = { current: null };
+      const popupRef = { current: null as HTMLDivElement | null };
       const spy = vi.spyOn(hooks, 'usePopup').mockReturnValue({
         isOpen: true,
         open: vi.fn(),
@@ -579,8 +589,14 @@ describe('NotificationMenu', () => {
           placement: 'bottom',
         },
         containerRef: { current: null },
-        triggerRef: { current: null },
-        popupRef: { current: null as HTMLDivElement | null },
+        triggerRef,
+        popupRef,
+        triggerProps: {
+          ref: triggerRef,
+          'aria-expanded': true,
+          'aria-haspopup': 'dialog' as const,
+        },
+        popupProps: { ref: popupRef, id: 'popup-id', role: 'dialog' as const },
         updatePosition: vi.fn(),
       });
 

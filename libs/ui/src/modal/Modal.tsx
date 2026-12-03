@@ -1,9 +1,17 @@
-import { type MouseEvent, type SyntheticEvent, useEffect, useId, useRef } from 'react';
+import {
+  type MouseEvent,
+  type SyntheticEvent,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+} from 'react';
 
 import { X } from 'lucide-react';
 
 import { Button } from '../button';
 import { useUiMessages } from '../messages';
+import { registerModalHost } from '../overlay-host';
 
 import type { ModalProps, ModalSize } from './Modal.types';
 
@@ -40,6 +48,12 @@ export function Modal({
   const openerRef = useRef<HTMLElement | null>(null);
   const titleId = useId();
   const descriptionId = useId();
+
+  // Layout phase, so popups rendered in the same commit already see this dialog as the host.
+  useLayoutEffect(() => {
+    const dialog = dialogRef.current;
+    return dialog ? registerModalHost(dialog) : undefined;
+  }, []);
 
   useEffect(() => {
     const dialog = dialogRef.current;

@@ -1,9 +1,12 @@
-import { createRef } from 'react';
+import { createRef, type ReactElement } from 'react';
 
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { Modal } from '../modal';
+
 import { Tooltip } from './Tooltip';
+import { TOOLTIP_CLOSE_DELAY_MS, TOOLTIP_OPEN_DELAY_MS } from './tooltip.constants';
 import { calculateTooltipPosition } from './tooltip.utils';
 
 describe('calculateTooltipPosition', () => {
@@ -84,6 +87,16 @@ describe('calculateTooltipPosition', () => {
   });
 });
 
+/** A real mouse fires pointer events and then the compatibility mouse events. */
+const hover = (el: Element) => {
+  fireEvent.pointerEnter(el, { pointerType: 'mouse' });
+  fireEvent.mouseEnter(el);
+};
+const unhover = (el: Element) => {
+  fireEvent.pointerLeave(el, { pointerType: 'mouse' });
+  fireEvent.mouseLeave(el);
+};
+
 describe('Tooltip Component', () => {
   beforeEach(() => {
     vi.useFakeTimers();
@@ -112,7 +125,7 @@ describe('Tooltip Component', () => {
 
     const button = screen.getByRole('button', { name: /trigger/i });
 
-    fireEvent.mouseEnter(button);
+    hover(button);
     expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
 
     act(() => {
@@ -125,7 +138,7 @@ describe('Tooltip Component', () => {
     expect(button).toHaveAttribute('aria-describedby', tooltip.id);
 
     act(() => {
-      fireEvent.mouseLeave(button);
+      unhover(button);
       vi.advanceTimersByTime(100);
     });
     expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
@@ -244,9 +257,7 @@ describe('Tooltip Component', () => {
       </Tooltip>,
     );
     act(() => {
-      fireEvent.mouseEnter(
-        screen.getByRole('button', { name: 'Trigger' }).parentElement as Element,
-      );
+      hover(screen.getByRole('button', { name: 'Trigger' }));
     });
 
     expect(screen.getByRole('tooltip')).toBeInTheDocument();
@@ -261,15 +272,15 @@ describe('Tooltip Component', () => {
       </Tooltip>,
     );
 
-    const wrapper = screen.getByRole('button', { name: 'Trigger' }).parentElement as HTMLElement;
+    const wrapper = screen.getByRole('button', { name: 'Trigger' });
     act(() => {
-      fireEvent.mouseEnter(wrapper);
+      hover(wrapper);
     });
     expect(screen.getByRole('tooltip')).toBeInTheDocument();
 
     // Mouse leaves trigger but enters tooltip
     act(() => {
-      fireEvent.mouseLeave(wrapper);
+      unhover(wrapper);
     });
     const portal = screen.getByRole('tooltip');
     act(() => {
@@ -298,5 +309,161 @@ describe('Tooltip Component', () => {
     );
 
     expect(triggerRef.current).toBeInstanceOf(HTMLButtonElement);
+  });
+});
+
+describe('Tooltip, part B (R-TOP-6)', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  const advance = (ms: number) =>
+    act(() => {
+      vi.advanceTimersByTime(ms);
+    });
+
+  it('exports the two delays as constants', () => {
+    expect(TOOLTIP_OPEN_DELAY_MS).toBe(250);
+    expect(TOOLTIP_CLOSE_DELAY_MS).toBe(100);
+  });
+
+  it('opens after the shared open delay by default and closes after the shared close delay', () => {
+    render(
+      <Tooltip content="Hint">
+        <button type="button">Trigger</button>
+      </Tooltip>,
+    );
+    const button = screen.getByRole('button', { name: 'Trigger' });
+
+    hover(button);
+    advance(TOOLTIP_OPEN_DELAY_MS - 1);
+    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
+    advance(1);
+    expect(screen.getByRole('tooltip')).toBeInTheDocument();
+
+    unhover(button);
+    advance(TOOLTIP_CLOSE_DELAY_MS - 1);
+    expect(screen.getByRole('tooltip')).toBeInTheDocument();
+    advance(1);
+    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
+  });
+
+  it('ignores a touch pointer: no tooltip on pointerenter, pointerdown, touchstart or the compat mouse events', () => {
+    render(
+      <Tooltip content="Hint" delay={0}>
+        <button type="button">Trigger</button>
+      </Tooltip>,
+    );
+    const button = screen.getByRole('button', { name: 'Trigger' });
+
+    fireEvent.pointerEnter(button, { pointerType: 'touch' });
+    fireEvent.pointerDown(button, { pointerType: 'touch' });
+    fireEvent.touchStart(button);
+    fireEvent.mouseEnter(button);
+    advance(1000);
+
+    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
+  });
+
+  it('opens for a mouse pointer after an earlier touch interaction', () => {
+    render(
+      <Tooltip content="Hint" delay={0}>
+        <button type="button">Trigger</button>
+      </Tooltip>,
+    );
+    const button = screen.getByRole('button', { name: 'Trigger' });
+
+    fireEvent.pointerEnter(button, { pointerType: 'touch' });
+    unhover(button);
+    advance(1000);
+    hover(button);
+    advance(TOOLTIP_OPEN_DELAY_MS);
+
+    expect(screen.getByRole('tooltip')).toBeInTheDocument();
+  });
+
+  it('renders the child directly, with no wrapper element around it', () => {
+    const { container } = render(
+      <Tooltip content="Hint">
+        <button type="button">Trigger</button>
+      </Tooltip>,
+    );
+    const button = screen.getByRole('button', { name: 'Trigger' });
+
+    expect(container.firstElementChild).toBe(button);
+    expect(container.querySelector('span')).toBeNull();
+  });
+
+  it('puts aria-describedby on the child only while the tooltip is open', () => {
+    render(
+      <Tooltip content="Hint">
+        <button type="button">Trigger</button>
+      </Tooltip>,
+    );
+    const button = screen.getByRole('button', { name: 'Trigger' });
+    expect(button).not.toHaveAttribute('aria-describedby');
+
+    act(() => {
+      button.focus();
+    });
+    expect(button).toHaveAttribute('aria-describedby', screen.getByRole('tooltip').id);
+  });
+
+  it('keeps the handlers and ref the child already has', () => {
+    const onFocus = vi.fn();
+    const onMouseEnter = vi.fn();
+    const ref = createRef<HTMLButtonElement>();
+    render(
+      <Tooltip content="Hint">
+        <button ref={ref} type="button" onFocus={onFocus} onMouseEnter={onMouseEnter}>
+          Trigger
+        </button>
+      </Tooltip>,
+    );
+    const button = screen.getByRole('button', { name: 'Trigger' });
+
+    fireEvent.focus(button);
+    fireEvent.mouseEnter(button);
+
+    expect(onFocus).toHaveBeenCalledTimes(1);
+    expect(onMouseEnter).toHaveBeenCalledTimes(1);
+    expect(ref.current).toBe(button);
+  });
+
+  it('renders a non-element child as it is and does not crash', () => {
+    render(<Tooltip content="Hint">{'plain text' as unknown as ReactElement}</Tooltip>);
+    expect(screen.getByText('plain text')).toBeInTheDocument();
+    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
+  });
+
+  it('renders into document.body when no modal is open', () => {
+    render(
+      <Tooltip content="Hint" delay={0}>
+        <button type="button">Trigger</button>
+      </Tooltip>,
+    );
+    act(() => {
+      screen.getByRole('button', { name: 'Trigger' }).focus();
+    });
+    expect(screen.getByRole('tooltip').parentElement).toBe(document.body);
+  });
+
+  it('renders inside the open Modal dialog, from outside its React tree', () => {
+    render(
+      <>
+        <Modal title="Host" onClose={vi.fn()} />
+        <Tooltip content="Hint" delay={0}>
+          <button type="button">Trigger</button>
+        </Tooltip>
+      </>,
+    );
+    act(() => {
+      screen.getByRole('button', { name: 'Trigger' }).focus();
+    });
+    expect(document.querySelector('dialog')).toContainElement(screen.getByRole('tooltip'));
   });
 });

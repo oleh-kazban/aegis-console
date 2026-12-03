@@ -1,7 +1,6 @@
 import {
   type FocusEvent,
   type KeyboardEvent,
-  type Ref,
   useCallback,
   useEffect,
   useId,
@@ -9,7 +8,6 @@ import {
   useRef,
   useState,
 } from 'react';
-import { createPortal } from 'react-dom';
 
 import { controlSurfaceClasses } from '../form-field/control-surface.utils';
 import { FormField, getFieldDescribedBy } from '../form-field/FormField';
@@ -36,7 +34,7 @@ interface SuggestionsPopupProps {
     maxWidth?: number;
     maxHeight?: number;
   } | null;
-  popupRef: Ref<HTMLDivElement>;
+  popupProps: ReturnType<typeof usePopup>['popupProps'];
   filteredSuggestions: TagOption[];
   highlightedIndex: number;
   popupClassName?: string;
@@ -48,7 +46,7 @@ function SuggestionsPopup({
   id,
   isOpen,
   popupPosition,
-  popupRef,
+  popupProps,
   filteredSuggestions,
   highlightedIndex,
   popupClassName = '',
@@ -66,11 +64,9 @@ function SuggestionsPopup({
   const popupTop = popupPosition ? `${popupPosition.top}px` : '0px';
   const popupLeft = popupPosition ? `${popupPosition.left}px` : '0px';
 
-  return createPortal(
+  return (
     <PopupSurface
-      ref={popupRef}
-      id={id}
-      role="listbox"
+      {...popupProps}
       aria-label={messages.tagInput.suggestions}
       style={{
         top: popupTop,
@@ -129,8 +125,7 @@ function SuggestionsPopup({
           </OptionRow>
         );
       })}
-    </PopupSurface>,
-    document.body,
+    </PopupSurface>
   );
 }
 
@@ -191,8 +186,17 @@ export function TagInput({
   const [highlightedIndex, setHighlightedIndex] = useState(-1);
   const [localError, setLocalError] = useState<string | null>(null);
 
-  const { open, close, containerRef, triggerRef, popupRef, popupPosition, updatePosition } =
-    usePopup<HTMLDivElement>('start');
+  const {
+    isOpen,
+    open,
+    close,
+    containerRef,
+    triggerRef,
+    triggerProps,
+    popupProps,
+    popupPosition,
+    updatePosition,
+  } = usePopup<HTMLDivElement>('start', { role: 'listbox', id: listboxId });
 
   const normalized = useMemo(() => normalizeSuggestions(suggestions), [suggestions]);
 
@@ -213,7 +217,7 @@ export function TagInput({
     } else {
       close();
     }
-  }, [close, open, showSuggestions, updatePosition]);
+  }, [close, open, showSuggestions, inputValue, updatePosition]);
 
   useEffect(() => {
     if (showSuggestions) {
@@ -265,7 +269,7 @@ export function TagInput({
   };
 
   const handleSuggestionKeyDown = (e: KeyboardEvent<HTMLInputElement>): boolean => {
-    if (!showSuggestions || filteredSuggestions.length === 0) {
+    if (!isOpen || filteredSuggestions.length === 0) {
       return false;
     }
 
@@ -364,15 +368,14 @@ export function TagInput({
 
         {(!maxTags || value.length < maxTags) && (
           <input
+            {...triggerProps}
             ref={handleInputRef}
             id={inputId}
             type="text"
             role="combobox"
             aria-autocomplete="list"
-            aria-expanded={showSuggestions}
-            aria-controls={showSuggestions ? listboxId : undefined}
             aria-activedescendant={
-              showSuggestions && highlightedIndex >= 0
+              isOpen && highlightedIndex >= 0
                 ? `${listboxId}-option-${highlightedIndex}`
                 : undefined
             }
@@ -395,10 +398,10 @@ export function TagInput({
       </div>
 
       <SuggestionsPopup
-        id={listboxId}
-        isOpen={showSuggestions}
+        isOpen={isOpen}
         popupPosition={popupPosition}
-        popupRef={popupRef}
+        id={listboxId}
+        popupProps={popupProps}
         filteredSuggestions={filteredSuggestions}
         highlightedIndex={highlightedIndex}
         popupClassName={popupClassName}
