@@ -108,8 +108,7 @@ export function ProfileIdentityCard({ profile, isLoading }: ProfileIdentityCardP
         notifySuccess('PROFILE_UPDATED');
       },
       onError: (err: unknown) => {
-        reportServerErrors(err);
-        notifyApiError(err, 'Profile Update Failed');
+        if (!reportServerErrors(err)) notifyApiError(err, 'Profile Update Failed');
       },
       onSettled: () => {
         inFlightRef.current = false;

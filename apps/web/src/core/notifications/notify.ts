@@ -5,7 +5,7 @@ import { showToast } from '@aegis/ui';
 import { type NotificationCode, resolveApiErrorMessage, resolveNotificationMessage } from '../i18n';
 
 import { markConnectionToastShown } from './connection-outage';
-import { useNotificationStore } from './notification.store';
+import { type AddNotificationInput, useNotificationStore } from './notification.store';
 
 export function notifySuccess(
   code: NotificationCode,
@@ -13,7 +13,6 @@ export function notifySuccess(
   duration?: number,
 ): string {
   const { title, description } = resolveNotificationMessage(code, params);
-  useNotificationStore.getState().addNotification({ title, description, severity: 'success' });
   return showToast.success(title, description, duration);
 }
 
@@ -23,12 +22,10 @@ export function notifyWarning(
   duration?: number,
 ): string {
   const { title, description } = resolveNotificationMessage(code, params);
-  useNotificationStore.getState().addNotification({ title, description, severity: 'warning' });
   return showToast.warning(title, description, duration);
 }
 
 export function notifyInfo(title: string, description?: string, duration?: number): string {
-  useNotificationStore.getState().addNotification({ title, description, severity: 'info' });
   return showToast.info(title, description, duration);
 }
 
@@ -40,6 +37,12 @@ export function notifyApiError(
 ): string {
   if (isConnectionProblem(error)) markConnectionToastShown();
   const { title, description } = resolveApiErrorMessage(error, fallbackTitle, fallbackDescription);
-  useNotificationStore.getState().addNotification({ title, description, severity: 'danger' });
   return showToast.error(title, description, duration);
+}
+
+/** A bell entry without a toast, for events that arrive while the operator is elsewhere. A repeat id replaces the entry. */
+export function notifyBackground(input: AddNotificationInput): void {
+  const { dismissNotification, addNotification } = useNotificationStore.getState();
+  if (input.id !== undefined) dismissNotification(input.id.trim());
+  addNotification({ ...input, read: false });
 }

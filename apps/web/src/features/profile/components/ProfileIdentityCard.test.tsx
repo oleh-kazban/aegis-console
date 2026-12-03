@@ -165,7 +165,7 @@ describe('ProfileIdentityCard', () => {
     );
   });
 
-  it('highlights server fieldErrors inline AND fires a red error toast when the update fails', () => {
+  it('highlights server fieldErrors inline with no error toast, and toasts a non-field failure', () => {
     render(<ProfileIdentityCard profile={mockAdminProfile} />);
 
     fireEvent.change(screen.getByLabelText('Display Name (Callsign)'), {
@@ -188,11 +188,7 @@ describe('ProfileIdentityCard', () => {
       );
     });
     expect(screen.getByText('Invalid IANA timezone identifier')).toBeInTheDocument();
-    expect(showToast.error).toHaveBeenCalledWith(
-      'Validation Error',
-      'Please review the highlighted fields and correct any invalid values.',
-      undefined,
-    );
+    expect(showToast.error).not.toHaveBeenCalled();
 
     // Non-API error -> toast with its message, no inline errors
     act(() => {
@@ -206,7 +202,7 @@ describe('ProfileIdentityCard', () => {
     expect(screen.queryByText('Invalid IANA timezone identifier')).not.toBeInTheDocument();
   });
 
-  it('shows the AUTH_EMAIL_TAKEN field error under the email input AND fires a red toast (AC-4)', () => {
+  it('shows the AUTH_EMAIL_TAKEN field error under the email input with no error toast (AC-4)', () => {
     render(<ProfileIdentityCard profile={mockAdminProfile} />);
 
     fireEvent.change(screen.getByLabelText('Notification Email'), {
@@ -234,7 +230,7 @@ describe('ProfileIdentityCard', () => {
 
     expect(screen.getByText('This email is already used by another account')).toBeInTheDocument();
     expect(screen.getByLabelText('Notification Email')).toHaveAttribute('aria-invalid', 'true');
-    expect(showToast.error).toHaveBeenCalledTimes(1);
+    expect(showToast.error).not.toHaveBeenCalled();
     expect(showToast.success).not.toHaveBeenCalled();
 
     // Editing the highlighted field clears its error

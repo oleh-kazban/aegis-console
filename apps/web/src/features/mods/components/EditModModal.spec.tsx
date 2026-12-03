@@ -134,7 +134,7 @@ describe('EditModModal', () => {
     expect(showToast.success).toHaveBeenCalled();
   });
 
-  it('maps server ApiError fieldErrors onto folderName input, fires a red toast, and respects isServerLocked', async () => {
+  it('maps server ApiError fieldErrors onto folderName input without an error toast, and respects isServerLocked', async () => {
     vi.mocked(apiClient.mods.update).mockRejectedValueOnce(
       new ApiError('Conflict', 409, {
         statusCode: 409,
@@ -158,13 +158,32 @@ describe('EditModModal', () => {
     await waitFor(() => {
       expect(screen.getByText('Folder "@Other" is already in use.')).toBeInTheDocument();
     });
-    expect(vi.mocked(showToast.error).mock.calls[0][0]).toBe('Mod Already Installed');
+    expect(showToast.error).not.toHaveBeenCalled();
     expect(mockOnClose).not.toHaveBeenCalled();
 
     const { unmount } = renderModal({ isServerLocked: true });
     const saveButtons = screen.getAllByRole('button', { name: 'Save Changes' });
     expect(saveButtons[saveButtons.length - 1]).toHaveAttribute('aria-disabled', 'true');
     unmount();
+  });
+
+  it('raises the red toast when the update fails with a 500 and no field errors', async () => {
+    vi.mocked(apiClient.mods.update).mockRejectedValueOnce(
+      new ApiError('Boom', 500, {
+        statusCode: 500,
+        error: 'Internal Server Error',
+        errorCode: 'INTERNAL_ERROR',
+        message: 'Boom',
+      }),
+    );
+
+    renderModal();
+
+    fireEvent.change(screen.getByLabelText('Mod Name'), { target: { value: 'Renamed' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
+
+    await waitFor(() => expect(showToast.error).toHaveBeenCalledTimes(1));
+    expect(mockOnClose).not.toHaveBeenCalled();
   });
 
   it('keeps Save Changes inert until the mod changes and again after reverting (DSM-00137)', () => {

@@ -15,6 +15,11 @@ import { AuthContext, type AuthUser } from '@aegis/web/features/auth';
 import { useFaqStore } from '@aegis/web/features/faq';
 import { ThemeProvider } from '@aegis/web/features/theme';
 
+import {
+  loadNotifications,
+  saveNotifications,
+} from '../../core/notifications/notification.storage';
+
 import { Header } from './Header';
 
 const mockUseActiveServer = vi.fn();
@@ -626,6 +631,38 @@ describe('Header', () => {
       email: 'scout@aegis.local',
       role: 'admin',
     };
+
+    it('keeps the greeting with its Open FAQ action after the saved history is loaded, and never saves it (R-NTF-3, R-NTF-4)', async () => {
+      const user = userEvent.setup();
+      window.localStorage.clear();
+      useNotificationStore.getState().reset();
+      saveNotifications(commanderUser.id, [
+        {
+          id: 'server.stop.failed:s1',
+          title: 'Scheduled stop failed',
+          severity: 'danger',
+          read: false,
+          timestamp: new Date('2026-12-01T10:00:00.000Z'),
+        },
+      ]);
+      useNotificationStore.getState().hydrate(commanderUser.id);
+
+      renderHeaderWithAuth(commanderUser);
+      await user.click(screen.getByRole('button', { name: /Notifications \(2 unread\)/i }));
+
+      expect(screen.getByText('Scheduled stop failed')).toBeInTheDocument();
+      expect(screen.getByText('Welcome to Aegis Console, Commander')).toBeInTheDocument();
+      await user.click(screen.getByRole('button', { name: /Open FAQ/i }));
+      expect(useFaqStore.getState().isOpen).toBe(true);
+
+      expect(loadNotifications(commanderUser.id).map(entry => entry.id)).toEqual([
+        'server.stop.failed:s1',
+      ]);
+      const everything = Object.keys(window.localStorage)
+        .filter(key => key !== ACKNOWLEDGED_GREETINGS_STORAGE_KEY)
+        .map(key => window.localStorage.getItem(key));
+      expect(everything.some(value => value?.includes('Welcome to Aegis Console'))).toBe(false);
+    });
 
     it('emits no greeting when Header renders standalone or with user=null (REQ-04)', () => {
       renderHeader();

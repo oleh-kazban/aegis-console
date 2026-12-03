@@ -130,8 +130,7 @@ function CreateServerDialog({ onClose }: { onClose: () => void }) {
       onClose();
     },
     onError: (err: Error) => {
-      reportServerErrors(err);
-      notifyApiError(err, 'Failed to create server');
+      if (!reportServerErrors(err)) notifyApiError(err, 'Failed to create server');
     },
     onSettled: () => {
       inFlightRef.current = false;

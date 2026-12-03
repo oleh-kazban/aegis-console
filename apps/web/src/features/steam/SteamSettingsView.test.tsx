@@ -6,6 +6,8 @@ import { apiClient, ApiError } from '@aegis/api-client';
 import type { SteamDiagnosticsResultDto, SteamSettingsDto } from '@aegis/api-contracts';
 import { showToast } from '@aegis/ui';
 
+import { useNotificationStore } from '../../core/notifications/notification.store';
+
 import { SteamSettingsView } from './SteamSettingsView';
 
 const mockDefaultSettings: SteamSettingsDto = {
@@ -210,7 +212,7 @@ describe('SteamSettingsView (REQ-01, REQ-02, REQ-03, REQ-04, REQ-07)', () => {
     expect(saveBtn).toHaveAttribute('aria-disabled', 'true');
   });
 
-  it('highlights and focuses the rejected SteamCMD path alongside the red toast; editing hides it', async () => {
+  it('highlights and focuses the rejected SteamCMD path with no error toast; editing hides it', async () => {
     const message = "SteamCMD path does not exist: 'C:\\missing\\steamcmd.exe'";
     vi.mocked(apiClient.steam.updateSettings).mockRejectedValueOnce(
       new ApiError(message, 400, {
@@ -227,8 +229,8 @@ describe('SteamSettingsView (REQ-01, REQ-02, REQ-03, REQ-04, REQ-07)', () => {
     fireEvent.change(pathInput, { target: { value: 'C:\\missing\\steamcmd.exe' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
 
-    await waitFor(() => expect(showToast.error).toHaveBeenCalled());
     expect(await screen.findByText(message)).toBeInTheDocument();
+    expect(showToast.error).not.toHaveBeenCalled();
     expect(pathInput).toHaveAttribute('aria-invalid', 'true');
     await waitFor(() => expect(pathInput).toHaveFocus());
 
@@ -442,6 +444,43 @@ describe('SteamSettingsView (REQ-01, REQ-02, REQ-03, REQ-04, REQ-07)', () => {
       undefined,
     );
     expect(showToast.success).not.toHaveBeenCalled();
+  });
+
+  it('raises the red toast when the settings save fails with a 500 and no field errors', async () => {
+    vi.mocked(apiClient.steam.updateSettings).mockRejectedValueOnce(
+      new ApiError('Boom', 500, {
+        statusCode: 500,
+        error: 'Internal Server Error',
+        errorCode: 'INTERNAL_ERROR',
+        message: 'Boom',
+      }),
+    );
+    renderView();
+
+    const pathInput = await screen.findByLabelText('SteamCMD Binary Path');
+    fireEvent.change(pathInput, { target: { value: 'C:\\other\\steamcmd.exe' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
+
+    await waitFor(() => expect(showToast.error).toHaveBeenCalledTimes(1));
+  });
+
+  it('keeps the info toasts out of the notification bell (R-NTF-5)', async () => {
+    useNotificationStore.setState({ notifications: [] });
+    vi.mocked(apiClient.steam.getSettings).mockResolvedValue({
+      ...mockDefaultSettings,
+      authMode: 'account',
+      steamUsername: 'dayz_operator',
+      hasPassword: true,
+      sessionStatus: 'UNAUTHENTICATED',
+    });
+    renderView();
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Authenticate Session' }));
+    await waitFor(() => expect(showToast.info).toHaveBeenCalledTimes(1));
+    fireEvent.click(screen.getByRole('button', { name: 'Run Diagnostics' }));
+    await waitFor(() => expect(showToast.info).toHaveBeenCalledTimes(2));
+
+    expect(useNotificationStore.getState().notifications).toEqual([]);
   });
 
   it('triggers login session mutation when clicking Authenticate Session button (REQ-08)', async () => {

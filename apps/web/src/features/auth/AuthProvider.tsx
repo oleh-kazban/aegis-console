@@ -3,6 +3,12 @@ import { type ReactNode, useEffect, useMemo, useState } from 'react';
 import { apiClient, ApiError } from '@aegis/api-client';
 import type { SignInResponseDto } from '@aegis/api-contracts';
 
+import {
+  clearAllNotificationHistories,
+  clearNotifications,
+} from '../../core/notifications/notification.storage';
+import { useNotificationStore } from '../../core/notifications/notification.store';
+
 import { AuthContext } from './auth.context';
 import { authStorage } from './auth.storage';
 import type { AuthContextValue, AuthUser, SignInCredentials } from './auth.types';
@@ -20,9 +26,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     apiClient.client.setToken(currentToken);
   }
 
-  const [user, setUser] = useState<AuthUser | null>(authStorage.get);
+  const [user, setUser] = useState<AuthUser | null>(() => {
+    const stored = authStorage.get();
+    if (!stored) clearAllNotificationHistories();
+    return stored;
+  });
 
   const clearLocalSession = () => {
+    const userId = authStorage.get()?.id;
+    useNotificationStore.getState().reset();
+    if (userId) clearNotifications(userId);
     apiClient.client.setToken(null);
     authStorage.clear();
     setUser(null);
@@ -93,6 +106,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       accessToken: response.accessToken,
       refreshToken: response.refreshToken,
     });
+    useNotificationStore.getState().hydrate(authenticatedUser.id);
     setUser(authenticatedUser);
   };
 
@@ -110,6 +124,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const adoptSession = (response: SignInResponseDto) => {
     storeSession(response, false);
   };
+
+  const userId = user?.id;
+  useEffect(() => {
+    if (userId) useNotificationStore.getState().hydrate(userId);
+  }, [userId]);
 
   useEffect(() => {
     const existingToken = authStorage.getToken();

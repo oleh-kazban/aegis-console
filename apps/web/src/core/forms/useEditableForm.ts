@@ -28,6 +28,20 @@ interface ServerErrorState<TValues> {
   snapshot: TValues;
 }
 
+function hasField(values: Record<string, unknown>, field: string): boolean {
+  if (field in values) {
+    return true;
+  }
+  let current: unknown = values;
+  for (const segment of field.split('.')) {
+    if (typeof current !== 'object' || current === null || !(segment in current)) {
+      return false;
+    }
+    current = (current as Record<string, unknown>)[segment];
+  }
+  return true;
+}
+
 function identity<T>(value: T): unknown {
   return value;
 }
@@ -96,14 +110,17 @@ export function useEditableForm<TValues extends Record<string, unknown>>({
   /**
    * Shows the API `fieldErrors` of a failed request inline. `sentValues` defaults to the values
    * of the last submit; pass the values captured when a non-submit request (e.g. a validation
-   * probe) was sent.
+   * probe) was sent. Returns true when a field of this form shows an error.
    */
   const reportServerErrors = (err: unknown, sentValues: TValues = submittedValuesRef.current) => {
     const resolved = resolveFieldErrors(extractApiFieldErrors(err));
     setServerErrors({ errors: resolved, snapshot: sentValues });
-    if (Object.keys(resolved).length > 0) {
+    // True only when a field of this form shows an error, so the caller can skip the error toast.
+    const shown = Object.keys(resolved).some(field => hasField(sentValues, field));
+    if (shown) {
       setFocusRequest(request => request + 1);
     }
+    return shown;
   };
 
   const clearServerErrors = (fields?: readonly string[]) => {

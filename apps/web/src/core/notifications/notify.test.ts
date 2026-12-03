@@ -9,7 +9,13 @@ import {
   resetConnectionOutage,
 } from './connection-outage';
 import { useNotificationStore } from './notification.store';
-import { notifyApiError, notifyInfo, notifySuccess, notifyWarning } from './notify';
+import {
+  notifyApiError,
+  notifyBackground,
+  notifyInfo,
+  notifySuccess,
+  notifyWarning,
+} from './notify';
 
 vi.mock('@aegis/ui', async importOriginal => {
   const actual = await importOriginal<typeof import('@aegis/ui')>();
@@ -31,7 +37,7 @@ describe('notify bridge', () => {
     useNotificationStore.setState({ notifications: [] });
   });
 
-  it('notifySuccess dispatches showToast.success and records unread success notification (REQ-03)', () => {
+  it('notifySuccess raises a success toast and writes nothing to the bell (R-NTF-1)', () => {
     const toastId = notifySuccess('SERVER_CREATED', { name: 'Chernarus 1PP' }, 5000);
 
     expect(toastId).toBe('toast-success-id');
@@ -41,17 +47,10 @@ describe('notify bridge', () => {
       5000,
     );
 
-    const stored = useNotificationStore.getState().notifications;
-    expect(stored).toHaveLength(1);
-    expect(stored[0]).toMatchObject({
-      title: 'Server Created',
-      description: 'Server "Chernarus 1PP" has been created successfully.',
-      severity: 'success',
-      read: false,
-    });
+    expect(useNotificationStore.getState().notifications).toEqual([]);
   });
 
-  it('notifyWarning dispatches showToast.warning with the resolved copy and records an unread warning notification (AC-5)', () => {
+  it('notifyWarning raises a warning toast with the resolved copy and writes nothing to the bell (R-NTF-1)', () => {
     const toastId = notifyWarning('SERVER_INSTALL_PATH_MISSING', { path: '/srv/dayz' }, 7000);
 
     expect(toastId).toBe('toast-warning-id');
@@ -62,13 +61,7 @@ describe('notify bridge', () => {
     );
     expect(showToast.success).not.toHaveBeenCalled();
     expect(showToast.error).not.toHaveBeenCalled();
-    expect(useNotificationStore.getState().notifications[0]).toMatchObject({
-      title: 'Install folder not found',
-      description:
-        'The folder "/srv/dayz" does not exist yet. The server is saved; prepare it later.',
-      severity: 'warning',
-      read: false,
-    });
+    expect(useNotificationStore.getState().notifications).toEqual([]);
   });
 
   it('notifyWarning resolves SERVER_EXECUTABLE_MISSING copy without a duration', () => {
@@ -81,7 +74,7 @@ describe('notify bridge', () => {
     );
   });
 
-  it('notifyInfo dispatches showToast.info and records unread info notification with or without description (REQ-03)', () => {
+  it('notifyInfo raises an info toast with or without description and writes nothing to the bell (R-NTF-1)', () => {
     const firstToastId = notifyInfo('Sync Started', 'Workshop mods are updating.', 3000);
     const secondToastId = notifyInfo('Maintenance Window');
 
@@ -95,23 +88,10 @@ describe('notify bridge', () => {
     );
     expect(showToast.info).toHaveBeenNthCalledWith(2, 'Maintenance Window', undefined, undefined);
 
-    const stored = useNotificationStore.getState().notifications;
-    expect(stored).toHaveLength(2);
-    expect(stored[0]).toMatchObject({
-      title: 'Maintenance Window',
-      description: undefined,
-      severity: 'info',
-      read: false,
-    });
-    expect(stored[1]).toMatchObject({
-      title: 'Sync Started',
-      description: 'Workshop mods are updating.',
-      severity: 'info',
-      read: false,
-    });
+    expect(useNotificationStore.getState().notifications).toEqual([]);
   });
 
-  it('notifyApiError dispatches showToast.error and records unread danger notification for ApiError and fallback errors (REQ-03)', () => {
+  it('notifyApiError raises an error toast for ApiError and fallback errors and writes nothing to the bell (R-NTF-1)', () => {
     const apiErr = new ApiError('Conflict', 409, {
       statusCode: 409,
       error: 'Conflict',
@@ -138,20 +118,7 @@ describe('notify bridge', () => {
       undefined,
     );
 
-    const stored = useNotificationStore.getState().notifications;
-    expect(stored).toHaveLength(2);
-    expect(stored[0]).toMatchObject({
-      title: 'Operation Failed',
-      description: 'An unexpected error occurred. Please try again.',
-      severity: 'danger',
-      read: false,
-    });
-    expect(stored[1]).toMatchObject({
-      title: 'Server Name Conflict',
-      description: 'A server named "Namalsk" already exists. Please choose a unique name.',
-      severity: 'danger',
-      read: false,
-    });
+    expect(useNotificationStore.getState().notifications).toEqual([]);
   });
 });
 
@@ -173,13 +140,13 @@ describe('notifyApiError and the connection outage gate', () => {
     );
   });
 
-  it('still toasts and records a connection problem when the gate is already set', () => {
+  it('still toasts a connection problem, without a bell entry, when the gate is already set', () => {
     markConnectionToastShown();
 
     notifyApiError(new ApiError('x', 0, undefined, 'timeout'));
 
     expect(showToast.error).toHaveBeenCalledTimes(1);
-    expect(useNotificationStore.getState().notifications).toHaveLength(1);
+    expect(useNotificationStore.getState().notifications).toEqual([]);
     expect(isConnectionToastShown()).toBe(true);
   });
 
@@ -189,5 +156,54 @@ describe('notifyApiError and the connection outage gate', () => {
 
     expect(isConnectionToastShown()).toBe(false);
     expect(showToast.error).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('notifyBackground (R-NTF-2, R-NTF-6)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    useNotificationStore.setState({ notifications: [] });
+  });
+
+  it('adds an unread bell entry with severity, title, description and a time, and raises no toast', () => {
+    notifyBackground({
+      title: 'Scheduled stop failed',
+      description: 'No RCON login response.',
+      severity: 'danger',
+    });
+
+    const stored = useNotificationStore.getState().notifications;
+    expect(stored).toHaveLength(1);
+    expect(stored[0]).toMatchObject({
+      title: 'Scheduled stop failed',
+      description: 'No RCON login response.',
+      severity: 'danger',
+      read: false,
+    });
+    expect(stored[0].timestamp).toBeInstanceOf(Date);
+    expect(showToast.success).not.toHaveBeenCalled();
+    expect(showToast.info).not.toHaveBeenCalled();
+    expect(showToast.warning).not.toHaveBeenCalled();
+    expect(showToast.error).not.toHaveBeenCalled();
+  });
+
+  it('keeps the action label and handler so an entry can link to where the operator acts', () => {
+    const onAction = vi.fn();
+    notifyBackground({ title: 'Stop failed', actionLabel: 'Open Stop tile', onAction });
+
+    const [entry] = useNotificationStore.getState().notifications;
+    expect(entry.actionLabel).toBe('Open Stop tile');
+    entry.onAction?.(entry);
+    expect(onAction).toHaveBeenCalledWith(entry);
+  });
+
+  it('replaces an entry that has the same id instead of adding a second one', () => {
+    notifyBackground({ id: 'server.stop.failed:s1', title: 'First', severity: 'danger' });
+    useNotificationStore.getState().markAsRead('server.stop.failed:s1');
+    notifyBackground({ id: 'server.stop.failed:s1', title: 'Second', severity: 'danger' });
+
+    const stored = useNotificationStore.getState().notifications;
+    expect(stored).toHaveLength(1);
+    expect(stored[0]).toMatchObject({ id: 'server.stop.failed:s1', title: 'Second', read: false });
   });
 });

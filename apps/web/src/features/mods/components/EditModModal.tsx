@@ -106,8 +106,7 @@ function EditModForm({
       onClose();
     },
     onError: (err: Error) => {
-      reportServerErrors(err);
-      notifyApiError(err, 'Failed to Update Mod');
+      if (!reportServerErrors(err)) notifyApiError(err, 'Failed to Update Mod');
     },
     onSettled: () => {
       inFlightRef.current = false;

@@ -23,7 +23,7 @@ export interface SignInCredentials {
 export interface AuthContextValue {
   user: AuthUser | null;
   isAuthenticated: boolean;
-  login: (credentials: SignInCredentials) => Promise<void> | void;
+  login: (credentials: SignInCredentials) => Promise<void>;
   logout: () => Promise<void>;
   adoptSession: (response: SignInResponseDto) => void;
   updateUser?: (patch: Partial<AuthUser>) => void;

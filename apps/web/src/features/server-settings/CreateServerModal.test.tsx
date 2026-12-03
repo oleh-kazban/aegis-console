@@ -318,7 +318,7 @@ describe('CreateServerModal', () => {
     expect(screen.getByText('Game port and RCON port must be distinct.')).toBeInTheDocument();
   });
 
-  it('highlights all conflicting/invalid fields inline AND fires a red error toast for every API failure (REQ-03)', async () => {
+  it('highlights all conflicting/invalid fields inline with no error toast, and toasts a non-field API failure (REQ-03)', async () => {
     // 1. Simultaneous 409 conflicts on name, gamePort, and rconPort
     vi.mocked(apiClient.servers.create).mockRejectedValueOnce(
       new ApiError('Server conflicts', 409, {
@@ -365,13 +365,9 @@ describe('CreateServerModal', () => {
         screen.getByText('Port 2310 is already in use by server "DayZ Local".'),
       ).toBeInTheDocument();
     });
-    expect(showToast.error).toHaveBeenLastCalledWith(
-      'Server Name Conflict',
-      'A server named "Duplicate Server" already exists. Please choose a unique name.',
-      undefined,
-    );
+    expect(showToast.error).not.toHaveBeenCalled();
 
-    // 2. 400 VALIDATION_FAILED with structured fieldErrors -> inline + toast
+    // 2. 400 VALIDATION_FAILED with structured fieldErrors -> inline only
     vi.mocked(apiClient.servers.create).mockRejectedValueOnce(
       new ApiError('Validation failed', 400, {
         statusCode: 400,
@@ -392,11 +388,7 @@ describe('CreateServerModal', () => {
     await waitFor(() => {
       expect(screen.getByText('Path traversal (..) is not permitted.')).toBeInTheDocument();
     });
-    expect(showToast.error).toHaveBeenLastCalledWith(
-      'Validation Error',
-      'Please review the highlighted fields and correct any invalid values.',
-      undefined,
-    );
+    expect(showToast.error).not.toHaveBeenCalled();
 
     // 3. Non-field 500 server error -> toast only
     vi.mocked(apiClient.servers.create).mockRejectedValueOnce(

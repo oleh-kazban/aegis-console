@@ -86,8 +86,7 @@ export function SetupForm() {
           // A fetch failure carries the browser's text ("Failed to fetch"); show a readable one.
           const reported = err instanceof ApiError ? err : null;
           const fallback = reported ? UNEXPECTED_DESCRIPTION : NETWORK_DESCRIPTION;
-          reportServerErrors(err);
-          notifyApiError(reported, FAILURE_TITLE, fallback);
+          if (!reportServerErrors(err)) notifyApiError(reported, FAILURE_TITLE, fallback);
           if (
             reported &&
             (reported.status === 401 ||

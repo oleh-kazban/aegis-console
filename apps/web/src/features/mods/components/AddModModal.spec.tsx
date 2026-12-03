@@ -528,7 +528,7 @@ describe('AddModModal', () => {
       });
     });
 
-    it('highlights the conflicting folder inline AND fires a red toast when the API rejects the local mod', async () => {
+    it('highlights the conflicting folder inline and raises no error toast when the API rejects the local mod', async () => {
       vi.mocked(apiClient.mods.add).mockRejectedValueOnce(
         new ApiError('Conflict', 409, {
           statusCode: 409,
@@ -554,11 +554,30 @@ describe('AddModModal', () => {
       await waitFor(() => {
         expect(screen.getByText('Folder "@ServerScripts" is in use.')).toBeInTheDocument();
       });
-      expect(showToast.error).toHaveBeenCalledWith(
-        'Mod Already Installed',
-        'Mod "@ServerScripts" is already configured on this server.',
-        undefined,
+      expect(showToast.error).not.toHaveBeenCalled();
+      expect(mockOnClose).not.toHaveBeenCalled();
+    });
+
+    it('raises the red toast when the local mod fails with a 500 and no field errors', async () => {
+      vi.mocked(apiClient.mods.add).mockRejectedValueOnce(
+        new ApiError('Boom', 500, {
+          statusCode: 500,
+          error: 'Internal Server Error',
+          errorCode: 'INTERNAL_ERROR',
+          message: 'Boom',
+        }),
       );
+
+      renderModal();
+
+      fireEvent.click(screen.getByRole('tab', { name: /Local Mod/i }));
+      fireEvent.change(screen.getByLabelText('Mod Name'), { target: { value: 'Server Scripts' } });
+      fireEvent.change(screen.getByLabelText('@Folder Name'), {
+        target: { value: '@ServerScripts' },
+      });
+      fireEvent.click(screen.getByRole('button', { name: 'Add Local Mod' }));
+
+      await waitFor(() => expect(showToast.error).toHaveBeenCalledTimes(1));
       expect(mockOnClose).not.toHaveBeenCalled();
     });
 

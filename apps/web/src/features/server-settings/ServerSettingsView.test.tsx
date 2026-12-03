@@ -973,7 +973,7 @@ describe('ServerSettingsView', () => {
       expect(within(preview).queryByText('Unsaved')).not.toBeInTheDocument();
     });
 
-    it('shows an API launchOptions field error inline with a red toast and hides it once the value is edited', async () => {
+    it('shows an API launchOptions field error inline with no error toast and hides it once the value is edited', async () => {
       vi.mocked(apiClient.servers.update).mockRejectedValueOnce(
         new ApiError('Validation failed', 400, {
           statusCode: 400,
@@ -996,13 +996,8 @@ describe('ServerSettingsView', () => {
       fireEvent.click(screen.getByRole('button', { name: /Save changes/i }));
 
       await waitFor(() => expect(apiClient.servers.update).toHaveBeenCalled());
-      await waitFor(() => expect(showToast.error).toHaveBeenCalled());
       expect(await screen.findByText('CPU count must be between 1 and 64')).toBeInTheDocument();
-      expect(showToast.error).toHaveBeenCalledWith(
-        'Validation Error',
-        'Please review the highlighted fields and correct any invalid values.',
-        undefined,
-      );
+      expect(showToast.error).not.toHaveBeenCalled();
       await waitFor(() => expect(cpuInput).toHaveFocus());
 
       fireEvent.change(cpuInput, { target: { value: '6' } });
@@ -1036,7 +1031,7 @@ describe('ServerSettingsView', () => {
     });
   });
 
-  it('highlights all conflicting fields inline AND fires a red error toast when saving server settings fails with 409 fieldErrors (REQ-03)', async () => {
+  it('highlights all conflicting fields inline with no error toast when saving server settings fails with 409 fieldErrors (REQ-03)', async () => {
     vi.mocked(apiClient.servers.update).mockRejectedValueOnce(
       new ApiError('Conflicts detected', 409, {
         statusCode: 409,
@@ -1093,11 +1088,7 @@ describe('ServerSettingsView', () => {
         screen.getByText('Port 2310 is already in use by server "DayZ Chernarus Vanilla".'),
       ).toBeInTheDocument();
     });
-    expect(showToast.error).toHaveBeenCalledWith(
-      'Server Name Conflict',
-      'A server named "DayZ Chernarus Vanilla" already exists. Please choose a unique name.',
-      undefined,
-    );
+    expect(showToast.error).not.toHaveBeenCalled();
 
     // Editing the highlighted name field clears only that field's error
     const nameInput = screen.getByDisplayValue(mockServerDetail.name);
@@ -1262,6 +1253,53 @@ describe('ServerSettingsView', () => {
     await waitFor(() => {
       expect(showToast.success).toHaveBeenCalledTimes(1);
     });
+  });
+
+  it('still shows one red toast when a save fails after its form was unmounted by a server switch', async () => {
+    let rejectUpdate!: (err: Error) => void;
+    vi.mocked(apiClient.servers.update).mockReturnValueOnce(
+      new Promise((_resolve, reject) => {
+        rejectUpdate = reject;
+      }),
+    );
+
+    const { rerender } = renderView();
+    await waitFor(() => {
+      expect(screen.getByDisplayValue('DayZ Namalsk')).toBeInTheDocument();
+    });
+
+    fireEvent.change(screen.getByLabelText('Description'), { target: { value: 'Edited' } });
+    const saveButton = screen.getByRole('button', { name: /Save changes/i });
+    fireEvent.submit(document.getElementById(saveButton.getAttribute('form')!)!);
+    await waitFor(() => {
+      expect(apiClient.servers.update).toHaveBeenCalledTimes(1);
+    });
+
+    currentActiveSummary = { ...mockDefaultServerSummary, status: 'stopped' };
+    currentDetail = { ...mockServerDetail, ...mockDefaultServerSummary, status: 'stopped' };
+    rerender(
+      <QueryClientProvider client={queryClient}>
+        <ServerSettingsView />
+      </QueryClientProvider>,
+    );
+    await waitFor(() => {
+      expect(screen.getByDisplayValue('DayZ Chernarus Vanilla')).toBeInTheDocument();
+    });
+    expect(screen.queryByDisplayValue('DayZ Namalsk')).not.toBeInTheDocument();
+
+    rejectUpdate(
+      new ApiError('Server Error', 500, {
+        statusCode: 500,
+        error: 'Internal Server Error',
+        errorCode: 'INTERNAL_SERVER_ERROR',
+        message: 'Boom',
+      }),
+    );
+
+    await waitFor(() => {
+      expect(showToast.error).toHaveBeenCalledTimes(1);
+    });
+    expect(showToast.success).not.toHaveBeenCalled();
   });
 
   it('ignores rapid duplicate delete confirmation clicks while delete mutation is in flight (QA-01)', async () => {
@@ -1813,7 +1851,7 @@ describe('ServerSettingsView', () => {
       );
     });
 
-    it('attaches inline 400 fieldErrors with a red toast, preserves draft input, and clears errors on subsequent success', async () => {
+    it('attaches inline 400 fieldErrors with no error toast, preserves draft input, and clears errors on subsequent success', async () => {
       renderView();
 
       await screen.findByRole('button', { name: /Validate Paths/i });
@@ -1848,11 +1886,7 @@ describe('ServerSettingsView', () => {
         expect(screen.getByText('Path traversal (..) is not permitted.')).toBeInTheDocument();
         expect(screen.getByText('Null bytes are forbidden in paths.')).toBeInTheDocument();
       });
-      expect(showToast.error).toHaveBeenCalledWith(
-        'Validation Error',
-        'Please review the highlighted fields and correct any invalid values.',
-        undefined,
-      );
+      expect(showToast.error).not.toHaveBeenCalled();
       expect(screen.getByLabelText('Installation Path')).toHaveValue('C:\\DayZ\\..\\bad');
 
       // Re-running validation clears inline path errors on success

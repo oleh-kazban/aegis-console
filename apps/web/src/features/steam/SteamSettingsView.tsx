@@ -408,8 +408,7 @@ function SteamSettingsForm({
       markSaved();
     },
     onError: (err: Error) => {
-      reportServerErrors(err);
-      notifyApiError(err, 'Failed to Save Steam Settings');
+      if (!reportServerErrors(err)) notifyApiError(err, 'Failed to Save Steam Settings');
     },
     onSettled: () => {
       updateInFlightRef.current = false;

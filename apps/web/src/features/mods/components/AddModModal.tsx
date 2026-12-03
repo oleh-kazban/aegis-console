@@ -637,8 +637,7 @@ function LocalModTab({
       onClose();
     },
     onError: (err: Error) => {
-      reportServerErrors(err);
-      notifyApiError(err, 'Failed to Add Local Mod');
+      if (!reportServerErrors(err)) notifyApiError(err, 'Failed to Add Local Mod');
     },
     onSettled: () => {
       inFlightRef.current = false;

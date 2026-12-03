@@ -212,7 +212,7 @@ describe('PasswordRotationCard', () => {
     expect(confirmInput).toHaveValue('');
   });
 
-  it('highlights the current password field AND fires a red toast when the server rejects it', () => {
+  it('highlights the current password field with no error toast when the server rejects it, and toasts a non-field failure', () => {
     render(<PasswordRotationCard />);
 
     fireEvent.change(screen.getByLabelText('Current Password'), {
@@ -245,11 +245,7 @@ describe('PasswordRotationCard', () => {
 
     expect(screen.getByText('Current password is incorrect.')).toBeInTheDocument();
     expect(screen.getByLabelText('Current Password')).toHaveAttribute('aria-invalid', 'true');
-    expect(showToast.error).toHaveBeenCalledWith(
-      'Password Mismatch',
-      'The current password provided is incorrect.',
-      undefined,
-    );
+    expect(showToast.error).not.toHaveBeenCalled();
 
     // Editing the highlighted field clears its error
     fireEvent.change(screen.getByLabelText('Current Password'), {

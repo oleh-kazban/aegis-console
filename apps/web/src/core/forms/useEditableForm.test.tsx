@@ -201,3 +201,143 @@ describe('useEditableForm', () => {
     expect(result.current.errors.name).toBeUndefined();
   });
 });
+
+function apiFailure(status: number, extra: Record<string, unknown> = {}) {
+  return new ApiError(`Failure ${status}`, status, {
+    statusCode: status,
+    error: 'Error',
+    errorCode: 'SOMETHING',
+    message: `Failure ${status}`,
+    ...extra,
+  });
+}
+
+describe('useEditableForm reportServerErrors result (D4, R-NTF-7, R-NTF-8)', () => {
+  function report(err: unknown): boolean {
+    const { result } = renderHook(() =>
+      useEditableForm({ values: saved, baseline: saved, validate, isPending: false }),
+    );
+    let shown: unknown;
+    act(() => {
+      shown = result.current.reportServerErrors(err);
+    });
+    return shown as boolean;
+  }
+
+  const withFieldErrors = {
+    fieldErrors: { name: { code: 'X_UNKNOWN', message: 'Bad name.' } },
+  };
+
+  it.each([
+    ['a 400 with fieldErrors', apiFailure(400, withFieldErrors)],
+    ['a 409 with fieldErrors', apiFailure(409, withFieldErrors)],
+  ])('returns true for %s', (_label, err) => {
+    expect(report(err)).toBe(true);
+  });
+
+  it.each([
+    ['a non-API error', new Error('Network error')],
+    ['null', null],
+    ['a 400 without fieldErrors', apiFailure(400)],
+    ['a 400 with empty fieldErrors', apiFailure(400, { fieldErrors: {} })],
+    ['a 401', apiFailure(401)],
+    ['a 403', apiFailure(403)],
+    ['a 404', apiFailure(404)],
+    ['a 429', apiFailure(429)],
+    ['a 500', apiFailure(500)],
+    ['a lost connection', new ApiError('x', 0, undefined, 'network')],
+  ])('returns false for %s', (_label, err) => {
+    expect(report(err)).toBe(false);
+  });
+
+  it('returns false when the field errors name only fields this form does not have (UT-1)', () => {
+    const { result } = renderHook(() =>
+      useEditableForm({ values: saved, baseline: saved, validate, isPending: false }),
+    );
+    let shown: unknown;
+    act(() => {
+      shown = result.current.reportServerErrors(
+        apiFailure(409, { fieldErrors: { queryPort: { code: 'X_UNKNOWN', message: 'Taken.' } } }),
+      );
+    });
+    expect(shown).toBe(false);
+  });
+
+  it('returns false and shows nothing when the error carries no field errors', () => {
+    const { result } = renderHook(() =>
+      useEditableForm({ values: saved, baseline: saved, validate, isPending: false }),
+    );
+    act(() => {
+      result.current.reportServerErrors(apiFailure(500));
+    });
+    expect(result.current.errors).toEqual({});
+  });
+});
+
+describe('useEditableForm focus after a rejected save (R-NTF-9)', () => {
+  function rejectBoth() {
+    return new ApiError('Conflict', 409, {
+      statusCode: 409,
+      error: 'Conflict',
+      errorCode: 'SERVER_NAME_CONFLICT',
+      message: 'Conflict',
+      fieldErrors: {
+        port: { code: 'X_UNKNOWN', message: 'Port taken.' },
+        name: { code: 'X_UNKNOWN', message: 'Name taken.' },
+      },
+    });
+  }
+
+  function Harness({ err }: { err: unknown }) {
+    const [values, setValues] = useState<Values>(saved);
+    const { registerForm, errors, handleSubmit, reportServerErrors } = useEditableForm({
+      values,
+      baseline: saved,
+      toPayload,
+      validate,
+      isPending: false,
+    });
+    return (
+      <form ref={registerForm} onSubmit={e => handleSubmit(e, () => reportServerErrors(err))}>
+        <input
+          aria-label="name"
+          aria-invalid={Boolean(errors.name) || undefined}
+          value={values.name}
+          onChange={e => setValues(v => ({ ...v, name: e.target.value }))}
+        />
+        <input
+          aria-label="port"
+          type="number"
+          aria-invalid={Boolean(errors.port) || undefined}
+          value={values.port}
+          onChange={e => setValues(v => ({ ...v, port: Number(e.target.value) }))}
+        />
+        <button type="submit">save</button>
+      </form>
+    );
+  }
+
+  it('focuses the first invalid field in the form when the server rejects several', () => {
+    render(<Harness err={rejectBoth()} />);
+    fireEvent.change(screen.getByLabelText('name'), { target: { value: 'Taken' } });
+    fireEvent.change(screen.getByLabelText('port'), { target: { value: '3000' } });
+    screen.getByRole('button', { name: 'save' }).focus();
+
+    fireEvent.click(screen.getByRole('button', { name: 'save' }));
+
+    expect(screen.getByLabelText('name')).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByLabelText('port')).toHaveAttribute('aria-invalid', 'true');
+    expect(document.activeElement).toBe(screen.getByLabelText('name'));
+  });
+
+  it('does not move focus when the rejection has no field errors', () => {
+    render(<Harness err={apiFailure(500)} />);
+    fireEvent.change(screen.getByLabelText('name'), { target: { value: 'Taken' } });
+    const save = screen.getByRole('button', { name: 'save' });
+    save.focus();
+
+    fireEvent.click(save);
+
+    expect(document.activeElement).toBe(save);
+  });
+});

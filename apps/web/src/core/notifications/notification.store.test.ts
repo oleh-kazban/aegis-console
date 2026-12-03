@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { loadNotifications } from './notification.storage';
 import { MAX_NOTIFICATIONS, useNotificationStore } from './notification.store';
 
 const initialNotificationsOnLoad = useNotificationStore.getState().notifications;
@@ -165,5 +166,111 @@ describe('useNotificationStore', () => {
     expect(unnamedB).not.toBeNull();
     expect(unnamedA!.id).not.toBe(unnamedB!.id);
     expect(useNotificationStore.getState().notifications).toHaveLength(3);
+  });
+});
+
+/**
+ * R-NTF-3 contract assumed for the store (names are my pick; development may rename and tell me):
+ *  - `hydrate(userId)` loads that user's saved entries into memory (replacing what is there)
+ *    and makes `userId` the owner: every later add, read, dismiss and clear is saved under that user.
+ *  - `reset()` empties memory and forgets the owner, so later changes are not saved anywhere.
+ *    It does not delete the saved history; sign-out calls `clearNotifications(userId)` for that.
+ */
+describe('useNotificationStore persistence (R-NTF-3)', () => {
+  beforeEach(() => {
+    window.localStorage.clear();
+    useNotificationStore.getState().reset();
+  });
+
+  it('starts empty when the user has no saved history', () => {
+    useNotificationStore.getState().hydrate('user-1');
+
+    expect(useNotificationStore.getState().notifications).toEqual([]);
+  });
+
+  it('keeps entries across a reload: a new session hydrates what the last one added', () => {
+    const store = useNotificationStore.getState();
+    store.hydrate('user-1');
+    store.addNotification({ id: 'a', title: 'Stop failed', severity: 'danger' });
+    store.addNotification({ id: 'b', title: 'Sign-in failed', severity: 'danger' });
+
+    // A page reload loses memory but not storage.
+    useNotificationStore.setState({ notifications: [] });
+    useNotificationStore.getState().hydrate('user-1');
+
+    const restored = useNotificationStore.getState().notifications;
+    expect(restored.map(entry => entry.id)).toEqual(['b', 'a']);
+    expect(restored[0].timestamp).toBeInstanceOf(Date);
+  });
+
+  it('saves read, read-all, dismiss and clear changes', () => {
+    const store = useNotificationStore.getState();
+    store.hydrate('user-1');
+    store.addNotification({ id: 'a', title: 'A' });
+    store.addNotification({ id: 'b', title: 'B' });
+    store.addNotification({ id: 'c', title: 'C' });
+
+    store.markAsRead('a');
+    expect(loadNotifications('user-1').find(entry => entry.id === 'a')?.read).toBe(true);
+
+    store.markAllAsRead();
+    expect(loadNotifications('user-1').every(entry => entry.read)).toBe(true);
+
+    store.dismissNotification('b');
+    expect(loadNotifications('user-1').map(entry => entry.id)).toEqual(['c', 'a']);
+
+    store.clearAll();
+    expect(loadNotifications('user-1')).toEqual([]);
+  });
+
+  it('keeps at most 50 saved entries', () => {
+    const store = useNotificationStore.getState();
+    store.hydrate('user-1');
+    for (let index = 0; index < MAX_NOTIFICATIONS + 5; index += 1) {
+      store.addNotification({ id: `n${index}`, title: `N${index}` });
+    }
+
+    expect(loadNotifications('user-1')).toHaveLength(MAX_NOTIFICATIONS);
+  });
+
+  it('does not show one user the history of another', () => {
+    const store = useNotificationStore.getState();
+    store.hydrate('user-1');
+    store.addNotification({ id: 'mine', title: 'Mine' });
+
+    useNotificationStore.getState().hydrate('user-2');
+
+    expect(useNotificationStore.getState().notifications).toEqual([]);
+    useNotificationStore.getState().addNotification({ id: 'theirs', title: 'Theirs' });
+    expect(loadNotifications('user-1').map(entry => entry.id)).toEqual(['mine']);
+    expect(loadNotifications('user-2').map(entry => entry.id)).toEqual(['theirs']);
+  });
+
+  it('survives corrupt saved data by starting empty', () => {
+    const store = useNotificationStore.getState();
+    store.hydrate('user-1');
+    store.addNotification({ id: 'a', title: 'A' });
+    const [key] = Object.keys(window.localStorage);
+    window.localStorage.setItem(key, '{broken');
+
+    useNotificationStore.getState().hydrate('user-1');
+
+    expect(useNotificationStore.getState().notifications).toEqual([]);
+  });
+
+  it('reset empties memory and later changes are not saved', () => {
+    const store = useNotificationStore.getState();
+    store.hydrate('user-1');
+    store.addNotification({ id: 'a', title: 'A' });
+
+    useNotificationStore.getState().reset();
+    expect(useNotificationStore.getState().notifications).toEqual([]);
+
+    const keysBefore = Object.keys(window.localStorage);
+    const valuesBefore = keysBefore.map(key => window.localStorage.getItem(key));
+    useNotificationStore.getState().addNotification({ id: 'orphan', title: 'Orphan' });
+
+    expect(Object.keys(window.localStorage)).toEqual(keysBefore);
+    expect(keysBefore.map(key => window.localStorage.getItem(key))).toEqual(valuesBefore);
   });
 });

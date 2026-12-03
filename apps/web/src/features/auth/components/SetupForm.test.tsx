@@ -318,7 +318,7 @@ describe('SetupForm', () => {
   });
 
   describe('errors', () => {
-    it('shows This username is already taken under Username plus a red toast, keeping the passwords', async () => {
+    it('shows This username is already taken under Username with no error toast, keeping the passwords', async () => {
       setupRoot.mockRejectedValue(
         apiError(409, 'AUTH_USERNAME_TAKEN', {
           fieldErrors: {
@@ -332,11 +332,7 @@ describe('SetupForm', () => {
       fireEvent.click(screen.getByRole('button', CREATE));
 
       expect(await screen.findByText('This username is already taken')).toBeInTheDocument();
-      expect(showToast.error).toHaveBeenCalledWith(
-        'Username already taken',
-        'Choose a different username.',
-        undefined,
-      );
+      expect(showToast.error).not.toHaveBeenCalled();
       expect(screen.queryByText('Choose a different username.')).not.toBeInTheDocument();
       await waitFor(() => {
         expect(screen.getByLabelText('Username')).toHaveFocus();
@@ -349,7 +345,7 @@ describe('SetupForm', () => {
       expect(screen.queryByText('This username is already taken')).not.toBeInTheDocument();
     });
 
-    it('shows server field errors inline with a red toast and no alert box', async () => {
+    it('shows server field errors inline with no error toast and no alert box', async () => {
       setupRoot.mockRejectedValue(
         apiError(400, 'VALIDATION_FAILED', {
           fieldErrors: { password: { code: 'SERVER_RULE', message: 'Password is too common' } },
@@ -364,10 +360,20 @@ describe('SetupForm', () => {
       await waitFor(() => {
         expect(screen.getByLabelText('Password')).toHaveFocus();
       });
-      expect(showToast.error).toHaveBeenCalledTimes(1);
+      expect(showToast.error).not.toHaveBeenCalled();
       expect(
         screen.queryByText('Please review the highlighted fields and correct any invalid values.'),
       ).not.toBeInTheDocument();
+    });
+
+    it('raises the red toast for a 400 without fieldErrors', async () => {
+      setupRoot.mockRejectedValue(apiError(400, 'VALIDATION_FAILED'));
+      renderForm();
+      fill(valid);
+
+      fireEvent.click(screen.getByRole('button', CREATE));
+
+      await waitFor(() => expect(showToast.error).toHaveBeenCalledTimes(1));
     });
 
     it.each([

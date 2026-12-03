@@ -2,6 +2,8 @@ import { create } from 'zustand';
 
 import type { NotificationItem, NotificationSeverity } from '@aegis/ui';
 
+import { loadNotifications, saveNotifications } from './notification.storage';
+
 export const MAX_NOTIFICATIONS = 50;
 
 export interface AddNotificationInput {
@@ -22,6 +24,10 @@ export interface NotificationState {
   markAllAsRead: () => void;
   dismissNotification: (id: string) => void;
   clearAll: () => void;
+  /** Merges the user's saved history with entries already in memory and makes them the owner: later changes are saved under them. */
+  hydrate: (userId: string) => void;
+  /** Empties memory and forgets the owner; the saved history stays until it is cleared explicitly. */
+  reset: () => void;
 }
 
 let fallbackSequence = 0;
@@ -34,89 +40,113 @@ function createNotificationId(): string {
   return `notif-${Date.now()}-${fallbackSequence}`;
 }
 
-export const useNotificationStore = create<NotificationState>((set, get) => ({
-  notifications: [],
+export const useNotificationStore = create<NotificationState>((rawSet, get) => {
+  let ownerId: string | null = null;
 
-  addNotification: input => {
-    const trimmedTitle = input.title.trim();
-    if (trimmedTitle.length === 0) {
-      return null;
-    }
+  const set: typeof rawSet = update => {
+    rawSet(update);
+    if (ownerId !== null) saveNotifications(ownerId, get().notifications);
+  };
 
-    let resolvedId: string;
-    if (input.id !== undefined) {
-      const trimmedId = input.id.trim();
-      if (trimmedId.length === 0) {
+  return {
+    notifications: [],
+
+    hydrate: userId => {
+      // Only entries added before any owner existed are kept; an owner's entries are already saved.
+      const own = ownerId === null ? get().notifications : [];
+      ownerId = userId;
+      const saved = loadNotifications(userId);
+      const kept = own.filter(item => !saved.some(stored => stored.id === item.id));
+      rawSet({ notifications: [...kept, ...saved].slice(0, MAX_NOTIFICATIONS) });
+      saveNotifications(userId, get().notifications);
+    },
+
+    reset: () => {
+      ownerId = null;
+      rawSet({ notifications: [] });
+    },
+
+    addNotification: input => {
+      const trimmedTitle = input.title.trim();
+      if (trimmedTitle.length === 0) {
         return null;
       }
-      if (get().notifications.some(existing => existing.id === trimmedId)) {
-        return null;
-      }
-      resolvedId = trimmedId;
-    } else {
-      resolvedId = createNotificationId();
-    }
 
-    const item: NotificationItem = {
-      ...input,
-      id: resolvedId,
-      title: trimmedTitle,
-      severity: input.severity ?? 'info',
-      read: input.read ?? false,
-      timestamp: input.timestamp ?? new Date(),
-    };
-
-    set(state => ({
-      notifications: [item, ...state.notifications].slice(0, MAX_NOTIFICATIONS),
-    }));
-
-    return item;
-  },
-
-  markAsRead: id =>
-    set(state => {
-      const target = state.notifications.find(item => item.id === id);
-      if (!target || target.read) {
-        return state;
+      let resolvedId: string;
+      if (input.id !== undefined) {
+        const trimmedId = input.id.trim();
+        if (trimmedId.length === 0) {
+          return null;
+        }
+        if (get().notifications.some(existing => existing.id === trimmedId)) {
+          return null;
+        }
+        resolvedId = trimmedId;
+      } else {
+        resolvedId = createNotificationId();
       }
 
-      return {
-        notifications: state.notifications.map(item =>
-          item.id === id ? { ...item, read: true } : item,
-        ),
+      const item: NotificationItem = {
+        ...input,
+        id: resolvedId,
+        title: trimmedTitle,
+        severity: input.severity ?? 'info',
+        read: input.read ?? false,
+        timestamp: input.timestamp ?? new Date(),
       };
-    }),
 
-  markAllAsRead: () =>
-    set(state => {
-      if (state.notifications.length === 0 || state.notifications.every(item => item.read)) {
-        return state;
-      }
+      set(state => ({
+        notifications: [item, ...state.notifications].slice(0, MAX_NOTIFICATIONS),
+      }));
 
-      return {
-        notifications: state.notifications.map(item =>
-          item.read ? item : { ...item, read: true },
-        ),
-      };
-    }),
+      return item;
+    },
 
-  dismissNotification: id =>
-    set(state => {
-      if (!state.notifications.some(item => item.id === id)) {
-        return state;
-      }
+    markAsRead: id =>
+      set(state => {
+        const target = state.notifications.find(item => item.id === id);
+        if (!target || target.read) {
+          return state;
+        }
 
-      return {
-        notifications: state.notifications.filter(item => item.id !== id),
-      };
-    }),
+        return {
+          notifications: state.notifications.map(item =>
+            item.id === id ? { ...item, read: true } : item,
+          ),
+        };
+      }),
 
-  clearAll: () =>
-    set(state => {
-      if (state.notifications.length === 0) {
-        return state;
-      }
+    markAllAsRead: () =>
+      set(state => {
+        if (state.notifications.length === 0 || state.notifications.every(item => item.read)) {
+          return state;
+        }
 
-      return { notifications: [] };
-    }),
-}));
+        return {
+          notifications: state.notifications.map(item =>
+            item.read ? item : { ...item, read: true },
+          ),
+        };
+      }),
+
+    dismissNotification: id =>
+      set(state => {
+        if (!state.notifications.some(item => item.id === id)) {
+          return state;
+        }
+
+        return {
+          notifications: state.notifications.filter(item => item.id !== id),
+        };
+      }),
+
+    clearAll: () =>
+      set(state => {
+        if (state.notifications.length === 0) {
+          return state;
+        }
+
+        return { notifications: [] };
+      }),
+  };
+});

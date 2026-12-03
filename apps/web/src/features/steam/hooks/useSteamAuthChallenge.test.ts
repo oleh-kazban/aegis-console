@@ -7,6 +7,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { apiClient } from '@aegis/api-client';
 import { showToast } from '@aegis/ui';
 
+import { useNotificationStore } from '../../../core/notifications/notification.store';
+
 import { useSteamAuthChallenge } from './useSteamAuthChallenge';
 
 class MockEventSource {
@@ -44,6 +46,7 @@ describe('useSteamAuthChallenge (QA-04)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     MockEventSource.instances.length = 0;
+    useNotificationStore.setState({ notifications: [] });
     globalThis.EventSource = MockEventSource as unknown as typeof EventSource;
 
     vi.spyOn(showToast, 'success').mockReturnValue('toast-ok');
@@ -125,6 +128,28 @@ describe('useSteamAuthChallenge (QA-04)', () => {
     expect(result.current.isModalOpen).toBe(false);
     unmount();
   });
+
+  it.each(['OTP_CODE', 'MOBILE_PUSH'] as const)(
+    'raises an info toast for a %s challenge and adds no bell entry (R-NTF-5)',
+    async type => {
+      vi.spyOn(apiClient.client, 'getToken').mockReturnValue('jwt-1');
+      mockTicket();
+      renderHook(() => useSteamAuthChallenge(), { wrapper });
+      await waitFor(() => expect(MockEventSource.instances).toHaveLength(1));
+
+      act(() => {
+        MockEventSource.instances[0].emit('steam.auth.challenge', {
+          challengeId: 'ch-n',
+          type,
+          timeoutSeconds: 90,
+          createdAt: new Date().toISOString(),
+        });
+      });
+
+      expect(showToast.info).toHaveBeenCalledTimes(1);
+      expect(useNotificationStore.getState().notifications).toEqual([]);
+    },
+  );
 
   it('handles steam.auth.challenge, steam.auth.challenge.expired, steam.auth.status events, and respond/abort actions', async () => {
     vi.spyOn(apiClient.client, 'getToken').mockReturnValue('jwt-1');
@@ -216,6 +241,36 @@ describe('useSteamAuthChallenge (QA-04)', () => {
       expect(result.current.authFailure).toEqual(
         expect.objectContaining({ code: 'STEAM_PASSWORD_REJECTED' }),
       );
+    });
+
+    it('adds one danger bell entry with the catalog text, and a repeat replaces it (Q1)', async () => {
+      const { es } = await setup();
+
+      act(() => {
+        es.emit('steam.auth.failed', { code: 'STEAM_PASSWORD_REJECTED' });
+        es.emit('steam.auth.failed', { code: 'STEAM_PASSWORD_REJECTED' });
+      });
+
+      const entries = useNotificationStore.getState().notifications;
+      expect(entries).toHaveLength(1);
+      expect(entries[0]).toMatchObject({
+        title: 'Steam Password Rejected',
+        description:
+          'Steam did not accept the stored password. Update the password and sign in again.',
+        severity: 'danger',
+        read: false,
+      });
+    });
+
+    it('adds no bell entry for an ignored or malformed payload', async () => {
+      const { es } = await setup();
+
+      act(() => {
+        es.emit('steam.auth.failed', 'not json');
+        es.emit('steam.auth.failed', { code: 'SOMETHING_ELSE' });
+      });
+
+      expect(useNotificationStore.getState().notifications).toEqual([]);
     });
 
     it.each(['STEAM_LOGIN_PROMPT_TIMEOUT', 'VALIDATION_FAILED'])(

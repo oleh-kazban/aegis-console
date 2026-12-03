@@ -8,7 +8,12 @@ import {
 } from '@aegis/api-contracts';
 
 import { resolveApiErrorMessage } from '../../../core/i18n/i18n';
-import { notifyApiError, notifyInfo, notifySuccess } from '../../../core/notifications/notify';
+import {
+  notifyApiError,
+  notifyBackground,
+  notifyInfo,
+  notifySuccess,
+} from '../../../core/notifications/notify';
 import { REALTIME_SSE_PATH } from '../../../core/realtime/realtime-connection';
 import { requestSseTicket } from '../../../core/realtime/sse-ticket';
 
@@ -92,7 +97,15 @@ export function useSteamAuthChallenge() {
           }
           setActiveChallenge(null);
           setAuthFailure(parsed.data);
-          notifyApiError(failureError(parsed.data));
+          const failure = failureError(parsed.data);
+          const { title, description } = resolveApiErrorMessage(failure);
+          notifyApiError(failure);
+          notifyBackground({
+            id: 'steam.auth.failed',
+            title,
+            description,
+            severity: 'danger',
+          });
           invalidateSteamSettings();
         } catch {
           // Ignore parse errors

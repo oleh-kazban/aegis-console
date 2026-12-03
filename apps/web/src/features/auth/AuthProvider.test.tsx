@@ -4,6 +4,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { apiClient, ApiError } from '@aegis/api-client';
 import { showToast } from '@aegis/ui';
 
+import {
+  loadNotifications,
+  saveNotifications,
+} from '../../core/notifications/notification.storage';
+import { useNotificationStore } from '../../core/notifications/notification.store';
+
 import { AUTH_STORAGE_KEY, useAuth } from './auth.context';
 import { authStorage } from './auth.storage';
 import type { AuthUser } from './auth.types';
@@ -751,5 +757,145 @@ describe('AuthProvider & useAuth', () => {
       expect(storage.getItem('dsm_access_token')).toBeNull();
       expect(storage.getItem('dsm_refresh_token')).toBeNull();
     }
+  });
+
+  describe('bell history on sign-out (R-NTF-3)', () => {
+    const operator: AuthUser = {
+      id: 'usr-bell',
+      username: 'bellUser',
+      email: 'b@dayz.local',
+      role: 'admin',
+    };
+
+    function seedHistory() {
+      window.localStorage.clear();
+      authStorage.set(operator, true, { accessToken: 'jwt', refreshToken: 'refresh-jwt' });
+      saveNotifications('usr-other', [
+        { id: 'o', title: 'Other history', severity: 'info', read: false, timestamp: new Date() },
+      ]);
+      useNotificationStore.getState().reset();
+      useNotificationStore.getState().hydrate(operator.id);
+      useNotificationStore
+        .getState()
+        .addNotification({ id: 'x', title: 'Stop failed', severity: 'danger' });
+      expect(loadNotifications(operator.id)).toHaveLength(1);
+    }
+
+    function expectHistoryGone() {
+      expect(useNotificationStore.getState().notifications).toEqual([]);
+      expect(loadNotifications(operator.id)).toEqual([]);
+      const stored = Object.keys(window.localStorage).map(key => window.localStorage.getItem(key));
+      expect(stored.some(value => value?.includes('Stop failed'))).toBe(false);
+      expect(loadNotifications('usr-other')).toHaveLength(1);
+    }
+
+    it('loads the saved history of the signed-in user on mount and not another user history', () => {
+      window.localStorage.clear();
+      useNotificationStore.getState().reset();
+      authStorage.set(operator, true, { accessToken: 'jwt', refreshToken: 'refresh-jwt' });
+      saveNotifications(operator.id, [
+        { id: 'mine', title: 'Mine', severity: 'danger', read: false, timestamp: new Date() },
+      ]);
+      saveNotifications('usr-other', [
+        { id: 'o', title: 'Other history', severity: 'info', read: false, timestamp: new Date() },
+      ]);
+
+      render(
+        <AuthProvider>
+          <div>Mounted</div>
+        </AuthProvider>,
+      );
+
+      expect(useNotificationStore.getState().notifications.map(entry => entry.id)).toEqual([
+        'mine',
+      ]);
+    });
+
+    const stranded = (id: string) => [
+      { id, title: 'Stranded', severity: 'info' as const, read: false, timestamp: new Date() },
+    ];
+
+    it('removes every saved history on mount when no session is stored', () => {
+      window.localStorage.clear();
+      useNotificationStore.getState().reset();
+      saveNotifications('usr-a', stranded('a'));
+      saveNotifications('usr-b', stranded('b'));
+      window.localStorage.setItem('unrelated', 'keep');
+
+      render(
+        <AuthProvider>
+          <div>Mounted</div>
+        </AuthProvider>,
+      );
+
+      expect(
+        Object.keys(window.localStorage).filter(k => k.startsWith('dsm-notifications:')),
+      ).toEqual([]);
+      expect(window.localStorage.getItem('unrelated')).toBe('keep');
+    });
+
+    it('keeps saved histories on mount when a session is stored', () => {
+      window.localStorage.clear();
+      useNotificationStore.getState().reset();
+      authStorage.set(operator, true, { accessToken: 'jwt', refreshToken: 'refresh-jwt' });
+      saveNotifications(operator.id, stranded('mine'));
+      saveNotifications('usr-other', stranded('o'));
+
+      render(
+        <AuthProvider>
+          <div>Mounted</div>
+        </AuthProvider>,
+      );
+
+      expect(loadNotifications(operator.id)).toHaveLength(1);
+      expect(loadNotifications('usr-other')).toHaveLength(1);
+      expect(useNotificationStore.getState().notifications.map(entry => entry.id)).toEqual([
+        'mine',
+      ]);
+    });
+
+    it('empties the bell in memory and removes that user history when the operator logs out', async () => {
+      seedHistory();
+      vi.spyOn(apiClient.auth, 'logout').mockResolvedValue(undefined);
+      function Consumer() {
+        const { logout } = useAuth();
+        return (
+          <button type="button" onClick={() => void logout()}>
+            Log Out
+          </button>
+        );
+      }
+      render(
+        <AuthProvider>
+          <Consumer />
+        </AuthProvider>,
+      );
+
+      await act(async () => {
+        screen.getByRole('button', { name: 'Log Out' }).click();
+      });
+
+      expectHistoryGone();
+    });
+
+    it('does the same when the session ends because the refresh token is rejected', async () => {
+      seedHistory();
+      let registeredHandler: (() => Promise<string | null>) | null = null;
+      vi.spyOn(apiClient.client, 'setOnRefreshToken').mockImplementation(fn => {
+        registeredHandler = fn;
+      });
+      vi.spyOn(apiClient.auth, 'refresh').mockRejectedValueOnce(
+        new ApiError('Invalid or expired refresh token', 401),
+      );
+      render(
+        <AuthProvider>
+          <div>Mounted</div>
+        </AuthProvider>,
+      );
+
+      await act(async () => registeredHandler!());
+
+      expectHistoryGone();
+    });
   });
 });

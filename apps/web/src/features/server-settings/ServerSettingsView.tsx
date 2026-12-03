@@ -162,7 +162,8 @@ function normalizeServerSettings(values: ServerSettingsValues) {
 
 interface ServerSaveCallbacks {
   onSaved: (saved: ServerDetailDto) => void;
-  onError: (err: unknown) => void;
+  /** Shows the error inline; true when the form did (and is still mounted). */
+  onError: (err: unknown) => boolean;
 }
 
 interface ServerSettingsFormProps {
@@ -194,6 +195,13 @@ function ServerSettingsForm({
     null,
   );
   const validateInFlightRef = useRef(false);
+  const formMountedRef = useRef(true);
+  useEffect(() => {
+    formMountedRef.current = true;
+    return () => {
+      formMountedRef.current = false;
+    };
+  }, []);
   const mountedServerIdRef = useRef(detail.id);
   const prevDetailRconRef = useRef(detail.rconPassword ?? '');
   const prevDetailMissionRef = useRef(detail.missionPath);
@@ -280,8 +288,9 @@ function ServerSettingsForm({
         return;
       }
       setValidationResult(null);
-      reportServerErrors(err, variables.sentValues);
-      notifyApiError(err, 'Path Validation Failed');
+      if (!reportServerErrors(err, variables.sentValues)) {
+        notifyApiError(err, 'Path Validation Failed');
+      }
     },
     onSettled: () => {
       validateInFlightRef.current = false;
@@ -341,7 +350,8 @@ function ServerSettingsForm({
         setLaunchOptions(toLaunchOptionsFormState(saved.launchOptions));
       },
       // Wrap: mutate passes the request payload as a 2nd argument, which is not the form values.
-      onError: err => reportServerErrors(err),
+      // The update mutation's onError decides the toast from this result.
+      onError: err => formMountedRef.current && reportServerErrors(err),
     });
   };
 
@@ -509,6 +519,7 @@ export function ServerSettingsView() {
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [formHasChanges, setFormHasChanges] = useState(false);
   const updateInFlightRef = useRef(false);
+  const reportErrorRef = useRef<ServerSaveCallbacks['onError'] | null>(null);
   const deleteInFlightRef = useRef(false);
 
   // Delete Mutation declared ahead of detail query to guard active query state
@@ -584,8 +595,9 @@ export function ServerSettingsView() {
       invalidateServerList();
       notifySuccess('SERVER_UPDATED', { name: updatedServer.name });
     },
-    onError: (err: Error) => {
-      notifyApiError(err, 'Update Failed');
+    // The single decision point; it runs even after the form unmounted, and then it toasts.
+    onError: err => {
+      if (!reportErrorRef.current?.(err)) notifyApiError(err, 'Update Failed');
     },
     onSettled: () => {
       updateInFlightRef.current = false;
@@ -595,7 +607,8 @@ export function ServerSettingsView() {
   const handleSave = (payload: UpdateServerDto, callbacks: ServerSaveCallbacks) => {
     if (updateMutation.isPending || updateInFlightRef.current) return;
     updateInFlightRef.current = true;
-    updateMutation.mutate(payload, { onSuccess: callbacks.onSaved, onError: callbacks.onError });
+    reportErrorRef.current = callbacks.onError;
+    updateMutation.mutate(payload, { onSuccess: callbacks.onSaved });
   };
 
   const handleConfirmDelete = () => {

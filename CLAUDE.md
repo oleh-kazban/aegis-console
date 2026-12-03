@@ -60,7 +60,7 @@ The full rules are in [conventions](docs/engineering/conventions.md). The ones y
 
 - **Boundaries.** `apps/web`, `libs/ui` and `libs/api-client` never import `better-sqlite3`, `fastify`, `node:child_process` or `node:fs`. `libs/api-contracts` stays pure TypeScript and Zod.
 - **Contract-first.** Zod schema in `libs/api-contracts`, then `libs/api-client`, then the Fastify route.
-- **User feedback.** Every mutation gives a green toast on success and a red toast on every failure, plus inline `fieldErrors` where a field is at fault. A missing toast is a blocking defect.
+- **User feedback.** Every mutation gives a green toast on success. A failure that the form shows inline (a 400 with `fieldErrors`) raises no error toast. Every other failure raises a red toast. A missing toast for those is a blocking defect.
 - **Forms** use `useEditableForm`. **Controls** are 36 px (`h-9`). **Colors** come from semantic CSS variables only.
 - **TypeScript:** no `any`, no non-null `!`, `import type` for types.
 - **Safety:** spawn processes with argument arrays, stop DayZ through RCON `#shutdown` first, write game files atomically with a backup, never put credentials in URLs or logs.

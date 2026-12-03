@@ -83,8 +83,7 @@ export function PasswordRotationCard() {
           notifySuccess('PASSWORD_ROTATED');
         },
         onError: (err: unknown) => {
-          reportServerErrors(err);
-          notifyApiError(err, 'Password Rotation Failed');
+          if (!reportServerErrors(err)) notifyApiError(err, 'Password Rotation Failed');
         },
         onSettled: () => {
           inFlightRef.current = false;
