@@ -1,0 +1,162 @@
+import {
+  STEAM_STORAGE_DANGER_FREE_BYTES,
+  STEAM_STORAGE_WARNING_FREE_BYTES,
+  type SteamSettingsDto,
+  type UpdateSteamSettingsDto,
+} from '@aegis/api-contracts';
+import type { ProgressBarVariant, SelectOption } from '@aegis/ui';
+
+export const AUTH_MODE_OPTIONS: SelectOption[] = [
+  { value: 'anonymous', label: 'Anonymous (Public installations)' },
+  { value: 'account', label: 'Dedicated Steam Account (Workshop & private branches)' },
+];
+
+export const APP_ID_OPTIONS: SelectOption[] = [
+  { value: '223350', label: '223350 (DayZ Server - Stable)' },
+  { value: '1042420', label: '1042420 (DayZ Experimental Server)' },
+];
+
+export function resolveAccountErrors(
+  authMode: 'anonymous' | 'account',
+  username: string,
+  password: string,
+  hasPassword: boolean,
+): Record<string, string> {
+  if (authMode !== 'account') return {};
+  const errors: Record<string, string> = {};
+  if (!username.trim()) {
+    errors.steamUsername = 'Steam username is required for dedicated account mode';
+  }
+  if (!hasPassword && !password.trim()) {
+    errors.steamPassword = 'Password is required when configuring a dedicated Steam account';
+  }
+  return errors;
+}
+
+export function resolveBranchPassword(
+  useCustomBranch: boolean,
+  hasBranchPassword: boolean,
+  isChangingBranchPassword: boolean,
+  branchPassword: string,
+): string | null | undefined {
+  if (!useCustomBranch) {
+    return hasBranchPassword ? null : undefined;
+  }
+  if (!hasBranchPassword || isChangingBranchPassword) {
+    if (branchPassword.trim()) {
+      return branchPassword.trim();
+    }
+    if (isChangingBranchPassword && hasBranchPassword) {
+      return null;
+    }
+  }
+  return undefined;
+}
+
+export function resolveSteamPassword(
+  authMode: 'anonymous' | 'account',
+  hasPassword: boolean,
+  isChangingPassword: boolean,
+  steamPassword: string,
+): string | undefined {
+  if (authMode !== 'account') return undefined;
+  if ((isChangingPassword || !hasPassword) && steamPassword.trim()) {
+    return steamPassword.trim();
+  }
+  return undefined;
+}
+
+export function resolveSteamWebApiKeyPayload(
+  clearApiKeyOnSave: boolean,
+  steamWebApiKey: string,
+): string | null | undefined {
+  if (clearApiKeyOnSave) {
+    return null;
+  }
+  const trimmed = steamWebApiKey.trim();
+  return trimmed ? trimmed : undefined;
+}
+
+export interface SteamFormValues extends Record<string, unknown> {
+  authMode: 'anonymous' | 'account';
+  steamUsername: string;
+  steamPassword: string;
+  isChangingPassword: boolean;
+  steamCmdPath: string;
+  steamWorkshopPath: string;
+  steamMetaPath: string;
+  gameServerAppId: number;
+  workshopAppId: number;
+  useCustomBranch: boolean;
+  branch: string;
+  branchPassword: string;
+  isChangingBranchPassword: boolean;
+  steamWebApiKey: string;
+  clearApiKeyOnSave: boolean;
+}
+
+export function toSteamFormValues(settings: SteamSettingsDto): SteamFormValues {
+  return {
+    authMode: settings.authMode,
+    steamUsername: settings.steamUsername || '',
+    steamPassword: '',
+    isChangingPassword: false,
+    steamCmdPath: settings.steamCmdPath,
+    steamWorkshopPath: settings.steamWorkshopPath,
+    steamMetaPath: settings.steamMetaPath,
+    gameServerAppId: settings.gameServerAppId,
+    workshopAppId: settings.workshopAppId,
+    useCustomBranch: settings.branch !== 'public' || settings.hasBranchPassword,
+    branch: settings.branch,
+    branchPassword: '',
+    isChangingBranchPassword: false,
+    steamWebApiKey: '',
+    clearApiKeyOnSave: false,
+  };
+}
+
+/** The update DTO a save would send; also the basis for change detection. */
+export function buildSteamSettingsDto(
+  values: SteamFormValues,
+  settings: SteamSettingsDto,
+): UpdateSteamSettingsDto {
+  const steamPassword = resolveSteamPassword(
+    values.authMode,
+    settings.hasPassword,
+    values.isChangingPassword,
+    values.steamPassword,
+  );
+  const branchPassword = resolveBranchPassword(
+    values.useCustomBranch,
+    settings.hasBranchPassword,
+    values.isChangingBranchPassword,
+    values.branchPassword,
+  );
+  const steamWebApiKey = resolveSteamWebApiKeyPayload(
+    values.clearApiKeyOnSave,
+    values.steamWebApiKey,
+  );
+  return {
+    authMode: values.authMode,
+    steamCmdPath: values.steamCmdPath.trim(),
+    steamWorkshopPath: values.steamWorkshopPath.trim(),
+    steamMetaPath: values.steamMetaPath.trim(),
+    gameServerAppId: values.gameServerAppId,
+    workshopAppId: values.workshopAppId,
+    branch: values.useCustomBranch ? values.branch.trim() || 'public' : 'public',
+    steamUsername: values.authMode === 'account' ? values.steamUsername.trim() : null,
+    ...(steamPassword !== undefined && { steamPassword }),
+    ...(branchPassword !== undefined && { branchPassword }),
+    ...(steamWebApiKey !== undefined && { steamWebApiKey }),
+  };
+}
+
+export function resolveStorageVariant(freeBytes: number): ProgressBarVariant {
+  if (freeBytes < STEAM_STORAGE_DANGER_FREE_BYTES) {
+    return 'danger';
+  }
+  if (freeBytes <= STEAM_STORAGE_WARNING_FREE_BYTES) {
+    return 'warning';
+  }
+  return 'success';
+}

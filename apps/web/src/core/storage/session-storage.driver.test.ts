@@ -69,7 +69,10 @@ describe('sessionStorageDriver', () => {
     });
 
     sessionStorageDriver.remove('key');
-    expect(warnSpy).toHaveBeenCalled();
+    expect(warnSpy).toHaveBeenCalledWith(
+      '[SessionStorage] Failed to remove "key":',
+      expect.any(Error),
+    );
 
     spy.mockRestore();
     warnSpy.mockRestore();

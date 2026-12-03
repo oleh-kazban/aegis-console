@@ -1,7 +1,10 @@
-import { cleanup } from '@testing-library/react';
+import { cleanup, configure } from '@testing-library/react';
 import { afterEach, vi } from 'vitest';
 
 import '@testing-library/jest-dom/vitest';
+
+// The first test that loads the lazy code editor can take over a second on a busy CI runner.
+configure({ asyncUtilTimeout: 5000 });
 
 afterEach(() => {
   cleanup();

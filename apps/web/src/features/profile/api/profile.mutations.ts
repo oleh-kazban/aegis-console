@@ -9,6 +9,12 @@ import { useAuth } from '../../auth';
 
 import { profileQueryKeys, sessionsQueryKeys } from './profile.queries';
 
+/**
+ * Error handling for these four mutations lives at the call site, in one place each: the two form
+ * cards decide between inline field errors and a toast with `reportServerErrors` (it needs the
+ * form), and the sessions card toasts every failure. The hooks only own the cache effects.
+ */
+
 function useInvalidateSessions() {
   const queryClient = useQueryClient();
   return useCallback(() => {

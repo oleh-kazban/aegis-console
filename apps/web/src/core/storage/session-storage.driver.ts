@@ -34,7 +34,7 @@ export const sessionStorageDriver: StorageDriver = {
     try {
       window.sessionStorage.removeItem(key);
     } catch (err) {
-      console.warn(`[SessionStorage] Failed to set "${key}":`, err);
+      console.warn(`[SessionStorage] Failed to remove "${key}":`, err);
     }
   },
 };
