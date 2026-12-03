@@ -1,8 +1,9 @@
-import { type KeyboardEvent as ReactKeyboardEvent, useEffect, useRef } from 'react';
+import { useEffect } from 'react';
 
 import { MoreVertical } from 'lucide-react';
 
-import { useMergedRef, usePopup } from '../hooks';
+import { Button } from '../button/Button';
+import { useMenuKeyboard, useMergedRef, usePopup } from '../hooks';
 import { PopupSurface } from '../popup/PopupSurface';
 
 import type { DotsFloatingMenuOption, DotsFloatingMenuProps } from './FloatingMenu.types';
@@ -29,7 +30,6 @@ export function DotsFloatingMenu({
   containerClassName = '',
   icon,
 }: DotsFloatingMenuProps) {
-  const optionRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const {
     isOpen,
     close,
@@ -50,58 +50,12 @@ export function DotsFloatingMenu({
     }
   }, [disabled, isOpen, close]);
 
-  useEffect(() => {
-    if (isOpen && isPositioned) {
-      const firstEnabledIndex = options.findIndex(opt => !opt.disabled);
-      if (firstEnabledIndex >= 0) {
-        optionRefs.current[firstEnabledIndex]?.focus();
-      }
-    }
-  }, [isOpen, isPositioned, options]);
-
-  const getNextEnabledIndex = (currentIndex: number, step: 1 | -1): number | undefined => {
-    let next = currentIndex;
-    for (let i = 0; i < options.length; i++) {
-      next = (next + step + options.length) % options.length;
-      if (!options[next].disabled) {
-        return next;
-      }
-    }
-    return undefined;
-  };
-
-  const getFirstEnabledIndex = (): number | undefined => {
-    for (let i = 0; i < options.length; i++) {
-      if (!options[i].disabled) return i;
-    }
-    return undefined;
-  };
-
-  const getLastEnabledIndex = (): number | undefined => {
-    for (let i = options.length - 1; i >= 0; i--) {
-      if (!options[i].disabled) return i;
-    }
-    return undefined;
-  };
-
-  const handleOptionKeyDown = (event: ReactKeyboardEvent<HTMLButtonElement>, index: number) => {
-    let nextIndex: number | undefined;
-
-    if (event.key === 'ArrowDown') {
-      nextIndex = getNextEnabledIndex(index, 1);
-    } else if (event.key === 'ArrowUp') {
-      nextIndex = getNextEnabledIndex(index, -1);
-    } else if (event.key === 'Home') {
-      nextIndex = getFirstEnabledIndex();
-    } else if (event.key === 'End') {
-      nextIndex = getLastEnabledIndex();
-    }
-
-    if (nextIndex !== undefined) {
-      event.preventDefault();
-      optionRefs.current[nextIndex]?.focus();
-    }
-  };
+  const { optionRef, onOptionKeyDown } = useMenuKeyboard({
+    isEnabled: options.map(option => !option.disabled),
+    count: options.length,
+    isOpen,
+    isPositioned,
+  });
 
   const selectOption = (option: DotsFloatingMenuOption) => {
     if (option.disabled || disabled) return;
@@ -110,19 +64,23 @@ export function DotsFloatingMenu({
     option.onSelect();
   };
 
+  const triggerButtonProps = {
+    ...triggerProps,
+    ref: handleTriggerRef,
+    'aria-label': ariaLabel,
+    disabled,
+    onClick: toggle,
+  };
+
   return (
     <div ref={containerRef} className={`relative inline-block ${containerClassName}`.trim()}>
-      <button
-        {...triggerProps}
-        ref={handleTriggerRef}
-        type="button"
-        aria-label={ariaLabel}
-        disabled={disabled}
-        onClick={toggle}
-        className={`inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-text-muted)] shadow-xs transition-colors hover:bg-[var(--color-surface-subtle)] hover:text-[var(--color-text-main)] focus-visible:border-[var(--color-primary)] focus-visible:focus-ring disabled:cursor-not-allowed disabled:opacity-50 ${className}`.trim()}
-      >
-        {icon ?? <MoreVertical className="h-4 w-4" />}
-      </button>
+      {icon ? (
+        <Button {...triggerButtonProps} className={`w-9 justify-center px-0! ${className}`.trim()}>
+          {icon}
+        </Button>
+      ) : (
+        <Button {...triggerButtonProps} icon={MoreVertical} className={className} />
+      )}
 
       {isOpen && (
         <PopupSurface
@@ -142,16 +100,14 @@ export function DotsFloatingMenu({
 
             return (
               <button
-                key={option.label}
-                ref={element => {
-                  optionRefs.current[index] = element;
-                }}
+                key={option.id}
+                ref={optionRef(index)}
                 type="button"
                 role="menuitem"
                 disabled={option.disabled}
                 onClick={() => selectOption(option)}
-                onKeyDown={event => handleOptionKeyDown(event, index)}
-                className={`flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-xs font-sans font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${optionClass}`}
+                onKeyDown={event => onOptionKeyDown(event, index)}
+                className={`flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-xs font-sans font-medium transition-colors focus-visible:focus-inset-ring disabled:cursor-not-allowed disabled:opacity-40 ${optionClass}`}
               >
                 {option.icon && <span className="shrink-0">{option.icon}</span>}
                 <span className="truncate">{option.label}</span>

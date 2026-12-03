@@ -60,6 +60,79 @@ describe('FloatingMenu', () => {
     expect(screen.queryByRole('menu')).not.toBeInTheDocument();
   });
 
+  it('returns focus to the trigger after selecting an option with click', async () => {
+    const user = userEvent.setup();
+    render(
+      <FloatingMenu
+        options={options}
+        value="production"
+        onChange={vi.fn()}
+        ariaLabel="Environment switcher"
+      />,
+    );
+
+    const trigger = screen.getByRole('button', { name: /environment switcher/i });
+    await user.click(trigger);
+    await user.click(screen.getByRole('menuitemradio', { name: /staging/i }));
+
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+    expect(trigger).toHaveFocus();
+  });
+
+  it('returns focus to the trigger after selecting an option with Enter', async () => {
+    const user = userEvent.setup();
+    const handleChange = vi.fn();
+    render(
+      <FloatingMenu
+        options={options}
+        value="production"
+        onChange={handleChange}
+        ariaLabel="Environment switcher"
+      />,
+    );
+
+    const trigger = screen.getByRole('button', { name: /environment switcher/i });
+    await user.click(trigger);
+    await user.keyboard('{ArrowDown}{Enter}');
+
+    expect(handleChange).toHaveBeenCalledWith('staging');
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+    expect(trigger).toHaveFocus();
+  });
+
+  it('shows the selected option label and keeps its className on the trigger', () => {
+    const coloured: FloatingMenuOption<ServerEnv>[] = [
+      { value: 'production', label: 'Production' },
+      { value: 'staging', label: 'Staging', className: 'text-option-staging' },
+    ];
+    const { rerender } = render(
+      <FloatingMenu
+        options={coloured}
+        value="staging"
+        onChange={vi.fn()}
+        ariaLabel="Environment switcher"
+        className="extra-class"
+      />,
+    );
+
+    const trigger = screen.getByRole('button', { name: /environment switcher/i });
+    expect(trigger).toHaveTextContent('Staging');
+    expect(trigger).toHaveClass('text-option-staging');
+    expect(trigger).toHaveClass('extra-class');
+
+    rerender(
+      <FloatingMenu
+        options={coloured}
+        value="production"
+        onChange={vi.fn()}
+        ariaLabel="Environment switcher"
+        className="extra-class"
+      />,
+    );
+    expect(trigger).toHaveTextContent('Production');
+    expect(trigger).not.toHaveClass('text-option-staging');
+  });
+
   it('supports keyboard navigation via ArrowDown, ArrowUp, Home, End', async () => {
     const user = userEvent.setup();
     render(

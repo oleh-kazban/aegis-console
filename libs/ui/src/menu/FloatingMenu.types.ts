@@ -6,6 +6,7 @@ export interface FloatingMenuOption<T> {
   value: T;
   label: string;
   icon?: ReactNode;
+  disabled?: boolean;
   className?: string;
   indicatorClassName?: string;
 }
@@ -25,6 +26,8 @@ export interface FloatingMenuProps<T extends string> {
 }
 
 export interface DotsFloatingMenuOption {
+  /** Stable key; two options may share a label. */
+  id: string;
   label: string;
   onSelect: () => void;
   icon?: ReactNode;

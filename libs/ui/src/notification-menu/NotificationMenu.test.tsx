@@ -75,6 +75,38 @@ describe('NotificationMenu', () => {
     expect(screen.getByText('Mod update available')).toBeInTheDocument();
   });
 
+  it.each([false, true])(
+    'shows title, description and a dismiss button for every severity (onItemClick: %s)',
+    withItemClick => {
+      const severities = ['info', 'success', 'warning', 'danger'] as const;
+      const items: NotificationItem[] = severities.map(severity => ({
+        id: `sev-${severity}`,
+        title: `Title ${severity}`,
+        description: `Description ${severity}`,
+        timestamp: 'now',
+        severity,
+      }));
+
+      render(
+        <NotificationMenu
+          notifications={items}
+          onDismissItem={vi.fn()}
+          onItemClick={withItemClick ? vi.fn() : undefined}
+        />,
+      );
+      fireEvent.click(screen.getByRole('button', { name: /Notifications/i }));
+
+      for (const severity of severities) {
+        expect(screen.getByText(`Title ${severity}`)).toBeInTheDocument();
+        expect(screen.getByText(`Description ${severity}`)).toBeInTheDocument();
+        expect(
+          screen.getByRole('button', { name: `Dismiss notification: Title ${severity}` }),
+        ).toBeInTheDocument();
+      }
+      expect(screen.getAllByText(/^Title /)).toHaveLength(severities.length);
+    },
+  );
+
   it('triggers onItemClick when clicking an item row', () => {
     const onItemClick = vi.fn();
     render(<NotificationMenu notifications={sampleNotifications} onItemClick={onItemClick} />);

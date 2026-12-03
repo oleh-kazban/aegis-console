@@ -15,8 +15,8 @@ describe('DotsFloatingMenu', () => {
     const handleDelete = vi.fn();
 
     const options: DotsFloatingMenuOption[] = [
-      { label: 'Edit Profile', onSelect: handleEdit },
-      { label: 'Delete Instance', onSelect: handleDelete, destructive: true },
+      { id: 'o1', label: 'Edit Profile', onSelect: handleEdit },
+      { id: 'o2', label: 'Delete Instance', onSelect: handleDelete, destructive: true },
     ];
 
     render(<DotsFloatingMenu options={options} ariaLabel="Server actions" />);
@@ -35,15 +35,56 @@ describe('DotsFloatingMenu', () => {
     expect(screen.queryByRole('menu')).not.toBeInTheDocument();
   });
 
+  it('returns focus to the trigger after selecting an option with click', async () => {
+    const user = userEvent.setup();
+    const onSelect = vi.fn();
+    render(<DotsFloatingMenu options={[{ id: 'f1', label: 'Edit', onSelect }]} ariaLabel="Row" />);
+
+    const trigger = screen.getByRole('button', { name: 'Row' });
+    await user.click(trigger);
+    await user.click(screen.getByRole('menuitem', { name: 'Edit' }));
+
+    expect(onSelect).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+    expect(trigger).toHaveFocus();
+  });
+
+  it('returns focus to the trigger after selecting an option with Enter', async () => {
+    const user = userEvent.setup();
+    const onSelect = vi.fn();
+    render(<DotsFloatingMenu options={[{ id: 'f2', label: 'Edit', onSelect }]} ariaLabel="Row" />);
+
+    const trigger = screen.getByRole('button', { name: 'Row' });
+    await user.click(trigger);
+    await user.keyboard('{Enter}');
+
+    expect(onSelect).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+    expect(trigger).toHaveFocus();
+  });
+
+  it('renders the default trigger as an icon-only button named by ariaLabel', () => {
+    render(
+      <DotsFloatingMenu
+        options={[{ id: 'f3', label: 'Edit', onSelect: vi.fn() }]}
+        ariaLabel="Row"
+      />,
+    );
+
+    const trigger = screen.getByRole('button', { name: 'Row' });
+    expect(trigger.querySelector('svg')).not.toBeNull();
+    expect(trigger).toHaveTextContent('');
+  });
+
   it('skips disabled options during keyboard navigation and prevents their selection', async () => {
     const user = userEvent.setup();
     const handleRestart = vi.fn();
     const handleWipe = vi.fn();
 
     const options: DotsFloatingMenuOption[] = [
-      { label: 'Restart', onSelect: handleRestart },
-      { label: 'Wipe (Disabled)', onSelect: handleWipe, disabled: true },
-      { label: 'View Logs', onSelect: vi.fn() },
+      { id: 'o3', label: 'Restart', onSelect: handleRestart },
+      { id: 'o4', label: 'Wipe (Disabled)', onSelect: handleWipe, disabled: true },
+      { id: 'o5', label: 'View Logs', onSelect: vi.fn() },
     ];
 
     render(<DotsFloatingMenu options={options} ariaLabel="Actions" />);
@@ -78,7 +119,10 @@ describe('DotsFloatingMenu', () => {
   it('closes menu if component becomes disabled while open', async () => {
     const user = userEvent.setup();
     const { rerender } = render(
-      <DotsFloatingMenu options={[{ label: 'Action', onSelect: vi.fn() }]} ariaLabel="Actions" />,
+      <DotsFloatingMenu
+        options={[{ id: 'o6', label: 'Action', onSelect: vi.fn() }]}
+        ariaLabel="Actions"
+      />,
     );
 
     await user.click(screen.getByRole('button', { name: /actions/i }));
@@ -87,7 +131,7 @@ describe('DotsFloatingMenu', () => {
     rerender(
       <DotsFloatingMenu
         disabled
-        options={[{ label: 'Action', onSelect: vi.fn() }]}
+        options={[{ id: 'o7', label: 'Action', onSelect: vi.fn() }]}
         ariaLabel="Actions"
       />,
     );
@@ -101,7 +145,7 @@ describe('DotsFloatingMenu', () => {
       <DotsFloatingMenu
         ref={ref}
         icon={<Settings data-testid="settings-icon" />}
-        options={[{ label: 'Settings', onSelect: vi.fn() }]}
+        options={[{ id: 'o8', label: 'Settings', onSelect: vi.fn() }]}
         ariaLabel="Settings menu"
       />,
     );
@@ -114,7 +158,7 @@ describe('DotsFloatingMenu', () => {
     const user = userEvent.setup();
     const { container } = render(
       <DotsFloatingMenu
-        options={[{ label: 'Action', onSelect: vi.fn() }]}
+        options={[{ id: 'o9', label: 'Action', onSelect: vi.fn() }]}
         ariaLabel="Actions"
         containerClassName="custom-dots-wrapper"
       />,

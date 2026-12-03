@@ -311,11 +311,12 @@ const RAW_BUTTON_ALLOWLIST: Readonly<Record<string, number>> = {
   'select/Select.tsx': 1,
   'date-picker/DatePicker.tsx': 1,
   // Menu triggers and menu items carry popup ARIA (aria-haspopup, role="menuitem*").
-  'menu/DotsFloatingMenu.tsx': 2,
-  'menu/FloatingMenu.tsx': 2,
+  'menu/DotsFloatingMenu.tsx': 1,
+  'menu/FloatingMenu.tsx': 1,
   // Bell trigger, labelled text actions ("Mark all as read", "View all") and the item row.
   // The per-item dismiss (an icon action) is not allowed: 5 of the 6 buttons stay.
-  'notification-menu/NotificationMenu.tsx': 5,
+  'notification-menu/NotificationMenu.tsx': 3,
+  'notification-menu/NotificationRow.tsx': 2,
   // Page-number buttons are labelled by number; the four arrow buttons use Button.
   'pagination/Pagination.tsx': 1,
   // Sortable column header, a labelled control with its own aria-sort wiring.

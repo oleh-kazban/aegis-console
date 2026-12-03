@@ -1,55 +1,14 @@
-import { type KeyboardEvent as ReactKeyboardEvent, useEffect, useId } from 'react';
+import { type KeyboardEvent as ReactKeyboardEvent, useEffect } from 'react';
 
-import {
-  AlertCircle,
-  AlertTriangle,
-  Bell,
-  BellOff,
-  Check,
-  CheckCircle2,
-  Info,
-  type LucideIcon,
-  X,
-} from 'lucide-react';
+import { Bell, BellOff, Check } from 'lucide-react';
 
-import { Button } from '../button/Button';
 import { EmptyState } from '../empty-state/EmptyState';
 import { type Alignment, type PopupPosition, useMergedRef, usePopup } from '../hooks';
 import { useUiMessages } from '../messages';
 import { PopupSurface } from '../popup/PopupSurface';
-import { formatTimestamp } from '../utils';
 
-import {
-  type NotificationItem,
-  type NotificationMenuProps,
-  type NotificationSeverity,
-} from './NotificationMenu.types';
-
-const SEVERITY_CONFIG: Record<
-  NotificationSeverity,
-  { icon: LucideIcon; colorClass: string; bgClass: string }
-> = {
-  info: {
-    icon: Info,
-    colorClass: 'text-[var(--color-status-info)]',
-    bgClass: 'bg-[var(--color-status-info-light)]',
-  },
-  success: {
-    icon: CheckCircle2,
-    colorClass: 'text-[var(--color-status-success)]',
-    bgClass: 'bg-[var(--color-status-success-light)]',
-  },
-  warning: {
-    icon: AlertTriangle,
-    colorClass: 'text-[var(--color-status-warning)]',
-    bgClass: 'bg-[var(--color-status-warning-light)]',
-  },
-  danger: {
-    icon: AlertCircle,
-    colorClass: 'text-[var(--color-status-danger)]',
-    bgClass: 'bg-[var(--color-status-danger-light)]',
-  },
-};
+import type { NotificationMenuProps } from './NotificationMenu.types';
+import { NotificationRow } from './NotificationRow';
 
 interface NotificationHeaderProps {
   unreadCount: number;
@@ -79,139 +38,6 @@ function NotificationHeader({ unreadCount, onMarkAllAsRead }: NotificationHeader
           <Check className="w-3 h-3 stroke-[2.5]" aria-hidden="true" />
           <span>Mark all as read</span>
         </button>
-      )}
-    </div>
-  );
-}
-
-interface NotificationItemRowProps {
-  item: NotificationItem;
-  onItemClick?: (item: NotificationItem) => void;
-  onDismissItem?: (id: string) => void;
-  onActionClose?: () => void;
-}
-
-function NotificationItemRow({
-  item,
-  onItemClick,
-  onDismissItem,
-  onActionClose,
-}: NotificationItemRowProps) {
-  const messages = useUiMessages();
-  const severity = item.severity ?? 'info';
-  const config = SEVERITY_CONFIG[severity];
-  const IconComponent = config.icon;
-  const isUnread = !item.read;
-
-  return (
-    <div
-      className={`group relative flex items-start gap-2.5 px-2.5 py-2 rounded-xl transition-colors ${
-        isUnread
-          ? 'bg-[var(--color-surface-subtle)] border border-[var(--color-border)] shadow-2xs hover:border-[var(--color-border-hover)]'
-          : 'bg-transparent border border-transparent hover:bg-[var(--color-surface-subtle)]'
-      }`}
-    >
-      {/* Circular Severity Badge */}
-      <div
-        className={`w-8 h-8 rounded-full shrink-0 flex items-center justify-center mt-0.5 ${config.bgClass} ${config.colorClass}`}
-      >
-        <IconComponent className="w-4 h-4" aria-hidden="true" />
-      </div>
-
-      {/* Main Content */}
-      <div className="flex-1 min-w-0 flex flex-col">
-        {onItemClick ? (
-          <button
-            type="button"
-            onClick={() => onItemClick(item)}
-            className="block w-full text-left focus-visible:focus-ring rounded-lg cursor-pointer"
-          >
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-1.5 min-w-0">
-                {isUnread && (
-                  <span
-                    className="w-1.5 h-1.5 rounded-full bg-[var(--color-primary)] shrink-0"
-                    aria-hidden="true"
-                  />
-                )}
-                <span
-                  className={`text-xs block truncate ${
-                    isUnread
-                      ? 'font-semibold text-[var(--color-text-main)]'
-                      : 'font-medium text-[var(--color-text-secondary)]'
-                  }`}
-                >
-                  {item.title}
-                </span>
-              </div>
-              <span className="text-micro text-[var(--color-text-muted)] font-normal shrink-0">
-                {formatTimestamp(item.timestamp)}
-              </span>
-            </div>
-
-            {item.description && (
-              <p className="text-caption text-[var(--color-text-muted)] line-clamp-2 mt-0.5 leading-relaxed">
-                {item.description}
-              </p>
-            )}
-          </button>
-        ) : (
-          <div className="w-full">
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-1.5 min-w-0">
-                {isUnread && (
-                  <span
-                    className="w-1.5 h-1.5 rounded-full bg-[var(--color-primary)] shrink-0"
-                    aria-hidden="true"
-                  />
-                )}
-                <span
-                  className={`text-xs block truncate ${
-                    isUnread
-                      ? 'font-semibold text-[var(--color-text-main)]'
-                      : 'font-medium text-[var(--color-text-secondary)]'
-                  }`}
-                >
-                  {item.title}
-                </span>
-              </div>
-              <span className="text-micro text-[var(--color-text-muted)] font-normal shrink-0">
-                {formatTimestamp(item.timestamp)}
-              </span>
-            </div>
-
-            {item.description && (
-              <p className="text-caption text-[var(--color-text-muted)] line-clamp-2 mt-0.5 leading-relaxed">
-                {item.description}
-              </p>
-            )}
-          </div>
-        )}
-
-        {item.actionLabel && item.onAction && (
-          <button
-            type="button"
-            onClick={() => {
-              item.onAction?.(item);
-              onActionClose?.();
-            }}
-            className="mt-2 self-start inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-caption font-semibold bg-[var(--color-primary-light)] text-[var(--color-primary)] hover:bg-[var(--color-primary)] hover:text-[var(--color-primary-fg)] transition-colors cursor-pointer"
-          >
-            <span>{item.actionLabel}</span>
-            <span aria-hidden="true">&rarr;</span>
-          </button>
-        )}
-      </div>
-
-      {/* Dismiss button */}
-      {onDismissItem && (
-        <Button
-          variant="ghost"
-          icon={X}
-          aria-label={messages.notificationMenu.dismissItem({ title: item.title })}
-          onClick={() => onDismissItem(item.id)}
-          className="h-6! w-6! min-h-6 min-w-6 shrink-0"
-        />
       )}
     </div>
   );
@@ -268,8 +94,6 @@ export function NotificationMenu({
   popupClassName = '',
 }: NotificationMenuProps) {
   const messages = useUiMessages();
-  const menuId = useId();
-  const panelId = `${menuId}-panel`;
 
   const {
     isOpen,
@@ -281,7 +105,7 @@ export function NotificationMenu({
     popupRef,
     triggerProps,
     popupProps,
-  } = usePopup(alignment, { role: 'dialog', id: panelId });
+  } = usePopup(alignment, { role: 'dialog' });
   const isPositioned = popupPosition !== null;
 
   const handleTriggerRef = useMergedRef(triggerRef, ref);
@@ -318,7 +142,6 @@ export function NotificationMenu({
       <button
         {...triggerProps}
         ref={handleTriggerRef}
-        id={menuId}
         type="button"
         aria-label={computedAriaLabel}
         disabled={disabled}
@@ -375,7 +198,7 @@ export function NotificationMenu({
               <NotificationEmptyState emptyText={emptyText} emptyDescription={emptyDescription} />
             ) : (
               notifications.map(item => (
-                <NotificationItemRow
+                <NotificationRow
                   key={item.id}
                   item={item}
                   onItemClick={onItemClick}

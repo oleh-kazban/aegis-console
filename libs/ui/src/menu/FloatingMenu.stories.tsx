@@ -10,6 +10,12 @@ const meta: Meta<typeof FloatingMenu> = {
   component: FloatingMenu,
   parameters: {
     layout: 'centered',
+    docs: {
+      description: {
+        component:
+          'Select is for a form field: it holds a value inside a form and reports validation. FloatingMenu is for toolbar and filter choices: it picks one value from a button outside a form. Options can be disabled; arrow keys skip them.',
+      },
+    },
   },
 };
 
@@ -102,6 +108,23 @@ export const Disabled: StoryObj = {
             label: 'Production Cluster (Locked)',
             indicatorClassName: 'bg-[var(--color-status-danger)]',
           },
+        ]}
+      />
+    </div>
+  ),
+};
+
+export const WithDisabledOption: StoryObj = {
+  render: () => (
+    <div className="flex h-56 items-start justify-center p-8">
+      <FloatingMenu
+        ariaLabel="Sort order"
+        value="name"
+        onChange={() => undefined}
+        options={[
+          { value: 'name', label: 'Name' },
+          { value: 'players', label: 'Players', disabled: true },
+          { value: 'uptime', label: 'Uptime' },
         ]}
       />
     </div>

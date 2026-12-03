@@ -1,8 +1,9 @@
-import { type KeyboardEvent as ReactKeyboardEvent, useEffect, useRef } from 'react';
+import { useEffect } from 'react';
 
 import { Check, ChevronDown } from 'lucide-react';
 
-import { useMergedRef, usePopup } from '../hooks';
+import { Button } from '../button/Button';
+import { useMenuKeyboard, useMergedRef, usePopup } from '../hooks';
 import { PopupSurface } from '../popup/PopupSurface';
 
 import type { FloatingMenuOption, FloatingMenuProps } from './FloatingMenu.types';
@@ -39,7 +40,6 @@ export function FloatingMenu<T extends string>({
   className = '',
   containerClassName = '',
 }: FloatingMenuProps<T>) {
-  const optionRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const {
     isOpen,
     close,
@@ -61,38 +61,19 @@ export function FloatingMenu<T extends string>({
     }
   }, [disabled, isOpen, close]);
 
-  const handleOptionKeyDown = (event: ReactKeyboardEvent<HTMLButtonElement>, index: number) => {
-    let nextIndex: number | undefined;
-
-    if (event.key === 'ArrowDown') {
-      nextIndex = (index + 1) % options.length;
-    } else if (event.key === 'ArrowUp') {
-      nextIndex = (index - 1 + options.length) % options.length;
-    } else if (event.key === 'Home') {
-      nextIndex = 0;
-    } else if (event.key === 'End') {
-      nextIndex = options.length - 1;
-    }
-
-    if (nextIndex !== undefined) {
-      event.preventDefault();
-      optionRefs.current[nextIndex]?.focus();
-    }
-  };
-
   const isPositioned = popupPosition !== null;
 
-  useEffect(() => {
-    if (isOpen && isPositioned) {
-      const selectedIndex = options.findIndex(option => option.value === value);
-      const targetIndex = selectedIndex >= 0 ? selectedIndex : 0;
-      optionRefs.current[targetIndex]?.focus();
-    }
-  }, [isOpen, isPositioned, options, value]);
+  const { optionRef, onOptionKeyDown } = useMenuKeyboard({
+    isEnabled: options.map(option => !option.disabled),
+    count: options.length,
+    isOpen,
+    isPositioned,
+    initialIndex: options.findIndex(option => option.value === value),
+  });
 
-  const selectOption = (nextValue: T) => {
-    if (disabled) return;
-    onChange(nextValue);
+  const selectOption = (option: FloatingMenuOption<T>) => {
+    if (disabled || option.disabled) return;
+    onChange(option.value);
     close();
     triggerRef.current?.focus();
   };
@@ -103,16 +84,14 @@ export function FloatingMenu<T extends string>({
 
   return (
     <div ref={containerRef} className={`relative inline-block ${containerClassName}`.trim()}>
-      <button
+      <Button
         {...triggerProps}
         ref={handleTriggerRef}
-        type="button"
+        rightIcon={ChevronDown}
         aria-label={ariaLabel}
         disabled={disabled}
         onClick={toggle}
-        className={`inline-flex h-9 items-center justify-between gap-2.5 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3.5 text-xs font-sans font-medium text-[var(--color-text-main)] shadow-xs transition-colors hover:bg-[var(--color-surface-subtle)] focus-visible:border-[var(--color-primary)] focus-visible:focus-ring disabled:cursor-not-allowed disabled:opacity-50 ${className} ${
-          currentSelectedOption?.className ?? ''
-        }`.trim()}
+        className={`${className} ${currentSelectedOption?.className ?? ''}`.trim()}
       >
         {displayIcon && <span className="shrink-0">{displayIcon}</span>}
         <span
@@ -120,8 +99,7 @@ export function FloatingMenu<T extends string>({
         >
           {displayLabel}
         </span>
-        <ChevronDown className="h-3.5 w-3.5 text-[var(--color-text-muted)] transition-transform duration-200" />
-      </button>
+      </Button>
 
       {isOpen && (
         <PopupSurface
@@ -141,15 +119,14 @@ export function FloatingMenu<T extends string>({
             return (
               <button
                 key={option.value}
-                ref={element => {
-                  optionRefs.current[index] = element;
-                }}
+                ref={optionRef(index)}
                 type="button"
                 role="menuitemradio"
                 aria-checked={isSelected}
-                onClick={() => selectOption(option.value)}
-                onKeyDown={event => handleOptionKeyDown(event, index)}
-                className={`flex w-full items-center justify-between gap-3 rounded-lg px-3 py-2 text-left text-xs font-sans font-medium transition-colors ${
+                disabled={option.disabled}
+                onClick={() => selectOption(option)}
+                onKeyDown={event => onOptionKeyDown(event, index)}
+                className={`flex w-full items-center justify-between gap-3 rounded-lg px-3 py-2 text-left text-xs font-sans font-medium transition-colors focus-visible:focus-inset-ring disabled:cursor-not-allowed disabled:opacity-40 ${
                   isSelected
                     ? 'bg-[var(--color-primary)]/10 text-[var(--color-primary)]'
                     : 'text-[var(--color-text-secondary)] hover:bg-[var(--color-surface-subtle)] hover:text-[var(--color-text-main)]'

@@ -138,6 +138,7 @@ function buildModRowMenuOptions(params: {
 
   const options: DotsFloatingMenuOption[] = [
     {
+      id: 'edit',
       label: 'Edit',
       icon: <Pencil className="w-3.5 h-3.5" />,
       disabled: isServerLocked,
@@ -147,6 +148,7 @@ function buildModRowMenuOptions(params: {
 
   if (mod.sourceType === MOD_SOURCE_TYPE.WORKSHOP) {
     options.push({
+      id: 'mark-synced',
       label: 'Mark as synced',
       icon: <CheckCircle2 className="w-3.5 h-3.5" />,
       disabled: isServerLocked,
@@ -156,18 +158,21 @@ function buildModRowMenuOptions(params: {
 
   options.push(
     {
+      id: 'move-up',
       label: 'Move up',
       icon: <ArrowUp className="w-3.5 h-3.5" />,
       disabled: !canReorder || index === 0,
       onSelect: onMoveUp,
     },
     {
+      id: 'move-down',
       label: 'Move down',
       icon: <ArrowDown className="w-3.5 h-3.5" />,
       disabled: !canReorder || index >= totalMods - 1,
       onSelect: onMoveDown,
     },
     {
+      id: 'delete',
       label: 'Delete',
       icon: <Trash2 className="w-3.5 h-3.5" />,
       destructive: true,
