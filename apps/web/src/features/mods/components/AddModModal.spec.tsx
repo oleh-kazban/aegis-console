@@ -251,7 +251,7 @@ describe('AddModModal', () => {
   });
 
   describe('Tab 1: URL / ID / Collection', () => {
-    it('validates empty input and surfaces STEAM_WORKSHOP_INVALID_INPUT inline with a red toast', async () => {
+    it('validates empty input and surfaces STEAM_WORKSHOP_INVALID_INPUT inline without a toast', async () => {
       renderModal();
 
       fireEvent.click(screen.getByRole('button', { name: 'Lookup' }));
@@ -279,11 +279,7 @@ describe('AddModModal', () => {
           screen.getByText('Enter a numeric Workshop ID or a steamcommunity.com Workshop URL.'),
         ).toBeInTheDocument();
       });
-      expect(showToast.error).toHaveBeenCalledWith(
-        'Invalid Workshop Input',
-        'Enter a numeric Workshop ID or a valid steamcommunity.com Workshop URL.',
-        undefined,
-      );
+      expect(showToast.error).not.toHaveBeenCalled();
     });
 
     it('resolves a single Workshop item and submits via apiClient.mods.add with markAsInstalled', async () => {
@@ -396,11 +392,7 @@ describe('AddModModal', () => {
       await waitFor(() => {
         expect(screen.getByText('Steam Web API Key Required')).toBeInTheDocument();
       });
-      expect(showToast.error).toHaveBeenCalledWith(
-        'Steam Web API Key Required',
-        'Configure a Steam Web API Key in Steam Settings to search the Workshop.',
-        undefined,
-      );
+      expect(showToast.error).not.toHaveBeenCalled();
 
       const settingsLink = screen.getByRole('link', {
         name: /Configure Steam Web API Key in Steam Settings/i,
@@ -486,6 +478,15 @@ describe('AddModModal', () => {
   });
 
   describe('Tab 3: Local Mod', () => {
+    it('calls onClose when Cancel is clicked on an untouched form', () => {
+      renderModal();
+
+      fireEvent.click(screen.getByRole('tab', { name: /Local Mod/i }));
+      fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+
+      expect(mockOnClose).toHaveBeenCalledTimes(1);
+    });
+
     it('validates local mod fields client-side and submits local mod DTO', async () => {
       vi.mocked(apiClient.mods.add).mockResolvedValueOnce({
         ...createdMod,

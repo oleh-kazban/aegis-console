@@ -1,0 +1,93 @@
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+
+import { apiClient } from '@aegis/api-client';
+import type { ServerModDto, ServerModsListResponseDto } from '@aegis/api-contracts';
+import { notifyApiError, notifySuccess } from '@aegis/web/core';
+
+import { modsQueryKeys, useInvalidateMods } from '../mods.queries';
+
+export function useModMutations(serverId: string, options: { onDeleted?: () => void } = {}) {
+  const queryClient = useQueryClient();
+  const invalidateMods = useInvalidateMods(serverId);
+
+  const toggleMutation = useMutation({
+    mutationFn: ({ modId, enabled }: { modId: string; enabled: boolean }) =>
+      apiClient.mods.update(serverId, modId, { enabled }),
+    onSuccess: updated => {
+      invalidateMods();
+      notifySuccess(updated.enabled ? 'MOD_ENABLED' : 'MOD_DISABLED', { name: updated.name });
+    },
+    onError: (err: Error) => notifyApiError(err, 'Failed to Toggle Mod'),
+  });
+
+  const markSyncedMutation = useMutation({
+    mutationFn: (mod: ServerModDto) =>
+      apiClient.mods.update(serverId, mod.id, { markSynced: true }),
+    onSuccess: updated => {
+      invalidateMods();
+      notifySuccess('MOD_MARKED_SYNCED', { name: updated.name });
+    },
+    onError: (err: Error) => notifyApiError(err, 'Failed to Mark Mod as Synced'),
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: (mod: ServerModDto) => apiClient.mods.delete(serverId, mod.id),
+    onSuccess: (_res, mod) => {
+      options.onDeleted?.();
+      invalidateMods();
+      notifySuccess('MOD_DELETED', { name: mod.name });
+    },
+    onError: (err: Error) => notifyApiError(err, 'Failed to Remove Mod'),
+  });
+
+  const reorderMutation = useMutation({
+    mutationFn: (modIds: string[]) => apiClient.mods.reorder(serverId, { modIds }),
+    onMutate: async modIds => {
+      await queryClient.cancelQueries({ queryKey: modsQueryKeys.list(serverId) });
+      const previous = queryClient.getQueryData<ServerModsListResponseDto>(
+        modsQueryKeys.list(serverId),
+      );
+      if (previous) {
+        const byId = new Map(previous.mods.map(m => [m.id, m]));
+        const reordered = modIds
+          .map((id, idx) => {
+            const found = byId.get(id);
+            return found ? { ...found, loadOrder: idx } : null;
+          })
+          .filter((item): item is ServerModDto => item !== null);
+        queryClient.setQueryData<ServerModsListResponseDto>(modsQueryKeys.list(serverId), {
+          ...previous,
+          mods: reordered,
+        });
+      }
+      return { previous };
+    },
+    onSuccess: updated => {
+      queryClient.setQueryData(modsQueryKeys.list(serverId), updated);
+      notifySuccess('MODS_REORDERED');
+    },
+    onError: (err: Error, _vars, context) => {
+      if (context?.previous) {
+        queryClient.setQueryData(modsQueryKeys.list(serverId), context.previous);
+      }
+      notifyApiError(err, 'Failed to Save Load Order');
+    },
+  });
+
+  const checkUpdatesMutation = useMutation({
+    mutationFn: () => apiClient.mods.checkUpdates(serverId),
+    onSuccess: result => {
+      queryClient.setQueryData(modsQueryKeys.list(serverId), result);
+      notifySuccess('MOD_UPDATES_CHECKED', { count: result.updateAvailableCount });
+    },
+    onError: (err: Error) => notifyApiError(err, 'Update Check Failed'),
+  });
+
+  return {
+    toggleMutation,
+    markSyncedMutation,
+    deleteMutation,
+    reorderMutation,
+    checkUpdatesMutation,
+  };
+}

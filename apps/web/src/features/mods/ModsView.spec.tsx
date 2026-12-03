@@ -437,6 +437,37 @@ describe('ModsView', () => {
     });
   });
 
+  it('reorders through the row menu with Move down and Move up', async () => {
+    renderView();
+    await waitFor(() => expect(screen.getByText('CF')).toBeInTheDocument());
+
+    fireEvent.click(screen.getByRole('button', { name: 'Actions for CF' }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Move down' }));
+    await waitFor(() =>
+      expect(apiClient.mods.reorder).toHaveBeenLastCalledWith(SERVER_ID, {
+        modIds: [modCOT.id, modCF.id, modLocal.id, modNotSynced.id],
+      }),
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Actions for Community Online Tools' }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Move up' }));
+    await waitFor(() => expect(apiClient.mods.reorder).toHaveBeenCalledTimes(2));
+  });
+
+  it('opens the Add Mod dialog from the empty-state button when there are no mods', async () => {
+    vi.mocked(apiClient.mods.list).mockResolvedValue({
+      ...structuredClone(sampleListResponse),
+      mods: [],
+    });
+    renderView();
+    await screen.findByText('No mods configured');
+
+    const buttons = screen.getAllByRole('button', { name: 'Add Mod' });
+    fireEvent.click(buttons[buttons.length - 1]);
+
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+  });
+
   it('does not call reorder or trigger Load Order Saved toast on adjacent no-op drag-and-drop', async () => {
     renderView();
 

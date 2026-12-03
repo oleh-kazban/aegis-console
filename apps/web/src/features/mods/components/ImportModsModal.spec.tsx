@@ -536,7 +536,7 @@ describe('ImportModsModal (DSM-00355)', () => {
       });
     });
 
-    it('shows API field errors inline as well as in the error toast', async () => {
+    it('shows API field errors inline without an error toast', async () => {
       vi.mocked(apiClient.mods.importPreset).mockRejectedValueOnce(
         new ApiError('Validation failed', 400, {
           statusCode: 400,
@@ -566,7 +566,7 @@ describe('ImportModsModal (DSM-00355)', () => {
       const inlineError = await screen.findByText(/preset\.steamWsMods\.0\.name:/);
       expect(inlineError).toHaveTextContent('Mod name is required');
       expect(textarea).toHaveAttribute('aria-invalid', 'true');
-      expect(showToast.error).toHaveBeenCalled();
+      expect(showToast.error).not.toHaveBeenCalled();
       expect(mockOnClose).not.toHaveBeenCalled();
 
       // Editing the preset clears the stale server error
