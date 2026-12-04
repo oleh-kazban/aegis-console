@@ -5,6 +5,7 @@ import {
   markConnectionToastShown,
   resetConnectionOutage,
 } from './connection-outage';
+import * as index from './index';
 
 describe('connection outage gate', () => {
   beforeEach(() => {
@@ -29,9 +30,7 @@ describe('connection outage gate', () => {
     expect(isConnectionToastShown()).toBe(false);
   });
 
-  it('is exported from the notifications index', async () => {
-    const index = await import('./index');
-
+  it('is exported from the notifications index', () => {
     expect(index.isConnectionToastShown).toBe(isConnectionToastShown);
     expect(index.markConnectionToastShown).toBe(markConnectionToastShown);
     expect(index.resetConnectionOutage).toBe(resetConnectionOutage);

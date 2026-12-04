@@ -22,11 +22,4 @@ export interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
   ref?: Ref<HTMLInputElement>;
 }
 
-export interface PasswordInputProps extends InputHTMLAttributes<HTMLInputElement> {
-  label?: string;
-  error?: string;
-  leftIcon?: LucideIcon | ComponentType<{ className?: string }>;
-  containerClassName?: string;
-  ref?: Ref<HTMLInputElement>;
-  showToggle?: boolean;
-}
+export type PasswordInputProps = Omit<InputProps, 'rightAction'>;

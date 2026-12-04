@@ -1,6 +1,6 @@
 import type { ChangeEvent, FocusEvent, ReactNode, Ref } from 'react';
 
-export type ToggleColor = 'primary' | 'success' | 'danger';
+export type ToggleColor = 'primary' | 'danger';
 
 export interface ToggleProps {
   /**

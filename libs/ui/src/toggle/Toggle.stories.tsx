@@ -25,7 +25,7 @@ const meta: Meta<typeof Toggle> = {
     },
     color: {
       control: 'select',
-      options: ['primary', 'success', 'danger'],
+      options: ['primary', 'danger'],
       description: 'Active track color',
     },
     labelPosition: {
@@ -112,12 +112,6 @@ export const Colors: Story = {
       <Toggle
         color="primary"
         label="Primary (Brand Blue)"
-        defaultChecked
-        disabled={args.disabled}
-      />
-      <Toggle
-        color="success"
-        label="Success (Status Success)"
         defaultChecked
         disabled={args.disabled}
       />

@@ -48,16 +48,25 @@ describe('Toggle', () => {
     expect(screen.getByText('Right Label')).toBeInTheDocument();
   });
 
-  it('supports color variants: success and danger', () => {
-    const { rerender, container } = render(
-      <Toggle checked color="success" aria-label="Success Toggle" />,
-    );
-    expect(
-      container.querySelector('.bg-\\[var\\(--color-status-success\\)\\]'),
-    ).toBeInTheDocument();
+  it('uses distinct checked track classes for primary and danger', () => {
+    const { rerender, container } = render(<Toggle checked color="primary" aria-label="Color" />);
+    const track = () => container.querySelector('span[aria-hidden="true"]');
+    const primaryClasses = track()?.className;
 
-    rerender(<Toggle checked color="danger" aria-label="Danger Toggle" />);
-    expect(container.querySelector('.bg-\\[var\\(--color-status-danger\\)\\]')).toBeInTheDocument();
+    rerender(<Toggle checked color="danger" aria-label="Color" />);
+    expect(track()?.className).not.toBe(primaryClasses);
+    expect(track()?.className).toContain('var(--color-status-danger-hover)');
+  });
+
+  it('exposes switch state through the native checked property without aria-checked', () => {
+    const { rerender } = render(<Toggle checked aria-label="Native State" />);
+    const toggle = screen.getByRole('switch', { name: /native state/i });
+    expect(toggle).not.toHaveAttribute('aria-checked');
+    expect((toggle as HTMLInputElement).checked).toBe(true);
+
+    rerender(<Toggle checked={false} aria-label="Native State" />);
+    expect(toggle).not.toHaveAttribute('aria-checked');
+    expect((toggle as HTMLInputElement).checked).toBe(false);
   });
 
   it('supports disabled state and prevents user interactions', async () => {

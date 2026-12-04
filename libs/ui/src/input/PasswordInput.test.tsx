@@ -33,11 +33,10 @@ describe('PasswordInput', () => {
     expect(screen.getByRole('button', { name: /show password/i })).toBeInTheDocument();
   });
 
-  it('omits toggle button when showToggle is false', () => {
-    render(<PasswordInput showToggle={false} placeholder="Hidden toggle" />);
+  it('always renders the visibility toggle button', () => {
+    render(<PasswordInput placeholder="Always toggle" />);
 
-    expect(screen.getByPlaceholderText('Hidden toggle')).toBeInTheDocument();
-    expect(screen.queryByRole('button')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /show password/i })).toBeInTheDocument();
   });
 
   it('disables toggle button when component is disabled', () => {

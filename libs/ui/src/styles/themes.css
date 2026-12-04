@@ -46,6 +46,7 @@
   --color-warning-fg: #ffffff;
 
   --color-danger: #c93636;
+  --color-danger-hover: #a82a2a;
   --color-danger-light: #fdeeee;
   --color-danger-border: #f8b4b4;
   --color-danger-fg: #ffffff;
@@ -126,6 +127,7 @@
   --color-warning-fg: #090d12;
 
   --color-danger: #ea6464;
+  --color-danger-hover: #f08080;
   --color-danger-light: rgba(224, 82, 82, 0.16);
   --color-danger-border: #8b3232;
   --color-danger-fg: #090d12;
@@ -191,6 +193,7 @@
   --color-warning-fg: #ffffff;
 
   --color-danger: #be2b3c;
+  --color-danger-hover: #9d2230;
   --color-danger-light: #fdecef;
   --color-danger-border: #f0a8b3;
   --color-danger-fg: #ffffff;
@@ -251,6 +254,7 @@
   --color-warning-fg: #081318;
 
   --color-danger: #fb7185;
+  --color-danger-hover: #fda4af;
   --color-danger-light: rgba(251, 113, 133, 0.16);
   --color-danger-border: #8a2c3c;
   --color-danger-fg: #081318;
@@ -313,6 +317,7 @@
   --color-warning-fg: #ffffff;
 
   --color-danger: #b91c1c;
+  --color-danger-hover: #991b1b;
   --color-danger-light: #fcebec;
   --color-danger-border: #eda4a4;
   --color-danger-fg: #ffffff;
@@ -373,6 +378,7 @@
   --color-warning-fg: #111112;
 
   --color-danger: #f87171;
+  --color-danger-hover: #fca5a5;
   --color-danger-light: rgba(248, 113, 113, 0.15);
   --color-danger-border: #8c2e2e;
   --color-danger-fg: #111112;
@@ -435,6 +441,7 @@
   --color-warning-fg: #ffffff;
 
   --color-danger: #b91c1c;
+  --color-danger-hover: #991b1b;
   --color-danger-light: #fdecec;
   --color-danger-border: #efa6a6;
   --color-danger-fg: #ffffff;
@@ -495,6 +502,7 @@
   --color-warning-fg: #0f1410;
 
   --color-danger: #f87171;
+  --color-danger-hover: #fca5a5;
   --color-danger-light: rgba(248, 113, 113, 0.15);
   --color-danger-border: #8c2e2e;
   --color-danger-fg: #0f1410;
@@ -557,6 +565,7 @@
   --color-warning-fg: #ffffff;
 
   --color-danger: #be123c;
+  --color-danger-hover: #9f1239;
   --color-danger-light: #fdebf0;
   --color-danger-border: #f0a1b5;
   --color-danger-fg: #ffffff;
@@ -617,6 +626,7 @@
   --color-warning-fg: #16100b;
 
   --color-danger: #fb7185;
+  --color-danger-hover: #fda4af;
   --color-danger-light: rgba(251, 113, 133, 0.16);
   --color-danger-border: #8a2c3c;
   --color-danger-fg: #16100b;
@@ -679,6 +689,7 @@
   --color-warning-fg: #ffffff;
 
   --color-danger: #dc2626;
+  --color-danger-hover: #b91c1c;
   --color-danger-light: #fef0f0;
   --color-danger-border: #f5a9a9;
   --color-danger-fg: #ffffff;
@@ -739,6 +750,7 @@
   --color-warning-fg: #170e12;
 
   --color-danger: #f87171;
+  --color-danger-hover: #fca5a5;
   --color-danger-light: rgba(248, 113, 113, 0.15);
   --color-danger-border: #8c2e2e;
   --color-danger-fg: #170e12;

@@ -146,8 +146,10 @@ describe('overlays and modals, part B', () => {
   describe('R-TOP-7 usePopup props', () => {
     it.each(POPUP_COMPONENTS)('%s spreads triggerProps and popupProps', file => {
       const src = source(file);
+      // Select keeps the popup element in SelectPopup.tsx.
+      const popupSrc = file === '/select/Select.tsx' ? source('/select/SelectPopup.tsx') : src;
       expect(src).toMatch(/\.\.\.triggerProps\b/);
-      expect(src).toMatch(/\.\.\.popupProps\b/);
+      expect(popupSrc).toMatch(/\.\.\.popupProps\b/);
     });
 
     it.each(POPUP_COMPONENTS)('%s no longer sets aria-controls itself', file => {

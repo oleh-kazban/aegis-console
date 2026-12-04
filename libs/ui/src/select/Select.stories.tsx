@@ -191,3 +191,25 @@ export const EmptyOptions: Story = {
     containerClassName: 'max-w-md',
   },
 };
+
+export const WithRenderOption: Story = {
+  args: {
+    label: 'Server Map',
+    options: MAP_OPTIONS,
+    defaultValue: 'chernarusplus',
+    containerClassName: 'max-w-md',
+    renderOption: (option, isSelected) => (
+      <span className={isSelected ? 'font-semibold' : undefined}>{option.label.toUpperCase()}</span>
+    ),
+  },
+};
+
+export const WithRenderValue: Story = {
+  args: {
+    label: 'Server Map',
+    options: MAP_OPTIONS,
+    defaultValue: 'enoch',
+    containerClassName: 'max-w-md',
+    renderValue: option => (option ? `Map: ${option.value}` : 'No map'),
+  },
+};

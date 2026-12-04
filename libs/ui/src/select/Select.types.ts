@@ -2,7 +2,7 @@ import { type ComponentType, type ReactNode, type Ref } from 'react';
 
 import { type LucideIcon } from 'lucide-react';
 
-export interface SelectOption<T = string> {
+export interface SelectOption<T extends string | number = string> {
   /** Unique value of the option */
   value: T;
 
@@ -22,7 +22,7 @@ export interface SelectOption<T = string> {
   badge?: string | number;
 }
 
-export interface SelectProps<T = string> {
+export interface SelectProps<T extends string | number = string> {
   /** React 19 native DOM ref forwarded to the trigger button */
   ref?: Ref<HTMLButtonElement>;
 

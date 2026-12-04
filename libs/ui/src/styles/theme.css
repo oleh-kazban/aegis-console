@@ -38,6 +38,7 @@
   --color-status-warning-border: var(--color-warning-border);
   --color-status-warning-fg: var(--color-warning-fg);
   --color-status-danger: var(--color-danger);
+  --color-status-danger-hover: var(--color-danger-hover);
   --color-status-danger-light: var(--color-danger-light);
   --color-status-danger-border: var(--color-danger-border);
   --color-status-danger-fg: var(--color-danger-fg);

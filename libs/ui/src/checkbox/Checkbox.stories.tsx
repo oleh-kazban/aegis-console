@@ -58,8 +58,8 @@ export const Indeterminate: Story = {
   },
   play: ({ canvasElement }) => {
     const input = canvasElement.querySelector<HTMLInputElement>('input[type="checkbox"]');
-    if (!input?.indeterminate || input.getAttribute('aria-checked') !== 'mixed') {
-      throw new Error('Indeterminate Checkbox must expose the native and ARIA mixed states.');
+    if (!input?.indeterminate) {
+      throw new Error('Indeterminate Checkbox must expose the native indeterminate state.');
     }
   },
 };

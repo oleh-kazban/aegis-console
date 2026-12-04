@@ -9,11 +9,7 @@ import type { PasswordInputProps } from './Input.types';
 
 export type { PasswordInputProps };
 
-export function PasswordInput({
-  leftIcon = Lock,
-  showToggle = true,
-  ...props
-}: PasswordInputProps) {
+export function PasswordInput({ leftIcon = Lock, ...props }: PasswordInputProps) {
   const [show, setShow] = useState(false);
 
   return (
@@ -22,16 +18,14 @@ export function PasswordInput({
       type={show ? 'text' : 'password'}
       leftIcon={leftIcon}
       rightAction={
-        showToggle ? (
-          <Button
-            variant="ghost"
-            icon={show ? EyeOff : Eye}
-            disabled={props.disabled}
-            onClick={() => setShow(prev => !prev)}
-            aria-label={show ? 'Hide password' : 'Show password'}
-            className="h-6! w-6! min-h-6 min-w-6 shrink-0"
-          />
-        ) : undefined
+        <Button
+          variant="ghost"
+          icon={show ? EyeOff : Eye}
+          disabled={props.disabled}
+          onClick={() => setShow(prev => !prev)}
+          aria-label={show ? 'Hide password' : 'Show password'}
+          className="h-6! w-6! min-h-6 min-w-6 shrink-0"
+        />
       }
     />
   );

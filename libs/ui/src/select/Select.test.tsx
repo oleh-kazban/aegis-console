@@ -1,6 +1,6 @@
 import { createRef, useState } from 'react';
 
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -342,5 +342,73 @@ describe('Select', () => {
     const chevronSvg = container.querySelector('button[role="combobox"] svg');
     expect(chevronSvg).toBeInTheDocument();
     expect(chevronSvg).toHaveClass('pointer-events-none');
+  });
+
+  it('sets aria-controls on the trigger only while the listbox is open', async () => {
+    const user = userEvent.setup();
+    render(<Select label="Controls Select" options={TEST_OPTIONS} />);
+
+    const combobox = screen.getByRole('combobox');
+    expect(combobox).not.toHaveAttribute('aria-controls');
+
+    await user.click(combobox);
+    expect(combobox).toHaveAttribute('aria-controls', screen.getByRole('listbox').id);
+
+    await user.keyboard('{Escape}');
+    expect(combobox).not.toHaveAttribute('aria-controls');
+  });
+
+  it('styles the popup with the dropdown shadow token, not shadow-lg', async () => {
+    const user = userEvent.setup();
+    render(<Select label="Popup Select" options={TEST_OPTIONS} />);
+
+    await user.click(screen.getByRole('combobox'));
+    const listbox = screen.getByRole('listbox');
+    expect(listbox).not.toHaveClass('shadow-lg');
+    expect(listbox.className).toContain('var(--shadow-dropdown)');
+  });
+
+  it('renders custom option content with isSelected and isHighlighted arguments', async () => {
+    const user = userEvent.setup();
+    const renderOption = vi.fn(
+      (option: SelectOption, isSelected: boolean, isHighlighted: boolean) => (
+        <span>{`custom ${option.label} s=${isSelected} h=${isHighlighted}`}</span>
+      ),
+    );
+
+    render(
+      <Select
+        label="Custom Option"
+        options={TEST_OPTIONS}
+        defaultValue="opt3"
+        renderOption={renderOption}
+      />,
+    );
+    // Keyboard open highlights the selected option.
+    screen.getByRole('combobox').focus();
+    await user.keyboard('{ArrowDown}');
+
+    const listbox = screen.getByRole('listbox');
+    expect(within(listbox).getByText('custom Option One s=false h=false')).toBeInTheDocument();
+    expect(within(listbox).getByText('custom Option Three s=true h=true')).toBeInTheDocument();
+    expect(renderOption).toHaveBeenCalledWith(TEST_OPTIONS[0], false, false);
+  });
+
+  it('renders custom value content in the trigger and null when nothing is selected', async () => {
+    const user = userEvent.setup();
+    const renderValue = vi.fn((option: SelectOption | null) => (
+      <span>{option ? `picked ${option.label}` : 'nothing picked'}</span>
+    ));
+
+    render(<Select label="Custom Value" options={TEST_OPTIONS} renderValue={renderValue} />);
+
+    const combobox = screen.getByRole('combobox');
+    expect(renderValue).toHaveBeenCalledWith(null);
+    expect(combobox).toHaveTextContent('nothing picked');
+
+    await user.click(combobox);
+    await user.click(screen.getByRole('option', { name: 'Option Four' }));
+    expect(renderValue).toHaveBeenLastCalledWith(TEST_OPTIONS[3]);
+    expect(combobox).toHaveTextContent('picked Option Four');
   });
 });

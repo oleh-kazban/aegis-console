@@ -49,16 +49,24 @@ describe('Checkbox', () => {
     expect(checkbox).not.toBeChecked();
   });
 
-  it('supports indeterminate tri-state with aria-checked="mixed"', () => {
+  it('supports indeterminate state through the native property without aria-checked', () => {
     const { rerender } = render(<Checkbox indeterminate label="Select All Mods" />);
     const checkbox = screen.getByRole('checkbox', { name: /select all mods/i });
 
-    expect(checkbox).toHaveAttribute('aria-checked', 'mixed');
+    expect(checkbox).not.toHaveAttribute('aria-checked');
     expect((checkbox as HTMLInputElement).indeterminate).toBe(true);
 
     rerender(<Checkbox indeterminate={false} label="Select All Mods" />);
-    expect(checkbox).not.toHaveAttribute('aria-checked', 'mixed');
     expect((checkbox as HTMLInputElement).indeterminate).toBe(false);
+  });
+
+  it('does not set aria-checked on a checked or unchecked checkbox', () => {
+    const { rerender } = render(<Checkbox checked label="Aria Free" />);
+    const checkbox = screen.getByRole('checkbox', { name: /aria free/i });
+    expect(checkbox).not.toHaveAttribute('aria-checked');
+
+    rerender(<Checkbox checked={false} label="Aria Free" />);
+    expect(checkbox).not.toHaveAttribute('aria-checked');
   });
 
   it('renders validation error message and associates alert role', () => {

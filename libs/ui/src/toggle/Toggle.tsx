@@ -10,8 +10,7 @@ import type { ToggleColor, ToggleProps } from './Toggle.types';
 
 const COLOR_ACTIVE_CLASSES: Record<ToggleColor, string> = {
   primary: 'bg-[var(--color-primary)] hover:bg-[var(--color-primary-hover)]',
-  success: 'bg-[var(--color-status-success)] hover:bg-[var(--color-status-success-border)]',
-  danger: 'bg-[var(--color-status-danger)] hover:bg-[var(--color-status-danger-border)]',
+  danger: 'bg-[var(--color-status-danger)] hover:bg-[var(--color-status-danger-hover)]',
 };
 
 function getTrackBackgroundClass(
@@ -108,7 +107,6 @@ export function Toggle({
           value={value}
           type="checkbox"
           role="switch"
-          aria-checked={isChecked}
           aria-label={ariaLabel}
           aria-describedby={computedDescribedBy}
           checked={isChecked}
