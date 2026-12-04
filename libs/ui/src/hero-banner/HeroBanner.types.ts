@@ -3,12 +3,19 @@ import type { CSSProperties, HTMLAttributes, ReactNode, Ref } from 'react';
 export type HeroBannerContainerTag = 'div' | 'section' | 'article' | 'header';
 export type HeroBannerTitleTag = 'h1' | 'h2' | 'h3' | 'h4';
 
-export interface HeroBannerProps {
+export interface HeroBannerElements {
+  div: HTMLDivElement;
+  section: HTMLElement;
+  article: HTMLElement;
+  header: HTMLElement;
+}
+
+export interface HeroBannerProps<T extends HeroBannerContainerTag = 'div'> {
   /**
    * Root semantic container element.
    * @default 'div'
    */
-  as?: HeroBannerContainerTag;
+  as?: T;
 
   /**
    * Optional scenic background image URL.
@@ -16,8 +23,7 @@ export interface HeroBannerProps {
   backgroundImage?: string;
 
   /**
-   * Optional custom scrim classes or gradient override.
-   * If not provided, defaults to the canonical Aegis dark atmospheric gradient.
+   * Optional extra scrim layer, drawn over the base scrim. The base scrim always stays.
    */
   scrimClassName?: string;
 
@@ -66,7 +72,7 @@ export interface HeroBannerProps {
   /**
    * Ref forwarded to the root element.
    */
-  ref?: Ref<HTMLDivElement>;
+  ref?: Ref<HeroBannerElements[T]>;
 
   /**
    * Custom container class.

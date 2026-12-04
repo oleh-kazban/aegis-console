@@ -1,4 +1,4 @@
-import { createContext, type RefObject, useContext } from 'react';
+import { createContext, useContext } from 'react';
 
 import type { TabsVariant } from './Tabs.types';
 
@@ -8,8 +8,12 @@ export interface TabsContextValue {
   variant: TabsVariant;
   fullWidth: boolean;
   baseId: string;
-  tabRefs: RefObject<Map<string, HTMLButtonElement | null>>;
-  orderedTabValues: RefObject<string[]>;
+  /** Called by an enabled trigger on mount; activates it only while nothing is active. */
+  claimDefault: (value: string) => void;
+  /** Values whose panel is in the DOM; a tab links to its panel only then. */
+  mountedPanels: ReadonlySet<string>;
+  /** Registers a mounted panel and returns the unregister function. */
+  registerPanel: (value: string) => () => void;
 }
 
 export const TabsContext = createContext<TabsContextValue | null>(null);

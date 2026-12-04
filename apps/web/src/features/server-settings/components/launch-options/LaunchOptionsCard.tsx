@@ -112,9 +112,10 @@ export function LaunchOptionsCard({
         </div>
 
         {contextQuery.isPending && (
-          <div aria-label="Loading compiled command" className="space-y-2">
-            <Skeleton width={160} height={16} />
-            <Skeleton height={96} />
+          <div role="status" aria-label="Loading compiled command" className="space-y-2">
+            <span className="sr-only">Loading compiled command</span>
+            <Skeleton decorative width={160} height={16} />
+            <Skeleton decorative height={96} />
           </div>
         )}
         {contextQuery.isError && (

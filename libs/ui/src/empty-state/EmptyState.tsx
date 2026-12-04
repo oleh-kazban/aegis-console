@@ -47,7 +47,7 @@ export function EmptyStateDescription({
   return (
     <p
       ref={ref}
-      className={`text-xs text-[var(--color-text-muted)] leading-relaxed max-w-sm mt-1 ${className}`.trim()}
+      className={`text-xs text-[var(--color-text-muted)] leading-relaxed max-w-empty-description mt-1 ${className}`.trim()}
       {...props}
     >
       {children}
@@ -100,7 +100,7 @@ export function EmptyState({
       data-testid={dataTestId}
       aria-label={ariaLabel}
       aria-labelledby={ariaLabelledBy}
-      className={`flex flex-col items-center justify-center text-center max-w-md mx-auto ${variantClasses} ${className}`.trim()}
+      className={`flex flex-col items-center justify-center text-center max-w-empty-state mx-auto ${variantClasses} ${className}`.trim()}
     >
       {children ?? (
         <>

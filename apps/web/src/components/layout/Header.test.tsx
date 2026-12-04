@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -472,6 +472,52 @@ describe('Header', () => {
 
       fireEvent.keyDown(document.body, { key: '?' });
       expect(useFaqStore.getState().isOpen).toBe(false);
+    });
+  });
+
+  describe('breadcrumb trail uses the kit Breadcrumbs (R-DSP-7)', () => {
+    const serverId = '11111111-1111-4111-8111-111111111111';
+
+    it('renders an ordered list inside the Breadcrumb landmark', () => {
+      mockLocation.pathname = '/settings/server';
+      mockUseMatches.mockReturnValue([{ staticData: { breadcrumb: 'Server settings' } }]);
+      renderHeader();
+
+      const list = within(screen.getByRole('navigation', { name: 'Breadcrumb' })).getByRole('list');
+      expect(list.tagName).toBe('OL');
+      expect(within(list).getAllByRole('listitem')).toHaveLength(4);
+    });
+
+    it('renders earlier items as router links with their hrefs and search and the last item as the current page', () => {
+      mockLocation.pathname = '/settings/server';
+      mockUseMatches.mockReturnValue([{ staticData: { breadcrumb: 'Server settings' } }]);
+      renderHeader();
+
+      const nav = screen.getByRole('navigation', { name: 'Breadcrumb' });
+      const links = within(nav).getAllByRole('link');
+      expect(links.map(link => link.textContent)).toEqual([
+        'Workspace',
+        'Servers',
+        'Chernarus Survival',
+      ]);
+      for (const link of links) {
+        expect(link).toHaveAttribute('href', '/dashboard');
+        expect(link.getAttribute('data-search')).toBe(JSON.stringify({ serverId }));
+      }
+
+      const items = within(nav).getAllByRole('listitem');
+      const current = within(items[items.length - 1]).getByText('Server settings');
+      expect(current).toHaveAttribute('aria-current', 'page');
+      expect(within(nav).queryByRole('link', { name: 'Server settings' })).toBeNull();
+    });
+
+    it('marks only the last item as the current page', () => {
+      mockLocation.pathname = '/settings/server';
+      mockUseMatches.mockReturnValue([{ staticData: { breadcrumb: 'Server settings' } }]);
+      renderHeader();
+
+      const nav = screen.getByRole('navigation', { name: 'Breadcrumb' });
+      expect(nav.querySelectorAll('[aria-current="page"]')).toHaveLength(1);
     });
   });
 

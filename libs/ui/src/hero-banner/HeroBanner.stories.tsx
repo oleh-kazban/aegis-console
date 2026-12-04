@@ -208,3 +208,21 @@ export const MinimalNoImage: Story = {
     </div>
   ),
 };
+
+export const UnsafeImageUrl: Story = {
+  render: () => (
+    <div className="max-w-5xl mx-auto w-full">
+      <HeroBanner
+        backgroundImage={'/a%20b.png") ; background: red; ("\\r\n'}
+        title="Unsafe image URL"
+        subtitle="Quotes, parentheses, backslashes and line breaks are escaped; %20 stays as is."
+      />
+    </div>
+  ),
+  play: ({ canvasElement }) => {
+    const layer = canvasElement.querySelector<HTMLElement>('[style*="background-image"]');
+    if (!layer || /[\r\n]/.test(layer.getAttribute('style') ?? '')) {
+      throw new Error('The image layer must render without a raw line break in its style.');
+    }
+  },
+};

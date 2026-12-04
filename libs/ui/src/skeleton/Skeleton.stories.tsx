@@ -143,3 +143,33 @@ export const TablePlaceholder: Story = {
     </div>
   ),
 };
+
+export const Decorative: Story = {
+  render: () => (
+    <div className="w-80">
+      <Skeleton decorative width={160} height={16} />
+    </div>
+  ),
+  play: ({ canvasElement }) => {
+    const skeleton = canvasElement.querySelector('[aria-hidden="true"]');
+    if (!skeleton || canvasElement.querySelector('[role="status"]')) {
+      throw new Error('A decorative Skeleton must be aria-hidden and expose no status role.');
+    }
+  },
+};
+
+export const LastLineWidth: Story = {
+  render: () => (
+    <div className="w-96">
+      <Skeleton variant="text" lines={3} lastLineWidth="40%" />
+    </div>
+  ),
+  play: ({ canvasElement }) => {
+    const widths = Array.from(canvasElement.querySelectorAll<HTMLElement>('[style*="width"]')).map(
+      el => el.style.width,
+    );
+    if (widths[widths.length - 1] !== '40%') {
+      throw new Error(`The last line must be 40% wide, got ${widths.join(', ')}.`);
+    }
+  },
+};

@@ -87,7 +87,7 @@ export interface StatusTagProps {
   /** HTML id attribute */
   id?: string;
 
-  /** ARIA role for status tag */
+  /** ARIA role. None by default; pass `status` only for one live indicator that changes while watched. */
   role?: string;
 
   /** Accessible label */

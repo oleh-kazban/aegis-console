@@ -84,6 +84,7 @@ interface ColumnItemRowProps {
   itemProps: SortableItemDOMProps;
   handleProps?: SortableHandleDOMProps;
   onVisibilityChange: (columnId: string, isVisible: boolean) => void;
+  idPrefix: string;
 }
 
 function ColumnItemRow({
@@ -94,6 +95,7 @@ function ColumnItemRow({
   itemProps,
   handleProps,
   onVisibilityChange,
+  idPrefix,
 }: ColumnItemRowProps) {
   const isLocked = col.canHide === false;
   const dropIndicatorClass = getDropIndicatorClass(dropIndicator);
@@ -106,7 +108,7 @@ function ColumnItemRow({
     >
       <div className="flex items-center gap-2 min-w-0 flex-1">
         <Checkbox
-          id={`col-toggle-${col.id}`}
+          id={`${idPrefix}-col-${col.id}`}
           checked={col.isVisible}
           disabled={isLocked}
           onChange={e => onVisibilityChange(col.id, e.target.checked)}
@@ -154,14 +156,49 @@ export function TableColumnVisibility({
     }
   }, [isOpen]);
 
+  const [announcement, setAnnouncement] = useState('');
+  const keyMovedIdRef = useRef<string | null>(null);
+
+  // Only keyboard moves are announced: they set keyMovedIdRef first. Blocked moves never reach onReorder.
+  const handleReorder = onColumnsReorder
+    ? (next: TableColumnItem[]) => {
+        onColumnsReorder(next);
+        const index = next.findIndex(col => col.id === keyMovedIdRef.current);
+        keyMovedIdRef.current = null;
+        if (index !== -1) {
+          setAnnouncement(
+            messages.table.columnMoved({
+              name: next[index].label,
+              position: index + 1,
+              total: next.length,
+            }),
+          );
+        }
+      }
+    : undefined;
+
   const { getItemProps, getHandleProps, isItemDragging, getItemDropIndicator } =
     useSortableList<TableColumnItem>({
       items: columns,
       getId: col => col.id,
-      onReorder: onColumnsReorder,
+      onReorder: handleReorder,
       disabled: !onColumnsReorder || disabled,
       isItemLocked: col => col.canHide === false,
     });
+
+  const getAnnouncingHandleProps = (id: string, isLocked: boolean): SortableHandleDOMProps => {
+    const handleProps = getHandleProps(id, isLocked);
+    return {
+      ...handleProps,
+      onKeyDown: event => {
+        if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
+          setAnnouncement('');
+          keyMovedIdRef.current = id;
+        }
+        handleProps.onKeyDown?.(event);
+      },
+    };
+  };
 
   const handleButtonRef = useMergedRef(triggerRef, ref);
 
@@ -297,8 +334,11 @@ export function TableColumnVisibility({
                     isDragging={isItemDragging(col.id)}
                     dropIndicator={getItemDropIndicator(col.id)}
                     itemProps={getItemProps(col.id, isLocked)}
-                    handleProps={onColumnsReorder ? getHandleProps(col.id, isLocked) : undefined}
+                    handleProps={
+                      onColumnsReorder ? getAnnouncingHandleProps(col.id, isLocked) : undefined
+                    }
                     onVisibilityChange={onColumnVisibilityChange}
+                    idPrefix={menuId}
                   />
                 );
               })
@@ -315,6 +355,10 @@ export function TableColumnVisibility({
                 Reset to default
               </Button>
             )}
+          </div>
+
+          <div role="status" className="sr-only">
+            {announcement}
           </div>
         </PopupSurface>
       )}

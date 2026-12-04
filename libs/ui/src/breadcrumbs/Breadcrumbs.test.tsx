@@ -33,14 +33,14 @@ describe('Breadcrumbs', () => {
     expect(list).toBeInTheDocument();
 
     const links = screen.getAllByRole('link');
-    // 3 navigable links + 1 current page with role="link" aria-disabled="true"
-    expect(links).toHaveLength(4);
+    // 3 navigable links; the current page is a span, not a link (R-DSP-7)
+    expect(links).toHaveLength(3);
     expect(links[0]).toHaveTextContent('Home');
     expect(links[0]).toHaveAttribute('href', '/');
 
     // Last item is marked as current page
-    expect(links[3]).toHaveAttribute('aria-current', 'page');
-    expect(links[3]).toHaveTextContent('types.xml');
+    const current = screen.getByText('types.xml');
+    expect(current).toHaveAttribute('aria-current', 'page');
   });
 
   it('renders custom separators between items with aria-hidden="true"', () => {

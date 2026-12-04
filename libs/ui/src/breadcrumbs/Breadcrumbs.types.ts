@@ -1,4 +1,5 @@
 import {
+  type AnchorHTMLAttributes,
   type ButtonHTMLAttributes,
   type HTMLAttributes,
   type MouseEvent,
@@ -82,19 +83,17 @@ export interface BreadcrumbItemProps extends HTMLAttributes<HTMLLIElement> {
   className?: string;
 }
 
-export interface BreadcrumbLinkProps {
+export interface BreadcrumbLinkProps extends Omit<
+  AnchorHTMLAttributes<HTMLAnchorElement>,
+  'onClick'
+> {
   ref?: Ref<HTMLAnchorElement>;
-  href?: string;
   icon?: ReactNode;
   onClick?: (_event: MouseEvent<HTMLElement>) => void;
+  /** Merge the props into the single child element (e.g. a router link) instead of rendering an anchor. */
   asChild?: boolean;
   children?: ReactNode;
   className?: string;
-  'aria-label'?: string;
-  target?: string;
-  rel?: string;
-  id?: string;
-  title?: string;
 }
 
 export interface BreadcrumbPageProps extends HTMLAttributes<HTMLSpanElement> {

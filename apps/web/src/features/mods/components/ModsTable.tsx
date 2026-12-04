@@ -167,10 +167,8 @@ export function ModsTable({
           {visibleColumns.map(col => {
             const def = MOD_COLUMN_REGISTRY[col.id as ModColumnId];
             const { sortKey } = def;
-            let sortDirection: TableSortDirection | undefined;
-            if (sortKey) {
-              sortDirection = sortState.key === sortKey ? sortState.direction : false;
-            }
+            const sortDirection: TableSortDirection =
+              sortKey && sortState.key === sortKey ? sortState.direction : 'none';
 
             return (
               <TableHead
@@ -186,7 +184,7 @@ export function ModsTable({
           })}
         </TableRow>
       </TableHeader>
-      <TableBody>
+      <TableBody loadingColumns={visibleColumns.length}>
         {mods.length === 0 ? (
           <ModsEmptyRow
             colSpan={visibleColumns.length}

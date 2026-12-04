@@ -61,7 +61,6 @@ export function ProgressBar({
     <div
       ref={ref}
       className={`space-y-1.5 w-full text-left font-sans ${containerClassName} ${className}`.trim()}
-      {...props}
     >
       {(label || displayedValue) && (
         <div className="flex items-center justify-between text-xs">
@@ -82,6 +81,7 @@ export function ProgressBar({
       )}
 
       <div
+        {...props}
         role="progressbar"
         aria-labelledby={label ? labelId : undefined}
         aria-label={ariaLabel}

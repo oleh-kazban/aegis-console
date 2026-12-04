@@ -1,9 +1,17 @@
-import { useContext, useEffect, useRef } from 'react';
+import { Fragment, type ReactElement, type ReactNode, useContext, useEffect, useRef } from 'react';
 
 import { Link, useLocation, useMatches } from '@tanstack/react-router';
-import { Bell, ChevronRight, HelpCircle, Menu, Settings } from 'lucide-react';
+import { Bell, HelpCircle, Menu, Settings } from 'lucide-react';
 
-import { NotificationMenu } from '@aegis/ui';
+import {
+  BreadcrumbItem,
+  BreadcrumbLink,
+  BreadcrumbList,
+  BreadcrumbPage,
+  Breadcrumbs,
+  BreadcrumbSeparator,
+  NotificationMenu,
+} from '@aegis/ui';
 import {
   acknowledgeGreeting,
   getUserGreetingNotificationId,
@@ -19,6 +27,14 @@ import { ThemeToggleButton } from '@aegis/web/features/theme';
 
 import { ConnectionStatus } from './ConnectionStatus';
 
+interface Crumb {
+  id: string;
+  /** A router link rendered through the kit BreadcrumbLink. */
+  link?: ReactElement;
+  /** Plain content; the last crumb of the trail becomes the current page. */
+  label?: ReactNode;
+}
+
 interface BreadcrumbTrailProps {
   isLoading: boolean;
   isDashboard: boolean;
@@ -27,144 +43,125 @@ interface BreadcrumbTrailProps {
   scope: string;
 }
 
-function renderBreadcrumbTrail({
+function getTrailCrumbs({
   isLoading,
   isDashboard,
   activeServer,
   subpageLabel,
   scope,
-}: BreadcrumbTrailProps) {
+}: BreadcrumbTrailProps): Crumb[] {
+  const workspace: Crumb = {
+    id: 'workspace',
+    link: (
+      <Link to="/dashboard" search={activeServer ? { serverId: activeServer.id } : undefined}>
+        Workspace
+      </Link>
+    ),
+  };
+
   if (scope === 'user') {
-    return (
-      <span aria-current="page" className="font-semibold text-[var(--color-text-main)] truncate">
-        {subpageLabel ?? 'Operator profile'}
-      </span>
-    );
+    return [workspace, { id: 'page', label: subpageLabel ?? 'Operator profile' }];
   }
 
   if (scope === 'appliance') {
-    return (
-      <>
-        <Link
-          to="/settings/steam"
-          search={() => ({})}
-          className="text-[var(--color-text-secondary)] hover:text-[var(--color-text-main)] cursor-pointer transition-colors"
-        >
-          Appliance Administration
-        </Link>
-        {subpageLabel && subpageLabel !== 'Appliance Administration' && (
-          <>
-            <ChevronRight className="w-3 h-3 text-[var(--color-text-secondary)] shrink-0" />
-            <span
-              aria-current="page"
-              className="font-semibold text-[var(--color-text-main)] truncate"
-            >
-              {subpageLabel}
-            </span>
-          </>
-        )}
-      </>
-    );
+    const crumbs = [
+      workspace,
+      {
+        id: 'appliance',
+        link: (
+          <Link to="/settings/steam" search={() => ({})}>
+            Appliance Administration
+          </Link>
+        ),
+      },
+    ];
+    return subpageLabel && subpageLabel !== 'Appliance Administration'
+      ? [...crumbs, { id: 'page', label: subpageLabel }]
+      : crumbs;
   }
 
   if (isLoading) {
-    return (
-      <>
-        <Link
-          to="/dashboard"
-          className="text-[var(--color-text-secondary)] hover:text-[var(--color-text-main)] cursor-pointer transition-colors"
-        >
-          Servers
-        </Link>
-        <ChevronRight className="w-3 h-3 text-[var(--color-text-secondary)] shrink-0" />
-        <span
-          data-testid="breadcrumb-server-skeleton"
-          className="inline-block w-28 h-3.5 bg-[var(--color-surface-subtle)] animate-pulse rounded"
-        />
-        {!isDashboard && subpageLabel && (
-          <>
-            <ChevronRight className="w-3 h-3 text-[var(--color-text-secondary)] shrink-0" />
-            <span
-              aria-current="page"
-              className="font-semibold text-[var(--color-text-main)] truncate"
-            >
-              {subpageLabel}
-            </span>
-          </>
-        )}
-      </>
-    );
+    const crumbs: Crumb[] = [
+      workspace,
+      {
+        id: 'servers',
+        link: <Link to="/dashboard">Servers</Link>,
+      },
+      {
+        id: 'server',
+        label: (
+          <span
+            data-testid="breadcrumb-server-skeleton"
+            className="inline-block w-28 h-3.5 bg-[var(--color-surface-subtle)] animate-pulse rounded"
+          />
+        ),
+      },
+    ];
+    return !isDashboard && subpageLabel ? [...crumbs, { id: 'page', label: subpageLabel }] : crumbs;
   }
 
   if (activeServer) {
-    if (isDashboard) {
-      return (
-        <>
-          <Link
-            to="/dashboard"
-            search={{ serverId: activeServer.id }}
-            className="text-[var(--color-text-secondary)] hover:text-[var(--color-text-main)] cursor-pointer transition-colors"
-          >
-            Servers
-          </Link>
-          <ChevronRight className="w-3 h-3 text-[var(--color-text-secondary)] shrink-0" />
-          <span
-            aria-current="page"
-            className="font-semibold text-[var(--color-text-main)] truncate"
-          >
-            {activeServer.name}
-          </span>
-        </>
-      );
-    }
-
-    return (
-      <>
-        <Link
-          to="/dashboard"
-          search={{ serverId: activeServer.id }}
-          className="text-[var(--color-text-secondary)] hover:text-[var(--color-text-main)] cursor-pointer transition-colors"
-        >
+    const search = { serverId: activeServer.id };
+    const servers: Crumb = {
+      id: 'servers',
+      link: (
+        <Link to="/dashboard" search={search}>
           Servers
         </Link>
-        <ChevronRight className="w-3 h-3 text-[var(--color-text-secondary)] shrink-0" />
-        <Link
-          to="/dashboard"
-          search={{ serverId: activeServer.id }}
-          className="text-[var(--color-text-secondary)] hover:text-[var(--color-text-main)] cursor-pointer truncate transition-colors"
-        >
-          {activeServer.name}
-        </Link>
-        <ChevronRight className="w-3 h-3 text-[var(--color-text-secondary)] shrink-0" />
-        <span aria-current="page" className="font-semibold text-[var(--color-text-main)] truncate">
-          {subpageLabel}
-        </span>
-      </>
-    );
+      ),
+    };
+    if (isDashboard) {
+      return [workspace, servers, { id: 'page', label: activeServer.name }];
+    }
+    return [
+      workspace,
+      servers,
+      {
+        id: 'server',
+        link: (
+          <Link to="/dashboard" search={search}>
+            {activeServer.name}
+          </Link>
+        ),
+      },
+      { id: 'page', label: subpageLabel },
+    ];
   }
 
   // When no server is selected (e.g. zero servers registered)
   if (isDashboard) {
-    return (
-      <span aria-current="page" className="font-semibold text-[var(--color-text-main)] truncate">
-        Servers
-      </span>
-    );
+    return [workspace, { id: 'page', label: 'Servers' }];
   }
 
+  return [
+    workspace,
+    { id: 'servers', link: <Link to="/dashboard">Servers</Link> },
+    { id: 'page', label: subpageLabel },
+  ];
+}
+
+function BreadcrumbTrail(props: BreadcrumbTrailProps) {
+  const crumbs = getTrailCrumbs(props);
   return (
-    <>
-      <Link
-        to="/dashboard"
-        className="text-[var(--color-text-secondary)] hover:text-[var(--color-text-main)] cursor-pointer transition-colors"
-      >
-        Servers
-      </Link>
-      <ChevronRight className="w-3 h-3 text-[var(--color-text-secondary)] shrink-0" />
-      <span aria-current="page" className="font-semibold text-[var(--color-text-main)] truncate">
-        {subpageLabel}
-      </span>
-    </>
+    <Breadcrumbs aria-label="Breadcrumb" className="min-w-0 text-xs">
+      <BreadcrumbList>
+        {crumbs.map((crumb, index) => {
+          const isLast = index === crumbs.length - 1;
+          let content = crumb.label;
+          if (crumb.link) {
+            content = <BreadcrumbLink asChild>{crumb.link}</BreadcrumbLink>;
+          } else if (isLast) {
+            content = <BreadcrumbPage className="truncate">{crumb.label}</BreadcrumbPage>;
+          }
+          return (
+            <Fragment key={crumb.id}>
+              <BreadcrumbItem>{content}</BreadcrumbItem>
+              {!isLast && <BreadcrumbSeparator />}
+            </Fragment>
+          );
+        })}
+      </BreadcrumbList>
+    </Breadcrumbs>
   );
 }
 
@@ -267,24 +264,13 @@ export function Header() {
             <Menu className="w-4 h-4" />
           </button>
 
-          <nav aria-label="Breadcrumb" className="flex items-center gap-2 text-xs truncate">
-            <Link
-              to="/dashboard"
-              search={activeServer ? { serverId: activeServer.id } : undefined}
-              className="text-[var(--color-text-muted)] hover:text-[var(--color-text-main)] cursor-pointer transition-colors"
-            >
-              Workspace
-            </Link>
-            <ChevronRight className="w-3 h-3 text-[var(--color-text-secondary)] shrink-0" />
-
-            {renderBreadcrumbTrail({
-              isLoading,
-              isDashboard,
-              activeServer,
-              subpageLabel,
-              scope,
-            })}
-          </nav>
+          <BreadcrumbTrail
+            isLoading={isLoading}
+            isDashboard={isDashboard}
+            activeServer={activeServer}
+            subpageLabel={subpageLabel}
+            scope={scope}
+          />
         </div>
 
         {/* Header Controls: Notifications, Appliance Settings, Theme, Help */}

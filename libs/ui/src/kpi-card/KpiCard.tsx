@@ -1,5 +1,7 @@
 import type { ReactNode } from 'react';
 
+import { useUiMessages } from '../messages';
+
 import {
   generateSparklinePath,
   getDefaultSparklineStroke,
@@ -86,27 +88,19 @@ export function KpiCardSparkline({
   children,
   ...props
 }: KpiCardSparklineProps) {
-  if (children) {
-    return (
-      <svg
-        ref={ref}
-        aria-hidden="true"
-        width={width}
-        height={height}
-        viewBox={`0 0 ${width} ${height}`}
-        className={`shrink-0 overflow-visible ${className}`.trim()}
-        fill="none"
-        {...props}
-      >
-        {children}
-      </svg>
-    );
-  }
+  const content =
+    children ??
+    (data && data.length > 0 ? (
+      <path
+        d={generateSparklinePath(data, width, height)}
+        stroke={color ?? 'var(--color-chart-teal)'}
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    ) : null);
 
-  if (!data || data.length === 0) return null;
-
-  const stroke = color ?? 'var(--color-chart-teal)';
-  const d = generateSparklinePath(data, width, height);
+  if (!content) return null;
 
   return (
     <svg
@@ -119,7 +113,7 @@ export function KpiCardSparkline({
       fill="none"
       {...props}
     >
-      <path d={d} stroke={stroke} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+      {content}
     </svg>
   );
 }
@@ -143,6 +137,7 @@ export function KpiCard({
   'aria-label': ariaLabel,
   'aria-labelledby': ariaLabelledBy,
 }: KpiCardProps) {
+  const messages = useUiMessages();
   const resolvedSparklineColor = getDefaultSparklineStroke(trend, sparklineColor);
 
   const renderSparkline = (): ReactNode => {
@@ -159,12 +154,15 @@ export function KpiCard({
       id={id}
       style={style}
       data-testid={dataTestId}
+      role={ariaLabel || ariaLabelledBy || label ? 'group' : undefined}
+      aria-busy={isLoading || undefined}
       aria-label={ariaLabel}
       aria-labelledby={ariaLabelledBy}
-      className={`p-4 flex flex-col justify-between min-h-[114px] rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] shadow-[var(--shadow-card)] transition-[color,background-color,border-color,box-shadow] ${className}`.trim()}
+      className={`p-4 flex flex-col justify-between min-h-kpi rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] shadow-[var(--shadow-card)] transition-[color,background-color,border-color,box-shadow] ${className}`.trim()}
     >
       {isLoading ? (
         <div className="animate-pulse space-y-3">
+          <span className="sr-only">{messages.kpiCard.loading}</span>
           <div className="flex items-center justify-between">
             <div className="h-3.5 w-24 rounded bg-[var(--color-surface-subtle)]" />
             <div className="h-4 w-4 rounded bg-[var(--color-surface-subtle)]" />

@@ -42,7 +42,7 @@ export const SegmentedTypesEditor: Story = {
           value={activeTab}
           onChange={setActiveTab}
           variant="segmented"
-          ariaLabel="Economy item filters"
+          aria-label="Economy item filters"
           items={[
             { id: 'all', label: 'All items', count: '1,248' },
             { id: 'modified', label: 'Modified', count: 24 },
@@ -68,7 +68,7 @@ export const SegmentedServerLogs: Story = {
           value={activeTab}
           onChange={setActiveTab}
           variant="segmented"
-          ariaLabel="Server log stream filters"
+          aria-label="Server log stream filters"
           items={[
             { id: 'all', label: 'All events', count: 248 },
             { id: 'info', label: 'Info', count: 231 },
@@ -91,7 +91,7 @@ export const UnderlineNavigation: Story = {
           value={activeTab}
           onChange={setActiveTab}
           variant="underline"
-          ariaLabel="Server management views"
+          aria-label="Server management views"
           items={[
             { id: 'overview', label: 'Overview', icon: <Server className="w-3.5 h-3.5" /> },
             {
@@ -192,7 +192,7 @@ export const WithDisabledTab: Story = {
       <Tabs
         defaultValue="active"
         variant="segmented"
-        ariaLabel="Permission tabs"
+        aria-label="Permission tabs"
         items={[
           {
             id: 'active',
@@ -219,7 +219,7 @@ export const FullWidth: Story = {
         defaultValue="tab1"
         variant="segmented"
         fullWidth
-        ariaLabel="Full width example"
+        aria-label="Full width example"
         items={[
           { id: 'tab1', label: 'DayZ 1.26' },
           { id: 'tab2', label: 'Experimental' },
@@ -227,4 +227,48 @@ export const FullWidth: Story = {
       />
     </div>
   ),
+};
+
+export const DisabledFirstDefault: Story = {
+  render: () => (
+    <Tabs
+      aria-label="Disabled first"
+      items={[
+        { id: 'locked', label: 'Locked', disabled: true },
+        { id: 'open', label: 'Open', count: 3 },
+      ]}
+    />
+  ),
+  play: ({ canvasElement }) => {
+    const selected = canvasElement.querySelector('[role="tab"][aria-selected="true"]');
+    if (selected?.getAttribute('data-tab-value') !== 'open') {
+      throw new Error('The first enabled tab must be the default.');
+    }
+  },
+};
+
+function LateTriggerDemo() {
+  const [show, setShow] = useState(false);
+  return (
+    <div className="space-y-3">
+      <button type="button" onClick={() => setShow(true)}>
+        Add tab
+      </button>
+      <Tabs>
+        <TabList aria-label="Late tabs">{show && <TabTrigger value="a">Late</TabTrigger>}</TabList>
+      </Tabs>
+    </div>
+  );
+}
+
+export const LateTrigger: Story = {
+  render: () => <LateTriggerDemo />,
+  play: async ({ canvasElement }) => {
+    canvasElement.querySelector('button')?.click();
+    await new Promise(resolve => setTimeout(resolve, 0));
+    const tab = canvasElement.querySelector('[role="tab"]');
+    if (tab?.getAttribute('aria-selected') !== 'true' || tab.getAttribute('tabindex') !== '0') {
+      throw new Error('A trigger that mounts later must become the active, tabbable tab.');
+    }
+  },
 };

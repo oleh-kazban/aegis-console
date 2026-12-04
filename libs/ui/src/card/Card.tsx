@@ -1,12 +1,12 @@
-import type { Ref } from 'react';
+import type { ComponentType, ReactNode, Ref } from 'react';
 
-import type { CardHeadingLevel, CardProps } from './Card.types';
+import type { CardContainerTag, CardHeadingLevel, CardProps } from './Card.types';
 
 export type { CardHeadingLevel, CardProps };
 
-export function Card({
+export function Card<T extends CardContainerTag = 'div'>({
   ref,
-  as: Component = 'div',
+  as = 'div' as T,
   title,
   subtitle,
   titleAs: TitleTag = 'h3',
@@ -15,14 +15,21 @@ export function Card({
   id,
   className = '',
   children,
-}: CardProps) {
+}: CardProps<T>) {
+  // React cannot relate a generic tag to its ref type; the public props already do.
+  const Component = as as unknown as ComponentType<{
+    ref?: Ref<HTMLElementTagNameMap[T]>;
+    id?: string;
+    className?: string;
+    children?: ReactNode;
+  }>;
   const hasHeader = Boolean(title || subtitle || actions);
 
   return (
     <Component
-      ref={ref as Ref<HTMLDivElement>}
+      ref={ref}
       id={id}
-      className={`rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-5 shadow-[var(--shadow-card)] transition-[color,background-color,border-color,box-shadow] duration-200 ${className}`}
+      className={`rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-card shadow-[var(--shadow-card)] transition-[color,background-color,border-color,box-shadow] duration-200 ${className}`}
     >
       {/* Header */}
       {hasHeader && (
@@ -42,7 +49,9 @@ export function Card({
       )}
 
       {/* Projected Content */}
-      {children && <div className={hasHeader ? 'mt-4' : ''}>{children}</div>}
+      {children != null && children !== false && children !== '' && (
+        <div className={hasHeader ? 'mt-4' : ''}>{children}</div>
+      )}
 
       {/* Footer */}
       {footer && (

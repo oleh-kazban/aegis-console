@@ -4,6 +4,7 @@ import { ArrowDown, ArrowUp, ArrowUpDown } from 'lucide-react';
 
 import { EmptyState } from '../empty-state/EmptyState';
 import { useUiMessages } from '../messages';
+import { Skeleton } from '../skeleton/Skeleton';
 
 import {
   type TableAlign,
@@ -42,17 +43,13 @@ function getRowSelectionClass(isSelected: boolean, striped: boolean): string {
   return 'hover:bg-[var(--color-surface-subtle)]/50';
 }
 
-function getAriaSort(
-  sortDirection?: TableSortDirection,
-  isSortable = false,
-): 'ascending' | 'descending' | 'none' | undefined {
+function getAriaSort(sortDirection: TableSortDirection): 'ascending' | 'descending' | 'none' {
   if (sortDirection === 'asc') return 'ascending';
   if (sortDirection === 'desc') return 'descending';
-  if (sortDirection === false || (isSortable && !sortDirection)) return 'none';
-  return undefined;
+  return 'none';
 }
 
-function renderSortIcon(sortDirection?: TableSortDirection) {
+function renderSortIcon(sortDirection: TableSortDirection) {
   if (sortDirection === 'asc') {
     return (
       <ArrowUp aria-hidden="true" className="w-3.5 h-3.5 text-[var(--color-primary)] shrink-0" />
@@ -63,15 +60,12 @@ function renderSortIcon(sortDirection?: TableSortDirection) {
       <ArrowDown aria-hidden="true" className="w-3.5 h-3.5 text-[var(--color-primary)] shrink-0" />
     );
   }
-  if (sortDirection === false) {
-    return (
-      <ArrowUpDown
-        aria-hidden="true"
-        className="w-3.5 h-3.5 text-[var(--color-text-muted)] opacity-60 group-hover:opacity-100 transition-opacity shrink-0"
-      />
-    );
-  }
-  return null;
+  return (
+    <ArrowUpDown
+      aria-hidden="true"
+      className="w-3.5 h-3.5 text-[var(--color-text-muted)] opacity-60 group-hover:opacity-100 transition-opacity shrink-0"
+    />
+  );
 }
 
 export function Table({
@@ -131,14 +125,37 @@ export function TableHeader({ ref, className = '', children, ...props }: TableHe
   );
 }
 
-export function TableBody({ ref, className = '', children, ...props }: TableBodyProps) {
+export function TableBody({
+  ref,
+  isLoading = false,
+  loadingRows = 5,
+  loadingColumns = 1,
+  className = '',
+  children,
+  ...props
+}: TableBodyProps) {
+  const messages = useUiMessages();
   return (
     <tbody
       ref={ref}
+      aria-busy={isLoading || undefined}
       className={`divide-y divide-[var(--color-border-subtle)] ${className}`.trim()}
       {...props}
     >
-      {children}
+      {isLoading
+        ? Array.from({ length: loadingRows }, (_, index) => (
+            <tr key={index}>
+              <TableCell colSpan={loadingColumns}>
+                {index === 0 && (
+                  <span role="status" className="sr-only">
+                    {messages.table.loading}
+                  </span>
+                )}
+                <Skeleton decorative />
+              </TableCell>
+            </tr>
+          ))
+        : children}
     </tbody>
   );
 }
@@ -181,7 +198,7 @@ export function TableRow({
 export function TableHead({
   ref,
   align = 'left',
-  sortDirection,
+  sortDirection = 'none',
   onSort,
   className = '',
   children,
@@ -191,14 +208,13 @@ export function TableHead({
   const paddingClass = density === 'compact' ? 'py-2 px-3' : 'py-3 px-3.5';
   const textAlignClass = getTextAlignmentClass(align);
   const justifyClass = getFlexJustifyClass(align);
-  const isSortable = Boolean(onSort || sortDirection !== undefined);
-  const sortIcon = renderSortIcon(sortDirection);
-  const ariaSort = getAriaSort(sortDirection, isSortable);
+  const isSortable = Boolean(onSort);
+  const ariaSort = isSortable ? getAriaSort(sortDirection) : undefined;
 
   const label = (
     <>
       <span>{children}</span>
-      {sortIcon}
+      {isSortable && renderSortIcon(sortDirection)}
     </>
   );
 

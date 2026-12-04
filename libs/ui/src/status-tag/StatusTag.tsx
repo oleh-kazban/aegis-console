@@ -57,7 +57,7 @@ export function StatusTag({
   mono = false,
   className = '',
   id,
-  role = 'status',
+  role,
   'aria-label': ariaLabel,
 }: StatusTagProps) {
   const color = STATUS_COLOR_MAP[status] ?? 'default';

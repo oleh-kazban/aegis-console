@@ -1,8 +1,18 @@
-import { cloneElement, Fragment, isValidElement, type ReactElement, useState } from 'react';
+import {
+  type AnchorHTMLAttributes,
+  cloneElement,
+  Fragment,
+  isValidElement,
+  type MouseEvent,
+  type ReactElement,
+  type Ref,
+  useState,
+} from 'react';
 
 import { ChevronRight, MoreHorizontal } from 'lucide-react';
 
 import { Button } from '../button/Button';
+import { useMergedRef } from '../hooks';
 import { useUiMessages } from '../messages';
 
 import {
@@ -48,37 +58,45 @@ export function BreadcrumbLink({
   asChild = false,
   children,
   className = '',
-  'aria-label': ariaLabel,
-  target,
-  rel,
-  id,
-  title,
+  ...props
 }: BreadcrumbLinkProps) {
   const baseClasses =
     `hover:text-[var(--color-text-main)] transition-colors inline-flex items-center gap-1.5 font-medium focus-visible:focus-ring rounded ${className}`.trim();
+  const childRef = isValidElement(children)
+    ? (children.props as { ref?: Ref<HTMLAnchorElement> }).ref
+    : undefined;
+  const mergedRef = useMergedRef(ref, childRef);
 
   if (asChild && isValidElement(children)) {
-    return cloneElement(children as ReactElement<{ className?: string }>, {
-      className:
-        `${baseClasses} ${(children.props as { className?: string }).className || ''}`.trim(),
+    const child = children as ReactElement<
+      AnchorHTMLAttributes<HTMLAnchorElement> & {
+        ref?: Ref<HTMLAnchorElement>;
+        onClick?: (event: MouseEvent<HTMLElement>) => void;
+      }
+    >;
+    return cloneElement(child, {
+      ...props,
+      ...(href === undefined ? {} : { href }),
+      ref: mergedRef,
+      onClick: (event: MouseEvent<HTMLElement>) => {
+        onClick?.(event);
+        child.props.onClick?.(event);
+      },
+      className: `${baseClasses} ${child.props.className ?? ''}`.trim(),
     });
   }
 
+  const content = (
+    <>
+      {icon && <span className="shrink-0 text-current">{icon}</span>}
+      {children}
+    </>
+  );
+
   if (href) {
     return (
-      <a
-        ref={ref}
-        id={id}
-        title={title}
-        href={href}
-        target={target}
-        rel={rel}
-        aria-label={ariaLabel}
-        onClick={onClick}
-        className={baseClasses}
-      >
-        {icon && <span className="shrink-0 text-current">{icon}</span>}
-        {children}
+      <a ref={ref} href={href} onClick={onClick} className={baseClasses} {...props}>
+        {content}
       </a>
     );
   }
@@ -86,23 +104,26 @@ export function BreadcrumbLink({
   if (onClick) {
     return (
       <button
-        id={id}
-        title={title}
-        aria-label={ariaLabel}
         type="button"
         onClick={onClick}
         className={baseClasses}
+        id={props.id}
+        title={props.title}
+        aria-label={props['aria-label']}
       >
-        {icon && <span className="shrink-0 text-current">{icon}</span>}
-        {children}
+        {content}
       </button>
     );
   }
 
   return (
-    <span id={id} title={title} aria-label={ariaLabel} className={baseClasses}>
-      {icon && <span className="shrink-0 text-current">{icon}</span>}
-      {children}
+    <span
+      id={props.id}
+      title={props.title}
+      aria-label={props['aria-label']}
+      className={baseClasses}
+    >
+      {content}
     </span>
   );
 }
@@ -117,8 +138,6 @@ export function BreadcrumbPage({
   return (
     <span
       ref={ref}
-      role="link"
-      aria-disabled="true"
       aria-current="page"
       className={`font-semibold text-[var(--color-text-main)] inline-flex items-center gap-1.5 ${className}`.trim()}
       {...props}
@@ -157,11 +176,11 @@ export function BreadcrumbEllipsis({
   const messages = useUiMessages();
   return (
     <Button
+      aria-label={messages.breadcrumbs.showMore}
       {...props}
       ref={ref}
       variant="ghost"
       icon={MoreHorizontal}
-      aria-label={messages.breadcrumbs.showMore}
       onClick={onClick}
       className={`h-6! w-6! min-h-6 min-w-6 ${className}`.trim()}
     />
@@ -207,32 +226,18 @@ export function Breadcrumbs({
 
   // Data-driven mode
   if (items && items.length > 0) {
-    const shouldCollapse = maxItems !== undefined && items.length > maxItems && !isExpanded;
+    const startCount = Math.max(1, itemsBeforeCollapse);
+    const endCount = Math.max(1, itemsAfterCollapse);
+    const hiddenCount = items.length - startCount - endCount;
+    // Collapse only when it hides at least one item.
+    const isCollapsible = maxItems !== undefined && items.length > maxItems && hiddenCount >= 1;
 
-    const visibleItems: { item: BreadcrumbItemData; index: number; isEllipsis?: boolean }[] = [];
-
-    if (shouldCollapse) {
-      const startCount = Math.max(1, itemsBeforeCollapse);
-      const endCount = Math.max(1, itemsAfterCollapse);
-
-      items.slice(0, startCount).forEach((item, index) => {
-        visibleItems.push({ item, index });
-      });
-
-      visibleItems.push({
-        item: { label: 'ellipsis', id: 'ellipsis' },
-        index: -1,
-        isEllipsis: true,
-      });
-
-      const tail = items.slice(items.length - endCount);
-      tail.forEach((item, idx) => {
-        visibleItems.push({ item, index: items.length - endCount + idx });
-      });
-    } else {
-      items.forEach((item, index) => {
-        visibleItems.push({ item, index });
-      });
+    const visibleItems: (
+      { item: BreadcrumbItemData; index: number } | { control: 'more' | 'less' }
+    )[] = items.map((item, index) => ({ item, index }));
+    if (isCollapsible) {
+      if (isExpanded) visibleItems.splice(startCount, 0, { control: 'less' });
+      else visibleItems.splice(startCount, hiddenCount, { control: 'more' });
     }
 
     return (
@@ -246,11 +251,15 @@ export function Breadcrumbs({
           {visibleItems.map((entry, i) => {
             const isLast = i === visibleItems.length - 1;
 
-            if (entry.isEllipsis) {
+            if ('control' in entry) {
+              const isMore = entry.control === 'more';
               return (
-                <Fragment key="ellipsis">
+                <Fragment key="collapse-control">
                   <BreadcrumbItem>
-                    <BreadcrumbEllipsis onClick={() => setIsExpanded(true)} />
+                    <BreadcrumbEllipsis
+                      {...(isMore ? {} : { 'aria-label': messages.breadcrumbs.showLess })}
+                      onClick={() => setIsExpanded(isMore)}
+                    />
                   </BreadcrumbItem>
                   <BreadcrumbSeparator>{separator}</BreadcrumbSeparator>
                 </Fragment>

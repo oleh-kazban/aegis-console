@@ -4,7 +4,7 @@ export type ProgressBarVariant = 'primary' | 'success' | 'warning' | 'danger' | 
 
 export type ProgressBarSize = 'sm' | 'md' | 'lg';
 
-export interface ProgressBarProps extends Omit<HTMLAttributes<HTMLDivElement>, 'children'> {
+interface ProgressBarBaseProps extends Omit<HTMLAttributes<HTMLDivElement>, 'children'> {
   /** React 19 native DOM ref forwarded to the root container */
   ref?: Ref<HTMLDivElement>;
 
@@ -47,9 +47,6 @@ export interface ProgressBarProps extends Omit<HTMLAttributes<HTMLDivElement>, '
    */
   size?: ProgressBarSize;
 
-  /** Optional label rendered above the track on the left */
-  label?: ReactNode;
-
   /**
    * Whether to display the formatted percentage text above the track on the right.
    * @default false
@@ -65,9 +62,6 @@ export interface ProgressBarProps extends Omit<HTMLAttributes<HTMLDivElement>, '
   /** Optional supporting description text rendered below the track */
   helperText?: ReactNode;
 
-  /** Accessibility label for screen readers when visible label is absent */
-  'aria-label'?: string;
-
   /** Styling escape hatch for the inner track element */
   trackClassName?: string;
 
@@ -80,3 +74,18 @@ export interface ProgressBarProps extends Omit<HTMLAttributes<HTMLDivElement>, '
   /** Outer wrapper container styling escape hatch */
   containerClassName?: string;
 }
+
+/** The progressbar needs a name: a visible `label` or an `aria-label`. */
+export type ProgressBarProps = ProgressBarBaseProps &
+  (
+    | {
+        /** Label rendered above the track on the left; names the progressbar */
+        label: ReactNode;
+        'aria-label'?: string;
+      }
+    | {
+        label?: undefined;
+        /** Accessibility label for screen readers when no visible label is given */
+        'aria-label': string;
+      }
+  );

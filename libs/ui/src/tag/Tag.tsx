@@ -34,7 +34,6 @@ export function Tag({
   id,
   role,
   title,
-  'aria-label': ariaLabel,
   variant = 'subtle',
   color = 'default',
   shape = 'rounded',
@@ -70,7 +69,6 @@ export function Tag({
       id={id}
       role={role}
       title={title}
-      aria-label={ariaLabel}
       className={`inline-flex items-center w-fit border font-semibold select-none transition-colors h-6 text-xs px-2.5 gap-1.5 leading-none ${
         TONE_SHAPE_CLASSES[shape]
       } ${colorClass} ${uppercase ? 'uppercase tracking-wider' : ''} ${

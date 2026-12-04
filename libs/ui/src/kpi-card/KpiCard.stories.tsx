@@ -153,6 +153,14 @@ export const LoadingState: Story = {
   ),
 };
 
+export const Loading: Story = {
+  render: () => <KpiCard isLoading aria-label="Players" />,
+  play: ({ canvasElement }) => {
+    const card = canvasElement.querySelector('[aria-busy="true"]');
+    if (!card?.textContent?.trim()) throw new Error('A loading KpiCard must carry sr-only text.');
+  },
+};
+
 export const SlotComposition: Story = {
   render: () => (
     <div className="max-w-xs">

@@ -2,17 +2,19 @@ import type { ReactNode, Ref } from 'react';
 
 export type CardHeadingLevel = 'h2' | 'h3' | 'h4' | 'h5';
 
-export interface CardProps {
+export type CardContainerTag = 'div' | 'section' | 'article';
+
+export interface CardProps<T extends CardContainerTag = 'div'> {
   /**
    * React 19 ref forwarded directly to the root element.
    */
-  ref?: Ref<HTMLElement>;
+  ref?: Ref<HTMLElementTagNameMap[T]>;
 
   /**
    * Optional semantic container tag.
    * @default 'div'
    */
-  as?: 'div' | 'section' | 'article';
+  as?: T;
 
   /**
    * Card title string or custom node.

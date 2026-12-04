@@ -12,7 +12,7 @@ export type TableDensity = 'compact' | 'comfortable';
 
 export type TableAlign = 'left' | 'center' | 'right';
 
-export type TableSortDirection = 'asc' | 'desc' | false | null;
+export type TableSortDirection = 'asc' | 'desc' | 'none';
 
 export interface TableProps extends TableHTMLAttributes<HTMLTableElement> {
   /** React 19 native ref forwarded to the <table> element */
@@ -57,6 +57,22 @@ export interface TableHeaderProps extends HTMLAttributes<HTMLTableSectionElement
 
 export interface TableBodyProps extends HTMLAttributes<HTMLTableSectionElement> {
   ref?: Ref<HTMLTableSectionElement>;
+
+  /** Renders skeleton rows instead of the children and marks the body busy. */
+  isLoading?: boolean;
+
+  /**
+   * Number of skeleton rows while loading.
+   * @default 5
+   */
+  loadingRows?: number;
+
+  /**
+   * Column span of the skeleton cell; pass the visible column count.
+   * @default 1
+   */
+  loadingColumns?: number;
+
   className?: string;
   children?: ReactNode;
 }
@@ -146,17 +162,8 @@ export interface TableEmptyProps {
   /** Optional inline styles */
   style?: CSSProperties;
 
-  /** Custom child elements */
-  children?: ReactNode;
-
-  /** Accessible label */
-  'aria-label'?: string;
-
   /** Accessible labelling element ID */
   'aria-labelledby'?: string;
-
-  /** Test automation identifier */
-  'data-testid'?: string;
 }
 
 export interface TableBulkActionsProps extends HTMLAttributes<HTMLDivElement> {

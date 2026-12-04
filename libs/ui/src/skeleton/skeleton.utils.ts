@@ -23,7 +23,7 @@ export function getSkeletonVariantClass(variant: SkeletonVariant = 'text'): stri
 export function getSkeletonAnimationClass(animation: SkeletonAnimation = 'pulse'): string {
   switch (animation) {
     case 'wave':
-      return 'relative overflow-hidden before:absolute before:inset-0 before:-translate-x-full before:animate-[shimmer_1.6s_infinite] before:bg-gradient-to-r before:from-transparent before:via-white/15 before:to-transparent motion-reduce:before:hidden';
+      return 'relative overflow-hidden before:absolute before:inset-0 before:-translate-x-full before:animate-[shimmer_1.6s_infinite] before:bg-gradient-to-r before:from-transparent before:via-surface-hover before:to-transparent motion-reduce:before:hidden';
     case 'none':
       return '';
     case 'pulse':

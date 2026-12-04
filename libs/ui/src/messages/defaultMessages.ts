@@ -4,7 +4,11 @@ export const defaultMessages: UiMessages = {
   loader: { label: 'Loading...' },
   toast: { dismiss: 'Dismiss notification' },
   notice: { dismiss: 'Dismiss notice' },
-  breadcrumbs: { label: 'Breadcrumbs', showMore: 'Show more breadcrumbs' },
+  breadcrumbs: {
+    label: 'Breadcrumbs',
+    showMore: 'Show more breadcrumbs',
+    showLess: 'Show fewer breadcrumbs',
+  },
   modal: { close: 'Close dialog' },
   datePicker: { select: 'Select date', clear: 'Clear date' },
   autosuggest: {
@@ -51,7 +55,10 @@ export const defaultMessages: UiMessages = {
     toggleColumns: 'Toggle column visibility',
     searchColumns: 'Search columns',
     clearColumnSearch: 'Clear column search',
+    loading: 'Loading',
+    columnMoved: ({ name, position, total }) => `Moved ${name} to position ${position} of ${total}`,
   },
+  kpiCard: { loading: 'Loading' },
   tag: { remove: 'Remove tag', removeNamed: ({ name }) => `Remove ${name}` },
   tagInput: { suggestions: 'Tag suggestions' },
   tagSelect: {

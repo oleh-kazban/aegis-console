@@ -41,12 +41,20 @@ export interface SkeletonProps extends HTMLAttributes<HTMLDivElement> {
   lines?: number;
 
   /**
+   * Width of the last line when `lines` > 1.
+   * @default '75%'
+   */
+  lastLineWidth?: string;
+
+  /**
+   * Hides the skeleton from assistive technologies and gives it no role. Use it for many
+   * skeletons inside one loading area that carries a single `role="status"`.
+   * @default false
+   */
+  decorative?: boolean;
+
+  /**
    * Forwarded React 19 ref for the root container.
    */
   ref?: Ref<HTMLDivElement>;
-
-  /**
-   * Hides the skeleton from assistive technologies when paired with explicit aria-busy parent.
-   */
-  'aria-hidden'?: boolean | 'true' | 'false';
 }

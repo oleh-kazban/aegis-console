@@ -129,3 +129,62 @@ export const CompoundWithManualEllipsis: Story = {
     </Breadcrumbs>
   ),
 };
+
+export const Collapsed: Story = {
+  args: {
+    'aria-label': 'Collapsed path',
+    items: [
+      { id: 'root', label: 'Root', href: '#root' },
+      { id: 'a', label: 'Alpha', href: '#a' },
+      { id: 'b', label: 'Beta', href: '#b' },
+      { id: 'c', label: 'Gamma', href: '#c' },
+      { id: 'page', label: 'Page' },
+    ],
+    maxItems: 3,
+  },
+  play: async ({ canvasElement }) => {
+    const nav = canvasElement.querySelector('nav');
+    const expand = nav?.querySelector<HTMLButtonElement>('button');
+    if (!nav || !expand || nav.textContent?.includes('Alpha')) {
+      throw new Error('The trail must start collapsed behind an ellipsis button.');
+    }
+    expand.click();
+    await new Promise(resolve => setTimeout(resolve, 0));
+    if (!nav.textContent?.includes('Alpha')) throw new Error('Expanding must show hidden items.');
+    const fewer = Array.from(nav.querySelectorAll('button')).find(
+      b => !b.textContent?.includes('Alpha'),
+    );
+    if (!fewer) throw new Error('An expanded trail must offer "show fewer".');
+    fewer.click();
+    await new Promise(resolve => setTimeout(resolve, 0));
+    if (nav.textContent?.includes('Alpha')) throw new Error('"Show fewer" must collapse again.');
+  },
+};
+
+export const RouterLink: Story = {
+  render: () => (
+    <Breadcrumbs aria-label="Router link">
+      <BreadcrumbList>
+        <BreadcrumbItem>
+          <BreadcrumbLink asChild href="#servers" className="custom-crumb">
+            <a data-router-link="true">Servers</a>
+          </BreadcrumbLink>
+        </BreadcrumbItem>
+        <BreadcrumbSeparator />
+        <BreadcrumbItem>
+          <BreadcrumbPage>Logs</BreadcrumbPage>
+        </BreadcrumbItem>
+      </BreadcrumbList>
+    </Breadcrumbs>
+  ),
+  play: ({ canvasElement }) => {
+    const link = canvasElement.querySelector<HTMLAnchorElement>('a[data-router-link]');
+    if (
+      !link ||
+      link.getAttribute('href') !== '#servers' ||
+      !link.classList.contains('custom-crumb')
+    ) {
+      throw new Error('asChild must forward href and className to the child link.');
+    }
+  },
+};

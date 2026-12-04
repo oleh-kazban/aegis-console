@@ -16,15 +16,17 @@ export function Skeleton({
   width,
   height,
   lines = 1,
+  lastLineWidth = '75%',
+  decorative = false,
   className = '',
   style,
   role: propRole,
-  'aria-label': propAriaLabel,
   'aria-hidden': propAriaHidden,
+  'aria-label': propAriaLabel,
   ...props
 }: SkeletonProps) {
   const messages = useUiMessages();
-  const isAriaHidden = propAriaHidden === true || propAriaHidden === 'true';
+  const isAriaHidden = decorative || propAriaHidden === true || propAriaHidden === 'true';
   const role = isAriaHidden ? undefined : (propRole ?? 'status');
   const ariaLabel = isAriaHidden ? undefined : (propAriaLabel ?? messages.loader.label);
 
@@ -62,7 +64,7 @@ export function Skeleton({
           const isLast = index === lines - 1;
           const lineStyle: CSSProperties = {
             height: formattedHeight ?? '1em',
-            width: isLast ? '75%' : '100%',
+            width: isLast ? lastLineWidth : '100%',
           };
 
           return <div key={index} className={`${baseClasses} h-4 w-full`} style={lineStyle} />;

@@ -79,5 +79,4 @@ export interface TagProps {
   id?: string;
   role?: string;
   title?: string;
-  'aria-label'?: string;
 }

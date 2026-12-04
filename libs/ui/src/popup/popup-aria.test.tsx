@@ -104,7 +104,10 @@ const CASES: Case[] = [
   {
     name: 'DotsFloatingMenu',
     ui: () => (
-      <DotsFloatingMenu options={[{ label: 'Edit', onSelect: vi.fn() }]} ariaLabel="Actions" />
+      <DotsFloatingMenu
+        options={[{ id: 'edit', label: 'Edit', onSelect: vi.fn() }]}
+        ariaLabel="Actions"
+      />
     ),
     trigger: () => screen.getByRole('button', { name: /actions/i }),
     popup: () => screen.getByRole('menu'),

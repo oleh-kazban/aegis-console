@@ -51,6 +51,18 @@ describe('SteamGuardChallengeModal (REQ-05, REQ-06)', () => {
       expect(screen.getByRole('button', { name: /Submit Code/i })).toBeDisabled();
     });
 
+    it('names the countdown progress bar (R-DSP-3)', () => {
+      render(
+        <SteamGuardChallengeModal
+          challenge={otpChallenge}
+          onSubmitOtp={mockOnSubmitOtp}
+          onAbort={mockOnAbort}
+        />,
+      );
+
+      expect(screen.getByRole('progressbar')).toHaveAccessibleName();
+    });
+
     it('focuses the code input when the challenge opens (TD-WEB-006, R-MOD-4)', () => {
       render(
         <SteamGuardChallengeModal

@@ -85,6 +85,14 @@ describe('LaunchOptionsCard', () => {
     vi.spyOn(showToast, 'error').mockReturnValue('toast-error-id');
   });
 
+  it('gives the loading status region text equal to its label', () => {
+    vi.mocked(apiClient.servers.getLaunchCommand).mockReturnValue(new Promise(() => undefined));
+    renderCard();
+
+    const status = screen.getByRole('status', { name: 'Loading compiled command' });
+    expect(status).toHaveTextContent('Loading compiled command');
+  });
+
   it('shows a loading state, then compiles the preview live from the form values', async () => {
     vi.mocked(apiClient.servers.getLaunchCommand).mockResolvedValue(context());
     renderCard();

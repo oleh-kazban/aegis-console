@@ -66,6 +66,14 @@
 }
 
 @theme {
+  --spacing-kpi: 7.125rem;
+  --spacing-hero: 11.25rem;
+  --spacing-card: 1.25rem;
+  --container-empty-state: 28rem;
+  --container-empty-description: 24rem;
+}
+
+@theme {
   --text-caption: 11px;
   --text-caption--line-height: 1rem;
   --text-micro: 10px;

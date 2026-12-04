@@ -14,7 +14,7 @@ describe('Tabs', () => {
   ];
 
   it('renders data-driven tabs with correct ARIA roles and labels', () => {
-    render(<Tabs items={defaultItems} ariaLabel="Test tablist" />);
+    render(<Tabs items={defaultItems} aria-label="Test tablist" />);
 
     const tablist = screen.getByRole('tablist', { name: 'Test tablist' });
     expect(tablist).toBeInTheDocument();
@@ -97,6 +97,20 @@ describe('Tabs', () => {
     expect(disabledTab).toBeDisabled();
 
     await user.click(disabledTab);
+    expect(handleChange).not.toHaveBeenCalled();
+  });
+
+  it('ignores keys that do not move between tabs', async () => {
+    const user = userEvent.setup();
+    const handleChange = vi.fn();
+
+    render(<Tabs items={defaultItems} onChange={handleChange} />);
+
+    const tabs = screen.getAllByRole('tab');
+    tabs[0].focus();
+    await user.keyboard('a');
+
+    expect(tabs[0]).toHaveFocus();
     expect(handleChange).not.toHaveBeenCalled();
   });
 
@@ -215,7 +229,7 @@ describe('Tabs', () => {
   });
 
   it('renders segmented tabs at the 36px control height (h-9)', () => {
-    render(<Tabs items={defaultItems} variant="segmented" ariaLabel="t" />);
+    render(<Tabs items={defaultItems} variant="segmented" aria-label="t" />);
 
     for (const tab of screen.getAllByRole('tab')) {
       expect(tab).toHaveClass('h-9');
@@ -236,10 +250,10 @@ describe('Tabs', () => {
     expect(screen.getByRole('tablist', { name: 'Custom tablist' })).toBeInTheDocument();
   });
 
-  it('supports ariaLabel prop directly on TabList compound component', () => {
+  it('supports aria-label prop directly on TabList compound component', () => {
     render(
       <Tabs defaultValue="tab1">
-        <TabList ariaLabel="Custom list label">
+        <TabList aria-label="Custom list label">
           <TabTrigger value="tab1">Tab 1</TabTrigger>
         </TabList>
       </Tabs>,
@@ -260,28 +274,28 @@ describe('Tabs', () => {
     });
 
     it('lets the tab list scroll horizontally (R-TABS-1)', () => {
-      render(<Tabs items={defaultItems} ariaLabel="t" />);
+      render(<Tabs items={defaultItems} aria-label="t" />);
       expect(screen.getByRole('tablist')).toHaveClass('overflow-x-auto');
     });
 
     it('scrolls the active tab into view when it changes by click (R-TABS-2)', async () => {
       const user = userEvent.setup();
-      render(<Tabs items={defaultItems} ariaLabel="t" />);
+      render(<Tabs items={defaultItems} aria-label="t" />);
       scrollIntoView.mockClear();
       await user.click(screen.getAllByRole('tab')[2]);
       expect(scrollIntoView.mock.instances.at(-1)).toBe(screen.getAllByRole('tab')[2]);
     });
 
     it('scrolls the active tab into view when the value prop changes (R-TABS-2)', () => {
-      const { rerender } = render(<Tabs items={defaultItems} value="tab1" ariaLabel="t" />);
+      const { rerender } = render(<Tabs items={defaultItems} value="tab1" aria-label="t" />);
       scrollIntoView.mockClear();
-      rerender(<Tabs items={defaultItems} value="tab3" ariaLabel="t" />);
+      rerender(<Tabs items={defaultItems} value="tab3" aria-label="t" />);
       expect(scrollIntoView.mock.instances.at(-1)).toBe(screen.getAllByRole('tab')[2]);
     });
 
     it('keeps arrow, Home and End navigation (R-TABS-3)', async () => {
       const user = userEvent.setup();
-      render(<Tabs items={defaultItems} ariaLabel="t" />);
+      render(<Tabs items={defaultItems} aria-label="t" />);
       const tabs = screen.getAllByRole('tab');
       tabs[0].focus();
       await user.keyboard('{ArrowRight}');

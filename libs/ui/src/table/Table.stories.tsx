@@ -329,7 +329,7 @@ export const CentralEconomyWorkbench: Story = {
           return (
             <TableHead
               key={col.id}
-              sortDirection={sortCol === 'name' ? sortDir : false}
+              sortDirection={sortCol === 'name' ? sortDir : 'none'}
               onSort={() => handleSort('name')}
             >
               Classname
@@ -342,7 +342,7 @@ export const CentralEconomyWorkbench: Story = {
             <TableHead
               key={col.id}
               align="right"
-              sortDirection={sortCol === 'nominal' ? sortDir : false}
+              sortDirection={sortCol === 'nominal' ? sortDir : 'none'}
               onSort={() => handleSort('nominal')}
             >
               Nominal

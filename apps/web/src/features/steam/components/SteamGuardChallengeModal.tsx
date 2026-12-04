@@ -97,6 +97,7 @@ function SteamGuardChallengeDialog({
           <ProgressBar
             value={progressPercent}
             size="sm"
+            aria-label="Challenge timeout"
             variant={remainingSeconds < 20 ? 'danger' : 'primary'}
           />
         </div>

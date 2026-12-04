@@ -2,7 +2,7 @@ export interface UiMessages {
   loader: { label: string };
   toast: { dismiss: string };
   notice: { dismiss: string };
-  breadcrumbs: { label: string; showMore: string };
+  breadcrumbs: { label: string; showMore: string; showLess: string };
   modal: { close: string };
   datePicker: { select: string; clear: string };
   autosuggest: { clear: string; suggestions: string; searching: string };
@@ -38,7 +38,10 @@ export interface UiMessages {
     toggleColumns: string;
     searchColumns: string;
     clearColumnSearch: string;
+    loading: string;
+    columnMoved: (params: { name: string; position: number; total: number }) => string;
   };
+  kpiCard: { loading: string };
   tag: { remove: string; removeNamed: (params: { name: string }) => string };
   tagInput: { suggestions: string };
   tagSelect: { options: string; clearAll: string; clearSearch: string; search: string };

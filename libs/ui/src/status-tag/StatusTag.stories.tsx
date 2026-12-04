@@ -332,3 +332,16 @@ export const DayZDomainLifecycle: Story = {
     </div>
   ),
 };
+
+export const LiveRegion: Story = {
+  args: {
+    status: 'success',
+    children: 'Running',
+    role: 'status',
+  },
+  play: ({ canvasElement }) => {
+    if (!canvasElement.querySelector('[role="status"]')) {
+      throw new Error('StatusTag must expose role="status" only when asked.');
+    }
+  },
+};

@@ -1,9 +1,10 @@
 import {
   type KeyboardEvent,
-  type ReactNode,
   useCallback,
   useEffect,
   useId,
+  useLayoutEffect,
+  useMemo,
   useRef,
   useState,
 } from 'react';
@@ -56,12 +57,14 @@ function TabCountBadge({
   const badgeClasses = getBadgeClasses(variant, isActive);
 
   return (
-    <span
-      className={`inline-flex items-center justify-center px-1.5 py-0.5 text-caption font-mono leading-none rounded-full transition-colors ${badgeClasses}`}
-      aria-hidden="true"
-    >
-      {count}
-    </span>
+    <>
+      <span className="sr-only"> </span>
+      <span
+        className={`inline-flex items-center justify-center px-1.5 py-0.5 text-caption font-mono leading-none rounded-full transition-colors ${badgeClasses}`}
+      >
+        {count}
+      </span>
+    </>
   );
 }
 
@@ -78,25 +81,17 @@ export function TabTrigger({
   disabled = false,
   className = '',
 }: TabTriggerProps) {
-  const { activeValue, setActiveValue, variant, fullWidth, baseId, tabRefs, orderedTabValues } =
+  const { activeValue, setActiveValue, variant, fullWidth, baseId, mountedPanels, claimDefault } =
     useTabsContext();
+
+  useLayoutEffect(() => {
+    if (!disabled) claimDefault(value);
+  }, [disabled, value, claimDefault]);
 
   const internalButtonRef = useRef<HTMLButtonElement | null>(null);
   const isActive = activeValue === value;
   const tabId = `${baseId}-tab-${value}`;
   const panelId = `${baseId}-panel-${value}`;
-
-  // Register in DOM order for arrow navigation
-  useEffect(() => {
-    const currentRefs = tabRefs.current;
-    if (!orderedTabValues.current.includes(value)) {
-      orderedTabValues.current.push(value);
-    }
-    return () => {
-      orderedTabValues.current = orderedTabValues.current.filter(v => v !== value);
-      currentRefs.delete(value);
-    };
-  }, [value, orderedTabValues, tabRefs]);
 
   // Skip the first run so a Tabs below the fold does not scroll the page on mount.
   const mounted = useRef(false);
@@ -107,15 +102,7 @@ export function TabTrigger({
     mounted.current = true;
   }, [isActive]);
 
-  // The tab registry is a ref map; the callback stays stable so the merged ref does not churn.
-  const registerTab = useCallback(
-    // eslint-disable-next-line react-hooks/preserve-manual-memoization
-    (element: HTMLButtonElement | null) => {
-      tabRefs.current.set(value, element);
-    },
-    [tabRefs, value],
-  );
-  const handleRef = useMergedRef(internalButtonRef, registerTab, ref);
+  const handleRef = useMergedRef(internalButtonRef, ref);
 
   const handleClick = () => {
     if (disabled) return;
@@ -136,8 +123,9 @@ export function TabTrigger({
       id={tabId}
       type="button"
       role="tab"
+      data-tab-value={value}
       aria-selected={isActive}
-      aria-controls={panelId}
+      aria-controls={mountedPanels.has(value) ? panelId : undefined}
       tabIndex={isActive ? 0 : -1}
       disabled={disabled}
       onClick={handleClick}
@@ -164,77 +152,38 @@ function getTabListBaseStyles(variant: 'segmented' | 'underline', bordered: bool
   return `flex overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden items-center gap-6 -mb-px ${borderClass}`.trim();
 }
 
+function getNextTabIndex(key: string, current: number, count: number): number | null {
+  if (key === 'ArrowRight') return (current + 1) % count;
+  if (key === 'ArrowLeft') return (current - 1 + count) % count;
+  if (key === 'Home') return 0;
+  if (key === 'End') return count - 1;
+  return null;
+}
+
 export function TabList({
   ref,
   'aria-label': ariaLabel,
-  ariaLabel: ariaLabelProp,
   children,
   bordered = true,
   className = '',
 }: TabListProps) {
-  const effectiveAriaLabel = ariaLabelProp ?? ariaLabel;
-  const { variant, fullWidth, tabRefs, orderedTabValues, setActiveValue } = useTabsContext();
+  const { variant, fullWidth, setActiveValue } = useTabsContext();
 
+  // Arrow order is the DOM order, read at key time, so late-mounted tabs land in place.
   const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    const values = orderedTabValues.current;
-    if (values.length === 0) return;
+    const tabs = Array.from(
+      event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]'),
+    ).filter(tab => !tab.disabled);
+    const current = tabs.findIndex(tab => tab === document.activeElement);
+    if (current === -1) return;
 
-    const focusedValue = values.find(val => tabRefs.current.get(val) === document.activeElement);
-    if (!focusedValue) return;
+    const next = getNextTabIndex(event.key, current, tabs.length);
+    if (next === null) return;
 
-    const currentIndex = values.indexOf(focusedValue);
-    let nextIndex: number | null = null;
-
-    const findNextEnabled = (startIndex: number, step: 1 | -1): number | null => {
-      let count = 0;
-      let curr = startIndex;
-      while (count < values.length) {
-        curr = (curr + step + values.length) % values.length;
-        const elem = tabRefs.current.get(values[curr]);
-        if (elem && !elem.disabled) {
-          return curr;
-        }
-        count++;
-      }
-      return null;
-    };
-
-    const findFirstEnabled = (): number | null => {
-      for (let i = 0; i < values.length; i++) {
-        const elem = tabRefs.current.get(values[i]);
-        if (elem && !elem.disabled) return i;
-      }
-      return null;
-    };
-
-    const findLastEnabled = (): number | null => {
-      for (let i = values.length - 1; i >= 0; i--) {
-        const elem = tabRefs.current.get(values[i]);
-        if (elem && !elem.disabled) return i;
-      }
-      return null;
-    };
-
-    if (event.key === 'ArrowRight') {
-      nextIndex = findNextEnabled(currentIndex, 1);
-    } else if (event.key === 'ArrowLeft') {
-      nextIndex = findNextEnabled(currentIndex, -1);
-    } else if (event.key === 'Home') {
-      nextIndex = findFirstEnabled();
-    } else if (event.key === 'End') {
-      nextIndex = findLastEnabled();
-    }
-
-    if (nextIndex !== null) {
-      event.preventDefault();
-      const nextValue = values[nextIndex];
-      const targetElement = tabRefs.current.get(nextValue);
-
-      if (targetElement && !targetElement.disabled) {
-        targetElement.focus();
-        setActiveValue(nextValue);
-      }
-    }
+    event.preventDefault();
+    const target = tabs[next];
+    target.focus();
+    if (target.dataset.tabValue !== undefined) setActiveValue(target.dataset.tabValue);
   };
 
   const baseContainerStyles = getTabListBaseStyles(variant, bordered);
@@ -247,7 +196,7 @@ export function TabList({
       role="tablist"
       tabIndex={-1}
       aria-orientation="horizontal"
-      aria-label={effectiveAriaLabel}
+      aria-label={ariaLabel}
       onKeyDown={handleKeyDown}
       className={`${containerStyles} ${className}`.trim()}
     >
@@ -267,12 +216,18 @@ export function TabContent({
   className = '',
   forceMount = false,
 }: TabContentProps) {
-  const { activeValue, baseId } = useTabsContext();
+  const { activeValue, baseId, registerPanel } = useTabsContext();
   const isActive = activeValue === value;
   const tabId = `${baseId}-tab-${value}`;
   const panelId = `${baseId}-panel-${value}`;
+  const isRendered = isActive || forceMount;
 
-  if (!isActive && !forceMount) {
+  useEffect(() => {
+    if (!isRendered) return undefined;
+    return registerPanel(value);
+  }, [isRendered, registerPanel, value]);
+
+  if (!isRendered) {
     return null;
   }
 
@@ -305,42 +260,73 @@ export function Tabs({
   children,
   fullWidth = false,
   'aria-label': ariaLabel,
-  ariaLabel: ariaLabelProp,
   containerClassName = '',
 }: TabsProps) {
-  const effectiveAriaLabel = ariaLabelProp ?? ariaLabel;
   const generatedId = useId();
   const isControlled = value !== undefined;
 
-  const initialValue = defaultValue ?? items?.[0]?.id ?? '';
+  const initialValue = defaultValue ?? items?.find(item => !item.disabled)?.id ?? '';
   const [uncontrolledValue, setUncontrolledValue] = useState<string>(initialValue);
   const activeValue = isControlled ? value : uncontrolledValue;
 
-  const tabRefs = useRef<Map<string, HTMLButtonElement | null>>(new Map());
-  const orderedTabValues = useRef<string[]>([]);
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const handleRef = useMergedRef(containerRef, ref);
+  const [mountedPanels, setMountedPanels] = useState<ReadonlySet<string>>(() => new Set());
 
-  const handleSetActiveValue = (nextValue: string) => {
-    if (!isControlled) {
-      setUncontrolledValue(nextValue);
-    }
-    onChange?.(nextValue);
-  };
+  // Compound API without defaultValue: the first enabled trigger to mount becomes active.
+  const claimDefault = useCallback(
+    (claimed: string) => setUncontrolledValue(prev => (prev === '' ? claimed : prev)),
+    [],
+  );
 
-  const contextValue = {
-    activeValue,
-    setActiveValue: handleSetActiveValue,
-    variant,
-    fullWidth,
-    baseId: generatedId,
-    tabRefs,
-    orderedTabValues,
-  };
+  const setActiveValue = useCallback(
+    (nextValue: string) => {
+      if (!isControlled) {
+        setUncontrolledValue(nextValue);
+      }
+      onChange?.(nextValue);
+    },
+    [isControlled, onChange],
+  );
+
+  const registerPanel = useCallback((panelValue: string) => {
+    setMountedPanels(prev => new Set(prev).add(panelValue));
+    return () =>
+      setMountedPanels(prev => {
+        const next = new Set(prev);
+        next.delete(panelValue);
+        return next;
+      });
+  }, []);
+
+  const contextValue = useMemo(
+    () => ({
+      activeValue,
+      setActiveValue,
+      variant,
+      fullWidth,
+      baseId: generatedId,
+      mountedPanels,
+      registerPanel,
+      claimDefault,
+    }),
+    [
+      activeValue,
+      setActiveValue,
+      variant,
+      fullWidth,
+      generatedId,
+      mountedPanels,
+      registerPanel,
+      claimDefault,
+    ],
+  );
 
   return (
     <TabsContext.Provider value={contextValue}>
-      <div ref={ref} className={`${containerClassName || 'space-y-4'}`.trim()}>
+      <div ref={handleRef} className={`space-y-4 ${containerClassName}`.trim()}>
         {items && items.length > 0 ? (
-          <TabList aria-label={effectiveAriaLabel}>
+          <TabList aria-label={ariaLabel}>
             {items.map((item: TabItem) => (
               <TabTrigger
                 key={item.id}
@@ -349,7 +335,7 @@ export function Tabs({
                 count={item.count}
                 disabled={item.disabled}
               >
-                {item.label as ReactNode}
+                {item.label}
               </TabTrigger>
             ))}
           </TabList>

@@ -43,7 +43,7 @@ export function ServerLifecycleCard({ server }: ServerLifecycleCardProps) {
       subtitle="Start and stop the DayZ server process. These actions affect connected players."
     >
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-[var(--color-border)] pb-4">
-        <StatusTag status={status.tagStatus} label={status.label} />
+        <StatusTag role="status" status={status.tagStatus} label={status.label} />
         <div className="flex flex-col gap-0.5 text-xs">
           <span className="text-[var(--color-text-secondary)]">
             {runtime && formatRuntime(runtime)}

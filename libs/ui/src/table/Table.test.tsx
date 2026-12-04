@@ -271,7 +271,7 @@ describe('Table', () => {
       <Table>
         <TableHeader>
           <TableRow>
-            <TableHead sortDirection={false} onSort={handleSort}>
+            <TableHead sortDirection="none" onSort={handleSort}>
               Unsorted Column
             </TableHead>
             <TableHead onSort={handleSort}>Sortable Without Direction</TableHead>

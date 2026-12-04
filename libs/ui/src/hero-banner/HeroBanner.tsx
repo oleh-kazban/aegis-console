@@ -1,8 +1,12 @@
+import type { ComponentType, CSSProperties, ReactNode, Ref } from 'react';
+
 import type {
   HeroBannerActionsProps,
   HeroBannerAsideProps,
   HeroBannerBottomProps,
+  HeroBannerContainerTag,
   HeroBannerDescriptionProps,
+  HeroBannerElements,
   HeroBannerEyebrowProps,
   HeroBannerHeaderProps,
   HeroBannerMetaProps,
@@ -145,9 +149,16 @@ export function HeroBannerActions({
 const DEFAULT_SCRIM_GRADIENT =
   'linear-gradient(135deg, var(--color-hero-start) 0%, var(--color-hero-mid) 50%, var(--color-hero-end) 100%)';
 
-export function HeroBanner({
+// Percent-encodes only what can end the url() token; other characters stay as given.
+const safeCssUrl = (url: string): string =>
+  url.replace(
+    /[\\"'()\r\n]/g,
+    c => `%${c.charCodeAt(0).toString(16).toUpperCase().padStart(2, '0')}`,
+  );
+
+export function HeroBanner<T extends HeroBannerContainerTag = 'div'>({
   ref,
-  as: Component = 'div',
+  as = 'div' as T,
   backgroundImage,
   scrimClassName = '',
   eyebrow,
@@ -165,7 +176,18 @@ export function HeroBanner({
   'data-testid': dataTestId,
   'aria-label': ariaLabel,
   'aria-labelledby': ariaLabelledBy,
-}: HeroBannerProps) {
+}: HeroBannerProps<T>) {
+  // React cannot relate a generic tag to its ref type; the public props already do.
+  const Component = as as unknown as ComponentType<{
+    ref?: Ref<HeroBannerElements[T]>;
+    id?: string;
+    style?: CSSProperties;
+    className?: string;
+    children?: ReactNode;
+    'data-testid'?: string;
+    'aria-label'?: string;
+    'aria-labelledby'?: string;
+  }>;
   const hasDirectTop = Boolean(eyebrow || title || subtitle || aside);
   const hasDirectBottom = Boolean(meta || actions);
 
@@ -177,21 +199,22 @@ export function HeroBanner({
       data-testid={dataTestId}
       aria-label={ariaLabel}
       aria-labelledby={ariaLabelledBy}
-      className={`relative rounded-2xl overflow-hidden min-h-[180px] p-6 sm:p-7 flex flex-col justify-between shadow-[var(--shadow-card)] border border-[var(--color-border-subtle)] bg-[var(--color-surface-elevated)] text-on-image ${className}`.trim()}
+      className={`relative rounded-2xl overflow-hidden min-h-hero p-6 sm:p-7 flex flex-col justify-between shadow-[var(--shadow-card)] border border-[var(--color-border-subtle)] bg-[var(--color-surface-elevated)] text-on-image ${className}`.trim()}
     >
       {/* Chernarus Panorama Scrim & Wallpaper */}
       {backgroundImage && (
         <div
           className="absolute inset-0 bg-cover bg-center pointer-events-none"
-          style={{ backgroundImage: `url('${backgroundImage}')` }}
+          style={{ backgroundImage: `url("${safeCssUrl(backgroundImage)}")` }}
         />
       )}
       <div
-        className={`absolute inset-0 pointer-events-none ${scrimClassName}`.trim()}
-        style={{
-          background: scrimClassName ? undefined : DEFAULT_SCRIM_GRADIENT,
-        }}
+        className="absolute inset-0 pointer-events-none"
+        style={{ background: DEFAULT_SCRIM_GRADIENT }}
       />
+      {scrimClassName && (
+        <div className={`absolute inset-0 pointer-events-none ${scrimClassName}`} />
+      )}
 
       {/* Content Layer */}
       <div

@@ -58,7 +58,7 @@ function FaqModalDialog() {
             value={activeTab}
             onChange={tabId => setActiveTab(tabId as FaqTab)}
             items={tabItems}
-            ariaLabel="Documentation views"
+            aria-label="Documentation views"
           />
 
           {/* Real-time search filter */}
