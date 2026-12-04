@@ -3,6 +3,7 @@ import { type UIEvent, useLayoutEffect, useRef, useState } from 'react';
 import { ArrowDownToLine } from 'lucide-react';
 
 import { Button } from '../button';
+import { useUiMessages } from '../messages';
 
 import { detectLogSeverity } from './logSeverity';
 import type { LogSeverity, LogViewerProps } from './LogViewer.types';
@@ -17,10 +18,12 @@ const OVERSCAN = 20;
 const BOTTOM_TOLERANCE = 24;
 /** Space above the first and below the last line. */
 const PADDING_Y = 8;
+/** Viewport height assumed until a CSS `height` has been measured. */
+const FALLBACK_VIEWPORT = 480;
 
 const SEVERITY_CLASSES: Record<LogSeverity, string> = {
-  error: 'text-[var(--color-danger)] font-medium',
-  warning: 'text-[var(--color-warning)]',
+  error: 'text-[var(--color-status-danger)] font-medium',
+  warning: 'text-[var(--color-status-warning)]',
 };
 
 /**
@@ -30,8 +33,11 @@ const SEVERITY_CLASSES: Record<LogSeverity, string> = {
  *
  * Accessibility: the scroll area is a focusable `role="log"` region (arrow keys / Page Down
  * scroll it), with `aria-live="off"` because a busy server writes hundreds of lines per second
- * and announcing each would drown a screen reader. A separate status announces when following
- * is paused and how many lines are waiting.
+ * and announcing each would drown a screen reader. A separate polite status announces once that
+ * following is paused; the visible "Jump to latest" button carries the waiting line count.
+ *
+ * Limit of windowing: only the rendered rows exist in the DOM, so Ctrl+A, copy and the browser's
+ * find see just those rows, not the whole log (DSM-00210, DSM-00211).
  */
 export function LogViewer({
   lines,
@@ -39,15 +45,18 @@ export function LogViewer({
   following: followingProp,
   onFollowingChange,
   getSeverity = detectLogSeverity,
-  label = 'Log',
-  height = 480,
-  emptyMessage = 'No log lines yet.',
+  ariaLabel,
+  height = FALLBACK_VIEWPORT,
+  emptyText = 'No log lines yet.',
   className = '',
 }: LogViewerProps) {
+  const messages = useUiMessages();
   const scrollRef = useRef<HTMLDivElement>(null);
   const [internalFollowing, setInternalFollowing] = useState(true);
   const following = followingProp ?? internalFollowing;
   const [scrollTop, setScrollTop] = useState(0);
+  const [measuredHeight, setMeasuredHeight] = useState(FALLBACK_VIEWPORT);
+  const viewport = typeof height === 'number' ? height : measuredHeight;
   // Lines present when following stopped (by scrolling or by the parent): later ones are "new".
   const [pausedAt, setPausedAt] = useState(following ? 0 : lines.length);
   const [wasFollowing, setWasFollowing] = useState(following);
@@ -71,11 +80,12 @@ export function LogViewer({
   // Stick to the newest line while following (new lines, or following switched back on).
   useLayoutEffect(() => {
     const element = scrollRef.current;
+    if (element && element.clientHeight > 0) setMeasuredHeight(element.clientHeight);
     if (following && element) {
       element.scrollTop = element.scrollHeight;
       setScrollTop(element.scrollTop);
     }
-  }, [following, lines.length]);
+  }, [following, lines.length, height]);
 
   const handleScroll = (event: UIEvent<HTMLDivElement>) => {
     const element = event.currentTarget;
@@ -94,7 +104,7 @@ export function LogViewer({
   };
 
   const start = Math.max(0, Math.floor((scrollTop - PADDING_Y) / LOG_ROW_HEIGHT) - OVERSCAN);
-  const end = Math.min(lines.length, Math.ceil((scrollTop + height) / LOG_ROW_HEIGHT) + OVERSCAN);
+  const end = Math.min(lines.length, Math.ceil((scrollTop + viewport) / LOG_ROW_HEIGHT) + OVERSCAN);
   const lastNumber = firstLineNumber + Math.max(0, lines.length - 1);
   const numberWidth = `${String(lastNumber).length}ch`;
   const unseen = following ? 0 : Math.max(0, lines.length - pausedAt);
@@ -106,7 +116,7 @@ export function LogViewer({
       <div
         ref={scrollRef}
         role="log"
-        aria-label={label}
+        aria-label={ariaLabel}
         aria-live="off"
         tabIndex={0} // NOSONAR: keyboard users must focus the log to scroll it (TD-UI-063)
         onScroll={handleScroll}
@@ -114,7 +124,7 @@ export function LogViewer({
         className="overflow-auto font-mono text-xs text-[var(--color-text-main)] focus-visible:focus-inset-ring"
       >
         {lines.length === 0 ? (
-          <p className="p-4 font-sans text-[var(--color-text-muted)]">{emptyMessage}</p>
+          <p className="p-4 font-sans text-[var(--color-text-muted)]">{emptyText}</p>
         ) : (
           <div
             className="relative w-max min-w-full"
@@ -160,7 +170,7 @@ export function LogViewer({
         </Button>
       )}
       <span role="status" className="sr-only">
-        {following ? '' : `Following paused. ${unseen.toLocaleString()} new lines.`}
+        {following ? '' : messages.logViewer.followingPaused}
       </span>
     </div>
   );

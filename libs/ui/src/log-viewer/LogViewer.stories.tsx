@@ -24,13 +24,13 @@ const sample = [
 ];
 
 export const Default: Story = {
-  args: { lines: sample, label: 'RPT log', height: 240 },
+  args: { lines: sample, ariaLabel: 'RPT log', height: 240 },
 };
 
 export const LargeFile: Story = {
   name: '100k lines',
   args: {
-    label: 'RPT log',
+    ariaLabel: 'RPT log',
     firstLineNumber: 349_001,
     lines: Array.from(
       { length: 100_000 },
@@ -42,8 +42,16 @@ export const LargeFile: Story = {
   },
 };
 
+export const FollowingPaused: Story = {
+  args: { lines: sample, ariaLabel: 'RPT log', height: 240, following: false },
+};
+
+export const CssHeight: Story = {
+  args: { lines: sample, ariaLabel: 'RPT log', height: '40vh' },
+};
+
 export const Empty: Story = {
-  args: { lines: [], emptyMessage: 'Waiting for the server to write its log…', height: 160 },
+  args: { lines: [], emptyText: 'Waiting for the server to write its log…', height: 160 },
 };
 
 function LiveDemo() {
@@ -59,7 +67,7 @@ function LiveDemo() {
     }, 400);
     return () => clearInterval(timer);
   }, []);
-  return <LogViewer lines={lines} label="Live RPT log" height={300} />;
+  return <LogViewer lines={lines} ariaLabel="Live RPT log" height={300} />;
 }
 
 export const Live: Story = {

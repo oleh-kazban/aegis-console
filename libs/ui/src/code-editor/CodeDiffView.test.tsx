@@ -1,13 +1,43 @@
 import { language as languageFacet } from '@codemirror/language';
 import { EditorView } from '@codemirror/view';
 import { render, screen } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { CodeDiffView } from './CodeDiffView';
 import type { CodeDiffViewProps } from './CodeEditor.types';
 
 const ORIGINAL = 'hostname = "DSM";\nmaxPlayers = 60;\n';
 const MODIFIED = 'hostname = "DSM";\nmaxPlayers = 100;\n';
+
+// Side-by-side needs a container at least DIFF_SIDE_BY_SIDE_MIN_WIDTH wide (jsdom has no layout).
+beforeEach(() => {
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  );
+  vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(() => 800);
+  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(
+    () =>
+      ({
+        width: 800,
+        height: 100,
+        top: 0,
+        left: 0,
+        right: 800,
+        bottom: 100,
+        x: 0,
+        y: 0,
+      }) as DOMRect,
+  );
+});
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
 
 function editorViews(container: HTMLElement): EditorView[] {
   return Array.from(container.querySelectorAll<HTMLElement>('.cm-editor')).map(dom => {
@@ -18,7 +48,12 @@ function editorViews(container: HTMLElement): EditorView[] {
 }
 
 function renderDiff(props: Partial<CodeDiffViewProps> = {}) {
-  const allProps: CodeDiffViewProps = { original: ORIGINAL, modified: MODIFIED, ...props };
+  const allProps: CodeDiffViewProps = {
+    original: ORIGINAL,
+    modified: MODIFIED,
+    ariaLabel: 'Diff',
+    ...props,
+  };
   const utils = render(<CodeDiffView {...allProps} />);
   const rerenderWith = (next: Partial<CodeDiffViewProps>) =>
     utils.rerender(<CodeDiffView {...allProps} {...next} />);

@@ -1,18 +1,23 @@
-import { useEffect, useEffectEvent, useImperativeHandle, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useId, useImperativeHandle, useRef, useState } from 'react';
 
 import { setDiagnostics } from '@codemirror/lint';
 import { EditorState, Transaction } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
+
+import { FormField, getFieldDescribedBy } from '../form-field/FormField';
+import { useUiMessages } from '../messages';
 
 import {
   ariaLabelExtension,
   createCompartments,
   editorSetup,
   externalSyncAnnotations,
+  fieldAttributesExtension,
   isExternalSync,
   languageExtension,
   readOnlyExtension,
   readOnlyRangesExtension,
+  searchExtension,
   setReadOnlyRanges,
 } from './CodeEditor.extensions';
 import type {
@@ -33,11 +38,31 @@ export function CodeEditor({
   onChange,
   language = 'plain',
   diagnostics = NO_DIAGNOSTICS,
-  readOnly = false,
+  readOnly: readOnlyProp = false,
   readOnlyRanges = NO_RANGES,
   containerClassName = '',
   ariaLabel,
+  id: externalId,
+  label,
+  name,
+  required = false,
+  error,
+  onBlur,
+  disabled = false,
 }: CodeEditorProps) {
+  const readOnly = readOnlyProp || disabled;
+  const generatedId = useId();
+  const id = externalId ?? generatedId;
+  const searchLabels = useUiMessages().codeEditor.search;
+  const searchLabelsRef = useRef(searchLabels);
+  const fieldAttributes = {
+    id,
+    disabled,
+    labelId: label ? `${id}-label` : undefined,
+    required,
+    invalid: Boolean(error),
+    describedBy: getFieldDescribedBy({ id, error }),
+  };
   const containerRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<EditorView | null>(null);
   const [compartments] = useState(createCompartments);
@@ -57,6 +82,8 @@ export function CodeEditor({
             compartments.language.of(languageExtension(language)),
             compartments.readOnly.of(readOnlyExtension(readOnly)),
             compartments.ariaLabel.of(ariaLabelExtension(ariaLabel)),
+            compartments.field.of(fieldAttributesExtension(fieldAttributes)),
+            compartments.search.of(searchExtension(searchLabelsRef)),
             readOnlyRangesExtension(readOnlyRanges),
             EditorView.updateListener.of(update => {
               if (update.docChanged && !update.transactions.some(isExternalSync)) {
@@ -108,6 +135,22 @@ export function CodeEditor({
     });
   }, [compartments, ariaLabel]);
 
+  const { labelId, describedBy, invalid } = fieldAttributes;
+  useEffect(() => {
+    viewRef.current?.dispatch({
+      effects: compartments.field.reconfigure(
+        fieldAttributesExtension({ id, labelId, required, invalid, describedBy, disabled }),
+      ),
+    });
+  }, [compartments, id, labelId, required, invalid, describedBy, disabled]);
+
+  useEffect(() => {
+    searchLabelsRef.current = searchLabels;
+    viewRef.current?.dispatch({
+      effects: compartments.search.reconfigure(searchExtension(searchLabelsRef)),
+    });
+  }, [compartments, searchLabels]);
+
   useEffect(() => {
     viewRef.current?.dispatch({ effects: setReadOnlyRanges(readOnlyRanges) });
   }, [readOnlyRanges]);
@@ -138,14 +181,36 @@ export function CodeEditor({
     [],
   );
 
+  let borderClasses = 'border-[var(--color-border)] focus-within:border-[var(--color-primary)]';
+  if (error) {
+    borderClasses =
+      'border-[var(--color-status-danger)] focus-within:border-[var(--color-status-danger)]';
+  } else if (readOnly) {
+    borderClasses = 'border-[var(--color-border)]';
+  }
   const surfaceClasses = readOnly
     ? 'bg-[var(--color-surface-subtle)]/50'
-    : 'bg-[var(--color-surface)] focus-within:border-[var(--color-primary)] focus-within:focus-ring';
+    : 'bg-[var(--color-surface)] focus-within:focus-ring';
 
   return (
-    <div
-      ref={containerRef}
-      className={`overflow-hidden rounded-lg border border-[var(--color-border)] ${surfaceClasses} shadow-xs transition-colors ${containerClassName}`.trim()}
-    />
+    <FormField
+      id={id}
+      labelId={label ? `${id}-label` : undefined}
+      labelFor={null}
+      onLabelClick={() => viewRef.current?.focus()}
+      label={label}
+      error={error}
+      required={required}
+      disabled={disabled}
+    >
+      {name && <input type="hidden" name={name} value={value} />}
+      <div
+        ref={containerRef}
+        onBlur={event => {
+          if (!event.currentTarget.contains(event.relatedTarget)) onBlur?.();
+        }}
+        className={`overflow-hidden rounded-lg border ${borderClasses} ${surfaceClasses} shadow-xs transition-colors ${disabled ? 'opacity-50' : ''} ${containerClassName}`.trim()}
+      />
+    </FormField>
   );
 }

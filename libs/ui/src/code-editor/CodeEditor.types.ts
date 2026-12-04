@@ -48,8 +48,29 @@ export interface CodeEditorProps {
   /** Root container styling escape hatch; set a height here to make the editor scroll internally */
   containerClassName?: string;
 
-  /** Accessible name of the editable content element */
+  /** Accessible name of the editable content element when no visible `label` is given */
   ariaLabel?: string;
+
+  /** Id of the editable content element; generated when omitted. The label points at it. */
+  id?: string;
+
+  /** Visible label above the editor; names the editable content element */
+  label?: string;
+
+  /** Name of a hidden input that mirrors the document, for native form submission */
+  name?: string;
+
+  /** Shows the required marker and sets `aria-required` */
+  required?: boolean;
+
+  /** Validation message; marks the editor invalid and replaces the hint line */
+  error?: string;
+
+  /** Called when focus leaves the editor (including its search panel) */
+  onBlur?: () => void;
+
+  /** Makes the editor read-only and dims it */
+  disabled?: boolean;
 
   /** React 19 imperative handle */
   ref?: Ref<CodeEditorHandle>;
@@ -74,5 +95,5 @@ export interface CodeDiffViewProps {
   containerClassName?: string;
 
   /** Accessible name of the diff region */
-  ariaLabel?: string;
+  ariaLabel: string;
 }

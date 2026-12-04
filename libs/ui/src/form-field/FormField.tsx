@@ -11,6 +11,8 @@ export interface FormFieldProps {
   labelFor?: string | null;
   /** Id set on the label element so a control can reference it with aria-labelledby. */
   labelId?: string;
+  /** For a control a native label cannot focus (a contenteditable): called when the label is clicked. */
+  onLabelClick?: () => void;
   required?: boolean;
   disabled?: boolean;
   /** Outer wrapper styling. */
@@ -32,6 +34,7 @@ export function FormField({
   error,
   labelFor,
   labelId,
+  onLabelClick,
   required = false,
   disabled = false,
   containerClassName = '',
@@ -44,6 +47,7 @@ export function FormField({
       {label && (
         <label
           id={labelId}
+          onClick={onLabelClick}
           htmlFor={labelFor === null ? undefined : (labelFor ?? id)}
           className={`block text-form-label font-medium select-none ${
             disabled

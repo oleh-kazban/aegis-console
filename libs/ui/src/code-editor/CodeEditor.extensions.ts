@@ -2,7 +2,7 @@ import { defaultKeymap, history, historyKeymap } from '@codemirror/commands';
 import { bracketMatching } from '@codemirror/language';
 import { lintGutter, lintKeymap } from '@codemirror/lint';
 import { MergeView, unifiedMergeView } from '@codemirror/merge';
-import { highlightSelectionMatches, searchKeymap } from '@codemirror/search';
+import { highlightSelectionMatches, search, searchKeymap } from '@codemirror/search';
 import {
   Annotation,
   Compartment,
@@ -25,12 +25,14 @@ import {
 
 import { aegisTheme } from './aegis-theme';
 import { bohemiaCfg } from './bohemia-cfg.language';
+import { changeSignGutter } from './CodeDiffView.markers';
 import type {
   CodeDiffViewLayout,
   CodeEditorLanguage,
   CodeEditorReadOnlyRange,
 } from './CodeEditor.types';
 import { changeTouchesRanges, normalizeReadOnlyRanges } from './CodeEditor.utils';
+import { createSearchPanel, type SearchLabels } from './CodeEditorSearchPanel';
 
 const externalSync = /*@__PURE__*/ Annotation.define<boolean>();
 
@@ -114,19 +116,52 @@ export function ariaLabelExtension(ariaLabel: string | undefined): Extension {
   return ariaLabel ? EditorView.contentAttributes.of({ 'aria-label': ariaLabel }) : [];
 }
 
+export interface FieldAttributes {
+  id: string;
+  labelId?: string;
+  required: boolean;
+  invalid: boolean;
+  disabled?: boolean;
+  describedBy?: string;
+}
+
+export function fieldAttributesExtension(field: FieldAttributes): Extension {
+  return EditorView.contentAttributes.of({
+    id: field.id,
+    ...(field.labelId ? { 'aria-labelledby': field.labelId } : {}),
+    ...(field.required ? { 'aria-required': 'true' } : {}),
+    ...(field.disabled ? { 'aria-disabled': 'true' } : {}),
+    ...(field.invalid ? { 'aria-invalid': 'true' } : {}),
+    ...(field.describedBy ? { 'aria-describedby': field.describedBy } : {}),
+  });
+}
+
+export function searchExtension(labels: { current: SearchLabels }): Extension {
+  return search({ createPanel: view => createSearchPanel(view, labels) });
+}
+
 export interface CodeEditorCompartments {
   language: Compartment;
   readOnly: Compartment;
   ariaLabel: Compartment;
+  field: Compartment;
+  search: Compartment;
 }
 
 export function createCompartments(): CodeEditorCompartments {
-  return { language: new Compartment(), readOnly: new Compartment(), ariaLabel: new Compartment() };
+  return {
+    language: new Compartment(),
+    readOnly: new Compartment(),
+    ariaLabel: new Compartment(),
+    field: new Compartment(),
+    search: new Compartment(),
+  };
 }
 
 export function editorSetup(): Extension {
   return [
     lineNumbers(),
+    EditorState.allowMultipleSelections.of(true),
     highlightSpecialChars(),
     history(),
     drawSelection(),
@@ -141,6 +176,7 @@ export function editorSetup(): Extension {
 function diffSetup(language: CodeEditorLanguage): Extension {
   return [
     lineNumbers(),
+    changeSignGutter(),
     highlightSpecialChars(),
     drawSelection(),
     highlightSelectionMatches(),

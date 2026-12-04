@@ -74,7 +74,7 @@ describe('LogViewer (DSM-00207)', () => {
   });
 
   it('renders only a window of 100k lines and starts at the newest line', () => {
-    render(<LogViewer lines={makeLines(100_000)} label="RPT log" />);
+    render(<LogViewer ariaLabel="RPT log" lines={makeLines(100_000)} />);
 
     const numbers = renderedNumbers();
     expect(numbers.length).toBeLessThanOrEqual(VIEWPORT / LOG_ROW_HEIGHT + 2 * 20 + 1);
@@ -86,14 +86,14 @@ describe('LogViewer (DSM-00207)', () => {
   });
 
   it('numbers lines from firstLineNumber', () => {
-    render(<LogViewer lines={makeLines(3)} firstLineNumber={449_001} />);
+    render(<LogViewer ariaLabel="RPT log" lines={makeLines(3)} firstLineNumber={449_001} />);
     expect(renderedNumbers()).toEqual([449_001, 449_002, 449_003]);
     expect(screen.getByText('449003')).toBeInTheDocument();
   });
 
   it('keeps following new lines while at the bottom', () => {
-    const { rerender } = render(<LogViewer lines={makeLines(100)} />);
-    rerender(<LogViewer lines={makeLines(150)} />);
+    const { rerender } = render(<LogViewer ariaLabel="RPT log" lines={makeLines(100)} />);
+    rerender(<LogViewer ariaLabel="RPT log" lines={makeLines(150)} />);
     expect(renderedNumbers().at(-1)).toBe(150);
     expect(screen.queryByRole('button', { name: /Jump to latest/ })).not.toBeInTheDocument();
   });
@@ -101,16 +101,26 @@ describe('LogViewer (DSM-00207)', () => {
   it('pauses when scrolled up, counts new lines and jumps back to the latest', () => {
     const onFollowingChange = vi.fn();
     const { rerender } = render(
-      <LogViewer lines={makeLines(1_000)} onFollowingChange={onFollowingChange} />,
+      <LogViewer
+        ariaLabel="RPT log"
+        lines={makeLines(1_000)}
+        onFollowingChange={onFollowingChange}
+      />,
     );
 
     scrollTo(0);
     expect(onFollowingChange).toHaveBeenLastCalledWith(false);
     expect(renderedNumbers()[0]).toBe(1);
     expect(screen.getByRole('button', { name: 'Jump to latest' })).toBeInTheDocument();
-    expect(screen.getByRole('status')).toHaveTextContent('Following paused. 0 new lines.');
+    expect(screen.getByRole('status')).toHaveTextContent('Following paused');
 
-    rerender(<LogViewer lines={makeLines(1_250)} onFollowingChange={onFollowingChange} />);
+    rerender(
+      <LogViewer
+        ariaLabel="RPT log"
+        lines={makeLines(1_250)}
+        onFollowingChange={onFollowingChange}
+      />,
+    );
     // Paused: the view stays where the user is reading.
     expect(renderedNumbers()[0]).toBe(1);
     expect(screen.getByRole('button', { name: '250 new · Jump to latest' })).toBeInTheDocument();
@@ -124,7 +134,13 @@ describe('LogViewer (DSM-00207)', () => {
 
   it('resumes following when the user scrolls back to the bottom', () => {
     const onFollowingChange = vi.fn();
-    render(<LogViewer lines={makeLines(1_000)} onFollowingChange={onFollowingChange} />);
+    render(
+      <LogViewer
+        ariaLabel="RPT log"
+        lines={makeLines(1_000)}
+        onFollowingChange={onFollowingChange}
+      />,
+    );
     scrollTo(0);
     scrollTo(1_000 * LOG_ROW_HEIGHT);
     expect(onFollowingChange.mock.calls).toEqual([[false], [true]]);
@@ -134,6 +150,7 @@ describe('LogViewer (DSM-00207)', () => {
     const onFollowingChange = vi.fn();
     const { rerender } = render(
       <LogViewer
+        ariaLabel="RPT log"
         lines={makeLines(1_000)}
         following={false}
         onFollowingChange={onFollowingChange}
@@ -146,7 +163,12 @@ describe('LogViewer (DSM-00207)', () => {
     expect(onFollowingChange).toHaveBeenCalledWith(true);
 
     rerender(
-      <LogViewer lines={makeLines(1_000)} following onFollowingChange={onFollowingChange} />,
+      <LogViewer
+        ariaLabel="RPT log"
+        lines={makeLines(1_000)}
+        following
+        onFollowingChange={onFollowingChange}
+      />,
     );
     expect(renderedNumbers().at(-1)).toBe(1_000);
   });
@@ -154,25 +176,36 @@ describe('LogViewer (DSM-00207)', () => {
   it('colours errors and warnings, with a custom detector when given', () => {
     const { rerender } = render(
       <LogViewer
+        ariaLabel="RPT log"
         lines={['21:00:00.1 Warning: No components in x.p3d', '21:00:00.2 Error: crash', 'ok']}
       />,
     );
-    expect(screen.getByText(/Warning: No components/)).toHaveClass('text-[var(--color-warning)]');
-    expect(screen.getByText(/Error: crash/)).toHaveClass('text-[var(--color-danger)]');
+    expect(screen.getByText(/Warning: No components/)).toHaveClass(
+      'text-[var(--color-status-warning)]',
+    );
+    expect(screen.getByText(/Error: crash/)).toHaveClass('text-[var(--color-status-danger)]');
     expect(screen.getByText('ok')).not.toHaveAttribute('class');
 
-    rerender(<LogViewer lines={['ok']} getSeverity={() => 'error'} />);
-    expect(screen.getByText('ok')).toHaveClass('text-[var(--color-danger)]');
+    rerender(<LogViewer ariaLabel="RPT log" lines={['ok']} getSeverity={() => 'error'} />);
+    expect(screen.getByText('ok')).toHaveClass('text-[var(--color-status-danger)]');
   });
 
   it('shows the empty message and no jump button without lines', () => {
-    render(<LogViewer lines={[]} emptyMessage="Waiting for the server to write its log…" />);
+    render(
+      <LogViewer
+        ariaLabel="RPT log"
+        lines={[]}
+        emptyText="Waiting for the server to write its log…"
+      />,
+    );
     expect(screen.getByText('Waiting for the server to write its log…')).toBeInTheDocument();
     expect(screen.queryByRole('button')).not.toBeInTheDocument();
   });
 
   it('accepts a custom height and class', () => {
-    const { container } = render(<LogViewer lines={makeLines(2)} height={200} className="mt-4" />);
+    const { container } = render(
+      <LogViewer ariaLabel="RPT log" lines={makeLines(2)} height={200} className="mt-4" />,
+    );
     expect(log()).toHaveStyle({ height: '200px' });
     expect(container.firstElementChild).toHaveClass('mt-4');
   });
@@ -195,14 +228,16 @@ describe('detectLogSeverity', () => {
 
 describe('LogViewer new-line count', () => {
   it('counts only lines added after the parent paused following', () => {
-    const { rerender } = render(<LogViewer lines={makeLines(500)} following={false} />);
+    const { rerender } = render(
+      <LogViewer ariaLabel="RPT log" lines={makeLines(500)} following={false} />,
+    );
     expect(screen.getByRole('button', { name: 'Jump to latest' })).toBeInTheDocument();
 
-    rerender(<LogViewer lines={makeLines(520)} following={false} />);
+    rerender(<LogViewer ariaLabel="RPT log" lines={makeLines(520)} following={false} />);
     expect(screen.getByRole('button', { name: '20 new · Jump to latest' })).toBeInTheDocument();
 
-    rerender(<LogViewer lines={makeLines(520)} following />);
-    rerender(<LogViewer lines={makeLines(530)} following={false} />);
+    rerender(<LogViewer ariaLabel="RPT log" lines={makeLines(520)} following />);
+    rerender(<LogViewer ariaLabel="RPT log" lines={makeLines(530)} following={false} />);
     expect(screen.getByRole('button', { name: 'Jump to latest' })).toBeInTheDocument();
   });
 });
@@ -210,7 +245,13 @@ describe('LogViewer new-line count', () => {
 describe('LogViewer scroll events', () => {
   it('does not report a change for scrolling that stays at the bottom', () => {
     const onFollowingChange = vi.fn();
-    render(<LogViewer lines={makeLines(1_000)} onFollowingChange={onFollowingChange} />);
+    render(
+      <LogViewer
+        ariaLabel="RPT log"
+        lines={makeLines(1_000)}
+        onFollowingChange={onFollowingChange}
+      />,
+    );
     scrollTo(1_000 * LOG_ROW_HEIGHT);
     expect(onFollowingChange).not.toHaveBeenCalled();
   });

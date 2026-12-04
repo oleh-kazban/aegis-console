@@ -45,6 +45,22 @@ export interface UiMessages {
   tag: { remove: string; removeNamed: (params: { name: string }) => string };
   tagInput: { suggestions: string };
   tagSelect: { options: string; clearAll: string; clearSearch: string; search: string };
+  codeEditor: {
+    search: {
+      find: string;
+      replace: string;
+      next: string;
+      previous: string;
+      all: string;
+      matchCase: string;
+      regexp: string;
+      wholeWord: string;
+      replaceOne: string;
+      replaceAll: string;
+      close: string;
+    };
+  };
+  logViewer: { followingPaused: string };
 }
 
 type AnyMessageFn = (...args: never[]) => unknown;

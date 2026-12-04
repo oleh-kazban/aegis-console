@@ -73,12 +73,12 @@ describe('CodeEditor', () => {
     });
 
     it('applies the container class and accessible name', () => {
-      const { container, view } = renderEditor({
+      const { view } = renderEditor({
         containerClassName: 'h-96',
         ariaLabel: 'serverDZ.cfg',
       });
 
-      expect(container.firstElementChild).toHaveClass('h-96', 'rounded-lg');
+      expect(view.dom.parentElement).toHaveClass('h-96', 'rounded-lg');
       expect(screen.getByRole('textbox', { name: 'serverDZ.cfg' })).toBe(view.contentDOM);
     });
 
@@ -184,7 +184,7 @@ describe('CodeEditor', () => {
       expect(container.querySelector('.cm-activeLine')).toBeNull();
       expect(container.querySelector('.cm-activeLineGutter')).toBeNull();
 
-      const wrapper = container.firstElementChild;
+      const wrapper = view.dom.parentElement;
       expect(wrapper).toHaveClass('bg-[var(--color-surface-subtle)]/50');
       expect(wrapper).not.toHaveClass('focus-within:border-[var(--color-primary)]');
       expect(wrapper).not.toHaveClass('focus-within:focus-ring');
@@ -220,10 +220,8 @@ describe('CodeEditor', () => {
       expect(view.contentDOM).toHaveAttribute('contenteditable', 'false');
       expect(container.querySelector('.cm-activeLine')).toBeNull();
       expect(container.querySelector('.cm-activeLineGutter')).toBeNull();
-      expect(container.firstElementChild).not.toHaveClass(
-        'focus-within:border-[var(--color-primary)]',
-      );
-      expect(container.firstElementChild).not.toHaveClass('focus-within:focus-ring');
+      expect(view.dom.parentElement).not.toHaveClass('focus-within:border-[var(--color-primary)]');
+      expect(view.dom.parentElement).not.toHaveClass('focus-within:focus-ring');
 
       rerenderWith({ readOnly: false });
       act(() => {
@@ -234,7 +232,7 @@ describe('CodeEditor', () => {
       expect(view.contentDOM).toHaveAttribute('aria-readonly', 'false');
       expect(container.querySelector('.cm-activeLine')).not.toBeNull();
       expect(container.querySelector('.cm-activeLineGutter')).not.toBeNull();
-      expect(container.firstElementChild).toHaveClass(
+      expect(view.dom.parentElement).toHaveClass(
         'bg-[var(--color-surface)]',
         'focus-within:border-[var(--color-primary)]',
         'focus-within:focus-ring',

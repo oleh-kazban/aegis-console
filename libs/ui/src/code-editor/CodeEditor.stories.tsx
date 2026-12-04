@@ -180,3 +180,67 @@ export const DiffSideBySide: Story = {
     />
   ),
 };
+
+export const WithLabelAndError: Story = {
+  args: { ariaLabel: undefined },
+  render: args => {
+    const [value, setValue] = useState(BROKEN_CFG);
+    return (
+      <CodeEditor
+        {...args}
+        id="server-config"
+        label="Server configuration"
+        required
+        error="The configuration has 2 errors."
+        value={value}
+        onChange={setValue}
+      />
+    );
+  },
+};
+
+export const SearchPanel: Story = {
+  render: args => {
+    const [value, setValue] = useState(SERVER_DZ_CFG);
+    return <CodeEditor {...args} value={value} onChange={setValue} />;
+  },
+  play: async ({ canvasElement }) => {
+    const content = canvasElement.querySelector<HTMLElement>('.cm-content');
+    if (!content) throw new Error('The editor must render its content element.');
+    content.focus();
+    content.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'f', code: 'KeyF', ctrlKey: true, bubbles: true }),
+    );
+    await new Promise(resolve => setTimeout(resolve, 50));
+    if (!canvasElement.querySelector('input[aria-label="Find"]')) {
+      throw new Error('Ctrl+F must open the search panel.');
+    }
+  },
+};
+
+export const DiffNarrowFallsBackToUnified: Story = {
+  name: 'NarrowFallsBackToUnified',
+  render: () => (
+    <div className="w-80">
+      <CodeDiffView
+        original={SERVER_DZ_CFG}
+        modified={SERVER_DZ_CFG_REVISED}
+        language="bohemia-cfg"
+        layout="side-by-side"
+        ariaLabel="Revision comparison"
+      />
+    </div>
+  ),
+};
+
+export const DiffMarkers: Story = {
+  name: 'Markers',
+  render: () => (
+    <CodeDiffView
+      original={SERVER_DZ_CFG}
+      modified={SERVER_DZ_CFG_REVISED}
+      language="bohemia-cfg"
+      ariaLabel="Revision comparison"
+    />
+  ),
+};

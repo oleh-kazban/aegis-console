@@ -1,9 +1,12 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 import { createDiffView } from './CodeEditor.extensions';
 import type { CodeDiffViewProps } from './CodeEditor.types';
 
 export type { CodeDiffViewProps };
+
+/** Below this container width (px) a side-by-side diff falls back to the unified layout. */
+export const DIFF_SIDE_BY_SIDE_MIN_WIDTH = 480;
 
 export function CodeDiffView({
   original,
@@ -14,13 +17,33 @@ export function CodeDiffView({
   ariaLabel,
 }: CodeDiffViewProps) {
   const containerRef = useRef<HTMLDivElement>(null);
+  const [width, setWidth] = useState<number | null>(null);
+
+  useLayoutEffect(() => {
+    const element = containerRef.current;
+    if (!element) return;
+    setWidth(element.clientWidth);
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(entries => {
+      const entry = entries.at(-1);
+      if (entry) setWidth(entry.contentRect.width);
+    });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
+
+  const effectiveLayout =
+    layout === 'side-by-side' && (width ?? 0) >= DIFF_SIDE_BY_SIDE_MIN_WIDTH
+      ? 'side-by-side'
+      : 'unified';
+  const measured = width !== null;
 
   useEffect(() => {
     const parent = containerRef.current;
-    if (!parent) return;
-    const view = createDiffView({ parent, original, modified, language, layout });
+    if (!parent || !measured) return;
+    const view = createDiffView({ parent, original, modified, language, layout: effectiveLayout });
     return () => view.destroy();
-  }, [original, modified, language, layout]);
+  }, [original, modified, language, effectiveLayout, measured]);
 
   return (
     <div

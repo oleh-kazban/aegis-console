@@ -67,4 +67,20 @@ export const defaultMessages: UiMessages = {
     clearSearch: 'Clear search query',
     search: 'Search options',
   },
+  codeEditor: {
+    search: {
+      find: 'Find',
+      replace: 'Replace',
+      next: 'Next match',
+      previous: 'Previous match',
+      all: 'Select all matches',
+      matchCase: 'Match case',
+      regexp: 'Regular expression',
+      wholeWord: 'Whole word',
+      replaceOne: 'Replace',
+      replaceAll: 'Replace all',
+      close: 'Close search',
+    },
+  },
+  logViewer: { followingPaused: 'Following paused' },
 };
