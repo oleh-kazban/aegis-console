@@ -27,7 +27,19 @@ export interface DatePickerProps {
   /** Validation error message; renders field in danger state and links aria-describedby */
   error?: string;
 
-  /** Screen reader accessible label */
+  /** BCP-47 locale for month and weekday names (de, uk, en; unknown falls back to English) */
+  locale?: string;
+
+  /** First day of the week, 0 (Sunday) to 6; overrides the locale default */
+  weekStartsOn?: 0 | 1 | 2 | 3 | 4 | 5 | 6;
+
+  /** Message shown when the required value is missing */
+  requiredMessage?: string;
+
+  /** Message shown when the value is outside the allowed range */
+  rangeMessage?: string;
+
+  /** Accessible name override; used only when there is no visible label */
   ariaLabel?: string;
 
   /** Popup alignment relative to trigger */

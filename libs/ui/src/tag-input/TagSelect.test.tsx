@@ -1,6 +1,6 @@
 import { createRef } from 'react';
 
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -313,15 +313,24 @@ describe('TagSelect', () => {
     // Press ArrowDown to open popup
     await user.keyboard('{ArrowDown}');
     expect(combobox).toHaveAttribute('aria-expanded', 'true');
-    expect(combobox).toHaveAttribute('aria-activedescendant', 'keyboard-tag-select-listbox-opt-0');
+    expect(screen.getByRole('textbox')).toHaveAttribute(
+      'aria-activedescendant',
+      'keyboard-tag-select-listbox-opt-0',
+    );
 
     // ArrowDown navigates to next option (index 1)
     await user.keyboard('{ArrowDown}');
-    expect(combobox).toHaveAttribute('aria-activedescendant', 'keyboard-tag-select-listbox-opt-1');
+    expect(screen.getByRole('textbox')).toHaveAttribute(
+      'aria-activedescendant',
+      'keyboard-tag-select-listbox-opt-1',
+    );
 
     // ArrowUp navigates back to index 0
     await user.keyboard('{ArrowUp}');
-    expect(combobox).toHaveAttribute('aria-activedescendant', 'keyboard-tag-select-listbox-opt-0');
+    expect(screen.getByRole('textbox')).toHaveAttribute(
+      'aria-activedescendant',
+      'keyboard-tag-select-listbox-opt-0',
+    );
 
     // Enter toggles highlighted option (index 0: 'weapons')
     await user.keyboard('{Enter}');
@@ -343,5 +352,182 @@ describe('TagSelect', () => {
     );
 
     expect(container.firstChild).toHaveClass('tagselect-custom-wrapper');
+  });
+});
+
+// R-CMP-1 (docs/product/ui-controls-and-data-display.md, TD-UI-030)
+const classesOf = (el: Element): string[] => (el.getAttribute('class') ?? '').split(/\s+/);
+
+const hasMinTarget = (el: Element): boolean => {
+  const c = classesOf(el).map(x => x.replace(/!$/, ''));
+  const fixed = (axis: string) => c.some(x => new RegExp(`^${axis}-(6|7|8|9|10|11|12)$`).test(x));
+  return (
+    (c.includes('min-h-6') && c.includes('min-w-6')) ||
+    fixed('size') ||
+    (fixed('h') && fixed('w')) ||
+    c.some(x => /^after:-inset/.test(x))
+  );
+};
+
+const disabledOptions = [
+  { value: 'a', label: 'Alpha' },
+  { value: 'b', label: 'Beta', disabled: true },
+  { value: 'c', label: 'Gamma' },
+];
+
+describe('TagSelect accessibility and keyboard (R-CMP-1)', () => {
+  it('keeps tag remove and clear-all buttons outside the combobox element', () => {
+    render(
+      <TagSelect options={sampleOptions} value={['weapons', 'clothing']} onChange={vi.fn()} />,
+    );
+
+    const combobox = screen.getByRole('combobox');
+    expect(within(combobox).queryAllByRole('button')).toHaveLength(0);
+    // The buttons still exist and work somewhere else in the field.
+    expect(screen.getByRole('button', { name: 'Remove Weapons' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Clear all selections' })).toBeInTheDocument();
+  });
+
+  it('moves focus to the search field when the popup opens', async () => {
+    const user = userEvent.setup();
+    render(<TagSelect options={sampleOptions} value={[]} onChange={vi.fn()} />);
+
+    await user.click(screen.getByRole('combobox'));
+
+    expect(screen.getByPlaceholderText('Search options...')).toHaveFocus();
+  });
+
+  it('moves focus to the search field when opened with the keyboard', async () => {
+    const user = userEvent.setup();
+    render(<TagSelect options={sampleOptions} value={[]} onChange={vi.fn()} />);
+
+    screen.getByRole('combobox').focus();
+    await user.keyboard('{Enter}');
+
+    expect(screen.getByPlaceholderText('Search options...')).toHaveFocus();
+  });
+
+  it('returns focus to the trigger when Escape closes the popup from the search field', async () => {
+    const user = userEvent.setup();
+    render(<TagSelect options={sampleOptions} value={[]} onChange={vi.fn()} />);
+
+    const combobox = screen.getByRole('combobox');
+    await user.click(combobox);
+    await user.keyboard('{Escape}');
+
+    expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
+    expect(combobox).toHaveFocus();
+  });
+
+  it('gives the search field an accessible name', async () => {
+    const user = userEvent.setup();
+    render(<TagSelect options={sampleOptions} value={[]} onChange={vi.fn()} />);
+
+    await user.click(screen.getByRole('combobox'));
+
+    const search = screen.getByPlaceholderText('Search options...');
+    const named =
+      search.hasAttribute('aria-label') ||
+      search.hasAttribute('aria-labelledby') ||
+      (search instanceof HTMLInputElement && (search.labels?.length ?? 0) > 0);
+    expect(named).toBe(true);
+    expect(screen.getByRole('textbox', { name: /search/i })).toBe(search);
+  });
+
+  it('skips disabled options on ArrowDown and selects the next enabled one', async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    render(<TagSelect options={disabledOptions} value={[]} onChange={onChange} />);
+
+    await user.click(screen.getByRole('combobox'));
+    await user.keyboard('{ArrowDown}{Enter}');
+
+    expect(onChange).toHaveBeenCalledWith(['c']);
+  });
+
+  it('skips disabled options on ArrowUp', async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    render(<TagSelect options={disabledOptions} value={[]} onChange={onChange} />);
+
+    await user.click(screen.getByRole('combobox'));
+    // From the first option, ArrowUp wraps to the last one (Gamma), then up again skips Beta.
+    await user.keyboard('{ArrowUp}{ArrowUp}{Enter}');
+
+    expect(onChange).toHaveBeenCalledWith(['a']);
+  });
+
+  it('handles arrow keys and Enter from the trigger', async () => {
+    const onChange = vi.fn();
+    render(<TagSelect options={sampleOptions} value={[]} onChange={onChange} />);
+
+    const combobox = screen.getByRole('combobox');
+    fireEvent.click(combobox);
+    fireEvent.keyDown(combobox, { key: 'ArrowDown' });
+    fireEvent.keyDown(combobox, { key: 'Enter' });
+
+    expect(onChange).toHaveBeenCalledWith(['clothing']);
+  });
+
+  it('handles arrow keys and Enter from the search field', () => {
+    const onChange = vi.fn();
+    render(<TagSelect options={sampleOptions} value={[]} onChange={onChange} />);
+
+    fireEvent.click(screen.getByRole('combobox'));
+    const search = screen.getByPlaceholderText('Search options...');
+    fireEvent.keyDown(search, { key: 'ArrowDown' });
+    fireEvent.keyDown(search, { key: 'Enter' });
+
+    expect(onChange).toHaveBeenCalledWith(['clothing']);
+  });
+
+  it('activates the clear-search button with Enter without toggling the highlighted option', async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    render(<TagSelect options={sampleOptions} value={[]} onChange={onChange} />);
+
+    await user.click(screen.getByRole('combobox'));
+    const search = screen.getByRole('textbox', { name: /search/i });
+    await user.type(search, 'cloth');
+    await user.keyboard('{ArrowDown}');
+    onChange.mockClear();
+
+    screen.getByRole('button', { name: 'Clear search query' }).focus();
+    await user.keyboard('{Enter}');
+
+    expect(search).toHaveValue('');
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it('exposes the highlighted option through aria-activedescendant on the search field', async () => {
+    const user = userEvent.setup();
+    render(<TagSelect id="ts" options={sampleOptions} value={[]} onChange={vi.fn()} />);
+
+    await user.click(screen.getByRole('combobox'));
+    await user.keyboard('{ArrowDown}');
+
+    const search = screen.getByRole('textbox', { name: /search/i });
+    const activeId = search.getAttribute('aria-activedescendant');
+    expect(activeId).toBeTruthy();
+    const active = activeId ? document.getElementById(activeId) : null;
+    expect(active).toBe(screen.getAllByRole('option')[1]);
+  });
+
+  it('gives the clear-all button a 24px target and a visible focus style', () => {
+    render(<TagSelect options={sampleOptions} value={['weapons']} onChange={vi.fn()} />);
+
+    const clear = screen.getByRole('button', { name: 'Clear all selections' });
+    expect(hasMinTarget(clear)).toBe(true);
+    expect(classesOf(clear)).toContain('focus-visible:focus-ring');
+    expect(classesOf(clear)).not.toContain('focus:outline-none');
+  });
+
+  it('gives the tag remove button a 24px target and a visible focus style', () => {
+    render(<TagSelect options={sampleOptions} value={['weapons']} onChange={vi.fn()} />);
+
+    const remove = screen.getByRole('button', { name: 'Remove Weapons' });
+    expect(hasMinTarget(remove)).toBe(true);
+    expect(classesOf(remove)).toContain('focus-visible:focus-ring');
+    expect(classesOf(remove)).not.toContain('focus:outline-none');
   });
 });

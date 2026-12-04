@@ -18,6 +18,9 @@ export interface TagInputProps {
   /** Form field identity */
   id?: string;
 
+  /** HTML form input name; renders one hidden input per tag */
+  name?: string;
+
   /** Accessible field label rendered above the control */
   label?: string;
 

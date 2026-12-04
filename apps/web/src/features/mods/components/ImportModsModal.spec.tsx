@@ -179,7 +179,7 @@ describe('ImportModsModal (DSM-00355)', () => {
       expect(submitBtn).toBeEnabled();
 
       // Clearing the selected file resets content and hides diff preview
-      const removeBtn = screen.getByRole('button', { name: 'Remove file' });
+      const removeBtn = screen.getByRole('button', { name: 'Remove dayz_preset.json' });
       fireEvent.click(removeBtn);
 
       await waitFor(() => {

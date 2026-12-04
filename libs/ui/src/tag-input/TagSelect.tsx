@@ -1,4 +1,12 @@
-import { type KeyboardEvent, type MouseEvent, useId, useMemo, useState } from 'react';
+import {
+  type KeyboardEvent,
+  type MouseEvent,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 
 import { Check, ChevronDown, Search, X } from 'lucide-react';
 
@@ -105,6 +113,8 @@ export function TagSelect({
 
   const [searchQuery, setSearchQuery] = useState('');
   const [highlightedIndex, setHighlightedIndex] = useState(0);
+  const comboboxRef = useRef<HTMLDivElement>(null);
+  const searchRef = useRef<HTMLInputElement>(null);
 
   const {
     isOpen,
@@ -116,6 +126,11 @@ export function TagSelect({
     popupProps,
     popupPosition,
   } = usePopup<HTMLDivElement>('start', { role: 'listbox', id: listboxId });
+
+  const isPositioned = popupPosition !== null;
+  useEffect(() => {
+    if (isOpen && isPositioned) searchRef.current?.focus({ preventScroll: true });
+  }, [isOpen, isPositioned]);
 
   const optionsMap = useMemo(() => {
     const map = new Map<string, TagOption>();
@@ -156,7 +171,28 @@ export function TagSelect({
     onChange([]);
   };
 
-  const handleTriggerKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+  const isOptionDisabled = (option: TagOption) =>
+    Boolean(
+      disabled ||
+      option.disabled ||
+      (!value.includes(option.value) &&
+        maxSelections !== undefined &&
+        value.length >= maxSelections),
+    );
+
+  const moveHighlight = (step: 1 | -1) => {
+    const total = filteredOptions.length;
+    for (let i = 1; i <= total; i++) {
+      const next = (highlightedIndex + step * i + total * i) % total;
+      if (!isOptionDisabled(filteredOptions[next])) {
+        setHighlightedIndex(next);
+        return;
+      }
+    }
+  };
+
+  // One handler for the combobox element and the popup (search field and options).
+  const handleKeyDown = (e: KeyboardEvent<HTMLElement>) => {
     if (disabled || readOnly) return;
 
     if (!isOpen) {
@@ -170,52 +206,14 @@ export function TagSelect({
     if (e.key === 'Escape') {
       e.preventDefault();
       close();
-      return;
-    }
-
-    if (e.key === 'ArrowDown') {
+      comboboxRef.current?.focus();
+    } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       e.preventDefault();
-      setHighlightedIndex(prev => (prev < filteredOptions.length - 1 ? prev + 1 : 0));
-      return;
-    }
-
-    if (e.key === 'ArrowUp') {
+      moveHighlight(e.key === 'ArrowDown' ? 1 : -1);
+    } else if (e.key === 'Enter' && !(e.target instanceof HTMLButtonElement)) {
       e.preventDefault();
-      setHighlightedIndex(prev => (prev > 0 ? prev - 1 : filteredOptions.length - 1));
-      return;
-    }
-
-    if (e.key === 'Enter') {
-      e.preventDefault();
-      if (highlightedIndex >= 0 && filteredOptions[highlightedIndex]) {
-        toggleOption(filteredOptions[highlightedIndex]);
-      }
-    }
-  };
-
-  const handlePopupKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
-    if (e.key === 'Escape') {
-      e.preventDefault();
-      close();
-      triggerRef.current?.focus();
-      return;
-    }
-
-    if (e.key === 'ArrowDown') {
-      e.preventDefault();
-      setHighlightedIndex(prev => (prev < filteredOptions.length - 1 ? prev + 1 : 0));
-      return;
-    }
-
-    if (e.key === 'ArrowUp') {
-      e.preventDefault();
-      setHighlightedIndex(prev => (prev > 0 ? prev - 1 : filteredOptions.length - 1));
-      return;
-    }
-
-    if (e.key === 'Enter' && filteredOptions[highlightedIndex]) {
-      e.preventDefault();
-      toggleOption(filteredOptions[highlightedIndex]);
+      const option = filteredOptions[highlightedIndex];
+      if (option) toggleOption(option);
     }
   };
 
@@ -233,46 +231,45 @@ export function TagSelect({
       {name && value.map(val => <input key={val} type="hidden" name={name} value={val} />)}
 
       <div
-        {...triggerProps}
         ref={handleContainerRef}
-        id={selectId}
-        role="combobox"
-        aria-activedescendant={
-          isOpen && highlightedIndex >= 0 && filteredOptions.length > 0
-            ? `${listboxId}-opt-${highlightedIndex}`
-            : undefined
-        }
-        aria-invalid={Boolean(error)}
-        aria-describedby={getFieldDescribedBy({ id: selectId, error })}
-        tabIndex={disabled ? -1 : 0}
         onClick={!disabled && !readOnly ? toggle : undefined}
-        onKeyDown={handleTriggerKeyDown}
         className={`flex items-center justify-between min-h-9 px-2.5 py-1 gap-1.5 ${surfaceClasses} ${disabled ? '' : 'cursor-pointer'} ${className}`.trim()}
       >
         <div className="flex flex-wrap items-center gap-1.5 flex-1 min-w-0">
-          {value.length === 0 ? (
-            <span className="text-xs text-[var(--color-text-muted)] select-none">
-              {placeholder}
-            </span>
-          ) : (
-            value.map(val => {
-              const opt = optionsMap.get(val);
-              const optLabel = opt?.label ?? val;
-              return (
-                <Tag
-                  key={val}
-                  variant="subtle"
-                  shape="rounded"
-                  color={opt?.color}
-                  onRemove={!disabled && !readOnly ? e => removeValue(val, e) : undefined}
-                  removeAriaLabel={messages.tag.removeNamed({ name: optLabel })}
-                  className="text-xs"
-                >
-                  {optLabel}
-                </Tag>
-              );
-            })
-          )}
+          {value.map(val => {
+            const opt = optionsMap.get(val);
+            const optLabel = opt?.label ?? val;
+            return (
+              <Tag
+                key={val}
+                variant="subtle"
+                shape="rounded"
+                color={opt?.color}
+                onRemove={!disabled && !readOnly ? e => removeValue(val, e) : undefined}
+                removeAriaLabel={messages.tag.removeNamed({ name: optLabel })}
+                className="text-xs"
+              >
+                {optLabel}
+              </Tag>
+            );
+          })}
+          <div
+            {...triggerProps}
+            ref={comboboxRef}
+            id={selectId}
+            role="combobox"
+            aria-invalid={Boolean(error)}
+            aria-describedby={getFieldDescribedBy({ id: selectId, error })}
+            tabIndex={disabled ? -1 : 0}
+            onKeyDown={handleKeyDown}
+            className="flex-1 min-w-8 min-h-6 flex items-center rounded outline-none focus-visible:focus-ring"
+          >
+            {value.length === 0 && (
+              <span className="text-xs text-[var(--color-text-muted)] select-none">
+                {placeholder}
+              </span>
+            )}
+          </div>
         </div>
 
         <div className="flex items-center gap-1 shrink-0 text-[var(--color-text-muted)] ml-1">
@@ -286,6 +283,7 @@ export function TagSelect({
             />
           )}
           <ChevronDown
+            aria-hidden="true"
             className={`w-4 h-4 transition-transform duration-150 ${isOpen ? 'rotate-180' : ''}`}
           />
         </div>
@@ -297,7 +295,7 @@ export function TagSelect({
           tabIndex={-1}
           aria-multiselectable="true"
           aria-label={label ?? messages.tagSelect.options}
-          onKeyDown={handlePopupKeyDown}
+          onKeyDown={handleKeyDown}
           style={{
             top: popupPosition?.top ?? 0,
             left: popupPosition?.left ?? 0,
@@ -313,7 +311,14 @@ export function TagSelect({
               className="w-3.5 h-3.5 absolute left-2 text-[var(--color-text-muted)] pointer-events-none"
             />
             <input
+              ref={searchRef}
               id={searchInputId}
+              aria-label={messages.tagSelect.search}
+              aria-activedescendant={
+                highlightedIndex >= 0 && filteredOptions.length > 0
+                  ? `${listboxId}-opt-${highlightedIndex}`
+                  : undefined
+              }
               type="text"
               value={searchQuery}
               onChange={e => {
@@ -348,11 +353,7 @@ export function TagSelect({
                   option={opt}
                   isSelected={value.includes(opt.value)}
                   isHighlighted={idx === highlightedIndex}
-                  disabled={
-                    !value.includes(opt.value) &&
-                    maxSelections !== undefined &&
-                    value.length >= maxSelections
-                  }
+                  disabled={isOptionDisabled(opt)}
                   onToggle={toggleOption}
                   onMouseEnter={() => setHighlightedIndex(idx)}
                 />

@@ -14,7 +14,7 @@ export const defaultMessages: UiMessages = {
   },
   fileUploader: {
     prompt: 'Click to upload or drag and drop',
-    remove: 'Remove file',
+    removeNamed: ({ name }) => `Remove ${name}`,
     upload: 'Upload file',
   },
   notificationMenu: {
@@ -58,5 +58,6 @@ export const defaultMessages: UiMessages = {
     options: 'Options',
     clearAll: 'Clear all selections',
     clearSearch: 'Clear search query',
+    search: 'Search options',
   },
 };

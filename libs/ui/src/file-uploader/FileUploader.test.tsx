@@ -1,3 +1,5 @@
+import { useState } from 'react';
+
 import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
@@ -246,7 +248,7 @@ describe('FileUploader', () => {
 
       render(<FileUploader defaultValue={file} onChange={handleChange} />);
 
-      const clearButton = screen.getByRole('button', { name: 'Remove file' });
+      const clearButton = screen.getByRole('button', { name: /^remove /i });
       expect(clearButton).toBeInTheDocument();
 
       await user.click(clearButton);
@@ -264,7 +266,7 @@ describe('FileUploader', () => {
 
       render(<FileUploader defaultValue={file} onChange={handleChange} />);
 
-      const clearButton = screen.getByRole('button', { name: 'Remove file' });
+      const clearButton = screen.getByRole('button', { name: /^remove /i });
       clearButton.focus();
       await user.keyboard('{Enter}');
 
@@ -286,7 +288,7 @@ describe('FileUploader', () => {
       expect(screen.getByText('reselect.json')).toBeInTheDocument();
 
       // Clear the file
-      const clearBtn = screen.getByRole('button', { name: 'Remove file' });
+      const clearBtn = screen.getByRole('button', { name: /^remove /i });
       fireEvent.click(clearBtn);
       expect(handleChange).toHaveBeenCalledWith(null);
 
@@ -356,7 +358,7 @@ describe('FileUploader', () => {
       input.addEventListener('click', clickSpy);
 
       const dropZone = screen.getByRole('button', { name: 'Upload Config' });
-      expect(dropZone).toHaveAttribute('tabIndex', '0');
+      expect(dropZone).toBeEnabled();
 
       // Click
       await user.click(dropZone);
@@ -388,10 +390,9 @@ describe('FileUploader', () => {
         input.addEventListener('click', clickSpy);
 
         // Accessibility attributes
-        expect(dropZone).toHaveAttribute('aria-disabled', 'true');
-        expect(dropZone).toHaveAttribute('tabIndex', '-1');
+        expect(dropZone).toBeDisabled();
         expect(input).toBeDisabled();
-        expect(input).toHaveAttribute('aria-disabled', 'true');
+        expect(input).not.toHaveAttribute('aria-disabled');
 
         // Drag enter does not set dragging active class
         fireEvent.dragEnter(dropZone, {
@@ -427,7 +428,7 @@ describe('FileUploader', () => {
 
         render(<FileUploader disabled defaultValue={file} onChange={handleChange} />);
 
-        const clearButton = screen.getByRole('button', { name: 'Remove file' });
+        const clearButton = screen.getByRole('button', { name: /^remove /i });
         expect(clearButton).toBeDisabled();
 
         // Clicking clear button is ignored
@@ -473,10 +474,10 @@ describe('FileUploader', () => {
       expect(helper.id).toBe('uploader-helper');
 
       const dropZone = screen.getByRole('button', { name: /upload file/i });
-      expect(dropZone).toHaveAttribute('aria-describedby', 'uploader-helper');
+      expect(dropZone).toHaveAccessibleDescription(/Only valid DayZ server profiles are allowed\./);
     });
 
-    it('displays external error prop and links via aria-describedby and sets aria-invalid', () => {
+    it('displays external error prop and links it through the description without aria-invalid', () => {
       render(
         <FileUploader
           id="uploader"
@@ -490,8 +491,9 @@ describe('FileUploader', () => {
       expect(alert.id).toBe('uploader-error');
 
       const dropZone = screen.getByRole('button', { name: /upload file/i });
-      expect(dropZone).toHaveAttribute('aria-invalid', 'true');
-      expect(dropZone).toHaveAttribute('aria-describedby', 'uploader-error');
+      expect(dropZone).not.toHaveAttribute('aria-invalid');
+      expect(dropZone).toHaveAccessibleDescription(/Custom server validation failed/);
+      expect(dropZone).not.toHaveAccessibleDescription(/this helper should be hidden/i);
       expect(screen.queryByText(/this helper should be hidden/i)).not.toBeInTheDocument();
     });
 
@@ -519,7 +521,7 @@ describe('FileUploader', () => {
       expect(handleChange).not.toHaveBeenCalled();
     });
 
-    it('merges external aria-describedby with helper text id and error id', () => {
+    it('merges external aria-describedby with helper text and error in the description', () => {
       const { rerender } = render(
         <FileUploader
           id="test-upload"
@@ -529,19 +531,26 @@ describe('FileUploader', () => {
       );
 
       let dropZone = screen.getByRole('button', { name: /upload file/i });
-      expect(dropZone).toHaveAttribute('aria-describedby', 'external-hint test-upload-helper');
+      expect(dropZone.getAttribute('aria-describedby')).toMatch(
+        /^external-hint .*test-upload-helper$/,
+      );
 
       rerender(
-        <FileUploader
-          id="test-upload"
-          aria-describedby="external-hint"
-          error="Failed validation"
-          helperText="Helper description"
-        />,
+        <>
+          <p id="external-hint">External hint text</p>
+          <FileUploader
+            id="test-upload"
+            aria-describedby="external-hint"
+            error="Failed validation"
+            helperText="Helper description"
+          />
+        </>,
       );
 
       dropZone = screen.getByRole('button', { name: /upload file/i });
-      expect(dropZone).toHaveAttribute('aria-describedby', 'external-hint test-upload-error');
+      expect(dropZone).toHaveAccessibleDescription(/External hint text/);
+      expect(dropZone).toHaveAccessibleDescription(/Failed validation/);
+      expect(dropZone).not.toHaveAccessibleDescription(/Helper description/);
     });
 
     it('updates required attribute based on whether a file is currently selected', () => {
@@ -576,6 +585,227 @@ describe('FileUploader', () => {
         dataTransfer: { items: [] },
       });
       expect(dropZone.classList.contains('border-[var(--color-primary)]')).toBe(false);
+    });
+  });
+
+  describe('R-CMP-5: semantics, focus, announcements and extra files', () => {
+    it('renders the drop zone as a native button of type button', () => {
+      render(<FileUploader label="Preset" />);
+
+      const dropZone = screen.getByRole('button', { name: /preset/i });
+      expect(dropZone.tagName).toBe('BUTTON');
+      expect(dropZone).toHaveAttribute('type', 'button');
+    });
+
+    it('describes the drop zone with the instruction and the constraints', () => {
+      render(<FileUploader label="Preset" accept=".json" maxSizeBytes={500 * 1024} />);
+
+      const dropZone = screen.getByRole('button', { name: /preset/i });
+      expect(dropZone).toHaveAccessibleDescription(/click to upload or drag and drop/i);
+      expect(dropZone).toHaveAccessibleDescription(/\.json • up to 500 KB/);
+    });
+
+    it('never sets aria-invalid on the drop zone, even with an error', () => {
+      const { rerender } = render(<FileUploader label="Preset" />);
+      expect(screen.getByRole('button', { name: /preset/i })).not.toHaveAttribute('aria-invalid');
+
+      rerender(<FileUploader label="Preset" error="Broken" />);
+      expect(screen.getByRole('button', { name: /preset/i })).not.toHaveAttribute('aria-invalid');
+    });
+
+    it('moves focus to the file card after a file is selected', () => {
+      const file = createMockFile('preset.json', 1024, 'application/json');
+      const { container } = render(<FileUploader label="Preset" />);
+
+      const input = container.querySelector('input[type="file"]') as HTMLInputElement;
+      fireEvent.change(input, { target: { files: [file] } });
+
+      expect(document.activeElement).toHaveAttribute('tabindex', '-1');
+      expect(document.activeElement).toHaveTextContent('preset.json');
+    });
+
+    it('moves focus to the file card after a file is dropped', () => {
+      const file = createMockFile('preset.json', 1024, 'application/json');
+      render(<FileUploader label="Preset" />);
+
+      fireEvent.drop(screen.getByRole('button', { name: /preset/i }), {
+        dataTransfer: { files: [file] },
+      });
+
+      expect(document.activeElement).toHaveAttribute('tabindex', '-1');
+      expect(document.activeElement).toHaveTextContent('preset.json');
+    });
+
+    it('moves focus to the file card when a controlled parent supplies the file', () => {
+      const file = createMockFile('preset.json', 1024, 'application/json');
+      function Harness() {
+        const [value, setValue] = useState<File | null>(null);
+        return <FileUploader label="Preset" value={value} onChange={setValue} />;
+      }
+      const { container } = render(<Harness />);
+
+      const input = container.querySelector('input[type="file"]') as HTMLInputElement;
+      fireEvent.change(input, { target: { files: [file] } });
+
+      expect(document.activeElement).toHaveAttribute('tabindex', '-1');
+      expect(document.activeElement).toHaveTextContent('preset.json');
+    });
+
+    it('returns focus to the drop zone after the file is removed', async () => {
+      const user = userEvent.setup();
+      const file = createMockFile('preset.json', 1024, 'application/json');
+      render(<FileUploader label="Preset" defaultValue={file} />);
+
+      await user.click(screen.getByRole('button', { name: 'Remove preset.json' }));
+
+      expect(screen.getByRole('button', { name: /preset/i })).toHaveFocus();
+    });
+
+    it('names the remove button after the file', () => {
+      const file = createMockFile('preset.json', 1024, 'application/json');
+      render(<FileUploader defaultValue={file} />);
+
+      expect(screen.getByRole('button', { name: 'Remove preset.json' })).toBeInTheDocument();
+    });
+
+    it('announces the selected file politely', () => {
+      const file = createMockFile('preset.json', 1024, 'application/json');
+      const { container } = render(<FileUploader label="Preset" />);
+
+      const input = container.querySelector('input[type="file"]') as HTMLInputElement;
+      fireEvent.change(input, { target: { files: [file] } });
+
+      expect(screen.getByRole('status')).toHaveTextContent('preset.json selected');
+    });
+
+    it('announces the removed file politely', async () => {
+      const user = userEvent.setup();
+      const file = createMockFile('preset.json', 1024, 'application/json');
+      render(<FileUploader label="Preset" defaultValue={file} />);
+
+      await user.click(screen.getByRole('button', { name: 'Remove preset.json' }));
+
+      expect(screen.getByRole('status')).toHaveTextContent('preset.json removed');
+    });
+
+    it('lets the announcements be overridden with selectedAnnouncement and removedAnnouncement', async () => {
+      const user = userEvent.setup();
+      const file = createMockFile('preset.json', 1024, 'application/json');
+      const { container } = render(
+        <FileUploader
+          label="Preset"
+          selectedAnnouncement={name => `Datei ${name} gewaehlt`}
+          removedAnnouncement={name => `Datei ${name} entfernt`}
+        />,
+      );
+
+      const input = container.querySelector('input[type="file"]') as HTMLInputElement;
+      fireEvent.change(input, { target: { files: [file] } });
+      expect(screen.getByRole('status')).toHaveTextContent('Datei preset.json gewaehlt');
+
+      await user.click(screen.getByRole('button', { name: 'Remove preset.json' }));
+      expect(screen.getByRole('status')).toHaveTextContent('Datei preset.json entfernt');
+    });
+
+    it('keeps the first of two dropped files and says that only one is used', () => {
+      const handleChange = vi.fn();
+      const handleError = vi.fn();
+      const first = createMockFile('preset.json', 1024, 'application/json');
+      const second = createMockFile('other.json', 1024, 'application/json');
+      render(<FileUploader label="Preset" onChange={handleChange} onError={handleError} />);
+
+      fireEvent.drop(screen.getByRole('button', { name: /preset/i }), {
+        dataTransfer: { files: [first, second] },
+      });
+
+      expect(handleChange).toHaveBeenCalledTimes(1);
+      expect(handleChange).toHaveBeenCalledWith(first);
+      expect(screen.getByRole('alert')).toHaveTextContent(
+        'Only one file is allowed. Using preset.json.',
+      );
+      expect(handleError).not.toHaveBeenCalled();
+    });
+
+    it('shows the rejection error, not the extra-file message, when the first of two dropped files is rejected', () => {
+      const rejected = createMockFile('picture.png', 100, 'image/png');
+      const second = createMockFile('other.json', 100, 'application/json');
+      render(<FileUploader label="Preset" accept=".json" />);
+
+      fireEvent.drop(screen.getByRole('button', { name: /preset/i }), {
+        dataTransfer: { files: [rejected, second] },
+      });
+
+      const text = screen
+        .getAllByRole('alert')
+        .map(a => a.textContent)
+        .join(' ');
+      expect(text).toMatch(/file type is not supported/i);
+      expect(text).not.toMatch(/only one file is allowed/i);
+    });
+
+    it('does not move focus when a controlled parent supplies a file', () => {
+      const file = createMockFile('preset.json', 1024, 'application/json');
+      const { rerender } = render(
+        <>
+          <input aria-label="outside" />
+          <FileUploader label="Preset" value={null} onChange={vi.fn()} />
+        </>,
+      );
+      const outside = screen.getByLabelText('outside');
+      outside.focus();
+
+      rerender(
+        <>
+          <input aria-label="outside" />
+          <FileUploader label="Preset" value={file} onChange={vi.fn()} />
+        </>,
+      );
+
+      expect(screen.getByText('preset.json')).toBeInTheDocument();
+      expect(outside).toHaveFocus();
+    });
+
+    it('does not move focus when a controlled parent clears the file', () => {
+      const file = createMockFile('preset.json', 1024, 'application/json');
+      const { rerender } = render(
+        <>
+          <input aria-label="outside" />
+          <FileUploader label="Preset" value={file} onChange={vi.fn()} />
+        </>,
+      );
+      const outside = screen.getByLabelText('outside');
+      outside.focus();
+
+      rerender(
+        <>
+          <input aria-label="outside" />
+          <FileUploader label="Preset" value={null} onChange={vi.fn()} />
+        </>,
+      );
+
+      expect(screen.getByRole('button', { name: /preset/i })).toBeInTheDocument();
+      expect(outside).toHaveFocus();
+    });
+
+    it('shows no extra-file message when one file is dropped', () => {
+      const file = createMockFile('preset.json', 1024, 'application/json');
+      render(<FileUploader label="Preset" />);
+
+      fireEvent.drop(screen.getByRole('button', { name: /preset/i }), {
+        dataTransfer: { files: [file] },
+      });
+
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    });
+
+    it('focuses the drop zone and cancels the native bubble when the required input is invalid', () => {
+      const { container } = render(<FileUploader label="Preset" required />);
+
+      const input = container.querySelector('input[type="file"]') as HTMLInputElement;
+      const notCancelled = fireEvent.invalid(input);
+
+      expect(notCancelled).toBe(false);
+      expect(screen.getByRole('button', { name: /preset/i })).toHaveFocus();
     });
   });
 });

@@ -126,6 +126,7 @@ export const DefaultTagInput: StoryObj = {
       <div className="max-w-md space-y-4">
         <TagInput
           label="Server Tags"
+          name="serverTags"
           placeholder="Type and press Enter or comma..."
           value={tags}
           onChange={setTags}
@@ -173,6 +174,26 @@ export const TagInputWithValidation: StoryObj = {
             /^tier_[1-4]$/.test(tag) ? true : "Tier must match format 'tier_1' through 'tier_4'"
           }
         />
+      </div>
+    );
+  },
+};
+
+export const TagInputMaxTags: StoryObj = {
+  render: () => {
+    const [tags, setTags] = useState<string[]>(['military', 'police']);
+    return (
+      <div className="max-w-md space-y-4">
+        <TagInput
+          label="Usage Flags (max 2)"
+          value={tags}
+          onChange={setTags}
+          suggestions={SAMPLE_SUGGESTIONS}
+          maxTags={2}
+        />
+        <p className="text-xs text-[var(--color-text-muted)]">
+          At the limit the input stays visible but disabled. Remove a tag to add another.
+        </p>
       </div>
     );
   },

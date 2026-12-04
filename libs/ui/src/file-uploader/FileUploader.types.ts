@@ -59,4 +59,10 @@ export interface FileUploaderProps {
 
   /** Whether a file selection is required */
   required?: boolean;
+
+  /** Live-region text after a file is selected; defaults to "<name> selected" */
+  selectedAnnouncement?: (name: string) => string;
+
+  /** Live-region text after a file is removed; defaults to "<name> removed" */
+  removedAnnouncement?: (name: string) => string;
 }

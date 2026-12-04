@@ -6,7 +6,11 @@ export interface UiMessages {
   modal: { close: string };
   datePicker: { select: string; clear: string };
   autosuggest: { clear: string; suggestions: string; searching: string };
-  fileUploader: { prompt: string; remove: string; upload: string };
+  fileUploader: {
+    prompt: string;
+    removeNamed: (params: { name: string }) => string;
+    upload: string;
+  };
   notificationMenu: {
     title: string;
     empty: string;
@@ -37,7 +41,7 @@ export interface UiMessages {
   };
   tag: { remove: string; removeNamed: (params: { name: string }) => string };
   tagInput: { suggestions: string };
-  tagSelect: { options: string; clearAll: string; clearSearch: string };
+  tagSelect: { options: string; clearAll: string; clearSearch: string; search: string };
 }
 
 type AnyMessageFn = (...args: never[]) => unknown;

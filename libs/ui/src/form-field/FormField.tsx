@@ -9,6 +9,8 @@ export interface FormFieldProps {
   error?: string;
   /** Id the label points at. Defaults to `id`; `null` leaves the label unlinked. */
   labelFor?: string | null;
+  /** Id set on the label element so a control can reference it with aria-labelledby. */
+  labelId?: string;
   required?: boolean;
   disabled?: boolean;
   /** Outer wrapper styling. */
@@ -29,6 +31,7 @@ export function FormField({
   hint,
   error,
   labelFor,
+  labelId,
   required = false,
   disabled = false,
   containerClassName = '',
@@ -40,6 +43,7 @@ export function FormField({
     <div ref={ref} className={`space-y-1.5 text-left ${containerClassName}`.trim()}>
       {label && (
         <label
+          id={labelId}
           htmlFor={labelFor === null ? undefined : (labelFor ?? id)}
           className={`block text-form-label font-medium select-none ${
             disabled

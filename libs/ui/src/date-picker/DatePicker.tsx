@@ -11,9 +11,13 @@ import { useUiMessages } from '../messages';
 import { PopupSurface } from '../popup/PopupSurface';
 import { formatDateOnly, parseDateOnly, toDateOnlyString } from '../utils';
 
+import { resolveDayPickerLocale } from './date-picker.utils';
 import type { DatePickerProps } from './DatePicker.types';
 
 import 'react-day-picker/style.css';
+
+const NAV_BUTTON_CLASS =
+  'pointer-events-auto h-7 w-7 inline-flex items-center justify-center rounded-lg text-[var(--color-text-muted)] hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text-main)] transition-colors disabled:opacity-30 disabled:cursor-not-allowed';
 
 const RDP_CLASS_NAMES: Partial<ClassNames> = {
   root: 'p-3 font-sans text-xs',
@@ -22,10 +26,8 @@ const RDP_CLASS_NAMES: Partial<ClassNames> = {
   month_caption: 'flex items-center justify-center h-7 mb-2',
   caption_label: 'text-xs font-semibold text-[var(--color-text-main)] select-none',
   nav: 'flex items-center justify-between absolute inset-x-0 top-0 h-7 pointer-events-none z-10',
-  button_previous:
-    'pointer-events-auto h-7 w-7 inline-flex items-center justify-center rounded-lg text-[var(--color-text-muted)] hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text-main)] transition-colors disabled:opacity-30 disabled:cursor-not-allowed',
-  button_next:
-    'pointer-events-auto h-7 w-7 inline-flex items-center justify-center rounded-lg text-[var(--color-text-muted)] hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text-main)] transition-colors disabled:opacity-30 disabled:cursor-not-allowed',
+  button_previous: NAV_BUTTON_CLASS,
+  button_next: NAV_BUTTON_CLASS,
   month_grid: 'w-full border-collapse',
   weekdays: '',
   weekday:
@@ -43,20 +45,11 @@ const RDP_CLASS_NAMES: Partial<ClassNames> = {
   hidden: 'invisible',
 };
 
-function getFormValidationMessage(validity: ValidityState): string {
-  return validity.valueMissing ? 'A date is required.' : 'Select a date within the allowed range.';
-}
-
 function getCurrentFormValidationMessage(
   validation: { value: string; message: string } | null,
   value: string | undefined,
 ): string | undefined {
   return validation?.value === (value ?? '') ? validation.message : undefined;
-}
-
-function getTriggerAccessibleName(ariaLabel: string, value: string | undefined, required: boolean) {
-  const name = value ? `${ariaLabel}: ${formatDateOnly(value)}` : ariaLabel;
-  return required ? `${name} (required)` : name;
 }
 
 export function DatePicker({
@@ -72,6 +65,10 @@ export function DatePicker({
   className = '',
   containerClassName = '',
   ariaLabel,
+  locale,
+  weekStartsOn,
+  requiredMessage = 'A date is required.',
+  rangeMessage = 'Select a date within the allowed range.',
   alignment = 'start',
   disabled = false,
   required = false,
@@ -81,6 +78,8 @@ export function DatePicker({
   const messages = useUiMessages();
   const generatedId = useId();
   const inputId = externalId ?? generatedId;
+  const labelId = `${inputId}-label`;
+  const valueId = `${inputId}-value`;
   const {
     isOpen,
     close,
@@ -107,7 +106,16 @@ export function DatePicker({
 
   useEffect(() => {
     if (isPopupOpen && isPositioned) {
-      popupRef.current?.querySelector<HTMLButtonElement>('button[tabindex="0"]')?.focus();
+      const popup = popupRef.current;
+      (
+        popup?.querySelector<HTMLButtonElement>(
+          '[role="gridcell"][aria-selected="true"] button:not([disabled])',
+        ) ??
+        popup?.querySelector<HTMLButtonElement>(
+          '[role="gridcell"][data-today] button:not([disabled])',
+        ) ??
+        popup?.querySelector<HTMLButtonElement>('[role="grid"] button:not([disabled])')
+      )?.focus();
     }
   }, [isPopupOpen, isPositioned, popupRef]);
 
@@ -130,7 +138,7 @@ export function DatePicker({
     event.preventDefault();
     setFormValidation({
       value: value ?? '',
-      message: getFormValidationMessage(event.currentTarget.validity),
+      message: event.currentTarget.validity.valueMissing ? requiredMessage : rangeMessage,
     });
     triggerRef.current?.focus();
   };
@@ -140,6 +148,7 @@ export function DatePicker({
       ref={containerRef}
       id={inputId}
       label={label}
+      labelId={labelId}
       error={displayedError}
       disabled={disabled}
       containerClassName={containerClassName}
@@ -164,11 +173,8 @@ export function DatePicker({
           ref={handleTriggerRef}
           id={inputId}
           type="button"
-          aria-label={getTriggerAccessibleName(
-            ariaLabel ?? messages.datePicker.select,
-            value,
-            required,
-          )}
+          aria-label={label ? undefined : (ariaLabel ?? messages.datePicker.select)}
+          aria-labelledby={label ? `${labelId} ${valueId}` : undefined}
           aria-invalid={Boolean(displayedError)}
           aria-describedby={getFieldDescribedBy({ id: inputId, error: displayedError })}
           onClick={toggle}
@@ -180,7 +186,9 @@ export function DatePicker({
         >
           <span className="flex items-center gap-2 truncate">
             <Calendar className="h-4 w-4 shrink-0 text-[var(--color-text-muted)]" />
-            <span className="truncate">{value ? formatDateOnly(value) : placeholder}</span>
+            <span id={valueId} className="truncate">
+              {value ? formatDateOnly(value) : placeholder}
+            </span>
           </span>
         </button>
 
@@ -235,6 +243,8 @@ export function DatePicker({
             startMonth={startDate}
             endMonth={endDate}
             classNames={RDP_CLASS_NAMES}
+            locale={resolveDayPickerLocale(locale)}
+            weekStartsOn={weekStartsOn}
             components={{
               Chevron: ({ orientation }) =>
                 orientation === 'left' ? (

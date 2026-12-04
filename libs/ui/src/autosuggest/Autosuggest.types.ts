@@ -34,6 +34,10 @@ export interface AutosuggestProps<T> {
   placeholder?: string;
   minChars?: number;
   emptyText?: string;
+  /** Status text while `isLoading` (default: 'Searching...') */
+  loadingText?: string;
+  /** Accessible label of the clear button (default: 'Clear search') */
+  clearLabel?: string;
 
   /** Accessibility */
   'aria-label'?: string;

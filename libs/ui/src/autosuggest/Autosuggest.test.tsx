@@ -386,3 +386,120 @@ describe('Autosuggest', () => {
     expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
   });
 });
+
+// R-CMP-4 (docs/product/ui-controls-and-data-display.md, TD-UI-033)
+const classesOf = (el: Element): string[] => (el.getAttribute('class') ?? '').split(/\s+/);
+
+const hasMinTarget = (el: Element): boolean => {
+  const c = classesOf(el).map(x => x.replace(/!$/, ''));
+  const fixed = (axis: string) => c.some(x => new RegExp(`^${axis}-(6|7|8|9|10|11|12)$`).test(x));
+  return (
+    (c.includes('min-h-6') && c.includes('min-w-6')) ||
+    fixed('size') ||
+    (fixed('h') && fixed('w')) ||
+    c.some(x => /^after:-inset/.test(x))
+  );
+};
+
+const baseProps = {
+  label: 'Search',
+  onChange: vi.fn(),
+  items: mockMods,
+  onSelect: vi.fn(),
+  getOptionKey: (item: ModItem) => item.id,
+  getOptionLabel: (item: ModItem) => item.name,
+};
+
+describe('Autosuggest (R-CMP-4)', () => {
+  it('sets only the native disabled attribute, not aria-disabled, when disabled', () => {
+    render(<Autosuggest {...baseProps} value="" disabled />);
+
+    const input = screen.getByRole('combobox');
+    expect(input).toBeDisabled();
+    expect(input).not.toHaveAttribute('aria-disabled');
+  });
+
+  it('gives the clear button a 24px target and a visible focus style', () => {
+    render(<Autosuggest {...baseProps} value="Query" />);
+
+    const clear = screen.getByRole('button', { name: 'Clear search' });
+    expect(hasMinTarget(clear)).toBe(true);
+    expect(classesOf(clear)).toContain('focus-visible:focus-ring');
+    expect(classesOf(clear)).not.toContain('focus:outline-none');
+  });
+
+  it('uses the English defaults for placeholder, loading text and clear label', async () => {
+    const user = userEvent.setup();
+    render(<Autosuggest {...baseProps} items={[]} isLoading value="Query" />);
+
+    expect(screen.getByPlaceholderText('Search...')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Clear search' })).toBeInTheDocument();
+    await user.click(screen.getByRole('combobox'));
+    expect(screen.getByText('Searching...')).toBeInTheDocument();
+  });
+
+  it('shows the loadingText prop while loading', async () => {
+    const user = userEvent.setup();
+    render(
+      <Autosuggest
+        {...baseProps}
+        items={[]}
+        isLoading
+        loadingText="Looking up mods..."
+        value="Q"
+      />,
+    );
+
+    await user.click(screen.getByRole('combobox'));
+
+    expect(screen.getByText('Looking up mods...')).toBeInTheDocument();
+    expect(screen.queryByText('Searching...')).not.toBeInTheDocument();
+  });
+
+  it('names the clear button with the clearLabel prop', () => {
+    render(<Autosuggest {...baseProps} value="Query" clearLabel="Reset query" />);
+
+    expect(screen.getByRole('button', { name: 'Reset query' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Clear search' })).not.toBeInTheDocument();
+  });
+
+  it('highlights an option with aria-activedescendant, not aria-selected', async () => {
+    const user = userEvent.setup();
+    render(<Autosuggest {...baseProps} value="Comm" />);
+
+    const input = screen.getByRole('combobox');
+    await user.click(input);
+    await user.keyboard('{ArrowDown}');
+
+    const activeId = input.getAttribute('aria-activedescendant');
+    expect(activeId).toBeTruthy();
+    const active = activeId ? document.getElementById(activeId) : null;
+    expect(active).toBe(screen.getAllByRole('option')[0]);
+    screen.getAllByRole('option').forEach(option => {
+      expect(option).not.toHaveAttribute('aria-selected', 'true');
+    });
+  });
+
+  it('selects once on a mouse click', async () => {
+    const user = userEvent.setup();
+    const onSelect = vi.fn();
+    render(<Autosuggest {...baseProps} onSelect={onSelect} value="Expansion" />);
+
+    await user.click(screen.getByRole('combobox'));
+    await user.click(screen.getByRole('option', { name: /expansion core/i }));
+
+    expect(onSelect).toHaveBeenCalledTimes(1);
+    expect(onSelect).toHaveBeenCalledWith(mockMods[2]);
+  });
+
+  it('selects on keyboard or assistive-technology activation (click without mouse down)', async () => {
+    const user = userEvent.setup();
+    const onSelect = vi.fn();
+    render(<Autosuggest {...baseProps} onSelect={onSelect} value="Expansion" />);
+
+    await user.click(screen.getByRole('combobox'));
+    fireEvent.click(screen.getByRole('option', { name: /expansion core/i }));
+
+    expect(onSelect).toHaveBeenCalledWith(mockMods[2]);
+  });
+});

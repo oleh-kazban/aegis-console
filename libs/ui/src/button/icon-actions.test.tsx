@@ -309,6 +309,8 @@ const RAW_BUTTON_ALLOWLIST: Readonly<Record<string, number>> = {
   'button/Button.tsx': 1,
   // Combobox-style field triggers: the whole field surface opens a popup, they are not icon actions.
   'select/Select.tsx': 1,
+  // The drop zone is a native button that opens the file dialog, not an icon action.
+  'file-uploader/FileUploaderParts.tsx': 1,
   'date-picker/DatePicker.tsx': 1,
   // Menu triggers and menu items carry popup ARIA (aria-haspopup, role="menuitem*").
   'menu/DotsFloatingMenu.tsx': 1,

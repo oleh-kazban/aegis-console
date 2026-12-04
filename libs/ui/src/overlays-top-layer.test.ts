@@ -42,6 +42,11 @@ const offenders = (
 ): string[] => sources.filter(([p, s]) => test(p, s)).map(([p]) => p);
 const hasKitFile = (path: string): boolean => Object.keys(kitGlob).includes(`.${path}`);
 
+const POPUP_FILES: Record<string, string> = {
+  '/select/Select.tsx': '/select/SelectPopup.tsx',
+  '/tag-input/TagInput.tsx': '/tag-input/SuggestionsPopup.tsx',
+};
+
 const POPUP_COMPONENTS = [
   '/select/Select.tsx',
   '/autosuggest/Autosuggest.tsx',
@@ -146,8 +151,8 @@ describe('overlays and modals, part B', () => {
   describe('R-TOP-7 usePopup props', () => {
     it.each(POPUP_COMPONENTS)('%s spreads triggerProps and popupProps', file => {
       const src = source(file);
-      // Select keeps the popup element in SelectPopup.tsx.
-      const popupSrc = file === '/select/Select.tsx' ? source('/select/SelectPopup.tsx') : src;
+      // These controls keep the popup element in a sibling file.
+      const popupSrc = file in POPUP_FILES ? source(POPUP_FILES[file]) : src;
       expect(src).toMatch(/\.\.\.triggerProps\b/);
       expect(popupSrc).toMatch(/\.\.\.popupProps\b/);
     });

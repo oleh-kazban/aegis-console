@@ -90,3 +90,11 @@ export const ValidationError: Story = {
     </div>
   ),
 };
+
+export const MultipleFilesHint: Story = {
+  render: args => (
+    <div className="w-96">
+      <FileUploader {...args} helperText="Drop several files to see the single-file notice." />
+    </div>
+  ),
+};

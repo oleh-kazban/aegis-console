@@ -1,4 +1,4 @@
-import { createRef } from 'react';
+import { createRef, useState } from 'react';
 
 import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -60,12 +60,40 @@ describe('TagInput', () => {
     expect(screen.getByText('Tag already added')).toBeInTheDocument();
   });
 
-  it('enforces maxTags limit', () => {
+  it('keeps the input rendered, read-only and not disabled when maxTags is reached', () => {
     const onChange = vi.fn();
-    render(<TagInput value={['one', 'two']} maxTags={2} onChange={onChange} />);
+    render(<TagInput label="Tags" value={['one', 'two']} maxTags={2} onChange={onChange} />);
 
-    // Input should be hidden when maxTags is reached
-    expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
+    const input = screen.getByRole('combobox');
+    expect(input).toHaveAttribute('readonly');
+    expect(input).toBeEnabled();
+    expect(input).toHaveAttribute('aria-disabled', 'true');
+    expect(screen.getByLabelText('Tags')).toBe(input);
+  });
+
+  it('keeps focus on the input after reaching maxTags and accepts no more text', async () => {
+    const user = userEvent.setup();
+    function Harness() {
+      const [value, setValue] = useState<string[]>([]);
+      return <TagInput value={value} maxTags={1} onChange={setValue} />;
+    }
+    render(<Harness />);
+
+    const input = screen.getByRole('combobox');
+    await user.type(input, 'one{Enter}');
+
+    expect(screen.getByText('one')).toBeInTheDocument();
+    expect(input).toHaveFocus();
+
+    await user.keyboard('two');
+    expect(input).toHaveValue('');
+    expect(screen.queryByText('two')).not.toBeInTheDocument();
+  });
+
+  it('keeps the input enabled below maxTags', () => {
+    render(<TagInput value={['one']} maxTags={2} onChange={vi.fn()} />);
+
+    expect(screen.getByRole('combobox')).toBeEnabled();
   });
 
   it('removes tag on tag remove button click', () => {
@@ -303,5 +331,153 @@ describe('TagInput', () => {
     );
 
     expect(container.firstChild).toHaveClass('taginput-custom-container');
+  });
+});
+
+// R-CMP-2 (docs/product/ui-controls-and-data-display.md, TD-UI-031)
+const labelledSuggestions = [
+  { value: 'hunting', label: 'Hunting' },
+  { value: 'police', label: 'Police' },
+];
+
+function ControlledTagInput({ name }: { name?: string }) {
+  const [value, setValue] = useState<string[]>([]);
+  return (
+    <TagInput name={name} value={value} onChange={setValue} suggestions={labelledSuggestions} />
+  );
+}
+
+describe('TagInput behavior (R-CMP-2)', () => {
+  it('removes the listbox from the DOM when Escape closes the popup', async () => {
+    const user = userEvent.setup();
+    render(<TagInput value={[]} suggestions={['police', 'hunting']} onChange={vi.fn()} />);
+
+    const input = screen.getByRole('combobox');
+    await user.type(input, 'pol');
+    expect(screen.getByRole('listbox')).toBeInTheDocument();
+
+    await user.keyboard('{Escape}');
+
+    expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
+    expect(input).toHaveAttribute('aria-expanded', 'false');
+    expect(input).toHaveFocus();
+  });
+
+  it('shows the suggestion label in the chip when label and value differ', async () => {
+    const user = userEvent.setup();
+    render(<ControlledTagInput />);
+
+    await user.type(screen.getByRole('combobox'), 'hun');
+    fireEvent.mouseDown(screen.getByRole('option', { name: 'Hunting' }));
+
+    expect(screen.getByRole('button', { name: 'Remove Hunting' })).toBeInTheDocument();
+    expect(screen.queryByText('hunting')).not.toBeInTheDocument();
+  });
+
+  it('keeps the suggestion value in onChange when the label differs', async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    render(<TagInput value={[]} suggestions={labelledSuggestions} onChange={onChange} />);
+
+    await user.type(screen.getByRole('combobox'), 'hun');
+    fireEvent.mouseDown(screen.getByRole('option', { name: 'Hunting' }));
+
+    expect(onChange).toHaveBeenCalledWith(['hunting']);
+  });
+
+  it('focuses the input when the empty area of the field is clicked', async () => {
+    const user = userEvent.setup();
+    render(<TagInput value={['alpha']} onChange={vi.fn()} />);
+
+    const input = screen.getByRole('combobox');
+    const field = input.parentElement;
+    if (!field) throw new Error('input has no field wrapper');
+    await user.click(field);
+
+    expect(input).toHaveFocus();
+  });
+
+  it('renders one hidden input per tag when name is provided', () => {
+    const { container } = render(
+      <TagInput name="labels" value={['alpha', 'beta']} onChange={vi.fn()} />,
+    );
+
+    const hidden = container.querySelectorAll('input[type="hidden"]');
+    expect(hidden).toHaveLength(2);
+    expect(hidden[0]).toHaveAttribute('name', 'labels');
+    expect(hidden[0]).toHaveAttribute('value', 'alpha');
+    expect(hidden[1]).toHaveAttribute('name', 'labels');
+    expect(hidden[1]).toHaveAttribute('value', 'beta');
+  });
+
+  it('renders no hidden inputs without a name', () => {
+    const { container } = render(<TagInput value={['alpha']} onChange={vi.fn()} />);
+
+    expect(container.querySelectorAll('input[type="hidden"]')).toHaveLength(0);
+  });
+
+  it('submits the tags through a native form under the name', () => {
+    let entries: [string, FormDataEntryValue][] = [];
+    render(
+      <form
+        data-testid="form"
+        onSubmit={e => {
+          e.preventDefault();
+          entries = Array.from(new FormData(e.currentTarget).entries());
+        }}
+      >
+        <TagInput name="labels" value={['alpha', 'beta']} onChange={vi.fn()} />
+      </form>,
+    );
+
+    fireEvent.submit(screen.getByTestId('form'));
+
+    expect(entries).toEqual([
+      ['labels', 'alpha'],
+      ['labels', 'beta'],
+    ]);
+  });
+
+  it('highlights a suggestion with aria-activedescendant, not aria-selected', async () => {
+    const user = userEvent.setup();
+    render(<TagInput value={[]} suggestions={['police', 'policy']} onChange={vi.fn()} />);
+
+    const input = screen.getByRole('combobox');
+    await user.type(input, 'pol');
+    await user.keyboard('{ArrowDown}');
+
+    const activeId = input.getAttribute('aria-activedescendant');
+    expect(activeId).toBeTruthy();
+    const active = activeId ? document.getElementById(activeId) : null;
+    expect(active).toBe(screen.getByRole('option', { name: 'police' }));
+    screen.getAllByRole('option').forEach(option => {
+      expect(option).not.toHaveAttribute('aria-selected', 'true');
+    });
+  });
+});
+
+describe('TagInput suggestion hover', () => {
+  it('highlights an enabled option on hover and ignores a disabled one', () => {
+    render(
+      <TagInput
+        value={[]}
+        suggestions={[
+          { value: 'a', label: 'Alpha' },
+          { value: 'b', label: 'Beta', disabled: true },
+        ]}
+        onChange={vi.fn()}
+      />,
+    );
+    const input = screen.getByRole('combobox');
+    fireEvent.focus(input);
+    fireEvent.change(input, { target: { value: 'a' } });
+
+    const beta = screen.getByRole('option', { name: 'Beta' });
+    fireEvent.mouseEnter(beta);
+    expect(beta).not.toHaveAttribute('data-highlighted', 'true');
+
+    const alpha = screen.getByRole('option', { name: 'Alpha' });
+    fireEvent.mouseEnter(alpha);
+    expect(alpha).toHaveAttribute('data-highlighted', 'true');
   });
 });

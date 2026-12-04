@@ -124,10 +124,15 @@ describe.each(cases)('$name form field behavior', c => {
     expect(document.getElementById('f-error')).toHaveAttribute('role', 'alert');
   });
 
-  it.runIf(c.hasError)('sets aria-invalid on the control when there is an error', () => {
-    render(c.render({ error: 'Something is wrong' }));
-    expect(document.querySelector('[aria-invalid="true"]')).not.toBeNull();
-  });
+  // FileUploader skipped: its drop zone is a native button that never carries aria-invalid
+  // (see 'FileUploader error exposure' below for the describedby and role=alert check).
+  it.runIf(c.hasError && c.name !== 'FileUploader')(
+    'sets aria-invalid on the control when there is an error',
+    () => {
+      render(c.render({ error: 'Something is wrong' }));
+      expect(document.querySelector('[aria-invalid="true"]')).not.toBeNull();
+    },
+  );
 
   it.runIf(c.hasError)('does not set aria-invalid without an error', () => {
     render(c.render({}));
@@ -174,6 +179,17 @@ describe('Toggle wrapper', () => {
   });
 });
 
+describe('FileUploader error exposure', () => {
+  it('links the drop zone to a role=alert error through aria-describedby', () => {
+    render(<FileUploader id="f" label="Field label" error="Something is wrong" />);
+    const dropZone = screen.getByRole('button', { name: /field label/i });
+    const error = document.getElementById('f-error');
+    expect(error).toHaveAttribute('role', 'alert');
+    expect(error).toHaveTextContent('Something is wrong');
+    expect(dropZone.getAttribute('aria-describedby')?.split(/\s+/)).toContain('f-error');
+  });
+});
+
 describe('FileUploader label association', () => {
   const file = new File(['{}'], 'a.json', { type: 'application/json' });
 
@@ -206,7 +222,7 @@ describe('FileUploader label association', () => {
 });
 
 describe('Autosuggest active option', () => {
-  it('keeps aria-selected="true" on the active option and false on the others', async () => {
+  it('marks the highlighted option with data-highlighted and never uses aria-selected for it', async () => {
     const user = userEvent.setup();
     render(
       <Autosuggest
@@ -221,10 +237,8 @@ describe('Autosuggest active option', () => {
     );
     await user.click(screen.getByRole('combobox'));
     await user.keyboard('{ArrowDown}');
-    const selected = screen
-      .getAllByRole('option')
-      .filter(o => o.getAttribute('aria-selected') === 'true');
-    expect(selected).toHaveLength(1);
-    expect(selected[0]).toHaveAttribute('data-highlighted', 'true');
+    const options = screen.getAllByRole('option');
+    expect(options.filter(o => o.getAttribute('aria-selected') === 'true')).toHaveLength(0);
+    expect(options.filter(o => o.getAttribute('data-highlighted') === 'true')).toHaveLength(1);
   });
 });

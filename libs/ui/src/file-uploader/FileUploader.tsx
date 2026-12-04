@@ -1,155 +1,27 @@
 import {
   type ChangeEvent,
   type DragEvent,
-  type KeyboardEvent,
+  type FormEvent,
   type MouseEvent,
+  useEffect,
   useId,
   useRef,
   useState,
 } from 'react';
 
-import { FileText, UploadCloud, X } from 'lucide-react';
-
-import { Button } from '../button/Button';
 import { FormField } from '../form-field/FormField';
-import { useUiMessages } from '../messages';
 
 import type { FileUploaderProps } from './FileUploader.types';
 import {
   formatFileSize,
   getConstraintsHint,
-  getDropZoneBorderClasses,
-  getFileCardBorderClasses,
   validateFileSize,
   validateFileType,
 } from './FileUploader.utils';
+import { DropZonePrompt, SelectedFileCard } from './FileUploaderParts';
 
-interface SelectedFileCardProps {
-  file: File;
-  disabled: boolean;
-  displayError: boolean;
-  isDragging: boolean;
-  className: string;
-  onDragEnter: (e: DragEvent<HTMLDivElement>) => void;
-  onDragOver: (e: DragEvent<HTMLDivElement>) => void;
-  onDragLeave: (e: DragEvent<HTMLDivElement>) => void;
-  onDrop: (e: DragEvent<HTMLDivElement>) => void;
-  onClear: (e?: MouseEvent | KeyboardEvent) => void;
-}
-
-function SelectedFileCard({
-  file,
-  disabled,
-  displayError,
-  isDragging,
-  className,
-  onDragEnter,
-  onDragOver,
-  onDragLeave,
-  onDrop,
-  onClear,
-}: SelectedFileCardProps) {
-  const messages = useUiMessages();
-  const borderClasses = getFileCardBorderClasses(isDragging, displayError, disabled);
-
-  return (
-    <div
-      onDragEnter={onDragEnter}
-      onDragOver={onDragOver}
-      onDragLeave={onDragLeave}
-      onDrop={onDrop}
-      className={`flex items-center justify-between p-3 rounded-lg border shadow-xs transition-colors ${borderClasses} ${className}`.trim()}
-    >
-      <div className="flex items-center gap-3 min-w-0">
-        <div className="flex items-center justify-center w-8 h-8 rounded-lg bg-[var(--color-surface-subtle)] text-[var(--color-primary)] shrink-0">
-          <FileText className="w-4 h-4" aria-hidden="true" />
-        </div>
-        <div className="flex flex-col min-w-0 text-left">
-          <span className="text-xs font-medium text-[var(--color-text-main)] truncate">
-            {file.name}
-          </span>
-          <span className="text-caption text-[var(--color-text-muted)]">
-            {formatFileSize(file.size)}
-          </span>
-        </div>
-      </div>
-
-      <Button
-        variant="ghost"
-        icon={X}
-        aria-label={messages.fileUploader.remove}
-        disabled={disabled}
-        onClick={onClear}
-        className="shrink-0"
-      />
-    </div>
-  );
-}
-
-interface DropZonePromptProps {
-  disabled: boolean;
-  displayError: boolean;
-  isDragging: boolean;
-  className: string;
-  constraintsHint: string | null;
-  computedDescribedBy?: string;
-  ariaLabel?: string;
-  label?: string;
-  onClick: () => void;
-  onKeyDown: (e: KeyboardEvent<HTMLDivElement>) => void;
-  onDragEnter: (e: DragEvent<HTMLDivElement>) => void;
-  onDragOver: (e: DragEvent<HTMLDivElement>) => void;
-  onDragLeave: (e: DragEvent<HTMLDivElement>) => void;
-  onDrop: (e: DragEvent<HTMLDivElement>) => void;
-}
-
-function DropZonePrompt({
-  disabled,
-  displayError,
-  isDragging,
-  className,
-  constraintsHint,
-  computedDescribedBy,
-  ariaLabel,
-  label,
-  onClick,
-  onKeyDown,
-  onDragEnter,
-  onDragOver,
-  onDragLeave,
-  onDrop,
-}: DropZonePromptProps) {
-  const messages = useUiMessages();
-  const borderClasses = getDropZoneBorderClasses(isDragging, displayError, disabled);
-
-  return (
-    <div
-      role="button"
-      tabIndex={disabled ? -1 : 0}
-      onClick={onClick}
-      onKeyDown={onKeyDown}
-      onDragEnter={onDragEnter}
-      onDragOver={onDragOver}
-      onDragLeave={onDragLeave}
-      onDrop={onDrop}
-      aria-disabled={disabled}
-      aria-invalid={displayError}
-      aria-describedby={computedDescribedBy}
-      aria-label={ariaLabel ?? label ?? messages.fileUploader.upload}
-      className={`flex flex-col items-center justify-center p-6 rounded-lg border-2 border-dashed transition-colors select-none text-center outline-none ${borderClasses} ${className}`.trim()}
-    >
-      <div className="flex items-center justify-center w-10 h-10 rounded-full bg-[var(--color-surface-subtle)] text-[var(--color-text-muted)] mb-3">
-        <UploadCloud className="w-5 h-5" aria-hidden="true" />
-      </div>
-      <span className="text-xs font-medium text-[var(--color-text-main)]">
-        {messages.fileUploader.prompt}
-      </span>
-      {constraintsHint && (
-        <span className="text-caption text-[var(--color-text-muted)] mt-1">{constraintsHint}</span>
-      )}
-    </div>
-  );
-}
+const defaultSelectedAnnouncement = (name: string) => `${name} selected`;
+const defaultRemovedAnnouncement = (name: string) => `${name} removed`;
 
 export function FileUploader({
   id: externalId,
@@ -169,6 +41,8 @@ export function FileUploader({
   'aria-describedby': externalDescribedBy,
   name,
   required = false,
+  selectedAnnouncement = defaultSelectedAnnouncement,
+  removedAnnouncement = defaultRemovedAnnouncement,
 }: FileUploaderProps) {
   const generatedId = useId();
   const inputId = externalId ?? generatedId;
@@ -182,23 +56,29 @@ export function FileUploader({
   const [isDragging, setIsDragging] = useState(false);
   const dragCounter = useRef(0);
   const inputRef = useRef<HTMLInputElement | null>(null);
+  const zoneRef = useRef<HTMLButtonElement | null>(null);
+  const cardRef = useRef<HTMLDivElement | null>(null);
+  // Set only by user actions, so controlled value changes never move focus.
+  const pendingFocus = useRef<'card' | 'zone' | null>(null);
+  const [announcement, setAnnouncement] = useState('');
+  const [extraFileMessage, setExtraFileMessage] = useState<string | null>(null);
 
-  const errorId = `${inputId}-error`;
-  const helperId = `${inputId}-helper`;
-  const computedDescribedBy =
-    [
-      externalDescribedBy,
-      displayError ? errorId : null,
-      helperText && !displayError ? helperId : null,
-    ]
-      .filter(Boolean)
-      .join(' ') || undefined;
+  useEffect(() => {
+    const target = pendingFocus.current;
+    if (!target) return;
+    const element = target === 'card' ? cardRef.current : zoneRef.current;
+    if (element) {
+      pendingFocus.current = null;
+      element.focus();
+    }
+  }, [currentFile]);
 
-  const handleFile = (file: File) => {
-    // GUARD-03: Disabled State Precondition
-    if (disabled) return;
+  const promptId = `${inputId}-prompt`;
+  const constraintsId = `${inputId}-constraints`;
+  const constraintsHint = getConstraintsHint(accept, maxSizeBytes);
 
-    // GUARD-01: File Size Boundary Validation
+  const handleFile = (file: File): boolean => {
+    if (disabled) return false;
     if (maxSizeBytes !== undefined && !validateFileSize(file, maxSizeBytes)) {
       const message = `File size exceeds the maximum allowed limit of ${formatFileSize(maxSizeBytes)}.`;
       if (inputRef.current) {
@@ -210,10 +90,8 @@ export function FileUploader({
         message,
         file,
       });
-      return;
+      return false;
     }
-
-    // GUARD-02: File Extension & MIME Type Boundary Validation
     if (!validateFileType(file, accept)) {
       const message = 'File type is not supported. Please select an allowed file format.';
       if (inputRef.current) {
@@ -225,20 +103,30 @@ export function FileUploader({
         message,
         file,
       });
-      return;
+      return false;
     }
 
     setInternalError(null);
     if (!isControlled) {
       setInternalFile(file);
     }
+    setAnnouncement(selectedAnnouncement(file.name));
+    pendingFocus.current = 'card';
     onChange?.(file);
+    return true;
   };
 
-  const handleDragEnter = (e: DragEvent<HTMLDivElement>) => {
+  const handleFiles = (files: FileList | null) => {
+    if (!files || files.length === 0) return;
+    const accepted = handleFile(files[0]);
+    setExtraFileMessage(
+      accepted && files.length > 1 ? `Only one file is allowed. Using ${files[0].name}.` : null,
+    );
+  };
+
+  const handleDragEnter = (e: DragEvent<HTMLElement>) => {
     e.preventDefault();
     e.stopPropagation();
-    // GUARD-03
     if (disabled) return;
     dragCounter.current += 1;
     if (e.dataTransfer.items && e.dataTransfer.items.length > 0) {
@@ -246,10 +134,9 @@ export function FileUploader({
     }
   };
 
-  const handleDragOver = (e: DragEvent<HTMLDivElement>) => {
+  const handleDragOver = (e: DragEvent<HTMLElement>) => {
     e.preventDefault();
     e.stopPropagation();
-    // GUARD-03
     if (disabled) {
       e.dataTransfer.dropEffect = 'none';
       return;
@@ -257,10 +144,9 @@ export function FileUploader({
     e.dataTransfer.dropEffect = 'copy';
   };
 
-  const handleDragLeave = (e: DragEvent<HTMLDivElement>) => {
+  const handleDragLeave = (e: DragEvent<HTMLElement>) => {
     e.preventDefault();
     e.stopPropagation();
-    // GUARD-03
     if (disabled) return;
     dragCounter.current -= 1;
     if (dragCounter.current <= 0) {
@@ -269,61 +155,60 @@ export function FileUploader({
     }
   };
 
-  const handleDrop = (e: DragEvent<HTMLDivElement>) => {
+  const handleDrop = (e: DragEvent<HTMLElement>) => {
     e.preventDefault();
     e.stopPropagation();
     dragCounter.current = 0;
     setIsDragging(false);
-    // GUARD-03
     if (disabled) return;
 
-    const files = e.dataTransfer.files;
-    if (files && files.length > 0) {
-      handleFile(files[0]);
-    }
+    handleFiles(e.dataTransfer.files);
   };
 
   const handleDropZoneClick = () => {
-    // GUARD-03
     if (disabled) return;
     inputRef.current?.click();
   };
 
-  const handleDropZoneKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
-    // GUARD-03
-    if (disabled) return;
-    if (e.key === 'Enter' || e.key === ' ') {
-      e.preventDefault();
-      inputRef.current?.click();
-    }
-  };
-
   const handleInputChange = (e: ChangeEvent<HTMLInputElement>) => {
-    // GUARD-03
     if (disabled) return;
-    const files = e.target.files;
-    if (files && files.length > 0) {
-      handleFile(files[0]);
-    }
+    handleFiles(e.target.files);
     // Clear native input value so selecting the same file triggers change reliably
     e.target.value = '';
   };
 
-  const handleClear = (e?: MouseEvent | KeyboardEvent) => {
+  const handleClear = (e?: MouseEvent) => {
     e?.stopPropagation();
-    // GUARD-03
     if (disabled) return;
     if (inputRef.current) {
       inputRef.current.value = '';
     }
     setInternalError(null);
+    setExtraFileMessage(null);
+    if (currentFile) setAnnouncement(removedAnnouncement(currentFile.name));
+    pendingFocus.current = 'zone';
     if (!isControlled) {
       setInternalFile(null);
     }
     onChange?.(null);
   };
 
-  const constraintsHint = getConstraintsHint(accept, maxSizeBytes);
+  const handleRequiredInvalid = (e: FormEvent<HTMLInputElement>) => {
+    e.preventDefault();
+    zoneRef.current?.focus();
+  };
+
+  const helperId = `${inputId}-helper`;
+  const describedBy =
+    [
+      externalDescribedBy,
+      promptId,
+      constraintsHint ? constraintsId : null,
+      helperText && !displayError ? helperId : null,
+      displayError ? `${inputId}-error` : null,
+    ]
+      .filter(Boolean)
+      .join(' ') || undefined;
 
   return (
     <FormField
@@ -342,8 +227,8 @@ export function FileUploader({
         required={required && !currentFile}
         accept={Array.isArray(accept) ? accept.join(',') : accept}
         disabled={disabled}
-        aria-disabled={disabled}
         onChange={handleInputChange}
+        onInvalid={handleRequiredInvalid}
         tabIndex={-1}
         aria-hidden="true"
         className="sr-only"
@@ -356,6 +241,7 @@ export function FileUploader({
           displayError={Boolean(displayError)}
           isDragging={isDragging}
           className={className}
+          cardRef={cardRef}
           onDragEnter={handleDragEnter}
           onDragOver={handleDragOver}
           onDragLeave={handleDragLeave}
@@ -369,11 +255,13 @@ export function FileUploader({
           isDragging={isDragging}
           className={className}
           constraintsHint={constraintsHint}
-          computedDescribedBy={computedDescribedBy}
+          promptId={promptId}
+          constraintsId={constraintsId}
+          describedBy={describedBy}
+          zoneRef={zoneRef}
           ariaLabel={ariaLabel}
           label={label}
           onClick={handleDropZoneClick}
-          onKeyDown={handleDropZoneKeyDown}
           onDragEnter={handleDragEnter}
           onDragOver={handleDragOver}
           onDragLeave={handleDragLeave}
@@ -382,10 +270,21 @@ export function FileUploader({
       )}
 
       {helperText && !displayError && (
-        <p id={helperId} className="text-xs text-[var(--color-text-muted)]">
+        <p
+          id={helperId}
+          className="text-form-hint font-sans text-[var(--color-text-secondary)] leading-tight"
+        >
           {helperText}
         </p>
       )}
+      {extraFileMessage && (
+        <p role="alert" className="text-form-hint font-sans text-[var(--color-text-secondary)]">
+          {extraFileMessage}
+        </p>
+      )}
+      <div role="status" aria-live="polite" className="sr-only">
+        {announcement}
+      </div>
     </FormField>
   );
 }

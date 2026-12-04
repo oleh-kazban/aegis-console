@@ -58,6 +58,8 @@ function DatePickerDemo(props: Partial<DatePickerProps>) {
         placeholder={props.placeholder ?? 'Select snapshot date...'}
         alignment={props.alignment ?? 'start'}
         disabled={props.disabled}
+        locale={props.locale}
+        weekStartsOn={props.weekStartsOn}
       />
       {date && (
         <p className="text-xs text-[var(--color-text-muted)]">
@@ -176,5 +178,14 @@ export const RequiredFormValidation: Story = {
     if (!trigger || !form.textContent?.includes('A date is required.')) {
       throw new Error('Required-date validation must be surfaced on the visible control.');
     }
+  },
+};
+
+export const Ukrainian: Story = {
+  render: args => <DatePickerDemo {...args} />,
+  args: {
+    label: 'Дата резервної копії',
+    locale: 'uk',
+    value: '2025-10-15',
   },
 };

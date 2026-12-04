@@ -41,6 +41,8 @@ export function Autosuggest<T>({
   placeholder = 'Search...',
   minChars = 1,
   emptyText = 'No results found',
+  loadingText,
+  clearLabel,
   isLoading = false,
   className = '',
   containerClassName = '',
@@ -207,7 +209,7 @@ export function Autosuggest<T>({
           className="flex items-center gap-2 px-3 py-2.5 text-xs text-[var(--color-text-muted)]"
         >
           <Loader decorative size="sm" className="text-[var(--color-primary)]" />
-          <span>{messages.autosuggest.searching}</span>
+          <span>{loadingText ?? messages.autosuggest.searching}</span>
         </div>
       );
     }
@@ -239,8 +241,8 @@ export function Autosuggest<T>({
           }}
           tabIndex={-1}
           highlighted={isHighlighted}
-          ariaSelected={isHighlighted}
           onMouseEnter={() => setHighlightedIndex(index)}
+          onSelect={() => handleSelect(item)}
           onMouseDown={e => {
             e.preventDefault();
             handleSelect(item);
@@ -306,7 +308,7 @@ export function Autosuggest<T>({
           <Button
             variant="ghost"
             icon={X}
-            aria-label={messages.autosuggest.clear}
+            aria-label={clearLabel ?? messages.autosuggest.clear}
             onClick={() => {
               setIsSelectionCommitted(false);
               onChange('');

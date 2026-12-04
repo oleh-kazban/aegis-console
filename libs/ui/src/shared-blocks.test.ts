@@ -83,7 +83,7 @@ describe('shared blocks', () => {
       '/select/',
       '/autosuggest/',
       '/date-picker/',
-      '/tag-input/TagInput.tsx',
+      '/tag-input/SuggestionsPopup.tsx',
       '/tag-input/TagSelect.tsx',
       '/menu/FloatingMenu.tsx',
       '/menu/DotsFloatingMenu.tsx',
@@ -95,7 +95,7 @@ describe('shared blocks', () => {
     const controls = [
       '/select/',
       '/autosuggest/',
-      '/tag-input/TagInput.tsx',
+      '/tag-input/SuggestionsPopup.tsx',
       '/tag-input/TagSelect.tsx',
     ];
     expect(controls.filter(c => !under(c).includes('<OptionRow'))).toEqual([]);
