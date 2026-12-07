@@ -105,7 +105,17 @@ describe('EditModModal', () => {
     expect(apiClient.mods.update).not.toHaveBeenCalled();
   });
 
-  it('submits updated mod configuration, switches loadTarget, and closes on success', async () => {
+  it('requires a folder name and sends no update when it is cleared', () => {
+    renderModal();
+
+    fireEvent.change(screen.getByLabelText('@Folder Name'), { target: { value: '   ' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
+
+    expect(screen.getByText('Mod folder name is required.')).toBeInTheDocument();
+    expect(apiClient.mods.update).not.toHaveBeenCalled();
+  });
+
+  it('submits updated mod configuration,switches loadTarget, and closes on success', async () => {
     vi.mocked(apiClient.mods.update).mockResolvedValueOnce({
       ...sampleMod,
       name: 'CF Renamed',

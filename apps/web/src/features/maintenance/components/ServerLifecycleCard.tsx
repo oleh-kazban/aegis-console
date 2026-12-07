@@ -1,3 +1,5 @@
+import { useTranslation } from 'react-i18next';
+
 import { useQuery } from '@tanstack/react-query';
 
 import { SERVER_STATUS, type ServerSummaryDto } from '@aegis/api-contracts';
@@ -26,6 +28,7 @@ export interface ServerLifecycleCardProps {
  * from the server detail, which the SSE handler refetches on every status change.
  */
 export function ServerLifecycleCard({ server }: ServerLifecycleCardProps) {
+  const { t } = useTranslation();
   const detail = useQuery(serverQueries.detail(server.id));
   const status = getServerStatusPresentation(server.status);
   const exit = getServerExitPresentation(server.status, server.lastExit);
@@ -38,20 +41,19 @@ export function ServerLifecycleCard({ server }: ServerLifecycleCardProps) {
       : null;
 
   return (
-    <Card
-      title="Server lifecycle"
-      subtitle="Start and stop the DayZ server process. These actions affect connected players."
-    >
+    <Card title={t('maintenance.lifecycle.title')} subtitle={t('maintenance.lifecycle.subtitle')}>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-[var(--color-border)] pb-4">
         <StatusTag role="status" status={status.tagStatus} label={status.label} />
         <div className="flex flex-col gap-0.5 text-xs">
           <span className="text-[var(--color-text-secondary)]">
             {runtime && formatRuntime(runtime)}
             {!runtime && exit && <span title={exit.description}>{exit.label}</span>}
-            {!runtime && !exit && 'No server process is running.'}
+            {!runtime && !exit && t('maintenance.lifecycle.noProcess')}
           </span>
           {!runtime && lastRun && (
-            <span className="text-[var(--color-text-muted)]">Last run: {lastRun.description}</span>
+            <span className="text-[var(--color-text-muted)]">
+              {t('maintenance.lifecycle.lastRun', { description: lastRun.description })}
+            </span>
           )}
         </div>
       </div>

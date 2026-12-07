@@ -141,14 +141,16 @@ describe('FaqModal', () => {
         data: undefined,
         isLoading: false,
         isError: true,
-        error: new Error('Network timeout'),
+        error: new Error('Failed to fetch documentation: 500 Internal Server Error'),
         refetch: mockRefetch,
       } as unknown as ReturnType<typeof useStaticDocModule.useStaticDoc>);
 
       render(<FaqModal />);
 
+      // A failed static fetch is not an API error: show the dictionary text, not the Error text.
       expect(screen.getByText('Documentation Unavailable')).toBeInTheDocument();
-      expect(screen.getByText('Network timeout')).toBeInTheDocument();
+      expect(screen.getByText('Could not load static documentation content.')).toBeInTheDocument();
+      expect(screen.queryByText(/Failed to fetch documentation/)).not.toBeInTheDocument();
 
       const retryBtn = screen.getByRole('button', { name: 'Retry' });
       fireEvent.click(retryBtn);

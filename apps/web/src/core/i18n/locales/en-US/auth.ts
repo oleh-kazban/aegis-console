@@ -1,0 +1,75 @@
+// English strings for the auth area (R13 part B).
+export const authEnUS = {
+  hero: {
+    badge: 'YOUR SERVER. YOUR WORLD.',
+    text: 'Keep your community connected. Manage your servers, players, and everything in between.',
+    secureTitle: 'A secure home for your community',
+    secureText: 'Access managed by your workspace administrator',
+  },
+  signIn: {
+    documentTitle: 'Sign in',
+    eyebrow: 'WORKSPACE ACCESS',
+    title: 'Welcome back',
+    subtitle: 'Sign in with your credentials to manage your servers.',
+    usernameLabel: 'Username or email',
+    usernamePlaceholder: 'Enter your username or email',
+    passwordLabel: 'Password',
+    passwordPlaceholder: 'Enter your password',
+    rememberMe: 'Remember me on this device',
+    submit: 'Sign in',
+    failedTitle: 'Sign in failed',
+    failedDescription: 'Invalid credentials. Please try again.',
+    troubleTitle: 'Trouble signing in?',
+    troubleText:
+      'Contact your workspace administrator for your credentials or to reset your password.',
+    firstStart:
+      'First start of Aegis? Sign in with the setup credentials from the file setup-credentials.txt. The server console shows where it is saved.',
+  },
+  setup: {
+    documentTitle: 'Create root account - Aegis',
+    eyebrow: 'FIRST-TIME SETUP',
+    title: 'Create the root account',
+    subtitle: 'This account owns this Aegis installation. You can add other administrators later.',
+    notice: 'You are signed in with a temporary setup account. It is deleted when you finish.',
+    usernameLabel: 'Username',
+    usernamePlaceholder: 'Choose a username',
+    usernameHint: '{{min}} to {{max}} characters: letters, digits, ".", "_" and "-".',
+    passwordLabel: 'Password',
+    passwordPlaceholder: 'Choose a password',
+    passwordHint:
+      '{{min}} to {{max}} characters with at least one digit, one lowercase letter, one uppercase letter and one special symbol. No spaces.',
+    confirmLabel: 'Confirm password',
+    confirmPlaceholder: 'Repeat the password',
+    submit: 'Create root account',
+    signOut: 'Sign out',
+    expiredHint:
+      'Setup session expired? Restart Aegis. It creates new setup credentials and prints where it saved them.',
+    failureTitle: 'Could not create the root account',
+    networkDescription: 'Could not reach the server. Check your connection and try again.',
+    unexpectedDescription: 'An unexpected error occurred. Please try again.',
+  },
+  validation: {
+    usernameOrEmailRequired: 'Username or email is required',
+    invalidEmail: 'Please enter a valid email address',
+    passwordRequired: 'Password is required',
+    usernameRequired: 'Username is required',
+    passwordsDoNotMatch: 'Passwords do not match',
+    // The shared credential rules (@aegis/api-contracts) keep English messages for the server.
+    password: {
+      tooShort: 'Password must be at least {{min}} characters',
+      tooLong: 'Password must not exceed {{max}} characters',
+      newTooShort: 'New password must be at least {{min}} characters',
+      newTooLong: 'New password must not exceed {{max}} characters',
+      number: 'Password must contain at least 1 number',
+      lowercase: 'Password must contain at least 1 lowercase letter',
+      uppercase: 'Password must contain at least 1 uppercase letter',
+      symbol: 'Password must contain at least 1 special symbol',
+      whitespace: 'Whitespace is not permitted in passwords',
+    },
+    username: {
+      tooShort: 'Username must be at least {{min}} characters',
+      tooLong: 'Username must not exceed {{max}} characters',
+      invalidCharacters: 'Username may contain only letters, digits, ".", "_" and "-"',
+    },
+  },
+};

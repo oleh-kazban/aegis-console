@@ -1,3 +1,5 @@
+import { Trans, useTranslation } from 'react-i18next';
+
 import type { ModLoadTarget } from '@aegis/api-contracts';
 import { Button, Input, Notice } from '@aegis/ui';
 
@@ -22,6 +24,7 @@ export function UrlLookupTab({
   /** Closes on user cancel; asks first when the Local Mod tab holds unsaved input. */
   onCancel: () => void;
 }) {
+  const { t } = useTranslation();
   const {
     input,
     setInput,
@@ -43,8 +46,8 @@ export function UrlLookupTab({
       <form noValidate onSubmit={handleLookup} className="flex items-start gap-2">
         <div className="flex-1">
           <Input
-            label="Steam Workshop URL or PublishedFileId"
-            placeholder="e.g. 1559212036 or https://steamcommunity.com/sharedfiles/filedetails/?id=1559212036"
+            label={t('mods.addMod.url.label')}
+            placeholder={t('mods.addMod.url.placeholder')}
             value={input}
             error={inputError}
             onChange={e => setInput(e.target.value)}
@@ -52,7 +55,7 @@ export function UrlLookupTab({
         </div>
         <div className="pt-6">
           <Button variant="secondary" type="submit" isLoading={isLookingUp}>
-            Lookup
+            {t('mods.addMod.url.lookup')}
           </Button>
         </div>
       </form>
@@ -62,19 +65,22 @@ export function UrlLookupTab({
           {lookupResult.kind === 'collection' && (
             <div className="flex items-center justify-between text-xs text-[var(--color-text-secondary)]">
               <span>
-                Collection:{' '}
-                <strong className="text-[var(--color-text-main)]">
-                  {lookupResult.collectionTitle ?? 'Steam Workshop Collection'}
-                </strong>
+                <Trans
+                  t={t}
+                  i18nKey="mods.addMod.url.collection"
+                  values={{
+                    title: lookupResult.collectionTitle ?? t('mods.addMod.url.collectionFallback'),
+                  }}
+                  components={{ title: <strong className="text-[var(--color-text-main)]" /> }}
+                />
               </span>
-              <span>{lookupResult.items.length} DayZ mod(s) resolved</span>
+              <span>{t('mods.addMod.url.resolved', { count: lookupResult.items.length })}</span>
             </div>
           )}
 
           {lookupResult.skippedCount > 0 && (
-            <Notice variant="warning" title="Non-DayZ Items Filtered">
-              {lookupResult.skippedCount} item(s) were skipped because they do not target DayZ
-              (AppID 221100) or are unavailable.
+            <Notice variant="warning" title={t('mods.addMod.url.skippedTitle')}>
+              {t('mods.addMod.url.skipped', { count: lookupResult.skippedCount })}
             </Notice>
           )}
 
@@ -92,7 +98,7 @@ export function UrlLookupTab({
                 onLoadTargetChange={onLoadTargetChange}
                 markAsInstalled={markAsInstalled}
                 onMarkAsInstalledChange={setMarkAsInstalled}
-                markAsInstalledDescription="Initialize sync status as Up to date instead of Not synced"
+                markAsInstalledDescription={t('mods.addMod.url.markInstalledHint')}
               />
             </>
           )}
@@ -101,7 +107,7 @@ export function UrlLookupTab({
 
       <div className="flex justify-end gap-3 pt-4 border-t border-[var(--color-border)]">
         <Button variant="secondary" type="button" onClick={onCancel}>
-          Cancel
+          {t('common.actions.cancel')}
         </Button>
         <Button
           variant="primary"
@@ -110,7 +116,9 @@ export function UrlLookupTab({
           isLoading={isSubmitting}
           onClick={handleAddSelected}
         >
-          {selectedItems.length > 1 ? `Add ${selectedItems.length} Mods` : 'Add Selected Mod'}
+          {selectedItems.length > 1
+            ? t('mods.addMod.url.addCount', { count: selectedItems.length })
+            : t('mods.addMod.url.addSelected')}
         </Button>
       </div>
     </div>

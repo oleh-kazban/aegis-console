@@ -1,4 +1,5 @@
 import { type MouseEvent, useId, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 
 import { OctagonX } from 'lucide-react';
 
@@ -20,6 +21,7 @@ export interface ForceStopServerTileProps {
  * always asks first. Inert (focusable, with the reason) when nothing is running.
  */
 export function ForceStopServerTile({ server }: ForceStopServerTileProps) {
+  const { t } = useTranslation();
   const hintId = useId();
   const [confirmOpen, setConfirmOpen] = useState(false);
 
@@ -27,7 +29,7 @@ export function ForceStopServerTile({ server }: ForceStopServerTileProps) {
     serverId: server.id,
     request: id => apiClient.servers.forceStop(id),
     successCode: 'SERVER_FORCE_STOPPED',
-    errorTitle: 'Force-stop Failed',
+    errorTitle: t('maintenance.forceStop.errorTitle'),
   });
 
   const blocker = getForceStopBlocker(server.status);
@@ -48,8 +50,8 @@ export function ForceStopServerTile({ server }: ForceStopServerTileProps) {
   return (
     <>
       <LifecycleActionTile
-        title="Force-stop"
-        description="Kill the server process immediately, without saving the world. Use it when a normal stop does not work."
+        title={t('maintenance.forceStop.title')}
+        description={t('maintenance.forceStop.description')}
         hint={blocker}
         hintId={hintId}
         action={
@@ -62,7 +64,7 @@ export function ForceStopServerTile({ server }: ForceStopServerTileProps) {
             aria-describedby={blocker ? hintId : undefined}
             onClick={handleClick}
           >
-            Force-stop
+            {t('maintenance.forceStop.button')}
           </Button>
         }
       />
@@ -70,11 +72,11 @@ export function ForceStopServerTile({ server }: ForceStopServerTileProps) {
       {/* Closes by itself if the server stops on its own while the dialog is open. */}
       {confirmOpen && !blocker && (
         <Confirmation
-          title={`Force-stop "${server.name}"?`}
-          description="The process is killed without saving. World progress since the last save is lost, and connected players are disconnected immediately."
+          title={t('maintenance.forceStop.confirmTitle', { name: server.name })}
+          description={t('maintenance.forceStop.confirmDescription')}
           variant="danger"
-          confirmLabel="Force-stop"
-          cancelLabel="Keep running"
+          confirmLabel={t('maintenance.forceStop.button')}
+          cancelLabel={t('maintenance.forceStop.keepRunning')}
           isLoading={forceStop.isPending}
           onConfirm={handleConfirm}
           onCancel={() => setConfirmOpen(false)}

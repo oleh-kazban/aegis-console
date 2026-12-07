@@ -10,7 +10,7 @@ import {
   type ValidateServerPathsRequestDto,
   type ValidateServerPathsResponseDto,
 } from '@aegis/api-contracts';
-import { notifyApiError, useEditableForm } from '@aegis/web/core';
+import { i18n, notifyApiError, useEditableForm } from '@aegis/web/core';
 
 import {
   toLaunchOptionsFormState,
@@ -169,7 +169,7 @@ export function useServerSettingsForm({
       }
       setValidationResult(null);
       if (!reportServerErrors(err, variables.sentValues)) {
-        notifyApiError(err, 'Path Validation Failed');
+        notifyApiError(err, i18n.t('serverSettings.storage.validateErrorTitle'));
       }
     },
     onSettled: () => {

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 
 import { Check, ChevronRight, Copy, type LucideIcon } from 'lucide-react';
 
@@ -27,15 +28,21 @@ export interface ErrorPageProps {
   tone?: 'primary' | 'danger';
 }
 
-const COPY_BUTTON_LABEL = { idle: 'Copy', done: 'Copied', failed: 'Could not copy' } as const;
-const COPY_STATUS_TEXT = {
-  idle: '',
-  done: 'Details copied',
-  failed: 'Could not copy the details',
+const COPY_BUTTON_KEY = {
+  idle: 'shell.errorPage.copy',
+  done: 'shell.errorPage.copied',
+  failed: 'shell.errorPage.copyFailed',
+} as const;
+const COPY_STATUS_KEY = {
+  idle: null,
+  done: 'shell.errorPage.copiedStatus',
+  failed: 'shell.errorPage.copyFailedStatus',
 } as const;
 
 function TechnicalDetails({ text }: { text: string }) {
-  const [copy, setCopy] = useState<keyof typeof COPY_BUTTON_LABEL>('idle');
+  const { t } = useTranslation();
+  const [copy, setCopy] = useState<keyof typeof COPY_BUTTON_KEY>('idle');
+  const statusKey = COPY_STATUS_KEY[copy];
   const onCopy = () => {
     // navigator.clipboard is missing outside a secure context (plain HTTP on a LAN address).
     const write = navigator.clipboard?.writeText(text) ?? Promise.reject(new Error('no clipboard'));
@@ -51,12 +58,12 @@ function TechnicalDetails({ text }: { text: string }) {
           className="size-4 transition-transform group-open:rotate-90 motion-reduce:transition-none"
           aria-hidden="true"
         />
-        Technical details
+        {t('shell.errorPage.technicalDetails')}
       </summary>
       <div className="mt-2 space-y-2">
         <pre
           tabIndex={0}
-          aria-label="Technical details text"
+          aria-label={t('shell.errorPage.technicalDetailsText')}
           className="max-h-48 overflow-auto whitespace-pre-wrap break-words rounded-[var(--radius-card)] border border-[var(--color-border)] bg-[var(--color-surface-subtle)] p-3 font-mono text-xs leading-relaxed text-[var(--color-text-secondary)] select-text"
         >
           {text}
@@ -67,10 +74,10 @@ function TechnicalDetails({ text }: { text: string }) {
           onClick={onCopy}
           className="[@media(pointer:coarse)]:min-h-11"
         >
-          {COPY_BUTTON_LABEL[copy]}
+          {t(COPY_BUTTON_KEY[copy])}
         </Button>
         <span className="sr-only" role="status">
-          {COPY_STATUS_TEXT[copy]}
+          {statusKey ? t(statusKey) : ''}
         </span>
       </div>
     </details>

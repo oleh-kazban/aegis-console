@@ -1,3 +1,5 @@
+import { useTranslation } from 'react-i18next';
+
 import { Card, Input, Toggle } from '@aegis/ui';
 
 import type { SetServerSettingsField } from '../hooks/useServerSettingsForm';
@@ -16,15 +18,13 @@ export function GeneralInfoCard({
   isServerLocked,
   setField,
 }: GeneralInfoCardProps) {
+  const { t } = useTranslation();
   return (
-    <Card
-      title="General Information"
-      subtitle="Instance name, description, and primary workspace assignment"
-    >
+    <Card title={t('serverSettings.general.title')} subtitle={t('serverSettings.general.subtitle')}>
       <div className="p-6 space-y-4">
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <Input
-            label="Server Name"
+            label={t('serverSettings.general.nameLabel')}
             value={values.name}
             disabled={isServerLocked}
             error={errors.name}
@@ -33,8 +33,8 @@ export function GeneralInfoCard({
             }}
           />
           <Input
-            label="Description"
-            placeholder="Instance notes or purpose"
+            label={t('serverSettings.general.descriptionLabel')}
+            placeholder={t('serverSettings.general.descriptionPlaceholder')}
             value={values.description}
             error={errors.description}
             onChange={e => {
@@ -47,8 +47,8 @@ export function GeneralInfoCard({
           <Toggle
             checked={values.isDefault}
             onChange={e => setField('isDefault', e.target.checked)}
-            label="Default Server Instance"
-            description="Selected automatically when visiting the console without an explicit server parameter"
+            label={t('serverSettings.general.defaultLabel')}
+            description={t('serverSettings.general.defaultDescription')}
           />
         </div>
       </div>

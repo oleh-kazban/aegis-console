@@ -9,7 +9,7 @@ import type {
   ServerDzConfigResponseDto,
   ServerDzProjectionDto,
 } from '@aegis/api-contracts';
-import { notifyApiError, notifySuccess, serverQueryKeys } from '@aegis/web/core';
+import { i18n, notifyApiError, notifySuccess, serverQueryKeys } from '@aegis/web/core';
 
 import { serverConfigQueries, serverConfigQueryKeys } from './server-config.queries';
 import type {
@@ -201,7 +201,7 @@ export function useConfigEditSession({ serverId, serverName }: UseConfigEditSess
         const result = await apiClient.serverConfig.validateServerDzConfig(serverId, { content });
         setServerValidation({ content, diagnostics: result.diagnostics });
       } catch (error) {
-        notifyApiError(error, 'Validation Failed');
+        notifyApiError(error, i18n.t('serverSettings.config.errors.validationFailed'));
       }
     });
 
@@ -253,7 +253,7 @@ export function useConfigEditSession({ serverId, serverName }: UseConfigEditSess
       } catch (error) {
         releaseDetachedLock(nextToken);
         setSession({ status: 'idle' });
-        notifyApiError(error, 'Unable to Start Editing');
+        notifyApiError(error, i18n.t('serverSettings.config.errors.startEditingFailed'));
         void refreshConfig();
         return false;
       }
@@ -309,7 +309,7 @@ export function useConfigEditSession({ serverId, serverName }: UseConfigEditSess
     } catch (error) {
       await handleWriteError(error, {
         content,
-        fallbackTitle: 'Save Failed',
+        fallbackTitle: i18n.t('serverSettings.config.errors.saveFailed'),
         offerOverwrite: true,
       });
       return false;
@@ -332,7 +332,11 @@ export function useConfigEditSession({ serverId, serverName }: UseConfigEditSess
     return runExclusive('save', async () => {
       const fresh = await refreshConfig();
       if (!fresh?.contentHash) {
-        notifyApiError(undefined, 'Save Failed', 'serverDZ.cfg could not be reloaded from disk.');
+        notifyApiError(
+          undefined,
+          i18n.t('serverSettings.config.errors.saveFailed'),
+          i18n.t('serverSettings.config.errors.reloadFailed'),
+        );
         return false;
       }
       return saveWithHash(draft, fresh.contentHash);
@@ -363,7 +367,7 @@ export function useConfigEditSession({ serverId, serverName }: UseConfigEditSess
       } catch (error) {
         await handleWriteError(error, {
           content: draft,
-          fallbackTitle: 'Restore Failed',
+          fallbackTitle: i18n.t('serverSettings.config.errors.restoreFailed'),
           offerOverwrite: false,
         });
         return false;

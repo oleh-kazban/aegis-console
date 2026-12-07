@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { Trans, useTranslation } from 'react-i18next';
 
 import { Check, Copy } from 'lucide-react';
 
@@ -11,12 +12,6 @@ export interface CompiledCommandPanelProps {
   isUnsaved: boolean;
 }
 
-const SOURCE_LABEL: Record<LaunchArgSource, string> = {
-  managed: 'DSM',
-  mods: 'Mods',
-  operator: 'Options',
-};
-
 const SOURCE_COLOR: Record<LaunchArgSource, 'default' | 'info' | 'primary'> = {
   managed: 'default',
   mods: 'info',
@@ -26,6 +21,7 @@ const SOURCE_COLOR: Record<LaunchArgSource, 'default' | 'info' | 'primary'> = {
 const COPIED_RESET_MS = 1800;
 
 export function CompiledCommandPanel({ command, isUnsaved }: CompiledCommandPanelProps) {
+  const { t } = useTranslation();
   const [copied, setCopied] = useState(false);
   const resetTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -51,15 +47,15 @@ export function CompiledCommandPanel({ command, isUnsaved }: CompiledCommandPane
   const warnings = command.issues.filter(issue => issue.severity === 'warning');
 
   return (
-    <section aria-label="Compiled launch command" className="space-y-3">
+    <section aria-label={t('serverSettings.command.region')} className="space-y-3">
       <div className="flex min-h-9 flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <span className="text-xs font-semibold text-[var(--color-text-secondary)]">
-            Compiled command
+            {t('serverSettings.command.heading')}
           </span>
           {isUnsaved && (
             <Tag variant="subtle" color="warning">
-              Unsaved
+              {t('serverSettings.command.unsaved')}
             </Tag>
           )}
         </div>
@@ -71,7 +67,7 @@ export function CompiledCommandPanel({ command, isUnsaved }: CompiledCommandPane
               void handleCopy();
             }}
           >
-            {copied ? 'Copied' : 'Copy'}
+            {copied ? t('serverSettings.command.copied') : t('common.actions.copy')}
           </Button>
         )}
       </div>
@@ -81,11 +77,11 @@ export function CompiledCommandPanel({ command, isUnsaved }: CompiledCommandPane
           <p className="break-all font-mono text-xs text-[var(--color-text-main)]">
             {command.executable}
           </p>
-          <ul aria-label="Arguments" className="space-y-1.5">
+          <ul aria-label={t('serverSettings.command.arguments')} className="space-y-1.5">
             {command.segments.map(segment => (
               <li key={segment.arg} className="flex min-w-0 items-center gap-2">
                 <Tag variant="subtle" color={SOURCE_COLOR[segment.source]}>
-                  {SOURCE_LABEL[segment.source]}
+                  {t(`serverSettings.command.sources.${segment.source}`)}
                 </Tag>
                 <code className="min-w-0 break-all font-mono text-xs text-[var(--color-text-main)]">
                   {segment.arg}
@@ -94,11 +90,15 @@ export function CompiledCommandPanel({ command, isUnsaved }: CompiledCommandPane
             ))}
           </ul>
           <p className="text-xs text-[var(--color-text-muted)]">
-            Working directory: <span className="break-all font-mono">{command.cwd}</span>
+            <Trans
+              i18nKey="serverSettings.command.workingDirectory"
+              values={{ cwd: command.cwd }}
+              components={{ cwd: <span className="break-all font-mono" /> }}
+            />
           </p>
         </div>
       ) : (
-        <Notice variant="danger" title="The server cannot be launched with these settings">
+        <Notice variant="danger" title={t('serverSettings.command.notLaunchable')}>
           <ul className="list-disc space-y-1 pl-4">
             {errors.map(issue => (
               <li key={`${issue.code}-${issue.message}`}>{issue.message}</li>
@@ -108,7 +108,7 @@ export function CompiledCommandPanel({ command, isUnsaved }: CompiledCommandPane
       )}
 
       {warnings.length > 0 && (
-        <Notice variant="warning" title="Review before launching">
+        <Notice variant="warning" title={t('serverSettings.command.review')}>
           <ul className="list-disc space-y-1 pl-4">
             {warnings.map(issue => (
               <li key={issue.code}>{issue.message}</li>

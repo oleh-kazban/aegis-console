@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Trans, useTranslation } from 'react-i18next';
 
 import { Plus, Server, ShieldCheck } from 'lucide-react';
 
@@ -14,6 +15,7 @@ import { CreateServerModal } from '../server-settings';
 import { formatUptime } from './format-uptime';
 
 export function Dashboard() {
+  const { t } = useTranslation();
   const { user } = useAuth();
   const [health, setHealth] = useState<HealthResponseDto | null>(null);
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
@@ -32,17 +34,20 @@ export function Dashboard() {
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
             <h1 className="text-2xl font-semibold tracking-tight text-[var(--color-text-main)]">
-              Dashboard
+              {t('dashboard.title')}
             </h1>
             <p className="text-sm text-[var(--color-text-muted)] mt-1">
-              Welcome back,{' '}
-              <strong className="text-[var(--color-text-main)]">{user?.username}</strong>.
+              <Trans
+                i18nKey="dashboard.welcome"
+                values={{ name: user?.username }}
+                components={{ strong: <strong className="text-[var(--color-text-main)]" /> }}
+              />
             </p>
           </div>
 
           {!isServersLoading && servers.length > 0 && (
             <Button variant="secondary" leftIcon={Plus} onClick={() => setIsCreateModalOpen(true)}>
-              Add DayZ Server
+              {t('dashboard.addServer')}
             </Button>
           )}
         </div>
@@ -55,35 +60,40 @@ export function Dashboard() {
           <div className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] p-5 shadow-[var(--shadow-card)] space-y-3">
             <div className="flex items-center gap-2 text-sm font-semibold text-[var(--color-text-main)]">
               <ShieldCheck className="w-4 h-4 text-[var(--color-success)]" />
-              <span>Authentication Status</span>
+              <span>{t('dashboard.authStatus')}</span>
             </div>
             <p className="text-xs text-[var(--color-text-secondary)]">
-              Role: <span className="font-mono font-medium">{user?.role}</span>
+              {t('dashboard.role')}{' '}
+              <span className="font-mono font-medium">
+                {user && t(`shell.userProfile.roles.${user.role}`)}
+              </span>
             </p>
           </div>
 
           <div className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] p-5 shadow-[var(--shadow-card)] space-y-3">
             <div className="flex items-center gap-2 text-sm font-semibold text-[var(--color-text-main)]">
               <Server className="w-4 h-4 text-[var(--color-primary)]" />
-              <span>Backend Connectivity</span>
+              <span>{t('dashboard.connectivity')}</span>
             </div>
             <p className="text-xs text-[var(--color-text-secondary)]">
-              Status:{' '}
+              {t('dashboard.status')}{' '}
               <span className="font-semibold text-[var(--color-success)]">
-                {health?.status ?? 'Connecting...'}
+                {health
+                  ? t(`dashboard.health.${health.status}`, { defaultValue: health.status })
+                  : t('dashboard.connecting')}
               </span>
             </p>
             <p className="text-xs text-[var(--color-text-secondary)]">
-              Server Uptime:{' '}
+              {t('dashboard.uptime')}{' '}
               <span className="font-mono">{health ? formatUptime(health.uptime) : '—'}</span>
             </p>
             {activeServer && (
               <p className="text-xs text-[var(--color-text-secondary)]">
-                Active Console:{' '}
+                {t('dashboard.activeConsole')}{' '}
                 <span className="font-semibold text-[var(--color-text-main)]">
                   {activeServer.name}
                 </span>{' '}
-                ({activeServer.status})
+                ({t(`serverStatus.${activeServer.status}`)})
               </p>
             )}
           </div>

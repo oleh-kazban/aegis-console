@@ -1,6 +1,5 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
-
-import { Check, FilePlus2, History, ListChecks, Pencil, Save } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 
 import type { ConfigRevisionSummaryDto } from '@aegis/api-contracts';
 import { analyzeServerConfig } from '@aegis/dayz-config';
@@ -8,10 +7,11 @@ import { Button, Card, Confirmation, Notice, Skeleton, useDebounce } from '@aegi
 import type { CodeEditorHandle } from '@aegis/ui/code-editor';
 import { resolveApiErrorMessage, useUnsavedChangesGuard } from '@aegis/web/core';
 
+import { ConfigCardActions } from './ConfigCardActions';
 import { ConfigDiagnosticsList } from './ConfigDiagnosticsList';
 import { ConfigLockBanner } from './ConfigLockBanner';
 import { ConfigRevisionsPanel } from './ConfigRevisionsPanel';
-import type { ConfigEditorMode, ConfigEditSession } from './server-config.types';
+import type { ConfigEditSession } from './server-config.types';
 import {
   countDiagnostics,
   deriveEditorMode,
@@ -20,7 +20,7 @@ import {
   LIVE_DIAGNOSTICS_DEBOUNCE_MS,
   revisionSourceLabel,
 } from './server-config.utils';
-import { type ConfigPendingAction, useConfigEditSession } from './useConfigEditSession';
+import { useConfigEditSession } from './useConfigEditSession';
 
 const CodeEditor = lazy(() => import('./code-editor.lazy'));
 
@@ -36,111 +36,6 @@ export interface ServerConfigCardProps {
   isServerRunning: boolean;
 }
 
-interface ConfigCardActionsProps {
-  mode: ConfigEditorMode;
-  session: ConfigEditSession;
-  pendingAction: ConfigPendingAction;
-  isDirty: boolean;
-  hasBlockingErrors: boolean;
-  showHistory: boolean;
-  onToggleHistory: () => void;
-  onEdit: () => void;
-  onCreateFromTemplate: () => void;
-  onValidate: () => void;
-  onSave: () => void;
-  onDone: () => void;
-}
-
-function ConfigCardActions({
-  mode,
-  session,
-  pendingAction,
-  isDirty,
-  hasBlockingErrors,
-  showHistory,
-  onToggleHistory,
-  onEdit,
-  onCreateFromTemplate,
-  onValidate,
-  onSave,
-  onDone,
-}: ConfigCardActionsProps) {
-  const isBusy = pendingAction !== null || session.status === 'acquiring';
-
-  if (mode.kind === 'missing') {
-    return (
-      <Button
-        type="button"
-        variant="primary"
-        leftIcon={FilePlus2}
-        disabled={mode.serverRunning || isBusy}
-        isLoading={pendingAction === 'template'}
-        onClick={onCreateFromTemplate}
-      >
-        Create from template
-      </Button>
-    );
-  }
-
-  return (
-    <div className="flex flex-wrap items-center gap-2">
-      <Button
-        type="button"
-        variant="secondary"
-        leftIcon={History}
-        aria-expanded={showHistory}
-        onClick={onToggleHistory}
-      >
-        History
-      </Button>
-      {mode.kind === 'editing' ? (
-        <>
-          <Button
-            type="button"
-            variant="secondary"
-            leftIcon={ListChecks}
-            disabled={isBusy}
-            isLoading={pendingAction === 'validate'}
-            onClick={onValidate}
-          >
-            Validate
-          </Button>
-          <Button
-            type="button"
-            variant="primary"
-            leftIcon={Save}
-            disabled={!isDirty || hasBlockingErrors || isBusy}
-            isLoading={pendingAction === 'save'}
-            onClick={onSave}
-          >
-            Save
-          </Button>
-          <Button
-            type="button"
-            variant="secondary"
-            leftIcon={Check}
-            disabled={isBusy}
-            onClick={onDone}
-          >
-            {isDirty ? 'Cancel' : 'Done'}
-          </Button>
-        </>
-      ) : (
-        <Button
-          type="button"
-          variant="primary"
-          leftIcon={Pencil}
-          disabled={mode.kind !== 'viewing' || isBusy}
-          isLoading={session.status === 'acquiring'}
-          onClick={onEdit}
-        >
-          Edit
-        </Button>
-      )}
-    </div>
-  );
-}
-
 function resolveDisplayedText(session: ConfigEditSession, fileContent: string | null): string {
   if (session.status === 'editing') {
     return session.draft;
@@ -152,6 +47,7 @@ function resolveDisplayedText(session: ConfigEditSession, fileContent: string | 
 }
 
 export function ServerConfigCard({ serverId, serverName, isServerRunning }: ServerConfigCardProps) {
+  const { t } = useTranslation();
   const edit = useConfigEditSession({ serverId, serverName });
   const editorRef = useRef<CodeEditorHandle>(null);
   const [showHistory, setShowHistory] = useState(false);
@@ -187,7 +83,7 @@ export function ServerConfigCard({ serverId, serverName, isServerRunning }: Serv
 
   if (configQuery.isLoading) {
     return (
-      <Card title="serverDZ.cfg" subtitle="Raw DayZ server configuration">
+      <Card title="serverDZ.cfg" subtitle={t('serverSettings.config.subtitle')}>
         <Skeleton variant="rounded" height={448} />
       </Card>
     );
@@ -195,19 +91,19 @@ export function ServerConfigCard({ serverId, serverName, isServerRunning }: Serv
 
   if (!config || !mode) {
     return (
-      <Card title="serverDZ.cfg" subtitle="Raw DayZ server configuration">
+      <Card title="serverDZ.cfg" subtitle={t('serverSettings.config.subtitle')}>
         <Notice
           variant="danger"
-          title="Unable to load serverDZ.cfg"
+          title={t('serverSettings.config.loadErrorTitle')}
           action={
             <Button type="button" variant="secondary" onClick={() => void configQuery.refetch()}>
-              Retry
+              {t('common.actions.retry')}
             </Button>
           }
         >
           {configQuery.error
             ? resolveApiErrorMessage(configQuery.error).description
-            : 'The configuration file could not be read.'}
+            : t('serverSettings.config.loadErrorFallback')}
         </Notice>
       </Card>
     );
@@ -229,7 +125,7 @@ export function ServerConfigCard({ serverId, serverName, isServerRunning }: Serv
   return (
     <Card
       title="serverDZ.cfg"
-      subtitle="Raw DayZ server configuration. The file on disk is the source of truth."
+      subtitle={t('serverSettings.config.subtitleSourceOfTruth')}
       actions={
         <ConfigCardActions
           mode={mode}
@@ -259,7 +155,7 @@ export function ServerConfigCard({ serverId, serverName, isServerRunning }: Serv
         {conflictStep !== 'none' && (
           <Notice
             variant="warning"
-            title="serverDZ.cfg changed on disk"
+            title={t('serverSettings.config.conflictTitle')}
             action={
               <div className="flex flex-wrap gap-2">
                 <Button
@@ -269,7 +165,7 @@ export function ServerConfigCard({ serverId, serverName, isServerRunning }: Serv
                   isLoading={pendingAction === 'reload'}
                   onClick={() => void edit.reload()}
                 >
-                  Reload
+                  {t('serverSettings.config.reload')}
                 </Button>
                 <Button
                   type="button"
@@ -278,20 +174,26 @@ export function ServerConfigCard({ serverId, serverName, isServerRunning }: Serv
                   disabled={pendingAction !== null}
                   onClick={() => edit.setConflictStep('confirm-overwrite')}
                 >
-                  Overwrite
+                  {t('serverSettings.config.overwrite')}
                 </Button>
               </div>
             }
           >
-            The file was modified after you started editing. Reload discards your changes; Overwrite
-            replaces the file with your text.
+            {t('serverSettings.config.conflictBody')}
           </Notice>
         )}
 
         {latestRevision && (
           <p className="text-xs text-[var(--color-text-muted)]">
-            Last change: {revisionSourceLabel(latestRevision.source)}
-            {latestRevision.authorName ? ` by ${latestRevision.authorName}` : ''} ·{' '}
+            {latestRevision.authorName
+              ? t('serverSettings.config.lastChangeBy', {
+                  source: revisionSourceLabel(latestRevision.source),
+                  author: latestRevision.authorName,
+                })
+              : t('serverSettings.config.lastChange', {
+                  source: revisionSourceLabel(latestRevision.source),
+                })}{' '}
+            ·{' '}
             <time dateTime={latestRevision.createdAt}>
               {formatConfigTimestamp(latestRevision.createdAt)}
             </time>
@@ -309,7 +211,7 @@ export function ServerConfigCard({ serverId, serverName, isServerRunning }: Serv
                 diagnostics={diagnostics}
                 readOnly={!isEditing || pendingAction !== null}
                 containerClassName="h-[28rem]"
-                ariaLabel="serverDZ.cfg contents"
+                ariaLabel={t('serverSettings.config.editorLabel')}
               />
             </Suspense>
 
@@ -335,9 +237,9 @@ export function ServerConfigCard({ serverId, serverName, isServerRunning }: Serv
       {dialog.kind === 'takeover' && (
         <Confirmation
           variant="warning"
-          title="Take over editing?"
-          description={`${dialog.holderName} loses the edit lock and any unsaved changes in their editor.`}
-          confirmLabel="Take over"
+          title={t('serverSettings.config.takeoverTitle')}
+          description={t('serverSettings.config.takeoverDescription', { name: dialog.holderName })}
+          confirmLabel={t('serverSettings.config.takeOver')}
           onCancel={closeDialog}
           isLoading={pendingAction === 'takeover'}
           onConfirm={() => {
@@ -351,9 +253,9 @@ export function ServerConfigCard({ serverId, serverName, isServerRunning }: Serv
       {dialog.kind === 'discard' && (
         <Confirmation
           variant="danger"
-          title="Discard unsaved changes?"
-          description="Your edits to serverDZ.cfg will be lost and the edit lock released."
-          confirmLabel="Discard"
+          title={t('serverSettings.config.discardTitle')}
+          description={t('serverSettings.config.discardDescription')}
+          confirmLabel={t('serverSettings.config.discard')}
           onCancel={closeDialog}
           onConfirm={() => {
             closeDialog();
@@ -365,9 +267,11 @@ export function ServerConfigCard({ serverId, serverName, isServerRunning }: Serv
       {dialog.kind === 'restore' && (
         <Confirmation
           variant="warning"
-          title="Restore this revision?"
-          description={`serverDZ.cfg is replaced with the revision from ${formatConfigTimestamp(dialog.revision.createdAt)}. Unsaved changes in the editor are discarded.`}
-          confirmLabel="Restore"
+          title={t('serverSettings.config.restoreTitle')}
+          description={t('serverSettings.config.restoreDescription', {
+            time: formatConfigTimestamp(dialog.revision.createdAt),
+          })}
+          confirmLabel={t('serverSettings.config.restore')}
           onCancel={closeDialog}
           isLoading={pendingAction === 'restore'}
           onConfirm={() => {
@@ -381,9 +285,9 @@ export function ServerConfigCard({ serverId, serverName, isServerRunning }: Serv
       {conflictStep === 'confirm-overwrite' && (
         <Confirmation
           variant="danger"
-          title="Overwrite changes on disk?"
-          description="The changes made outside this editor are replaced with your text. A backup of the current file is kept."
-          confirmLabel="Overwrite"
+          title={t('serverSettings.config.overwriteTitle')}
+          description={t('serverSettings.config.overwriteDescription')}
+          confirmLabel={t('serverSettings.config.overwrite')}
           onCancel={() => edit.setConflictStep('prompt')}
           isLoading={pendingAction === 'save'}
           onConfirm={() => void edit.overwrite()}

@@ -1,4 +1,5 @@
 import { lazy, Suspense, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 
 import { useQuery } from '@tanstack/react-query';
 import { Columns2, History, RotateCcw, Rows2 } from 'lucide-react';
@@ -30,6 +31,7 @@ export function ConfigRevisionsPanel({
   isRestoring,
   onRequestRestore,
 }: ConfigRevisionsPanelProps) {
+  const { t } = useTranslation();
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [layout, setLayout] = useState<CodeDiffViewLayout>('unified');
   const revisionsQuery = useQuery(serverConfigQueries.revisions(serverId));
@@ -47,7 +49,7 @@ export function ConfigRevisionsPanel({
 
   if (revisionsQuery.error) {
     return (
-      <Notice variant="danger" title="Revision history unavailable">
+      <Notice variant="danger" title={t('serverSettings.config.revisions.unavailable')}>
         {resolveApiErrorMessage(revisionsQuery.error).description}
       </Notice>
     );
@@ -57,13 +59,13 @@ export function ConfigRevisionsPanel({
     return (
       <p className="flex items-center gap-2 text-xs text-[var(--color-text-muted)]">
         <History aria-hidden="true" className="w-4 h-4 shrink-0" />
-        No revisions recorded yet.
+        {t('serverSettings.config.revisions.empty')}
       </p>
     );
   }
 
   return (
-    <section aria-label="Revision history" className="space-y-3">
+    <section aria-label={t('serverSettings.config.revisions.region')} className="space-y-3">
       <ul className="max-h-64 overflow-y-auto rounded-lg border border-[var(--color-border)] divide-y divide-[var(--color-border)]">
         {revisions.map(revision => {
           const isSelected = revision.id === selectedId;
@@ -87,7 +89,7 @@ export function ConfigRevisionsPanel({
                     {revisionSourceLabel(revision.source)}
                   </Tag>
                   <span className="text-[var(--color-text-main)]">
-                    {revision.authorName ?? 'Unknown author'}
+                    {revision.authorName ?? t('serverSettings.config.revisions.unknownAuthor')}
                   </span>
                 </span>
                 <time dateTime={revision.createdAt} className="text-[var(--color-text-muted)]">
@@ -103,8 +105,9 @@ export function ConfigRevisionsPanel({
         <div className="space-y-2">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="text-xs font-semibold text-[var(--color-text-main)]">
-              Revision from {formatConfigTimestamp(selected.createdAt)} compared with the current
-              text
+              {t('serverSettings.config.revisions.compared', {
+                time: formatConfigTimestamp(selected.createdAt),
+              })}
             </span>
             <div className="flex flex-wrap items-center gap-2">
               <Button
@@ -113,7 +116,9 @@ export function ConfigRevisionsPanel({
                 leftIcon={layout === 'unified' ? Columns2 : Rows2}
                 onClick={() => setLayout(layout === 'unified' ? 'side-by-side' : 'unified')}
               >
-                {layout === 'unified' ? 'Side by side' : 'Unified'}
+                {layout === 'unified'
+                  ? t('serverSettings.config.revisions.sideBySide')
+                  : t('serverSettings.config.revisions.unified')}
               </Button>
               <Button
                 type="button"
@@ -123,17 +128,20 @@ export function ConfigRevisionsPanel({
                 isLoading={isRestoring}
                 onClick={() => onRequestRestore(selected)}
               >
-                Restore
+                {t('serverSettings.config.restore')}
               </Button>
             </div>
           </div>
           {!canRestore && (
             <p className="text-xs text-[var(--color-text-muted)]">
-              Click Edit to restore a revision.
+              {t('serverSettings.config.revisions.editToRestore')}
             </p>
           )}
           {revisionQuery.error && (
-            <Notice variant="danger" title="Revision unavailable">
+            <Notice
+              variant="danger"
+              title={t('serverSettings.config.revisions.revisionUnavailable')}
+            >
               {resolveApiErrorMessage(revisionQuery.error).description}
             </Notice>
           )}
@@ -145,7 +153,7 @@ export function ConfigRevisionsPanel({
                 language="bohemia-cfg"
                 layout={layout}
                 containerClassName="h-[20rem]"
-                ariaLabel="Differences between the selected revision and the current text"
+                ariaLabel={t('serverSettings.config.revisions.diffLabel')}
               />
             </Suspense>
           ) : (

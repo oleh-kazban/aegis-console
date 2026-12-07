@@ -1,13 +1,13 @@
 import { useEffect, useState } from 'react';
 
-import { FLAVOR_TEXTS, type FlavorTextItem } from './flavor-text.data';
+import { FLAVOR_TEXTS, type FlavorTextId } from './flavor-text.data';
 
 export interface UseFlavorTextOptions {
   interval?: number;
 }
 
 export function useFlavorText({ interval = 60_000 }: UseFlavorTextOptions = {}): {
-  flavorText: FlavorTextItem;
+  flavorText: { id: FlavorTextId };
   activeIndex: number;
 } {
   const [activeIndex, setActiveIndex] = useState(0);

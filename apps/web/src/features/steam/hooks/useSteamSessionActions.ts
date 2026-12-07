@@ -5,7 +5,7 @@ import { useMutation } from '@tanstack/react-query';
 import { apiClient } from '@aegis/api-client';
 import type { SteamDiagnosticsResultDto } from '@aegis/api-contracts';
 
-import { notifyApiError, notifyInfo, notifySuccess } from '../../../core';
+import { i18n, notifyApiError, notifyInfo, notifySuccess } from '../../../core';
 
 import { useInvalidateSteamSettings } from './useInvalidateSteamSettings';
 
@@ -29,7 +29,7 @@ export function useSteamSessionActions({ clearAuthFailure }: UseSteamSessionActi
       notifySuccess('STEAM_SESSION_CLEARED');
     },
     onError: (err: Error) => {
-      notifyApiError(err, 'Failed to Clear Session Tokens');
+      notifyApiError(err, i18n.t('steam.toasts.clearFailed'));
     },
     onSettled: () => {
       clearSessionInFlightRef.current = false;
@@ -40,12 +40,12 @@ export function useSteamSessionActions({ clearAuthFailure }: UseSteamSessionActi
     mutationFn: () => apiClient.steam.loginSession(),
     onSuccess: () => {
       notifyInfo(
-        'Authentication Initiated',
-        'SteamCMD is establishing an authenticated session. Follow any Steam Guard prompts on your screen or mobile device.',
+        i18n.t('steam.toasts.loginStartedTitle'),
+        i18n.t('steam.toasts.loginStartedDescription'),
       );
     },
     onError: (err: Error) => {
-      notifyApiError(err, 'Failed to Initiate Steam Login');
+      notifyApiError(err, i18n.t('steam.toasts.loginFailed'));
     },
     onSettled: () => {
       loginSessionInFlightRef.current = false;
@@ -58,8 +58,8 @@ export function useSteamSessionActions({ clearAuthFailure }: UseSteamSessionActi
       setDiagResult(null);
       setIsDiagOpen(true);
       notifyInfo(
-        'Diagnostics Initiated',
-        'Validating SteamCMD binary, storage volumes, and probing Valve network latency...',
+        i18n.t('steam.toasts.diagStartedTitle'),
+        i18n.t('steam.toasts.diagStartedDescription'),
       );
     },
     onSuccess: result => {
@@ -68,15 +68,13 @@ export function useSteamSessionActions({ clearAuthFailure }: UseSteamSessionActi
         notifySuccess('STEAM_DIAGNOSTICS_COMPLETED');
       } else {
         notifyApiError(
-          new Error(
-            'Diagnostics completed with issues. Review individual checks and execution logs below.',
-          ),
-          'Diagnostics Issues Detected',
+          new Error(i18n.t('steam.toasts.diagIssuesDescription')),
+          i18n.t('steam.toasts.diagIssuesTitle'),
         );
       }
     },
     onError: (err: Error) => {
-      notifyApiError(err, 'Failed to Run SteamCMD Diagnostics');
+      notifyApiError(err, i18n.t('steam.toasts.diagFailed'));
     },
     onSettled: () => {
       diagInFlightRef.current = false;

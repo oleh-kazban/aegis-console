@@ -1,3 +1,5 @@
+import { useTranslation } from 'react-i18next';
+
 import { Check, Moon, Sun } from 'lucide-react';
 
 import { Card, Tag } from '@aegis/ui';
@@ -27,6 +29,7 @@ function ThemePaletteGrid<T extends GenericThemeOption>({
   currentThemeId,
   onSelect,
 }: ThemePaletteGridProps<T>) {
+  const { t } = useTranslation();
   return (
     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
       {themes.map(theme => {
@@ -47,7 +50,7 @@ function ThemePaletteGrid<T extends GenericThemeOption>({
           >
             <div className="flex items-center justify-between w-full mb-2">
               <span className="font-semibold text-sm text-[var(--color-text-main)] truncate">
-                {theme.name}
+                {t(`theme.themes.${theme.id}.name`)}
               </span>
               {isSelected && (
                 <div className="w-5 h-5 rounded-full bg-[var(--color-primary)] text-[var(--color-primary-fg,#ffffff)] flex items-center justify-center shrink-0">
@@ -57,7 +60,7 @@ function ThemePaletteGrid<T extends GenericThemeOption>({
             </div>
 
             <p className="text-xs text-[var(--color-text-muted)] mb-3 flex-1 line-clamp-2">
-              {theme.description}
+              {t(`theme.themes.${theme.id}.description`)}
             </p>
 
             <div
@@ -92,6 +95,7 @@ function ThemePaletteGrid<T extends GenericThemeOption>({
 }
 
 export function ThemeSelectorCard() {
+  const { t } = useTranslation();
   const themePref = useThemePreference();
   const mode = themePref.mode ?? 'light';
   const preferredLight = themePref.preferredLight ?? 'vanilla';
@@ -110,10 +114,7 @@ export function ThemeSelectorCard() {
   };
 
   return (
-    <Card
-      title="Visual Appearance & Theme"
-      subtitle="Pair your preferred light and dark themes. The header toggle button flips between your chosen selections."
-    >
+    <Card title={t('profile.theme.title')} subtitle={t('profile.theme.subtitle')}>
       <div className="space-y-6">
         {/* Active Mode Switcher / Banner */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface-subtle)]">
@@ -128,14 +129,16 @@ export function ThemeSelectorCard() {
             <div>
               <div className="flex items-center gap-2 flex-wrap">
                 <span className="text-sm font-semibold text-[var(--color-text-main)]">
-                  Active Mode: {mode === 'light' ? 'Light Mode' : 'Dark Mode'}
+                  {mode === 'light'
+                    ? t('profile.theme.activeModeLight')
+                    : t('profile.theme.activeModeDark')}
                 </span>
                 <Tag color={mode === 'light' ? 'amber' : 'purple'} variant="subtle">
-                  Active
+                  {t('profile.theme.active')}
                 </Tag>
               </div>
               <p className="text-xs text-[var(--color-text-muted)] mt-0.5">
-                The header toggle button flips between your selected light and dark themes.
+                {t('profile.theme.toggleHint')}
               </p>
             </div>
           </div>
@@ -151,7 +154,7 @@ export function ThemeSelectorCard() {
               }`}
             >
               <Sun className="w-3.5 h-3.5" />
-              <span>Light Mode</span>
+              <span>{t('profile.theme.lightMode')}</span>
             </button>
             <button
               type="button"
@@ -163,7 +166,7 @@ export function ThemeSelectorCard() {
               }`}
             >
               <Moon className="w-3.5 h-3.5" />
-              <span>Dark Mode</span>
+              <span>{t('profile.theme.darkMode')}</span>
             </button>
           </div>
         </div>
@@ -174,16 +177,16 @@ export function ThemeSelectorCard() {
             <div className="flex items-center gap-2">
               <Sun className="w-4 h-4 text-[var(--color-status-warning)]" />
               <h3 className="text-sm font-semibold text-[var(--color-text-main)]">
-                Preferred Light Theme
+                {t('profile.theme.preferredLight')}
               </h3>
               {mode === 'light' && (
                 <Tag color="amber" variant="subtle">
-                  Active Now
+                  {t('profile.theme.activeNow')}
                 </Tag>
               )}
             </div>
             <span className="text-xs text-[var(--color-text-muted)]">
-              Applied when DayZ Server Manager is in light mode
+              {t('profile.theme.lightHint')}
             </span>
           </div>
 
@@ -202,16 +205,16 @@ export function ThemeSelectorCard() {
             <div className="flex items-center gap-2">
               <Moon className="w-4 h-4 text-[var(--color-primary)]" />
               <h3 className="text-sm font-semibold text-[var(--color-text-main)]">
-                Preferred Dark Theme
+                {t('profile.theme.preferredDark')}
               </h3>
               {mode === 'dark' && (
                 <Tag color="purple" variant="subtle">
-                  Active Now
+                  {t('profile.theme.activeNow')}
                 </Tag>
               )}
             </div>
             <span className="text-xs text-[var(--color-text-muted)]">
-              Applied when DayZ Server Manager is in dark mode
+              {t('profile.theme.darkHint')}
             </span>
           </div>
 

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 
 import { KeywordConfirmation, Notice } from '@aegis/ui';
 import { EmptyServersState, PageContainer } from '@aegis/web/components';
@@ -11,6 +12,7 @@ import { useServerSettingsPage } from './hooks/useServerSettingsPage';
 import { CreateServerModal } from './CreateServerModal';
 
 export function ServerSettingsView() {
+  const { t } = useTranslation();
   const {
     servers,
     activeServer,
@@ -46,7 +48,7 @@ export function ServerSettingsView() {
       <PageContainer>
         <div className="space-y-6">
           <h1 className="text-2xl font-bold tracking-tight text-[var(--color-text-main)]">
-            Server Settings
+            {t('serverSettings.page.title')}
           </h1>
           <EmptyServersState onAddServer={() => setIsCreateModalOpen(true)} />
           <CreateServerModal
@@ -62,9 +64,8 @@ export function ServerSettingsView() {
     return (
       <PageContainer>
         <div>
-          <Notice variant="danger" title="Server Not Found">
-            Unable to load configuration for the selected server. It may have been deleted or the ID
-            is invalid.
+          <Notice variant="danger" title={t('serverSettings.page.notFoundTitle')}>
+            {t('serverSettings.page.notFoundBody')}
           </Notice>
         </div>
       </PageContainer>
@@ -107,11 +108,11 @@ export function ServerSettingsView() {
         {showDeleteConfirm && (
           <KeywordConfirmation
             keyword={detail.name}
-            title="Delete Server Instance"
-            description={`Are you sure you want to delete "${detail.name}"? This action removes the server from DayZ Server Manager. Game files and missions on disk remain intact.`}
+            title={t('serverSettings.delete.title')}
+            description={t('serverSettings.delete.confirmDescription', { name: detail.name })}
             variant="danger"
-            confirmLabel="Delete server"
-            cancelLabel="Cancel"
+            confirmLabel={t('serverSettings.delete.button')}
+            cancelLabel={t('common.actions.cancel')}
             isLoading={isDeleting}
             onConfirm={() => handleConfirmDelete(() => setShowDeleteConfirm(false))}
             onCancel={() => setShowDeleteConfirm(false)}

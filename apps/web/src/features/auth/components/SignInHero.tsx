@@ -1,8 +1,11 @@
+import { useTranslation } from 'react-i18next';
+
 import { Server, ShieldCheck } from 'lucide-react';
 
 import { FlavorText } from '../../flavor-text';
 
 export function SignInHero() {
+  const { t } = useTranslation();
   return (
     <div className="w-full lg:w-[480px] xl:w-[520px] lg:min-h-[520px] relative p-5 sm:p-8 lg:p-10 flex flex-col justify-between overflow-hidden shrink-0 bg-[var(--color-surface-subtle)]">
       {/* Chernarus Panorama & Scrim */}
@@ -22,7 +25,7 @@ export function SignInHero() {
       <div className="relative z-10 flex items-center gap-2 text-white/70">
         <Server className="w-4 h-4 shrink-0" />
         <span className="text-[10px] font-medium tracking-widest uppercase">
-          YOUR SERVER. YOUR WORLD.
+          {t('auth.hero.badge')}
         </span>
       </div>
 
@@ -31,7 +34,7 @@ export function SignInHero() {
         <div className="space-y-3">
           <FlavorText variant="hero" />
           <p className="text-xs sm:text-[13px] text-white/80 leading-[1.7] max-w-sm">
-            Keep your community connected. Manage your servers, players, and everything in between.
+            {t('auth.hero.text')}
           </p>
         </div>
 
@@ -41,10 +44,10 @@ export function SignInHero() {
           </div>
           <div className="space-y-0.5">
             <span className="text-[11px] font-medium text-white block leading-tight">
-              A secure home for your community
+              {t('auth.hero.secureTitle')}
             </span>
             <span className="text-[10px] text-white/60 block leading-tight">
-              Access managed by your workspace administrator
+              {t('auth.hero.secureText')}
             </span>
           </div>
         </div>

@@ -9,7 +9,7 @@ import type {
   ModLoadTarget,
   WorkshopLookupResponseDto,
 } from '@aegis/api-contracts';
-import { notifyApiError, notifySuccess } from '@aegis/web/core';
+import { i18n, notifyApiError, notifySuccess } from '@aegis/web/core';
 
 import { useInvalidateMods } from '../../mods.queries';
 
@@ -47,10 +47,10 @@ export function useUrlLookup({
     },
     onError: (err: Error) => {
       if (err instanceof ApiError && err.errorCode === 'STEAM_WORKSHOP_INVALID_INPUT') {
-        setInputError('Enter a numeric Workshop ID or a steamcommunity.com Workshop URL.');
+        setInputError(i18n.t('mods.addMod.url.inputInvalid'));
         return;
       }
-      notifyApiError(err, 'Workshop Lookup Failed');
+      notifyApiError(err, i18n.t('mods.addMod.url.lookupFailed'));
     },
     onSettled: () => {
       lookupInFlightRef.current = false;
@@ -64,7 +64,7 @@ export function useUrlLookup({
       notifySuccess('MOD_ADDED', { name: created.name });
       onClose();
     },
-    onError: (err: Error) => notifyApiError(err, 'Failed to Add Mod'),
+    onError: (err: Error) => notifyApiError(err, i18n.t('mods.addMod.url.addFailed')),
     onSettled: () => {
       addInFlightRef.current = false;
     },
@@ -80,7 +80,7 @@ export function useUrlLookup({
       });
       onClose();
     },
-    onError: (err: Error) => notifyApiError(err, 'Failed to Import Collection'),
+    onError: (err: Error) => notifyApiError(err, i18n.t('mods.addMod.url.collectionFailed')),
     onSettled: () => {
       addInFlightRef.current = false;
     },
@@ -96,7 +96,7 @@ export function useUrlLookup({
     if (lookupMutation.isPending || lookupInFlightRef.current) return;
     const trimmed = input.trim();
     if (!trimmed) {
-      setInputError('Enter a Steam Workshop URL or PublishedFileId.');
+      setInputError(i18n.t('mods.addMod.url.inputRequired'));
       return;
     }
     setInputError(undefined);

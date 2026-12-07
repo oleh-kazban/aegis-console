@@ -1,3 +1,5 @@
+import { Trans, useTranslation } from 'react-i18next';
+
 import { Download, Plus, RefreshCw, Upload } from 'lucide-react';
 
 import type { ServerStatus } from '@aegis/api-contracts';
@@ -25,6 +27,7 @@ export function ModsHeader({
   onOpenExportModal: () => void;
   onOpenAddModal: () => void;
 }) {
+  const { t } = useTranslation();
   const statusPresentation = getServerStatusPresentation(serverStatus);
 
   return (
@@ -32,13 +35,19 @@ export function ModsHeader({
       <div>
         <div className="flex items-center gap-3">
           <h1 className="text-2xl font-bold tracking-tight text-[var(--color-text-main)]">
-            Mods Management
+            {t('mods.page.title')}
           </h1>
           <StatusTag status={statusPresentation.tagStatus} label={statusPresentation.label} />
         </div>
         <p className="mt-1 text-sm text-[var(--color-text-secondary)]">
-          Curate Steam Workshop and local mods, sequence load order, and preview launch flags for{' '}
-          <span className="font-semibold text-[var(--color-text-main)]">{serverName}</span>.
+          <Trans
+            t={t}
+            i18nKey="mods.page.subtitle"
+            values={{ serverName }}
+            components={{
+              server: <span className="font-semibold text-[var(--color-text-main)]" />,
+            }}
+          />
         </p>
       </div>
 
@@ -49,7 +58,7 @@ export function ModsHeader({
           isLoading={isCheckingUpdates}
           onClick={onCheckUpdates}
         >
-          Check for updates
+          {t('mods.header.checkUpdates')}
         </Button>
         <Button
           variant="secondary"
@@ -57,16 +66,16 @@ export function ModsHeader({
           disabled={isServerLocked}
           onClick={onOpenImportModal}
         >
-          Import Preset
+          {t('mods.header.importPreset')}
         </Button>
         <Button
           variant="secondary"
           leftIcon={Download}
           disabled={!hasWorkshopMods}
-          title={!hasWorkshopMods ? 'No Workshop mods configured to export' : undefined}
+          title={!hasWorkshopMods ? t('mods.header.exportUnavailable') : undefined}
           onClick={onOpenExportModal}
         >
-          Export Preset
+          {t('mods.header.exportPreset')}
         </Button>
         <Button
           variant="primary"
@@ -74,7 +83,7 @@ export function ModsHeader({
           disabled={isServerLocked}
           onClick={onOpenAddModal}
         >
-          Add Mod
+          {t('mods.header.addMod')}
         </Button>
       </div>
     </div>

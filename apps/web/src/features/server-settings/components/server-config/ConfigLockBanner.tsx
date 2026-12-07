@@ -1,3 +1,5 @@
+import { useTranslation } from 'react-i18next';
+
 import { Button, Notice } from '@aegis/ui';
 
 import type { ConfigEditorMode } from './server-config.types';
@@ -18,47 +20,50 @@ export function ConfigLockBanner({
   onTakeOver,
   onDismissLockLost,
 }: ConfigLockBannerProps) {
+  const { t } = useTranslation();
   switch (mode.kind) {
     case 'running':
       return (
-        <Notice variant="warning" title="Stop the server to edit">
-          serverDZ.cfg is read-only while the server is running.
+        <Notice variant="warning" title={t('serverSettings.config.lock.runningTitle')}>
+          {t('serverSettings.config.lock.runningBody')}
         </Notice>
       );
     case 'locked-by-other':
       return (
         <Notice
           variant="info"
-          title={`Being edited by ${mode.holderName} since ${formatConfigTimestamp(mode.acquiredAt)}`}
+          title={t('serverSettings.config.lock.lockedByOtherTitle', {
+            name: mode.holderName,
+            time: formatConfigTimestamp(mode.acquiredAt),
+          })}
           action={
             <Button type="button" variant="secondary" disabled={isBusy} onClick={onTakeOver}>
-              Take over
+              {t('serverSettings.config.takeOver')}
             </Button>
           }
         >
-          The file is read-only for you until the other session finishes or you take over.
+          {t('serverSettings.config.lock.lockedByOtherBody')}
         </Notice>
       );
     case 'lock-lost':
       return (
         <Notice
           variant="danger"
-          title="Edit lock lost"
+          title={t('serverSettings.config.lock.lostTitle')}
           onClose={onDismissLockLost}
-          closeLabel="Dismiss"
+          closeLabel={t('serverSettings.config.lock.dismiss')}
         >
           {currentHolderName
-            ? `${currentHolderName} took over editing.`
-            : 'Your edit session expired.'}{' '}
-          Unsaved changes were not written; they stay visible read-only until you dismiss this.
+            ? t('serverSettings.config.lock.lostTookOver', { name: currentHolderName })
+            : t('serverSettings.config.lock.lostExpired')}
         </Notice>
       );
     case 'missing':
       return (
-        <Notice variant="warning" title="serverDZ.cfg does not exist">
+        <Notice variant="warning" title={t('serverSettings.config.lock.missingTitle')}>
           {mode.serverRunning
-            ? 'Stop the server to create the file from the DSM template.'
-            : 'Create it from the DSM template, then review and save your settings.'}
+            ? t('serverSettings.config.lock.missingRunning')
+            : t('serverSettings.config.lock.missingStopped')}
         </Notice>
       );
     case 'viewing':

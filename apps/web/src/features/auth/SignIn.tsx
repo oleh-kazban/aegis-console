@@ -1,17 +1,20 @@
 import { useEffect } from 'react';
+import { useTranslation } from 'react-i18next';
 
 import { buildDocumentTitle } from '@aegis/web/core';
 
 import { SignInForm, SignInHero } from './components';
 
 export function SignIn() {
+  const { t } = useTranslation();
+  const page = t('auth.signIn.documentTitle');
   useEffect(() => {
     const previous = document.title;
-    document.title = buildDocumentTitle({ page: 'Sign in' });
+    document.title = buildDocumentTitle({ page });
     return () => {
       document.title = previous;
     };
-  }, []);
+  }, [page]);
 
   return (
     <div className="min-h-screen min-w-[320px] flex flex-col justify-between bg-[var(--color-canvas)] text-[var(--color-text-main)] select-none">

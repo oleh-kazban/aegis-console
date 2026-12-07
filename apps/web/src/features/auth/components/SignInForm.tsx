@@ -1,4 +1,5 @@
 import { useForm } from 'react-hook-form';
+import { useTranslation } from 'react-i18next';
 
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useNavigate, useRouter, useSearch } from '@tanstack/react-router';
@@ -11,6 +12,7 @@ import { useAuth } from '../auth.context';
 import { type SignInFormValues, signInSchema } from '../signIn.schema';
 
 export function SignInForm() {
+  const { t } = useTranslation();
   const { login } = useAuth();
   const router = useRouter();
   const navigate = useNavigate();
@@ -42,12 +44,10 @@ export function SignInForm() {
           : '/dashboard';
       await navigate({ to: targetUrl });
     } catch (err) {
-      const resolved = resolveApiErrorMessage(
-        err,
-        'Sign in failed',
-        'Invalid credentials. Please try again.',
-      );
-      notifyApiError(err, 'Sign in failed', 'Invalid credentials. Please try again.');
+      const failedTitle = t('auth.signIn.failedTitle');
+      const failedDescription = t('auth.signIn.failedDescription');
+      const resolved = resolveApiErrorMessage(err, failedTitle, failedDescription);
+      notifyApiError(err, failedTitle, failedDescription);
       setError('root', { message: resolved.description });
     }
   };
@@ -58,13 +58,13 @@ export function SignInForm() {
         {/* Heading */}
         <div className="space-y-2">
           <span className="text-[10px] font-semibold tracking-wider text-[var(--color-text-muted)] uppercase">
-            WORKSPACE ACCESS
+            {t('auth.signIn.eyebrow')}
           </span>
           <h2 className="text-2xl sm:text-[28px] font-normal text-[var(--color-text-main)] tracking-tight">
-            Welcome back
+            {t('auth.signIn.title')}
           </h2>
           <p className="text-xs text-[var(--color-text-muted)] leading-[1.6]">
-            Sign in with your credentials to manage your servers.
+            {t('auth.signIn.subtitle')}
           </p>
         </div>
 
@@ -80,20 +80,20 @@ export function SignInForm() {
           )}
 
           <Input
-            label="Username or email"
+            label={t('auth.signIn.usernameLabel')}
             id="username"
             leftIcon={UserRound}
             type="text"
-            placeholder="Enter your username or email"
+            placeholder={t('auth.signIn.usernamePlaceholder')}
             autoComplete="username"
             error={errors.usernameOrEmail?.message}
             {...register('usernameOrEmail')}
           />
 
           <PasswordInput
-            label="Password"
+            label={t('auth.signIn.passwordLabel')}
             id="password"
-            placeholder="Enter your password"
+            placeholder={t('auth.signIn.passwordPlaceholder')}
             autoComplete="current-password"
             error={errors.password?.message}
             {...register('password')}
@@ -101,7 +101,7 @@ export function SignInForm() {
 
           {/* Remember Me */}
           <Checkbox
-            label="Remember me on this device"
+            label={t('auth.signIn.rememberMe')}
             containerClassName="pt-1"
             {...register('rememberMe')}
           />
@@ -115,21 +115,20 @@ export function SignInForm() {
             fullWidth
             className="mt-1"
           >
-            Sign in
+            {t('auth.signIn.submit')}
           </Button>
         </form>
 
         {/* Assistance Footer */}
         <div className="pt-4 border-t border-[var(--color-border-subtle)] space-y-1">
           <span className="text-[11px] font-medium text-[var(--color-text-secondary)] block">
-            Trouble signing in?
+            {t('auth.signIn.troubleTitle')}
           </span>
           <p className="text-[11px] text-[var(--color-text-muted)] leading-[1.65]">
-            Contact your workspace administrator for your credentials or to reset your password.
+            {t('auth.signIn.troubleText')}
           </p>
           <p className="text-[11px] text-[var(--color-text-muted)] leading-[1.65]">
-            First start of Aegis? Sign in with the setup credentials from the file
-            setup-credentials.txt. The server console shows where it is saved.
+            {t('auth.signIn.firstStart')}
           </p>
         </div>
       </div>

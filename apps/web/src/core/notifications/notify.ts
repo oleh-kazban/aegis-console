@@ -2,7 +2,12 @@ import { isConnectionProblem } from '@aegis/api-client';
 import type { ApiErrorParams } from '@aegis/api-contracts';
 import { showToast } from '@aegis/ui';
 
-import { type NotificationCode, resolveApiErrorMessage, resolveNotificationMessage } from '../i18n';
+import {
+  i18n,
+  type NotificationCode,
+  resolveApiErrorMessage,
+  resolveNotificationMessage,
+} from '../i18n';
 
 import { markConnectionToastShown } from './connection-outage';
 import { type AddNotificationInput, useNotificationStore } from './notification.store';
@@ -31,8 +36,8 @@ export function notifyInfo(title: string, description?: string, duration?: numbe
 
 export function notifyApiError(
   error: unknown,
-  fallbackTitle = 'Operation Failed',
-  fallbackDescription = 'An unexpected error occurred. Please try again.',
+  fallbackTitle = i18n.t('shell.errors.operationFailed'),
+  fallbackDescription = i18n.t('shell.errors.unexpected'),
   duration?: number,
 ): string {
   if (isConnectionProblem(error)) markConnectionToastShown();

@@ -1,10 +1,13 @@
 import { useEffect } from 'react';
+import { useTranslation } from 'react-i18next';
 
 import { Link, useLocation } from '@tanstack/react-router';
 import { ArrowLeft, type LucideIcon, RadioTower, X } from 'lucide-react';
 
 import {
   type NavigationScope,
+  type NavigationSectionId,
+  type RouteLabelKey,
   useActiveServer,
   useFeatureFlags,
   useLayoutStore,
@@ -24,14 +27,12 @@ Architectural Note:
 ==================================================================== */
 interface SidebarSectionItem {
   to: string;
-  label: string;
+  label: RouteLabelKey;
   icon: LucideIcon;
 }
 
 interface SidebarSection {
-  id: string;
-  title: string;
-  ariaLabel: string;
+  id: NavigationSectionId;
   items: SidebarSectionItem[];
 }
 
@@ -54,6 +55,7 @@ function SidebarContent({
   linkInactiveClasses,
   onNavigate,
 }: SidebarContentProps) {
+  const { t } = useTranslation();
   const isServer = scope === 'server';
 
   const resolveItemSearch = () => {
@@ -77,16 +79,18 @@ function SidebarContent({
             to="/dashboard"
             search={activeServer ? { serverId: activeServer.id } : undefined}
             onClick={onNavigate}
-            aria-label="Back to server console"
+            aria-label={t('shell.sidebar.backToServerConsole')}
             className="group flex items-center gap-2.5 px-3 py-2 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-subtle)] text-xs text-[var(--color-text-secondary)] hover:text-[var(--color-text-main)] hover:bg-[var(--color-surface-hover)] transition-colors cursor-pointer select-none"
           >
             <ArrowLeft className="w-4 h-4 shrink-0 text-[var(--color-primary)] transition-transform group-hover:-translate-x-0.5" />
             <div className="flex flex-col min-w-0">
               <span className="text-micro font-semibold tracking-wider text-[var(--color-text-muted)] uppercase">
-                {scope === 'user' ? 'Operator Scope' : 'Console Scope'}
+                {scope === 'user'
+                  ? t('shell.sidebar.operatorScope')
+                  : t('shell.sidebar.consoleScope')}
               </span>
               <span className="font-semibold text-[var(--color-text-main)] truncate text-xs">
-                {activeServer ? activeServer.name : 'Server Console'}
+                {activeServer ? activeServer.name : t('shell.sidebar.serverConsole')}
               </span>
             </div>
           </Link>
@@ -97,9 +101,13 @@ function SidebarContent({
         {/* Navigation Sections */}
         <div className="space-y-4">
           {visibleSections.map(section => (
-            <nav key={section.id} aria-label={section.ariaLabel} className="space-y-1">
+            <nav
+              key={section.id}
+              aria-label={t(`shell.navSections.${section.id}.ariaLabel`)}
+              className="space-y-1"
+            >
               <div className="px-3 pb-1 text-micro font-semibold tracking-wider text-[var(--color-text-muted)] uppercase">
-                {section.title}
+                {t(`shell.navSections.${section.id}.title`)}
               </div>
               {section.items.map(item => {
                 const Icon = item.icon;
@@ -114,7 +122,7 @@ function SidebarContent({
                     onClick={onNavigate}
                   >
                     <Icon className="w-[17px] h-[17px] shrink-0" />
-                    <span className="truncate">{item.label}</span>
+                    <span className="truncate">{t(item.label)}</span>
                   </Link>
                 );
               })}
@@ -129,10 +137,10 @@ function SidebarContent({
           <RadioTower className="w-5 h-5 text-[var(--color-primary)]" />
           <div className="space-y-1">
             <div className="text-xs font-semibold text-[var(--color-text-main)]">
-              Operations Guide
+              {t('shell.sidebar.guideTitle')}
             </div>
             <p className="text-micro text-[var(--color-text-muted)] leading-relaxed">
-              DayZ dedicated server control plane &amp; diagnostic telemetry.
+              {t('shell.sidebar.guideText')}
             </p>
           </div>
         </div>
@@ -144,6 +152,7 @@ function SidebarContent({
 }
 
 export function Sidebar() {
+  const { t } = useTranslation();
   const { isEnabled } = useFeatureFlags();
   const { isMobileSidebarOpen, closeMobileSidebar } = useLayoutStore();
   const { activeServer } = useActiveServer();
@@ -216,7 +225,7 @@ export function Sidebar() {
             id="mobile-sidebar"
             role="dialog"
             aria-modal="true"
-            aria-label="Mobile Navigation"
+            aria-label={t('shell.sidebar.mobileNavigation')}
             data-testid="mobile-sidebar-drawer"
             data-scroll-lock
             className="fixed inset-y-0 left-0 z-50 w-[260px] max-w-[85vw] bg-[var(--color-sidebar)] border-r border-[var(--color-border)] shadow-2xl lg:hidden flex flex-col p-4 select-none overflow-y-auto"
@@ -226,7 +235,7 @@ export function Sidebar() {
               <Link
                 to="/dashboard"
                 onClick={closeMobileSidebar}
-                aria-label="Aegis Console Dashboard"
+                aria-label={t('shell.sidebar.homeLink')}
                 className="flex items-center gap-2.5 cursor-pointer select-none"
               >
                 <Logo className="w-[30px] h-[31px] shrink-0" animateOnHover />
@@ -235,13 +244,13 @@ export function Sidebar() {
                     AEGIS
                   </span>
                   <span className="text-logo-sub font-semibold tracking-[0.25em] text-[var(--color-text-muted)] mt-0.5">
-                    CONSOLE
+                    {t('shell.sidebar.logoSubtitle')}
                   </span>
                 </div>
               </Link>
               <button
                 type="button"
-                aria-label="Close navigation"
+                aria-label={t('shell.sidebar.closeNavigation')}
                 onClick={closeMobileSidebar}
                 className="p-1.5 rounded-lg text-[var(--color-text-secondary)] hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text-main)] transition-colors cursor-pointer"
               >
@@ -265,12 +274,12 @@ export function Sidebar() {
       {/* Desktop Persistent Sidebar Rail */}
       <aside
         id="app-sidebar"
-        aria-label="Primary Navigation"
+        aria-label={t('shell.sidebar.primaryNavigation')}
         className="hidden lg:flex w-[228px] min-w-[228px] max-w-[228px] flex-col border-r border-[var(--color-border)] bg-[var(--color-sidebar)] h-screen sticky top-0 shrink-0 p-4 transition-colors duration-300 z-30 select-none overflow-y-auto"
       >
         <Link
           to="/dashboard"
-          aria-label="Aegis Console Dashboard"
+          aria-label={t('shell.sidebar.homeLink')}
           className="flex items-center gap-2.5 px-1 py-1 mb-5 cursor-pointer select-none"
         >
           <Logo className="w-[30px] h-[31px] shrink-0" animateOnHover />
@@ -279,7 +288,7 @@ export function Sidebar() {
               AEGIS
             </span>
             <span className="text-logo-sub font-semibold tracking-[0.25em] text-[var(--color-text-muted)] mt-0.5">
-              CONSOLE
+              {t('shell.sidebar.logoSubtitle')}
             </span>
           </div>
         </Link>

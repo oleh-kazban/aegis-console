@@ -288,3 +288,14 @@ describe('components read the provider', () => {
     expect(screen.queryByText(/click to upload/i)).not.toBeInTheDocument();
   });
 });
+
+// R-STR-2 (docs/product/translations.md): the English kit default uses the singular for one.
+describe('table.columnsHidden default', () => {
+  it('says "1 column hidden" for one column', () => {
+    expect(defaultMessages.table.columnsHidden({ count: 1 })).toBe('1 column hidden');
+  });
+
+  it('says "3 columns hidden" for three columns', () => {
+    expect(defaultMessages.table.columnsHidden({ count: 3 })).toBe('3 columns hidden');
+  });
+});

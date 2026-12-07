@@ -2,6 +2,8 @@ import { cleanup, configure } from '@testing-library/react';
 import { afterEach, vi } from 'vitest';
 
 import '@testing-library/jest-dom/vitest';
+// Start i18n once so components rendered alone get the real dictionary.
+import './src/core/i18n';
 
 // The first test that loads the lazy code editor can take over a second on a busy CI runner.
 configure({ asyncUtilTimeout: 5000 });

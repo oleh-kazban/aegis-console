@@ -16,9 +16,9 @@ const preset: ModPresetDto = {
 
 const diff: PresetDiff = {
   diffItems: [
-    { workshopId: '1', name: 'Alpha', targetLabel: 'Client & Server', status: 'new' },
-    { workshopId: '2', name: 'Beta', targetLabel: 'Client & Server', status: 'installed' },
-    { workshopId: '9', name: 'Old', targetLabel: 'Client & Server', status: 'removed' },
+    { workshopId: '1', name: 'Alpha', loadTarget: 'client_server', status: 'new' },
+    { workshopId: '2', name: 'Beta', loadTarget: 'client_server', status: 'installed' },
+    { workshopId: '9', name: 'Old', loadTarget: 'client_server', status: 'removed' },
   ],
   newCount: 5,
   installedCount: 2,

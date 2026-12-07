@@ -1,7 +1,7 @@
 import { queryOptions } from '@tanstack/react-query';
 
 import { apiClient } from '@aegis/api-client';
-import { notifyApiError } from '@aegis/web/core';
+import { i18n, notifyApiError } from '@aegis/web/core';
 
 export const serverConfigQueryKeys = {
   all: ['server-config'] as const,
@@ -22,7 +22,7 @@ export const serverConfigQueries = {
         try {
           return await apiClient.serverConfig.syncServerDzConfig(serverId, getSessionToken());
         } catch (syncError) {
-          notifyApiError(syncError, 'Could not sync serverDZ.cfg');
+          notifyApiError(syncError, i18n.t('serverSettings.config.errors.syncFailed'));
           return await apiClient.serverConfig.getServerDzConfig(serverId, getSessionToken());
         }
       },

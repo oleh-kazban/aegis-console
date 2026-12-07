@@ -239,7 +239,7 @@ describe('ModsView', () => {
     });
 
     expect(screen.getByText('Workshop Updates Available')).toBeInTheDocument();
-    expect(screen.getByText(/1 update\(s\) available on Steam Workshop/i)).toBeInTheDocument();
+    expect(screen.getByText(/1 update available on Steam Workshop/i)).toBeInTheDocument();
 
     const table = screen.getByRole('region', { name: 'Server mods inventory' });
     expect(within(table).getByText('CF')).toBeInTheDocument();

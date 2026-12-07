@@ -1,4 +1,5 @@
 import { type RefObject, useRef, useState } from 'react';
+import { Trans, useTranslation } from 'react-i18next';
 
 import { useMutation } from '@tanstack/react-query';
 import { Pencil } from 'lucide-react';
@@ -14,6 +15,7 @@ import { Button, Input, Modal, Select, type SelectOption } from '@aegis/ui';
 import { SaveButton } from '@aegis/web/components';
 import {
   type DiscardGuard,
+  i18n,
   notifyApiError,
   notifySuccess,
   useDiscardGuardSlot,
@@ -30,11 +32,6 @@ export interface EditModModalProps {
   isServerLocked: boolean;
   onClose: () => void;
 }
-
-const PHASE_1_LOAD_TARGET_OPTIONS: SelectOption<ModLoadTarget>[] = [
-  { value: MOD_LOAD_TARGET.CLIENT_SERVER, label: 'Client & Server (-mod=)' },
-  { value: MOD_LOAD_TARGET.SERVER_ONLY, label: 'Server Only (-serverMod=)' },
-];
 
 interface EditModValues extends Record<string, unknown> {
   name: string;
@@ -56,15 +53,15 @@ function validateEditModForm({ name, folderName }: EditModValues): Record<string
   const trimmedFolder = folderName.trim();
 
   if (!trimmedName) {
-    errors.name = 'Mod name is required.';
+    errors.name = i18n.t('mods.validation.nameRequired');
   }
 
   if (!trimmedFolder) {
-    errors.folderName = 'Mod folder name is required.';
+    errors.folderName = i18n.t('mods.validation.folderRequired');
   } else if (!trimmedFolder.startsWith('@') || trimmedFolder.length < 2) {
-    errors.folderName = 'Mod folder name must start with @ and include at least one character.';
+    errors.folderName = i18n.t('mods.validation.folderFormat');
   } else if (trimmedFolder.includes('..') || /[;/\\\0]/.test(trimmedFolder)) {
-    errors.folderName = 'Mod folder name contains forbidden characters.';
+    errors.folderName = i18n.t('mods.validation.folderForbidden');
   }
 
   return errors;
@@ -83,6 +80,7 @@ function EditModForm({
   onClose: () => void;
   discardGuardSlot: RefObject<DiscardGuard | null>;
 }) {
+  const { t } = useTranslation();
   const invalidateMods = useInvalidateMods(serverId);
   const inFlightRef = useRef(false);
 
@@ -90,13 +88,17 @@ function EditModForm({
   const [folderName, setFolderName] = useState(mod.folderName);
   const [loadTarget, setLoadTarget] = useState<ModLoadTarget>(mod.loadTarget);
 
+  const phase1TargetOptions: SelectOption<ModLoadTarget>[] = [
+    { value: MOD_LOAD_TARGET.CLIENT_SERVER, label: t('mods.targets.clientServerFlag') },
+    { value: MOD_LOAD_TARGET.SERVER_ONLY, label: t('mods.targets.serverOnlyFlag') },
+  ];
   const targetOptions: SelectOption<ModLoadTarget>[] =
     mod.loadTarget === MOD_LOAD_TARGET.CLIENT_OPTIONAL
       ? [
-          ...PHASE_1_LOAD_TARGET_OPTIONS,
-          { value: MOD_LOAD_TARGET.CLIENT_OPTIONAL, label: 'Client Optional (Legacy)' },
+          ...phase1TargetOptions,
+          { value: MOD_LOAD_TARGET.CLIENT_OPTIONAL, label: t('mods.targets.clientOptionalLegacy') },
         ]
-      : PHASE_1_LOAD_TARGET_OPTIONS;
+      : phase1TargetOptions;
 
   const updateMutation = useMutation({
     mutationFn: (dto: UpdateServerModDto) => apiClient.mods.update(serverId, mod.id, dto),
@@ -106,7 +108,7 @@ function EditModForm({
       onClose();
     },
     onError: (err: Error) => {
-      if (!reportServerErrors(err)) notifyApiError(err, 'Failed to Update Mod');
+      if (!reportServerErrors(err)) notifyApiError(err, t('mods.edit.failed'));
     },
     onSettled: () => {
       inFlightRef.current = false;
@@ -144,7 +146,7 @@ function EditModForm({
       className="space-y-4"
     >
       <Input
-        label="Mod Name"
+        label={t('mods.fields.name')}
         value={name}
         disabled={isServerLocked}
         error={fieldErrors.name}
@@ -155,7 +157,7 @@ function EditModForm({
 
       <div className="space-y-1">
         <Input
-          label="@Folder Name"
+          label={t('mods.fields.folder')}
           placeholder="@CF"
           value={folderName}
           disabled={isServerLocked}
@@ -164,13 +166,11 @@ function EditModForm({
             setFolderName(e.target.value);
           }}
         />
-        <p className="text-xs text-[var(--color-text-muted)]">
-          Must begin with @ and match the mod directory name on disk.
-        </p>
+        <p className="text-xs text-[var(--color-text-muted)]">{t('mods.edit.folderHint')}</p>
       </div>
 
       <Select
-        label="Load Target"
+        label={t('mods.fields.loadTarget')}
         options={targetOptions}
         value={loadTarget}
         disabled={isServerLocked}
@@ -183,14 +183,14 @@ function EditModForm({
 
       <div className="flex justify-end gap-3 pt-4 border-t border-[var(--color-border)]">
         <Button variant="secondary" type="button" onClick={() => confirmDiscard(onClose)}>
-          Cancel
+          {t('common.actions.cancel')}
         </Button>
         <SaveButton
           type="submit"
           hasChanges={hasChanges && !isServerLocked}
           isPending={updateMutation.isPending}
         >
-          Save Changes
+          {t('mods.edit.save')}
         </SaveButton>
       </div>
     </form>
@@ -208,16 +208,19 @@ function EditModDialog({
   isServerLocked: boolean;
   onClose: () => void;
 }) {
+  const { t } = useTranslation();
   const { slotRef, runGuarded } = useDiscardGuardSlot();
   const requestClose = () => runGuarded(onClose);
 
   return (
     <Modal
-      title="Edit Mod Configuration"
+      title={t('mods.edit.title')}
       description={
-        <>
-          Update display name, <code className="font-mono">@folderName</code>, and launch target
-        </>
+        <Trans
+          t={t}
+          i18nKey="mods.edit.description"
+          components={{ code: <code className="font-mono" /> }}
+        />
       }
       icon={
         <div className="p-2 rounded-lg bg-[var(--color-primary-light)] text-[var(--color-primary)]">

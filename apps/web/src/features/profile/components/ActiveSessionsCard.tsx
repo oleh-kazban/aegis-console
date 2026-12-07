@@ -1,11 +1,12 @@
 import { useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 
 import { useNavigate, useRouter } from '@tanstack/react-router';
 import { Laptop, LogOut, Smartphone } from 'lucide-react';
 
 import type { SessionDto } from '@aegis/api-contracts';
 import { Button, Card, Confirmation, Loader, Tag } from '@aegis/ui';
-import { notifyApiError, notifySuccess } from '@aegis/web/core';
+import { i18n, notifyApiError, notifySuccess } from '@aegis/web/core';
 
 import { useRevokeOtherSessionsMutation, useRevokeSessionMutation } from '../api/profile.mutations';
 import { useSessionsQuery } from '../api/profile.queries';
@@ -13,16 +14,17 @@ import { useSessionsQuery } from '../api/profile.queries';
 function formatRelativeTime(isoString: string): string {
   const diffMs = Date.now() - new Date(isoString).getTime();
   const diffSec = Math.max(0, Math.floor(diffMs / 1000));
-  if (diffSec < 60) return 'Active just now';
+  if (diffSec < 60) return i18n.t('profile.sessions.activeJustNow');
   const diffMin = Math.floor(diffSec / 60);
-  if (diffMin < 60) return `Active ${diffMin} minute${diffMin === 1 ? '' : 's'} ago`;
+  if (diffMin < 60) return i18n.t('profile.sessions.activeMinutes', { count: diffMin });
   const diffHr = Math.floor(diffMin / 60);
-  if (diffHr < 24) return `Active ${diffHr} hour${diffHr === 1 ? '' : 's'} ago`;
+  if (diffHr < 24) return i18n.t('profile.sessions.activeHours', { count: diffHr });
   const diffDays = Math.floor(diffHr / 24);
-  return `Active ${diffDays} day${diffDays === 1 ? '' : 's'} ago`;
+  return i18n.t('profile.sessions.activeDays', { count: diffDays });
 }
 
 export function ActiveSessionsCard() {
+  const { t } = useTranslation();
   const router = useRouter();
   const navigate = useNavigate();
   const { data, isLoading } = useSessionsQuery();
@@ -52,7 +54,7 @@ export function ActiveSessionsCard() {
           notifySuccess('SESSION_REVOKED');
         },
         onError: (err: unknown) => {
-          notifyApiError(err, 'Revocation Failed');
+          notifyApiError(err, t('profile.sessions.revokeFailed'));
         },
         onSettled: () => {
           revokeSingleInFlightRef.current = false;
@@ -77,7 +79,7 @@ export function ActiveSessionsCard() {
           await navigate({ to: '/sign-in', ignoreBlocker: true });
         },
         onError: (err: unknown) => {
-          notifyApiError(err, 'Sign Out Failed');
+          notifyApiError(err, t('profile.sessions.signOutFailed'));
         },
         onSettled: () => {
           revokeSingleInFlightRef.current = false;
@@ -95,7 +97,7 @@ export function ActiveSessionsCard() {
         notifySuccess('OTHER_SESSIONS_REVOKED', { count: res.revokedCount });
       },
       onError: (err: unknown) => {
-        notifyApiError(err, 'Bulk Revocation Failed');
+        notifyApiError(err, t('profile.sessions.bulkFailed'));
       },
       onSettled: () => {
         revokeBulkInFlightRef.current = false;
@@ -115,7 +117,7 @@ export function ActiveSessionsCard() {
     if (sessions.length === 0) {
       return (
         <div className="text-center py-6 text-sm text-[var(--color-text-muted)]">
-          No active sessions recorded.
+          {t('profile.sessions.empty')}
         </div>
       );
     }
@@ -144,7 +146,7 @@ export function ActiveSessionsCard() {
                     </span>
                     {session.isCurrent && (
                       <Tag color="success" variant="solid">
-                        Current Session
+                        {t('profile.sessions.current')}
                       </Tag>
                     )}
                   </div>
@@ -167,7 +169,9 @@ export function ActiveSessionsCard() {
                   }
                   leftIcon={LogOut}
                 >
-                  {session.isCurrent ? 'Sign out' : 'Terminate'}
+                  {session.isCurrent
+                    ? t('profile.sessions.signOut')
+                    : t('profile.sessions.terminate')}
                 </Button>
               </div>
             </div>
@@ -180,8 +184,8 @@ export function ActiveSessionsCard() {
   return (
     <>
       <Card
-        title="Active Operator Sessions"
-        subtitle="Stateful device sessions authorized with your credentials. Revoke remote devices immediately."
+        title={t('profile.sessions.title')}
+        subtitle={t('profile.sessions.subtitle')}
         actions={
           otherSessionsCount > 0 ? (
             <Button
@@ -190,7 +194,7 @@ export function ActiveSessionsCard() {
               disabled={revokeOtherSessionsMutation.isPending}
               leftIcon={LogOut}
             >
-              Terminate All Other Active Sessions ({otherSessionsCount})
+              {t('profile.sessions.terminateOthers', { count: otherSessionsCount })}
             </Button>
           ) : undefined
         }
@@ -201,11 +205,13 @@ export function ActiveSessionsCard() {
       {/* Confirmation Dialog for Bulk Revocation */}
       {confirmBulkOpen && (
         <Confirmation
-          title="Terminate All Other Active Sessions?"
-          description={`This action will immediately invalidate all ${otherSessionsCount} active session${otherSessionsCount === 1 ? '' : 's'} on other devices. Operators will need to sign in again. Your current session will remain active.`}
+          title={t('profile.sessions.bulkConfirm.title')}
+          description={t('profile.sessions.bulkConfirm.description', {
+            count: otherSessionsCount,
+          })}
           variant="danger"
-          confirmLabel="Terminate Sessions"
-          cancelLabel="Keep Active"
+          confirmLabel={t('profile.sessions.bulkConfirm.confirm')}
+          cancelLabel={t('profile.sessions.bulkConfirm.cancel')}
           isLoading={revokeOtherSessionsMutation.isPending}
           onConfirm={handleConfirmBulk}
           onCancel={() => setConfirmBulkOpen(false)}
@@ -215,11 +221,11 @@ export function ActiveSessionsCard() {
       {/* Confirmation Dialog for Terminating Current Session */}
       {confirmCurrentId && (
         <Confirmation
-          title="Sign Out Current Session?"
-          description="Terminating your current active session will immediately sign you out and return you to the login screen."
+          title={t('profile.sessions.currentConfirm.title')}
+          description={t('profile.sessions.currentConfirm.description')}
           variant="warning"
-          confirmLabel="Sign Out"
-          cancelLabel="Cancel"
+          confirmLabel={t('profile.sessions.currentConfirm.confirm')}
+          cancelLabel={t('common.actions.cancel')}
           isLoading={revokeSessionMutation.isPending}
           onConfirm={handleConfirmCurrentRevoke}
           onCancel={() => setConfirmCurrentId(null)}

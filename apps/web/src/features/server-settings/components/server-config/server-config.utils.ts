@@ -61,13 +61,6 @@ export function formatConfigTimestamp(iso: string): string {
   return Number.isNaN(date.getTime()) ? iso : date.toLocaleString(i18n.language);
 }
 
-const REVISION_SOURCE_LABELS: Record<ConfigRevisionSource, string> = {
-  editor: 'Saved in editor',
-  restore: 'Restored revision',
-  template: 'Created from template',
-  external: 'Modified outside DSM',
-};
-
 export function revisionSourceLabel(source: ConfigRevisionSource): string {
-  return REVISION_SOURCE_LABELS[source];
+  return i18n.t(`serverSettings.config.revisions.sources.${source}`);
 }

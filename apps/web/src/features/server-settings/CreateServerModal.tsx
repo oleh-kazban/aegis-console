@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import { Trans, useTranslation } from 'react-i18next';
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Server } from 'lucide-react';
@@ -8,7 +9,6 @@ import {
   type CreateServerDto,
   DEFAULT_GAME_PORT,
   DEFAULT_RCON_PORT,
-  PORT_RANGE_MESSAGE,
   portSchema,
   rconPasswordSchema,
   serverNameSchema,
@@ -17,6 +17,7 @@ import {
 } from '@aegis/api-contracts';
 import { Button, Input, Modal, PasswordInput, Toggle } from '@aegis/ui';
 import {
+  i18n,
   type NotificationCode,
   notifyApiError,
   notifySuccess,
@@ -26,6 +27,8 @@ import {
   useEditableForm,
   useInvalidateServerList,
 } from '@aegis/web/core';
+
+import { portRangeMessage, translateServerIssue } from './server-validation-messages';
 
 type ServerWarningCode = ServerWarningDto['code'];
 
@@ -52,7 +55,7 @@ function validateCreateServerPaths(
   errors: Record<string, string>,
 ): void {
   if (!input.installPath.trim()) {
-    errors.installPath = 'Installation path is required.';
+    errors.installPath = i18n.t('serverSettings.validation.installPathRequired');
   }
 }
 
@@ -61,13 +64,13 @@ function validateCreateServerPorts(
   errors: Record<string, string>,
 ): void {
   if (!portSchema.safeParse(input.gamePort).success) {
-    errors.gamePort = PORT_RANGE_MESSAGE;
+    errors.gamePort = portRangeMessage();
   }
   if (!portSchema.safeParse(input.rconPort).success) {
-    errors.rconPort = PORT_RANGE_MESSAGE;
+    errors.rconPort = portRangeMessage();
   }
   if (input.gamePort === input.rconPort) {
-    errors.gamePort = 'Game port and RCON port must be distinct.';
+    errors.gamePort = i18n.t('serverSettings.validation.gameRconPortsDistinct');
   }
 }
 
@@ -75,11 +78,11 @@ function validateCreateServerForm(input: CreateServerValidationInput): Record<st
   const errors: Record<string, string> = {};
 
   if (!input.name.trim()) {
-    errors.name = 'Server name is required.';
+    errors.name = i18n.t('serverSettings.validation.nameRequired');
   } else {
     const nameResult = serverNameSchema.safeParse(input.name.trim());
     if (!nameResult.success) {
-      errors.name = nameResult.error.issues[0].message;
+      errors.name = translateServerIssue(nameResult.error.issues[0], 'name');
     }
   }
 
@@ -89,7 +92,7 @@ function validateCreateServerForm(input: CreateServerValidationInput): Record<st
   if (input.rconPassword) {
     const rconResult = rconPasswordSchema.safeParse(input.rconPassword);
     if (!rconResult.success) {
-      errors.rconPassword = rconResult.error.issues[0].message;
+      errors.rconPassword = translateServerIssue(rconResult.error.issues[0], 'rconPassword');
     }
   }
 
@@ -97,6 +100,7 @@ function validateCreateServerForm(input: CreateServerValidationInput): Record<st
 }
 
 function CreateServerDialog({ onClose }: { onClose: () => void }) {
+  const { t } = useTranslation();
   const queryClient = useQueryClient();
   const invalidateServerList = useInvalidateServerList();
   const { setActiveServerId } = useActiveServer();
@@ -130,7 +134,7 @@ function CreateServerDialog({ onClose }: { onClose: () => void }) {
       onClose();
     },
     onError: (err: Error) => {
-      if (!reportServerErrors(err)) notifyApiError(err, 'Failed to create server');
+      if (!reportServerErrors(err)) notifyApiError(err, t('serverSettings.create.errorTitle'));
     },
     onSettled: () => {
       inFlightRef.current = false;
@@ -179,8 +183,8 @@ function CreateServerDialog({ onClose }: { onClose: () => void }) {
   return (
     <Modal
       size="lg"
-      title="Create DayZ Server"
-      description="Register a new managed DayZ Dedicated Server instance"
+      title={t('serverSettings.create.title')}
+      description={t('serverSettings.create.description')}
       icon={
         <div className="p-2 rounded-lg bg-[var(--color-primary-light)] text-[var(--color-primary)]">
           <Server className="w-5 h-5" />
@@ -197,8 +201,8 @@ function CreateServerDialog({ onClose }: { onClose: () => void }) {
       >
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <Input
-            label="Server Name"
-            placeholder="e.g. DayZ Namalsk Hardcore"
+            label={t('serverSettings.general.nameLabel')}
+            placeholder={t('serverSettings.create.namePlaceholder')}
             value={name}
             error={fieldErrors.name}
             onChange={e => {
@@ -206,8 +210,8 @@ function CreateServerDialog({ onClose }: { onClose: () => void }) {
             }}
           />
           <Input
-            label="Description"
-            placeholder="Optional summary or notes"
+            label={t('serverSettings.general.descriptionLabel')}
+            placeholder={t('serverSettings.create.descriptionPlaceholder')}
             value={description}
             error={fieldErrors.description}
             onChange={e => {
@@ -218,7 +222,7 @@ function CreateServerDialog({ onClose }: { onClose: () => void }) {
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <Input
-            label="Game Port"
+            label={t('serverSettings.create.gamePort')}
             type="number"
             value={gamePort}
             error={fieldErrors.gamePort}
@@ -227,7 +231,7 @@ function CreateServerDialog({ onClose }: { onClose: () => void }) {
             }}
           />
           <Input
-            label="RCON Port"
+            label={t('serverSettings.create.rconPort')}
             type="number"
             value={rconPort}
             error={fieldErrors.rconPort}
@@ -238,8 +242,8 @@ function CreateServerDialog({ onClose }: { onClose: () => void }) {
         </div>
 
         <PasswordInput
-          label="RCON Password"
-          placeholder="Min 6 characters"
+          label={t('serverSettings.create.rconPassword')}
+          placeholder={t('serverSettings.network.passwordPlaceholder')}
           value={rconPassword}
           error={fieldErrors.rconPassword}
           onChange={e => {
@@ -249,11 +253,11 @@ function CreateServerDialog({ onClose }: { onClose: () => void }) {
 
         <div className="space-y-3 pt-2 border-t border-[var(--color-border)]">
           <h3 className="text-xs font-semibold uppercase tracking-wider text-[var(--color-text-secondary)]">
-            Storage & Paths
+            {t('serverSettings.create.storageHeading')}
           </h3>
           <Input
-            label="Installation Path"
-            placeholder="e.g. C:\DayZServer"
+            label={t('serverSettings.storage.installPath')}
+            placeholder={t('serverSettings.storage.installPathPlaceholder')}
             value={installPath}
             error={fieldErrors.installPath}
             onChange={e => {
@@ -263,26 +267,27 @@ function CreateServerDialog({ onClose }: { onClose: () => void }) {
         </div>
 
         <p className="text-xs text-[var(--color-text-muted)]">
-          New servers start with the default engine launch options (
-          <code className="font-mono">-cpuCount=4 -doLogs -adminLog -netLog</code>). Adjust them in
-          Server Settings after creation.
+          <Trans
+            i18nKey="serverSettings.create.launchHint"
+            components={{ code: <code className="font-mono" /> }}
+          />
         </p>
 
         <div className="pt-2">
           <Toggle
             checked={isDefault}
             onChange={e => setIsDefault(e.target.checked)}
-            label="Default Instance"
-            description="Make this server the primary default instance for the workspace"
+            label={t('serverSettings.create.defaultLabel')}
+            description={t('serverSettings.create.defaultDescription')}
           />
         </div>
 
         <div className="flex justify-end gap-3 pt-4 border-t border-[var(--color-border)]">
           <Button variant="secondary" type="button" onClick={requestClose}>
-            Cancel
+            {t('common.actions.cancel')}
           </Button>
           <Button variant="primary" type="submit" isLoading={createMutation.isPending}>
-            Create Server
+            {t('serverSettings.create.submit')}
           </Button>
         </div>
       </form>

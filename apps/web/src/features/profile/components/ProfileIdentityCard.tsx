@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 
 import { Check, Globe, Languages, Mail, Shield, User } from 'lucide-react';
 import { z } from 'zod';
@@ -12,6 +13,7 @@ import {
   notifyApiError,
   notifySuccess,
   resolveLanguage,
+  type TranslationCatalog,
   useEditableForm,
 } from '@aegis/web/core';
 
@@ -25,22 +27,24 @@ const LANGUAGE_OPTIONS: SelectOption<AppLocale>[] = [
   { value: 'uk-UA', label: 'Українська' },
 ];
 
-const COMMON_TIMEZONES: { value: string; label: string }[] = [
-  { value: 'UTC', label: 'UTC (Coordinated Universal Time)' },
-  { value: 'Europe/London', label: 'Europe/London (GMT / BST)' },
-  { value: 'Europe/Berlin', label: 'Europe/Berlin (CET / CEST)' },
-  { value: 'Europe/Paris', label: 'Europe/Paris (CET / CEST)' },
-  { value: 'Europe/Kyiv', label: 'Europe/Kyiv (EET / EEST)' },
-  { value: 'America/New_York', label: 'America/New_York (Eastern Time)' },
-  { value: 'America/Chicago', label: 'America/Chicago (Central Time)' },
-  { value: 'America/Denver', label: 'America/Denver (Mountain Time)' },
-  { value: 'America/Los_Angeles', label: 'America/Los_Angeles (Pacific Time)' },
-  { value: 'America/Sao_Paulo', label: 'America/Sao_Paulo (BRT)' },
-  { value: 'Asia/Dubai', label: 'Asia/Dubai (GST)' },
-  { value: 'Asia/Singapore', label: 'Asia/Singapore (SGT)' },
-  { value: 'Asia/Tokyo', label: 'Asia/Tokyo (JST)' },
-  { value: 'Australia/Sydney', label: 'Australia/Sydney (AEST / AEDT)' },
-  { value: 'Pacific/Auckland', label: 'Pacific/Auckland (NZST / NZDT)' },
+type TimezoneLabelKey = keyof TranslationCatalog['profile']['identity']['timezones'];
+
+const COMMON_TIMEZONES: { value: string; labelKey: TimezoneLabelKey }[] = [
+  { value: 'UTC', labelKey: 'utc' },
+  { value: 'Europe/London', labelKey: 'london' },
+  { value: 'Europe/Berlin', labelKey: 'berlin' },
+  { value: 'Europe/Paris', labelKey: 'paris' },
+  { value: 'Europe/Kyiv', labelKey: 'kyiv' },
+  { value: 'America/New_York', labelKey: 'newYork' },
+  { value: 'America/Chicago', labelKey: 'chicago' },
+  { value: 'America/Denver', labelKey: 'denver' },
+  { value: 'America/Los_Angeles', labelKey: 'losAngeles' },
+  { value: 'America/Sao_Paulo', labelKey: 'saoPaulo' },
+  { value: 'Asia/Dubai', labelKey: 'dubai' },
+  { value: 'Asia/Singapore', labelKey: 'singapore' },
+  { value: 'Asia/Tokyo', labelKey: 'tokyo' },
+  { value: 'Australia/Sydney', labelKey: 'sydney' },
+  { value: 'Pacific/Auckland', labelKey: 'auckland' },
 ];
 
 interface IdentityValues extends Record<string, unknown> {
@@ -66,7 +70,7 @@ function toProfilePayload(values: IdentityValues, sendLocale = true) {
 function validateIdentity(values: IdentityValues): Partial<Record<'email', string>> {
   const email = values.email.trim();
   return email && !emailSchema.safeParse(email).success
-    ? { email: 'Please enter a valid email address' }
+    ? { email: i18n.t('profile.validation.invalidEmail') }
     : {};
 }
 
@@ -76,6 +80,7 @@ export interface ProfileIdentityCardProps {
 }
 
 export function ProfileIdentityCard({ profile, isLoading }: ProfileIdentityCardProps) {
+  const { t } = useTranslation();
   const [displayName, setDisplayName] = useState(profile?.displayName ?? '');
   const [email, setEmail] = useState(profile?.email ?? '');
   const [timezone, setTimezone] = useState(profile?.timezone ?? 'UTC');
@@ -110,7 +115,7 @@ export function ProfileIdentityCard({ profile, isLoading }: ProfileIdentityCardP
   const timezoneOptions: SelectOption<string>[] = (() => {
     const opts = COMMON_TIMEZONES.map(tz => ({
       value: tz.value,
-      label: tz.label,
+      label: t(`profile.identity.timezones.${tz.labelKey}`),
     }));
     if (timezone && !opts.some(o => o.value === timezone)) {
       opts.unshift({ value: timezone, label: timezone });
@@ -131,7 +136,7 @@ export function ProfileIdentityCard({ profile, isLoading }: ProfileIdentityCardP
         notifySuccess('PROFILE_UPDATED');
       },
       onError: (err: unknown) => {
-        if (!reportServerErrors(err)) notifyApiError(err, 'Profile Update Failed');
+        if (!reportServerErrors(err)) notifyApiError(err, t('profile.identity.updateFailed'));
       },
       onSettled: () => {
         inFlightRef.current = false;
@@ -142,10 +147,7 @@ export function ProfileIdentityCard({ profile, isLoading }: ProfileIdentityCardP
   const roleColor = 'danger' as const;
 
   return (
-    <Card
-      title="Identity & Regional Settings"
-      subtitle="Manage your operator callsign, contact credentials, and localized temporal display."
-    >
+    <Card title={t('profile.identity.title')} subtitle={t('profile.identity.subtitle')}>
       <form
         ref={registerForm}
         noValidate
@@ -155,7 +157,7 @@ export function ProfileIdentityCard({ profile, isLoading }: ProfileIdentityCardP
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div>
             <span className="block text-xs font-semibold text-[var(--color-text-muted)] uppercase tracking-wider mb-2">
-              Operator Handle (Immutable)
+              {t('profile.identity.handleLabel')}
             </span>
             <div className="flex items-center gap-2 p-2.5 rounded-lg border border-[var(--color-border-subtle)] bg-[var(--color-surface-subtle)]">
               <User className="w-4 h-4 text-[var(--color-text-muted)] shrink-0" />
@@ -164,13 +166,13 @@ export function ProfileIdentityCard({ profile, isLoading }: ProfileIdentityCardP
               </span>
             </div>
             <p className="mt-1 text-xs text-[var(--color-text-muted)]">
-              Login handle assigned at node provision.
+              {t('profile.identity.handleHint')}
             </p>
           </div>
 
           <div>
             <span className="block text-xs font-semibold text-[var(--color-text-muted)] uppercase tracking-wider mb-2">
-              Assigned Security Role
+              {t('profile.identity.roleLabel')}
             </span>
             <div className="flex items-center gap-2 p-2.5 rounded-lg border border-[var(--color-border-subtle)] bg-[var(--color-surface-subtle)]">
               <Shield className="w-4 h-4 text-[var(--color-text-muted)] shrink-0" />
@@ -179,7 +181,7 @@ export function ProfileIdentityCard({ profile, isLoading }: ProfileIdentityCardP
               </Tag>
             </div>
             <p className="mt-1 text-xs text-[var(--color-text-muted)]">
-              Administrator accounts have full permissions across all console operations.
+              {t('profile.identity.roleHint')}
             </p>
           </div>
         </div>
@@ -188,8 +190,8 @@ export function ProfileIdentityCard({ profile, isLoading }: ProfileIdentityCardP
           <div>
             <Input
               id="operator-display-name"
-              label="Display Name (Callsign)"
-              placeholder="e.g. Major Kovac"
+              label={t('profile.identity.displayNameLabel')}
+              placeholder={t('profile.identity.displayNamePlaceholder')}
               value={displayName}
               error={fieldErrors.displayName}
               onChange={e => {
@@ -199,7 +201,7 @@ export function ProfileIdentityCard({ profile, isLoading }: ProfileIdentityCardP
               leftIcon={User}
             />
             <p className="mt-1 text-xs text-[var(--color-text-muted)]">
-              Personal moniker displayed across UI headers and logs.
+              {t('profile.identity.displayNameHint')}
             </p>
           </div>
 
@@ -207,7 +209,7 @@ export function ProfileIdentityCard({ profile, isLoading }: ProfileIdentityCardP
             <Input
               id="operator-email"
               type="email"
-              label="Notification Email"
+              label={t('profile.identity.emailLabel')}
               placeholder="operator@dayz-node.local"
               value={email}
               onChange={e => {
@@ -218,7 +220,7 @@ export function ProfileIdentityCard({ profile, isLoading }: ProfileIdentityCardP
               leftIcon={Mail}
             />
             <p className="mt-1 text-xs text-[var(--color-text-muted)]">
-              Recipient address for server health and watchdog notifications.
+              {t('profile.identity.emailHint')}
             </p>
           </div>
         </div>
@@ -227,7 +229,7 @@ export function ProfileIdentityCard({ profile, isLoading }: ProfileIdentityCardP
           <div>
             <Select
               id="operator-timezone"
-              label="Regional Timezone"
+              label={t('profile.identity.timezoneLabel')}
               options={timezoneOptions}
               value={timezone}
               error={fieldErrors.timezone}
@@ -238,15 +240,15 @@ export function ProfileIdentityCard({ profile, isLoading }: ProfileIdentityCardP
               }}
               disabled={isLoading || updateProfileMutation.isPending}
               leftIcon={Globe}
-              helperText="RPT diagnostics and ADM combat logs will align to this timezone."
+              helperText={t('profile.identity.timezoneHint')}
             />
           </div>
 
           <div className="flex flex-col justify-center pt-2">
             <Toggle
               id="operator-time-format-toggle"
-              label="24-Hour Time Format"
-              description="Display operational clocks in 24h format (e.g. 19:45 vs 7:45 PM)"
+              label={t('profile.identity.timeFormatLabel')}
+              description={t('profile.identity.timeFormatDescription')}
               checked={timeFormat === '24h'}
               onChange={e => setTimeFormat(e.target.checked ? '24h' : '12h')}
               disabled={isLoading || updateProfileMutation.isPending}
@@ -257,7 +259,7 @@ export function ProfileIdentityCard({ profile, isLoading }: ProfileIdentityCardP
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <Select
             id="operator-locale"
-            label="Interface language"
+            label={t('profile.identity.languageLabel')}
             options={LANGUAGE_OPTIONS}
             value={locale}
             error={fieldErrors.locale}
@@ -276,7 +278,7 @@ export function ProfileIdentityCard({ profile, isLoading }: ProfileIdentityCardP
             isPending={updateProfileMutation.isPending}
             leftIcon={Check}
           >
-            Save Preferences
+            {t('profile.identity.save')}
           </SaveButton>
         </div>
       </form>

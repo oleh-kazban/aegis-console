@@ -1,15 +1,18 @@
 import { useEffect } from 'react';
+import { useTranslation } from 'react-i18next';
 
 import { SetupForm, SignInHero } from './components';
 
 export function Setup() {
+  const { t } = useTranslation();
+  const title = t('auth.setup.documentTitle');
   useEffect(() => {
     const previous = document.title;
-    document.title = 'Create root account - Aegis';
+    document.title = title;
     return () => {
       document.title = previous;
     };
-  }, []);
+  }, [title]);
 
   return (
     <div className="min-h-screen min-w-[320px] flex flex-col justify-between bg-[var(--color-canvas)] text-[var(--color-text-main)] select-none">

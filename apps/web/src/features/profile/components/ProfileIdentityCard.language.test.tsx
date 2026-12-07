@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { apiClient, ApiError } from '@aegis/api-client';
@@ -91,12 +91,15 @@ describe('ProfileIdentityCard interface language (R-LNG-3)', () => {
     });
   });
 
+  // Unmount before switching back, and restore the mocks last, so a mounted card never
+  // re-renders with the real hooks.
   afterEach(async () => {
-    vi.restoreAllMocks();
+    cleanup();
     await act(async () => {
       await i18n.changeLanguage('en-US');
     });
     document.documentElement.lang = '';
+    vi.restoreAllMocks();
   });
 
   it('labels the control "Interface language" and shows the profile language', () => {

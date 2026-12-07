@@ -1,3 +1,5 @@
+import { Trans, useTranslation } from 'react-i18next';
+
 import { ExternalLink, KeyRound } from 'lucide-react';
 
 import { Button, PasswordInput, Tag } from '@aegis/ui';
@@ -27,6 +29,7 @@ export function SteamWebApiKeyVaultSection({
   onUndoClear,
   onChangeKey,
 }: SteamWebApiKeyVaultSectionProps) {
+  const { t } = useTranslation();
   let bodyContent: React.ReactNode;
 
   if (hasSteamWebApiKey && !isUpdatingApiKey && !clearApiKeyOnSave) {
@@ -35,10 +38,10 @@ export function SteamWebApiKeyVaultSection({
         <span className="text-xs text-[var(--color-text-muted)] font-mono">••••••••••••••••</span>
         <div className="flex items-center gap-2">
           <Button variant="ghost" onClick={onStartUpdate}>
-            Change Key
+            {t('steam.apiKey.change')}
           </Button>
           <Button variant="ghost" destructive onClick={onMarkClear}>
-            Clear Key
+            {t('steam.apiKey.clear')}
           </Button>
         </div>
       </div>
@@ -47,10 +50,10 @@ export function SteamWebApiKeyVaultSection({
     bodyContent = (
       <div className="flex items-center justify-between pt-1">
         <span className="text-xs text-[var(--color-status-warning)]">
-          Stored Steam Web API key will be removed when you save changes.
+          {t('steam.apiKey.clearPending')}
         </span>
         <Button variant="ghost" onClick={onUndoClear}>
-          Keep Existing Key
+          {t('steam.apiKey.keep')}
         </Button>
       </div>
     );
@@ -58,8 +61,8 @@ export function SteamWebApiKeyVaultSection({
     bodyContent = (
       <div className="space-y-2">
         <PasswordInput
-          label="Steam Web API Key"
-          placeholder="Paste Steam Web API key"
+          label={t('steam.apiKey.label')}
+          placeholder={t('steam.apiKey.placeholder')}
           value={steamWebApiKey}
           error={error}
           onChange={e => onChangeKey(e.target.value)}
@@ -67,7 +70,7 @@ export function SteamWebApiKeyVaultSection({
         {hasSteamWebApiKey && (
           <div className="flex justify-end">
             <Button variant="ghost" onClick={onCancelUpdate}>
-              Keep Existing Key
+              {t('steam.apiKey.keep')}
             </Button>
           </div>
         )}
@@ -81,33 +84,36 @@ export function SteamWebApiKeyVaultSection({
         <div className="flex items-center gap-2">
           <KeyRound className="w-4 h-4 text-[var(--color-text-muted)]" />
           <span className="text-sm font-medium text-[var(--color-text-main)]">
-            Steam Web API Key (Workshop Search)
+            {t('steam.apiKey.title')}
           </span>
         </div>
         {hasSteamWebApiKey && !clearApiKeyOnSave ? (
           <Tag variant="subtle" color="success">
-            API Key Stored & Encrypted
+            {t('steam.apiKey.stored')}
           </Tag>
         ) : (
           <Tag variant="subtle" color="default">
-            {clearApiKeyOnSave ? 'Will Clear on Save' : 'Not Configured'}
+            {clearApiKeyOnSave ? t('steam.apiKey.willClear') : t('steam.apiKey.notConfigured')}
           </Tag>
         )}
       </div>
 
       <p className="text-xs text-[var(--color-text-muted)]">
-        Optional key used strictly server-side to query Steam Workshop keyword search. Generate a
-        key at{' '}
-        <a
-          href="https://steamcommunity.com/dev/apikey"
-          target="_blank"
-          rel="noopener noreferrer"
-          className="inline-flex items-center gap-1 text-[var(--color-primary)] hover:underline font-medium"
-        >
-          steamcommunity.com/dev/apikey
-          <ExternalLink className="w-3 h-3" />
-        </a>
-        .
+        <Trans
+          t={t}
+          i18nKey="steam.apiKey.help"
+          components={{
+            site: (
+              <a
+                href="https://steamcommunity.com/dev/apikey"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 text-[var(--color-primary)] hover:underline font-medium"
+              />
+            ),
+            icon: <ExternalLink className="w-3 h-3" />,
+          }}
+        />
       </p>
 
       {bodyContent}

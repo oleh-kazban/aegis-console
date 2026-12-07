@@ -1,7 +1,9 @@
 import { useRef } from 'react';
+import { Trans, useTranslation } from 'react-i18next';
 
 import { BookOpen, FileText, HelpCircle, Search, X } from 'lucide-react';
 
+import { ApiError } from '@aegis/api-client';
 import { Button, EmptyState, Loader, Modal, Tabs } from '@aegis/ui';
 import { MarkdownViewer, resolveApiErrorMessage } from '@aegis/web/core';
 
@@ -10,6 +12,7 @@ import { useFaqStore } from './useFaqStore';
 import { useStaticDoc } from './useStaticDoc';
 
 function FaqModalDialog() {
+  const { t } = useTranslation();
   const { activeTab, searchQuery, closeModal, setActiveTab, setSearchQuery } = useFaqStore();
   const { data: content = '', isLoading, isError, error, refetch } = useStaticDoc(activeTab);
 
@@ -18,12 +21,12 @@ function FaqModalDialog() {
   const tabItems = [
     {
       id: 'faq',
-      label: 'Operator Cheatsheet',
+      label: t('faq.tabs.faq'),
       icon: <BookOpen className="w-4 h-4 mr-1.5" />,
     },
     {
       id: 'history',
-      label: 'Release History',
+      label: t('faq.tabs.history'),
       icon: <FileText className="w-4 h-4 mr-1.5" />,
     },
   ];
@@ -31,8 +34,8 @@ function FaqModalDialog() {
   return (
     <Modal
       size="lg"
-      title="Documentation & Knowledge Base"
-      description="Authoritative DayZ server operator guides and platform release changelogs"
+      title={t('faq.title')}
+      description={t('faq.description')}
       icon={
         <div className="p-2 rounded-lg bg-[var(--color-primary)]/10 text-[var(--color-primary)]">
           <HelpCircle className="w-5 h-5" />
@@ -42,11 +45,14 @@ function FaqModalDialog() {
       onClose={closeModal}
       footer={
         <span className="mr-auto text-[11px] text-[var(--color-text-muted)]">
-          Shortcut:{' '}
-          <kbd className="font-mono px-1 py-0.5 rounded bg-[var(--color-surface)] border border-[var(--color-border)] text-[var(--color-text-secondary)]">
-            Shift + ?
-          </kbd>{' '}
-          to toggle documentation anytime
+          <Trans
+            i18nKey="faq.shortcut"
+            components={{
+              kbd: (
+                <kbd className="font-mono px-1 py-0.5 rounded bg-[var(--color-surface)] border border-[var(--color-border)] text-[var(--color-text-secondary)]" />
+              ),
+            }}
+          />
         </span>
       }
     >
@@ -58,7 +64,7 @@ function FaqModalDialog() {
             value={activeTab}
             onChange={tabId => setActiveTab(tabId as FaqTab)}
             items={tabItems}
-            aria-label="Documentation views"
+            aria-label={t('faq.viewsLabel')}
           />
 
           {/* Real-time search filter */}
@@ -70,13 +76,13 @@ function FaqModalDialog() {
               role="searchbox"
               value={searchQuery}
               onChange={e => setSearchQuery(e.target.value)}
-              placeholder="Filter topics & sections..."
+              placeholder={t('faq.searchPlaceholder')}
               className="w-full pl-9 pr-8 py-1.5 text-xs rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-text-main)] placeholder-[var(--color-text-muted)] focus:outline-hidden focus:border-[var(--color-primary)] transition-colors"
             />
             {searchQuery && (
               <button
                 type="button"
-                aria-label="Clear search"
+                aria-label={t('faq.clearSearch')}
                 onClick={() => setSearchQuery('')}
                 className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[var(--color-text-muted)] hover:text-[var(--color-text-main)] cursor-pointer"
               >
@@ -91,22 +97,22 @@ function FaqModalDialog() {
           {isLoading && (
             <div className="flex flex-col items-center justify-center py-24 gap-3 text-[var(--color-text-muted)]">
               <Loader decorative size="lg" className="text-[var(--color-primary)]" />
-              <span className="text-xs">Loading documentation...</span>
+              <span className="text-xs">{t('faq.loading')}</span>
             </div>
           )}
 
           {isError && (
             <EmptyState
               variant="dashed"
-              title="Documentation Unavailable"
+              title={t('faq.unavailableTitle')}
               description={
-                error
+                error instanceof ApiError
                   ? resolveApiErrorMessage(error).description
-                  : 'Could not load static documentation content.'
+                  : t('faq.unavailableDescription')
               }
               action={
                 <Button variant="secondary" onClick={() => refetch()}>
-                  Retry
+                  {t('common.actions.retry')}
                 </Button>
               }
               className="py-12"

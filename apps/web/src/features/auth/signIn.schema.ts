@@ -1,13 +1,16 @@
 import { z } from 'zod';
 
+import { i18n } from '@aegis/web/core';
+
+// Messages resolve when a value is validated, so they follow the current language (R-STR-4).
 export const signInSchema = z.object({
   usernameOrEmail: z
     .string()
-    .min(1, { error: 'Username or email is required' })
+    .min(1, { error: () => i18n.t('auth.validation.usernameOrEmailRequired') })
     .refine(val => !val.includes('@') || z.email().safeParse(val).success, {
-      error: 'Please enter a valid email address',
+      error: () => i18n.t('auth.validation.invalidEmail'),
     }),
-  password: z.string().min(1, { error: 'Password is required' }),
+  password: z.string().min(1, { error: () => i18n.t('auth.validation.passwordRequired') }),
   rememberMe: z.boolean(),
 });
 

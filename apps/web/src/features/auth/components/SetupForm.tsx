@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 
 import { useMutation } from '@tanstack/react-query';
 import { useNavigate, useRouter } from '@tanstack/react-router';
@@ -9,6 +10,8 @@ import {
   PASSWORD_MAX_LENGTH,
   PASSWORD_MIN_LENGTH,
   type SetupRootRequestDto,
+  USERNAME_MAX_LENGTH,
+  USERNAME_MIN_LENGTH,
 } from '@aegis/api-contracts';
 import { Button, Input, Notice, PasswordInput } from '@aegis/ui';
 import {
@@ -21,12 +24,10 @@ import {
 import { useAuth } from '../auth.context';
 import { validateSetupForm } from '../setup.schema';
 
-const FAILURE_TITLE = 'Could not create the root account';
-const NETWORK_DESCRIPTION = 'Could not reach the server. Check your connection and try again.';
-const UNEXPECTED_DESCRIPTION = 'An unexpected error occurred. Please try again.';
 const SESSION_ENDED_CODES = ['AUTH_SETUP_SESSION_EXPIRED', 'AUTH_SETUP_ALREADY_COMPLETE'];
 
 export function SetupForm() {
+  const { t } = useTranslation();
   const { logout, adoptSession } = useAuth();
   const router = useRouter();
   const navigate = useNavigate();
@@ -85,8 +86,11 @@ export function SetupForm() {
         onError: (err: unknown) => {
           // A fetch failure carries the browser's text ("Failed to fetch"); show a readable one.
           const reported = err instanceof ApiError ? err : null;
-          const fallback = reported ? UNEXPECTED_DESCRIPTION : NETWORK_DESCRIPTION;
-          if (!reportServerErrors(err)) notifyApiError(reported, FAILURE_TITLE, fallback);
+          const failureTitle = t('auth.setup.failureTitle');
+          const fallback = reported
+            ? t('auth.setup.unexpectedDescription')
+            : t('auth.setup.networkDescription');
+          if (!reportServerErrors(err)) notifyApiError(reported, failureTitle, fallback);
           if (
             reported &&
             (reported.status === 401 ||
@@ -96,7 +100,7 @@ export function SetupForm() {
             return;
           }
           if (!reported?.fieldErrors || Object.keys(reported.fieldErrors).length === 0) {
-            setAlertMessage(resolveApiErrorMessage(reported, FAILURE_TITLE, fallback).description);
+            setAlertMessage(resolveApiErrorMessage(reported, failureTitle, fallback).description);
           }
         },
         onSettled: () => {
@@ -113,22 +117,20 @@ export function SetupForm() {
       <div className="space-y-6">
         <div className="space-y-2">
           <span className="text-[10px] font-semibold tracking-wider text-[var(--color-text-muted)] uppercase">
-            FIRST-TIME SETUP
+            {t('auth.setup.eyebrow')}
           </span>
           <h2
             id="setup-heading"
             className="text-2xl sm:text-[28px] font-normal text-[var(--color-text-main)] tracking-tight"
           >
-            Create the root account
+            {t('auth.setup.title')}
           </h2>
           <p className="text-xs text-[var(--color-text-muted)] leading-[1.6]">
-            This account owns this Aegis installation. You can add other administrators later.
+            {t('auth.setup.subtitle')}
           </p>
         </div>
 
-        <Notice variant="info">
-          You are signed in with a temporary setup account. It is deleted when you finish.
-        </Notice>
+        <Notice variant="info">{t('auth.setup.notice')}</Notice>
 
         <form
           ref={registerForm}
@@ -149,12 +151,12 @@ export function SetupForm() {
           <div className="space-y-1.5">
             <Input
               ref={usernameRef}
-              label="Username"
+              label={t('auth.setup.usernameLabel')}
               id="setup-username"
               name="username"
               leftIcon={UserRound}
               type="text"
-              placeholder="Choose a username"
+              placeholder={t('auth.setup.usernamePlaceholder')}
               autoComplete="username"
               autoCapitalize="none"
               autoCorrect="off"
@@ -168,15 +170,15 @@ export function SetupForm() {
               }}
             />
             <p id="setup-username-hint" className="text-[11px] text-[var(--color-text-muted)]">
-              {'3 to 32 characters: letters, digits, ".", "_" and "-".'}
+              {t('auth.setup.usernameHint', { min: USERNAME_MIN_LENGTH, max: USERNAME_MAX_LENGTH })}
             </p>
           </div>
 
           <div className="space-y-1.5">
             <PasswordInput
-              label="Password"
+              label={t('auth.setup.passwordLabel')}
               id="setup-password"
-              placeholder="Choose a password"
+              placeholder={t('auth.setup.passwordPlaceholder')}
               autoComplete="new-password"
               aria-describedby="setup-password-hint"
               value={password}
@@ -187,15 +189,14 @@ export function SetupForm() {
               }}
             />
             <p id="setup-password-hint" className="text-[11px] text-[var(--color-text-muted)]">
-              {PASSWORD_MIN_LENGTH} to {PASSWORD_MAX_LENGTH} characters with at least one digit, one
-              lowercase letter, one uppercase letter and one special symbol. No spaces.
+              {t('auth.setup.passwordHint', { min: PASSWORD_MIN_LENGTH, max: PASSWORD_MAX_LENGTH })}
             </p>
           </div>
 
           <PasswordInput
-            label="Confirm password"
+            label={t('auth.setup.confirmLabel')}
             id="setup-confirm-password"
-            placeholder="Repeat the password"
+            placeholder={t('auth.setup.confirmPlaceholder')}
             autoComplete="new-password"
             value={confirmPassword}
             error={errors.confirmPassword}
@@ -214,17 +215,16 @@ export function SetupForm() {
             fullWidth
             className="mt-1"
           >
-            Create root account
+            {t('auth.setup.submit')}
           </Button>
           <Button type="button" variant="ghost" fullWidth onClick={() => void leaveToSignIn()}>
-            Sign out
+            {t('auth.setup.signOut')}
           </Button>
         </form>
 
         <div className="pt-4 border-t border-[var(--color-border-subtle)]">
           <p className="text-[11px] text-[var(--color-text-muted)] leading-[1.65]">
-            Setup session expired? Restart Aegis. It creates new setup credentials and prints where
-            it saved them.
+            {t('auth.setup.expiredHint')}
           </p>
         </div>
       </div>

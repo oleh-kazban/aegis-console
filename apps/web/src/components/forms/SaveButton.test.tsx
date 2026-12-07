@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
-import { NO_CHANGES_HINT, SaveButton } from './SaveButton';
+import { SaveButton } from './SaveButton';
 
 describe('SaveButton', () => {
   it('is aria-disabled, focusable and inert while unchanged, with a "No changes to save" tooltip', () => {
@@ -21,7 +21,7 @@ describe('SaveButton', () => {
     act(() => {
       button.focus();
     });
-    expect(screen.getByRole('tooltip')).toHaveTextContent(NO_CHANGES_HINT);
+    expect(screen.getByRole('tooltip')).toHaveTextContent('No changes to save');
   });
 
   it('renders the button without a tooltip wrapper and describes it by the hint while focused (R-TOP-6)', () => {

@@ -281,7 +281,7 @@ describe('ActiveSessionsCard', () => {
     options.onSuccess({ revokedCount: 1, message: 'Success' });
     expect(showToast.success).toHaveBeenCalledWith(
       'Sessions Terminated',
-      'Terminated 1 other session(s).',
+      'Terminated 1 other session.',
       undefined,
     );
 
@@ -362,7 +362,7 @@ describe('ActiveSessionsCard', () => {
     options.onSuccess({ revokedCount: 3, message: 'Success' });
     expect(showToast.success).toHaveBeenCalledWith(
       'Sessions Terminated',
-      'Terminated 3 other session(s).',
+      'Terminated 3 other sessions.',
       undefined,
     );
 

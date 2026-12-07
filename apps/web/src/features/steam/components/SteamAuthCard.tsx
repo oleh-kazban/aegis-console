@@ -1,3 +1,5 @@
+import { useTranslation } from 'react-i18next';
+
 import { KeyRound } from 'lucide-react';
 
 import type { SteamSettingsDto } from '@aegis/api-contracts';
@@ -14,17 +16,15 @@ interface SteamAuthCardProps {
 }
 
 export function SteamAuthCard({ settings, form }: SteamAuthCardProps) {
+  const { t } = useTranslation();
   const { values, fieldErrors, setField } = form;
 
   return (
-    <Card
-      title="Steam Authentication & Credential Vault"
-      subtitle="Configure login mode and encrypted credentials (AES-256-GCM vault) for workshop synchronization"
-    >
+    <Card title={t('steam.auth.title')} subtitle={t('steam.auth.subtitle')}>
       <div className="space-y-4 pt-2">
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <Select
-            label="Authentication Mode"
+            label={t('steam.auth.modeLabel')}
             options={AUTH_MODE_OPTIONS}
             value={values.authMode}
             onChange={val => {
@@ -34,8 +34,8 @@ export function SteamAuthCard({ settings, form }: SteamAuthCardProps) {
 
           {values.authMode === 'account' && (
             <Input
-              label="Steam Username"
-              placeholder="e.g. dayz_server_operator"
+              label={t('steam.auth.usernameLabel')}
+              placeholder={t('steam.auth.usernamePlaceholder')}
               value={values.steamUsername}
               error={fieldErrors.steamUsername}
               onChange={e => {
@@ -51,16 +51,18 @@ export function SteamAuthCard({ settings, form }: SteamAuthCardProps) {
               <div className="flex items-center gap-2">
                 <KeyRound className="w-4 h-4 text-[var(--color-text-muted)]" />
                 <span className="text-sm font-medium text-[var(--color-text-main)]">
-                  Account Password Vault
+                  {t('steam.auth.passwordVault')}
                 </span>
               </div>
               {settings.hasPassword && !values.isChangingPassword ? (
                 <Tag variant="subtle" color="success">
-                  Password Stored & Encrypted
+                  {t('steam.auth.passwordStored')}
                 </Tag>
               ) : (
                 <Tag variant="subtle" color="warning">
-                  {settings.hasPassword ? 'Updating Password' : 'No Password Stored'}
+                  {settings.hasPassword
+                    ? t('steam.auth.passwordUpdating')
+                    : t('steam.auth.passwordMissing')}
                 </Tag>
               )}
             </div>
@@ -71,14 +73,14 @@ export function SteamAuthCard({ settings, form }: SteamAuthCardProps) {
                   ••••••••••••••••
                 </span>
                 <Button variant="ghost" onClick={form.startPasswordChange}>
-                  Change Password
+                  {t('steam.auth.changePassword')}
                 </Button>
               </div>
             ) : (
               <div className="space-y-2">
                 <PasswordInput
-                  label="Steam Account Password"
-                  placeholder="Enter Steam password"
+                  label={t('steam.auth.passwordLabel')}
+                  placeholder={t('steam.auth.passwordPlaceholder')}
                   value={values.steamPassword}
                   error={fieldErrors.steamPassword}
                   onChange={e => {
@@ -88,7 +90,7 @@ export function SteamAuthCard({ settings, form }: SteamAuthCardProps) {
                 {settings.hasPassword && (
                   <div className="flex justify-end">
                     <Button variant="ghost" onClick={form.cancelPasswordChange}>
-                      Keep Existing Password
+                      {t('steam.auth.keepPassword')}
                     </Button>
                   </div>
                 )}

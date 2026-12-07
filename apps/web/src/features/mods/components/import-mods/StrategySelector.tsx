@@ -1,4 +1,5 @@
 import { useId } from 'react';
+import { useTranslation } from 'react-i18next';
 
 import { MOD_IMPORT_MODE, type ModImportMode } from '@aegis/api-contracts';
 
@@ -58,26 +59,27 @@ export function StrategySelector({
   disabled: boolean;
   onChange: (mode: ModImportMode) => void;
 }) {
+  const { t } = useTranslation();
   return (
     <div className="space-y-2">
       <span className="block text-xs font-semibold text-[var(--color-text-main)]">
-        Import Strategy
+        {t('mods.import.strategy.title')}
       </span>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <StrategyOption
           mode={MOD_IMPORT_MODE.MERGE}
           strategy={strategy}
           disabled={disabled}
-          title="Merge with existing"
-          description="Appends new mods, skips duplicates. Preserves existing order."
+          title={t('mods.import.strategy.merge')}
+          description={t('mods.import.strategy.mergeHint')}
           onChange={onChange}
         />
         <StrategyOption
           mode={MOD_IMPORT_MODE.REPLACE}
           strategy={strategy}
           disabled={disabled}
-          title="Replace all workshop mods"
-          description="Workshop mods follow the preset order; mods not in it are removed. Installed mods keep their settings and local mods keep their position."
+          title={t('mods.import.strategy.replace')}
+          description={t('mods.import.strategy.replaceHint')}
           onChange={onChange}
         />
       </div>

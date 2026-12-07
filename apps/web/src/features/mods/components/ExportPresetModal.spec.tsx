@@ -323,7 +323,7 @@ describe('ExportPresetModal (DSM-00356)', () => {
     // Green toast through the notification contract
     expect(showToast.success).toHaveBeenCalledWith(
       'Preset Exported',
-      `Exported 3 mod(s) to ${capturedAnchor.download}.`,
+      `Exported 3 mods to ${capturedAnchor.download}.`,
       undefined,
     );
   });

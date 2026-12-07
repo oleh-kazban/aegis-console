@@ -1,3 +1,5 @@
+import { useTranslation } from 'react-i18next';
+
 import { Plus, Server } from 'lucide-react';
 
 import { Button } from '@aegis/ui';
@@ -8,6 +10,7 @@ export interface EmptyServersStateProps {
 }
 
 export function EmptyServersState({ onAddServer, className = '' }: EmptyServersStateProps) {
+  const { t } = useTranslation();
   return (
     <div
       data-testid="zero-state-banner"
@@ -18,17 +21,15 @@ export function EmptyServersState({ onAddServer, className = '' }: EmptyServersS
       </div>
       <div className="max-w-md mx-auto space-y-1">
         <h2 className="text-base font-semibold text-[var(--color-text-main)]">
-          No DayZ Servers Registered
+          {t('shell.emptyServers.title')}
         </h2>
         <p className="text-xs text-[var(--color-text-muted)] leading-relaxed">
-          Your DayZ Server Manager control plane is initialized with zero servers. Register your
-          first DayZ Dedicated Server instance to manage missions, ports, mods, and supervise
-          execution.
+          {t('shell.emptyServers.description')}
         </p>
       </div>
       <div className="pt-2">
         <Button variant="primary" leftIcon={Plus} onClick={onAddServer}>
-          Add DayZ Server
+          {t('shell.emptyServers.addServer')}
         </Button>
       </div>
     </div>

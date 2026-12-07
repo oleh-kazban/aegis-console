@@ -5,7 +5,36 @@ import type {
   ServerStatus,
 } from '@aegis/api-contracts';
 
-import { enUSUiTranslations, type UiTranslations } from './en-US.ui';
+import { authEnUS } from './auth';
+import { commonEnUS } from './common';
+import { dashboardEnUS } from './dashboard';
+import { faqEnUS } from './faq';
+import { flavorEnUS } from './flavor';
+import { maintenanceEnUS } from './maintenance';
+import { modsEnUS } from './mods';
+import { profileEnUS } from './profile';
+import { serverSettingsEnUS } from './serverSettings';
+import { shellEnUS } from './shell';
+import { steamEnUS } from './steam';
+import { themeEnUS } from './theme';
+import { enUSUiTranslations, type UiTranslations } from './ui';
+
+/** App strings, one file per area (R13 part B). Each area's shape types its keys. */
+const appEnUS = {
+  common: commonEnUS,
+  shell: shellEnUS,
+  auth: authEnUS,
+  dashboard: dashboardEnUS,
+  faq: faqEnUS,
+  flavor: flavorEnUS,
+  theme: themeEnUS,
+  mods: modsEnUS,
+  steam: steamEnUS,
+  serverSettings: serverSettingsEnUS,
+  maintenance: maintenanceEnUS,
+  profile: profileEnUS,
+};
+type AppTranslations = typeof appEnUS;
 
 export type ClientErrorCode = 'CONNECTION_LOST' | 'REQUEST_TIMED_OUT' | 'UNEXPECTED_RESPONSE';
 
@@ -51,16 +80,41 @@ export type NotificationCode =
   | 'OTHER_SESSIONS_REVOKED'
   | 'CURRENT_SESSION_REVOKED';
 
-export interface ToastTranslationEntry {
+export type ToastTranslationEntry = {
   title: string;
   description: string;
-}
+};
 
-export interface TranslationCatalog {
-  errors: Record<ApiErrorCode, ToastTranslationEntry>;
+/** A toast whose description depends on a count (`_one`/`_other`, R-STR-2). */
+export type PluralToastTranslationEntry = {
+  title: string;
+  description_one: string;
+  description_other: string;
+};
+
+type PluralErrorCode = 'CONFIG_VALIDATION_FAILED';
+type PluralNotificationCode =
+  'MODS_BATCH_ADDED' | 'MOD_UPDATES_CHECKED' | 'MOD_PRESET_EXPORTED' | 'OTHER_SESSIONS_REVOKED';
+
+export interface TranslationCatalog extends AppTranslations {
+  errors: Record<Exclude<ApiErrorCode, PluralErrorCode>, ToastTranslationEntry> &
+    Record<PluralErrorCode, ToastTranslationEntry & PluralToastTranslationEntry>;
   validation: Record<string, string>;
   clientErrors: Record<ClientErrorCode, ToastTranslationEntry>;
-  notifications: Record<NotificationCode, ToastTranslationEntry>;
+  notifications: Record<
+    Exclude<NotificationCode, PluralNotificationCode | 'MODS_PRESET_REPLACED'>,
+    ToastTranslationEntry
+  > &
+    Record<PluralNotificationCode, PluralToastTranslationEntry> & {
+      MODS_PRESET_REPLACED: ToastTranslationEntry & {
+        added_one: string;
+        added_other: string;
+        kept_one: string;
+        kept_other: string;
+        removed_one: string;
+        removed_other: string;
+      };
+    };
   serverStatus: Record<ServerStatus, string>;
   serverExitReason: Record<ServerExitReason, string>;
   serverFsIssues: Record<ServerFsIssueCode, string>;
@@ -68,6 +122,7 @@ export interface TranslationCatalog {
 }
 
 export const enUSTranslations: TranslationCatalog = {
+  ...appEnUS,
   ui: enUSUiTranslations,
   errors: {
     AUTH_INVALID_CREDENTIALS: {
@@ -294,7 +349,10 @@ export const enUSTranslations: TranslationCatalog = {
     },
     CONFIG_VALIDATION_FAILED: {
       title: 'Configuration Invalid',
-      description: '{{errorCount}} error(s) block saving. Line {{firstLine}}: {{firstMessage}}',
+      // `description` is the form used when no count is passed; every API error keeps one.
+      description: '{{count}} errors block saving. Line {{firstLine}}: {{firstMessage}}',
+      description_one: '{{count}} error blocks saving. Line {{firstLine}}: {{firstMessage}}',
+      description_other: '{{count}} errors block saving. Line {{firstLine}}: {{firstMessage}}',
     },
     CONFIG_FILE_TOO_LARGE: {
       title: 'Configuration Too Large',
@@ -516,12 +574,20 @@ export const enUSTranslations: TranslationCatalog = {
     },
     MODS_BATCH_ADDED: {
       title: 'Mods Imported',
-      description: 'Added {{addedCount}} mod(s) to the server ({{skippedCount}} skipped).',
+      description_one: 'Added {{count}} mod to the server ({{skippedCount}} skipped).',
+      description_other: 'Added {{count}} mods to the server ({{skippedCount}} skipped).',
     },
     MODS_PRESET_REPLACED: {
       title: 'Workshop Mods Replaced',
+      // One sentence; each count picks its own plural form through a nested fragment.
       description:
-        'Added {{addedCount}}, kept {{keptCount}} and removed {{removedCount}} Workshop mod(s).',
+        'Replaced the Workshop mods: $t(notifications.MODS_PRESET_REPLACED.added, {"count": {{addedCount}} }), $t(notifications.MODS_PRESET_REPLACED.kept, {"count": {{keptCount}} }), $t(notifications.MODS_PRESET_REPLACED.removed, {"count": {{removedCount}} }).',
+      added_one: '{{count}} mod added',
+      added_other: '{{count}} mods added',
+      kept_one: '{{count}} mod kept',
+      kept_other: '{{count}} mods kept',
+      removed_one: '{{count}} mod removed',
+      removed_other: '{{count}} mods removed',
     },
     MOD_UPDATED: {
       title: 'Mod Updated',
@@ -537,7 +603,8 @@ export const enUSTranslations: TranslationCatalog = {
     },
     MOD_UPDATES_CHECKED: {
       title: 'Update Check Complete',
-      description: 'Checked Steam Workshop metadata. {{count}} update(s) available.',
+      description_one: 'Checked Steam Workshop metadata. {{count}} update available.',
+      description_other: 'Checked Steam Workshop metadata. {{count}} updates available.',
     },
     MOD_MARKED_SYNCED: {
       title: 'Marked as Synced',
@@ -553,7 +620,8 @@ export const enUSTranslations: TranslationCatalog = {
     },
     MOD_PRESET_EXPORTED: {
       title: 'Preset Exported',
-      description: 'Exported {{count}} mod(s) to {{filename}}.',
+      description_one: 'Exported {{count}} mod to {{filename}}.',
+      description_other: 'Exported {{count}} mods to {{filename}}.',
     },
     PROFILE_UPDATED: {
       title: 'Profile Updated',
@@ -573,7 +641,8 @@ export const enUSTranslations: TranslationCatalog = {
     },
     OTHER_SESSIONS_REVOKED: {
       title: 'Sessions Terminated',
-      description: 'Terminated {{count}} other session(s).',
+      description_one: 'Terminated {{count}} other session.',
+      description_other: 'Terminated {{count}} other sessions.',
     },
     CURRENT_SESSION_REVOKED: {
       title: 'Signed Out',

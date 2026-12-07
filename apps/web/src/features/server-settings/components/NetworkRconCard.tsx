@@ -1,3 +1,5 @@
+import { useTranslation } from 'react-i18next';
+
 import { Card, Input, PasswordInput } from '@aegis/ui';
 
 import type { SetServerSettingsField } from '../hooks/useServerSettingsForm';
@@ -16,15 +18,13 @@ export function NetworkRconCard({
   isServerLocked,
   setField,
 }: NetworkRconCardProps) {
+  const { t } = useTranslation();
   return (
-    <Card
-      title="Network & BattlEye RCON"
-      subtitle="UDP listening port for DayZ game engine and BattlEye RCON configuration"
-    >
+    <Card title={t('serverSettings.network.title')} subtitle={t('serverSettings.network.subtitle')}>
       <div className="p-6 space-y-4">
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           <Input
-            label="Game Port (UDP)"
+            label={t('serverSettings.network.gamePort')}
             type="number"
             value={values.gamePort}
             disabled={isServerLocked}
@@ -34,7 +34,7 @@ export function NetworkRconCard({
             }}
           />
           <Input
-            label="BattlEye RCON Port"
+            label={t('serverSettings.network.rconPort')}
             type="number"
             value={values.rconPort}
             disabled={isServerLocked}
@@ -44,7 +44,7 @@ export function NetworkRconCard({
             }}
           />
           <Input
-            label="BattlEye RCON Bind IP"
+            label={t('serverSettings.network.rconIp')}
             type="text"
             placeholder="127.0.0.1"
             value={values.rconIp}
@@ -56,8 +56,8 @@ export function NetworkRconCard({
           />
           <PasswordInput
             id="server-rcon-password"
-            label="BattlEye RCON Password"
-            placeholder="Min 6 characters"
+            label={t('serverSettings.network.rconPassword')}
+            placeholder={t('serverSettings.network.passwordPlaceholder')}
             value={values.rconPassword}
             disabled={isServerLocked}
             error={errors.rconPassword}
@@ -68,8 +68,7 @@ export function NetworkRconCard({
         </div>
         {isServerLocked && (
           <p className="text-xs text-[var(--color-text-muted)] italic">
-            Network ports, RCON bind IP, and RCON password cannot be altered while the server
-            process is active.
+            {t('serverSettings.network.lockedHint')}
           </p>
         )}
       </div>

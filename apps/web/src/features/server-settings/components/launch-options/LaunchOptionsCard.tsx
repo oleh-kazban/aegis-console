@@ -1,3 +1,5 @@
+import { Trans, useTranslation } from 'react-i18next';
+
 import { useQuery } from '@tanstack/react-query';
 
 import { compileLaunchCommand } from '@aegis/dayz-config';
@@ -37,6 +39,7 @@ export function LaunchOptionsCard({
   disabled,
   hasUnsavedChanges,
 }: LaunchOptionsCardProps) {
+  const { t } = useTranslation();
   // Platform and mod folders come from the server; everything else is compiled locally with the
   // same shared compiler the backend and process supervisor use, so the preview tracks edits.
   const contextQuery = useQuery(serverQueries.launchCommand(serverId));
@@ -56,30 +59,27 @@ export function LaunchOptionsCard({
   const update = (patch: Partial<LaunchOptionsFormState>) => onChange({ ...value, ...patch });
 
   return (
-    <Card
-      title="Engine Launch Parameters"
-      subtitle="Options passed to the DayZ server executable on startup"
-    >
+    <Card title={t('serverSettings.launch.title')} subtitle={t('serverSettings.launch.subtitle')}>
       <div className="space-y-6 p-6">
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
           <Input
             id="launch-cpu-count"
-            label="CPU Count"
+            label={t('serverSettings.launch.cpuCount')}
             type="number"
             inputMode="numeric"
             value={value.cpuCount}
-            placeholder="Engine default"
+            placeholder={t('serverSettings.launch.engineDefault')}
             disabled={disabled}
             error={errors[LAUNCH_OPTION_FIELD_ERROR_KEYS.cpuCount]}
             onChange={e => update({ cpuCount: e.target.value })}
           />
           <Input
             id="launch-limit-fps"
-            label="FPS Limit"
+            label={t('serverSettings.launch.fpsLimit')}
             type="number"
             inputMode="numeric"
             value={value.limitFPS}
-            placeholder="Engine default"
+            placeholder={t('serverSettings.launch.engineDefault')}
             disabled={disabled}
             error={errors[LAUNCH_OPTION_FIELD_ERROR_KEYS.limitFPS]}
             onChange={e => update({ limitFPS: e.target.value })}
@@ -87,9 +87,13 @@ export function LaunchOptionsCard({
         </div>
 
         <p className="-mt-3 text-xs text-[var(--color-text-muted)]">
-          <code className="font-mono">-cpuCount</code> limits the CPU cores the server uses (1–64);{' '}
-          <code className="font-mono">-limitFPS</code> caps the server simulation rate (1–200).
-          Leave empty for the engine default.
+          <Trans
+            i18nKey="serverSettings.launch.hint"
+            components={{
+              cpu: <code className="font-mono" />,
+              fps: <code className="font-mono" />,
+            }}
+          />
         </p>
 
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
@@ -102,25 +106,26 @@ export function LaunchOptionsCard({
               color={option.key === 'filePatching' ? 'danger' : 'primary'}
               label={
                 <span>
-                  {option.label} <code className="font-mono text-xs">{option.flag}</code>
+                  {t(`serverSettings.launch.options.${option.key}.label`)}{' '}
+                  <code className="font-mono text-xs">{option.flag}</code>
                 </span>
               }
-              description={option.description}
+              description={t(`serverSettings.launch.options.${option.key}.description`)}
               onChange={e => update({ [option.key]: e.target.checked })}
             />
           ))}
         </div>
 
         {contextQuery.isPending && (
-          <div role="status" aria-label="Loading compiled command" className="space-y-2">
-            <span className="sr-only">Loading compiled command</span>
+          <div role="status" aria-label={t('serverSettings.launch.loading')} className="space-y-2">
+            <span className="sr-only">{t('serverSettings.launch.loading')}</span>
             <Skeleton decorative width={160} height={16} />
             <Skeleton decorative height={96} />
           </div>
         )}
         {contextQuery.isError && (
-          <Notice variant="danger" title="Compiled command unavailable">
-            The launch command preview could not be loaded. Saving launch options still works.
+          <Notice variant="danger" title={t('serverSettings.launch.unavailableTitle')}>
+            {t('serverSettings.launch.unavailableBody')}
           </Notice>
         )}
         {command && <CompiledCommandPanel command={command} isUnsaved={hasUnsavedChanges} />}

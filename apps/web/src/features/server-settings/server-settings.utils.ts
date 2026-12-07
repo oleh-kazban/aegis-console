@@ -1,5 +1,4 @@
 import {
-  PORT_RANGE_MESSAGE,
   portSchema,
   rconIpSchema,
   rconPasswordSchema,
@@ -7,12 +6,14 @@ import {
   serverNameSchema,
   type UpdateServerDto,
 } from '@aegis/api-contracts';
+import { i18n } from '@aegis/web/core/i18n';
 
 import {
   type LaunchOptionsFormState,
   toLaunchOptionsDto,
   toLaunchOptionsFormState,
 } from './components/launch-options/launch-options.utils';
+import { portRangeMessage, translateServerIssue } from './server-validation-messages';
 
 export interface ServerSettingsValidationInput {
   name: string;
@@ -30,24 +31,24 @@ function validateNetworkAndPaths(
   errors: Record<string, string>,
 ): void {
   if (!input.installPath.trim()) {
-    errors.installPath = 'Installation path is required.';
+    errors.installPath = i18n.t('serverSettings.validation.installPathRequired');
   }
   if (!portSchema.safeParse(input.gamePort).success) {
-    errors.gamePort = PORT_RANGE_MESSAGE;
+    errors.gamePort = portRangeMessage();
   }
   if (!portSchema.safeParse(input.rconPort).success) {
-    errors.rconPort = PORT_RANGE_MESSAGE;
+    errors.rconPort = portRangeMessage();
   }
   if (
     input.gamePort === input.queryPort ||
     input.gamePort === input.rconPort ||
     input.queryPort === input.rconPort
   ) {
-    errors.gamePort = 'Game port, query port, and RCON port must all be distinct.';
+    errors.gamePort = i18n.t('serverSettings.validation.portsDistinct');
   }
   const rconIpResult = rconIpSchema.safeParse(input.rconIp.trim());
   if (!rconIpResult.success) {
-    errors.rconIp = rconIpResult.error.issues[0].message;
+    errors.rconIp = translateServerIssue(rconIpResult.error.issues[0], 'rconIp');
   }
 }
 
@@ -60,11 +61,11 @@ export function validateServerSettingsForm(
 
   const errors: Record<string, string> = {};
   if (!input.name.trim()) {
-    errors.name = 'Server name is required.';
+    errors.name = i18n.t('serverSettings.validation.nameRequired');
   } else {
     const nameResult = serverNameSchema.safeParse(input.name.trim());
     if (!nameResult.success) {
-      errors.name = nameResult.error.issues[0].message;
+      errors.name = translateServerIssue(nameResult.error.issues[0], 'name');
     }
   }
 
@@ -73,7 +74,7 @@ export function validateServerSettingsForm(
   if (input.rconPassword.length > 0) {
     const rconResult = rconPasswordSchema.safeParse(input.rconPassword);
     if (!rconResult.success) {
-      errors.rconPassword = rconResult.error.issues[0].message;
+      errors.rconPassword = translateServerIssue(rconResult.error.issues[0], 'rconPassword');
     }
   }
 

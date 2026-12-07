@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 
 import { isServerActiveStatus, type ServerModDto } from '@aegis/api-contracts';
 import { Confirmation, Notice, useSortableList } from '@aegis/ui';
@@ -21,6 +22,7 @@ import { useModsList } from './hooks/useModsList';
 import { useModsTableState } from './hooks/useModsTableState';
 
 export function ModsView() {
+  const { t } = useTranslation();
   const { servers, activeServer, activeServerId, isLoading: isServersLoading } = useActiveServer();
 
   const [isCreateServerOpen, setIsCreateServerOpen] = useState(false);
@@ -82,7 +84,7 @@ export function ModsView() {
       <PageContainer>
         <div className="space-y-6">
           <h1 className="text-2xl font-bold tracking-tight text-[var(--color-text-main)]">
-            Mods Management
+            {t('mods.page.title')}
           </h1>
           <EmptyServersState onAddServer={() => setIsCreateServerOpen(true)} />
           <CreateServerModal
@@ -97,8 +99,8 @@ export function ModsView() {
   if (modsError || !activeServer || !modsResponse) {
     return (
       <PageContainer>
-        <Notice variant="danger" title="Unable to Load Server Mods">
-          Could not retrieve the mod inventory for the selected server. Please try again.
+        <Notice variant="danger" title={t('mods.page.loadErrorTitle')}>
+          {t('mods.page.loadErrorDescription')}
         </Notice>
       </PageContainer>
     );
@@ -197,11 +199,14 @@ export function ModsView() {
 
         {deletingMod && (
           <Confirmation
-            title="Remove Mod from Server"
-            description={`Remove "${deletingMod.name}" from ${activeServer.name}? Load order will be re-indexed automatically.`}
+            title={t('mods.remove.title')}
+            description={t('mods.remove.description', {
+              name: deletingMod.name,
+              serverName: activeServer.name,
+            })}
             variant="danger"
-            confirmLabel="Remove Mod"
-            cancelLabel="Cancel"
+            confirmLabel={t('mods.remove.confirm')}
+            cancelLabel={t('common.actions.cancel')}
             isLoading={deleteMutation.isPending}
             onConfirm={() => deleteMutation.mutate(deletingMod)}
             onCancel={() => setDeletingMod(null)}

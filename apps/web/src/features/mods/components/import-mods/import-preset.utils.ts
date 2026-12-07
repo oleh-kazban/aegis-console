@@ -7,11 +7,10 @@ import {
   modPresetSchema,
   type ServerModDto,
 } from '@aegis/api-contracts';
-import { notifySuccess } from '@aegis/web/core';
+import { enUSTranslations, i18n, notifySuccess } from '@aegis/web/core';
 
-import { getTargetLabel } from '../../mods.columns';
-
-export const FILE_READ_ERROR = 'Could not read the selected file. Try selecting it again.';
+/** The English text of the file read error; the hook shows it in the current language. */
+export const FILE_READ_ERROR = enUSTranslations.mods.import.fileReadError;
 
 export interface PresetEntry {
   workshopId: string;
@@ -22,7 +21,7 @@ export interface PresetEntry {
 export interface DiffItem {
   workshopId: string;
   name: string;
-  targetLabel: string;
+  loadTarget: ModLoadTarget;
   status: 'new' | 'installed' | 'removed';
 }
 
@@ -61,14 +60,17 @@ export function parseAndValidatePreset(rawText: string): {
     if (totalCount === 0) {
       return {
         preset: null,
-        error: 'Preset contains no mods (both steamWsMods and steamWsServerMods are empty).',
+        error: i18n.t('mods.import.emptyPreset'),
       };
     }
     return { preset: parsed.data, error: null };
   } catch (err) {
     return {
       preset: null,
-      error: err instanceof Error ? `Invalid JSON syntax: ${err.message}` : 'Invalid JSON syntax',
+      error:
+        err instanceof Error
+          ? i18n.t('mods.import.invalidJsonDetail', { message: err.message })
+          : i18n.t('mods.import.invalidJson'),
     };
   }
 }
@@ -112,7 +114,7 @@ export function findRemovedMods(installedMods: ServerModDto[], presetIds: Set<st
           {
             workshopId: mod.workshopId,
             name: mod.name,
-            targetLabel: getTargetLabel(mod.loadTarget).label,
+            loadTarget: mod.loadTarget,
             status: 'removed' as const,
           },
         ]
@@ -134,7 +136,7 @@ export function computeDiff(
   const presetItems: DiffItem[] = entries.map(entry => ({
     workshopId: entry.workshopId,
     name: entry.name,
-    targetLabel: getTargetLabel(entry.loadTarget).label,
+    loadTarget: entry.loadTarget,
     status: installedIds.has(entry.workshopId) ? 'installed' : 'new',
   }));
   const installedCount = presetItems.filter(item => item.status === 'installed').length;

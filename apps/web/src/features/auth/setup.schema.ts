@@ -1,4 +1,7 @@
 import { passwordSchema, usernameSchema } from '@aegis/api-contracts';
+import { i18n } from '@aegis/web/core';
+
+import { translateCredentialMessage } from './credential-messages';
 
 export interface SetupFormValues extends Record<string, string> {
   username: string;
@@ -14,13 +17,18 @@ export function validateSetupForm({
   const errors: Partial<Record<keyof SetupFormValues, string>> = {};
 
   const usernameResult = usernameSchema.safeParse(username);
-  if (username === '') errors.username = 'Username is required';
-  else if (!usernameResult.success) errors.username = usernameResult.error.issues[0]?.message;
+  if (username === '') errors.username = i18n.t('auth.validation.usernameRequired');
+  else if (!usernameResult.success) {
+    errors.username = translateCredentialMessage(usernameResult.error.issues[0]?.message);
+  }
 
   const passwordResult = passwordSchema.safeParse(password);
-  if (password === '') errors.password = 'Password is required';
-  else if (!passwordResult.success) errors.password = passwordResult.error.issues[0]?.message;
-  else if (password !== confirmPassword) errors.confirmPassword = 'Passwords do not match';
+  if (password === '') errors.password = i18n.t('auth.validation.passwordRequired');
+  else if (!passwordResult.success) {
+    errors.password = translateCredentialMessage(passwordResult.error.issues[0]?.message);
+  } else if (password !== confirmPassword) {
+    errors.confirmPassword = i18n.t('auth.validation.passwordsDoNotMatch');
+  }
 
   return errors;
 }

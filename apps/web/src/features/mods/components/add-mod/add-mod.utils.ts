@@ -6,23 +6,41 @@ import {
   type WorkshopResolvedItemDto,
 } from '@aegis/api-contracts';
 import type { SelectOption } from '@aegis/ui';
+import { i18n } from '@aegis/web/core/i18n';
 
+// Labels are getters, so they are read in the current language when rendered.
 export const LOAD_TARGET_OPTIONS: SelectOption<ModLoadTarget>[] = [
-  { value: MOD_LOAD_TARGET.CLIENT_SERVER, label: 'Client & Server (-mod=)' },
-  { value: MOD_LOAD_TARGET.SERVER_ONLY, label: 'Server Only (-serverMod=)' },
+  {
+    value: MOD_LOAD_TARGET.CLIENT_SERVER,
+    get label() {
+      return i18n.t('mods.targets.clientServerFlag');
+    },
+  },
+  {
+    value: MOD_LOAD_TARGET.SERVER_ONLY,
+    get label() {
+      return i18n.t('mods.targets.serverOnlyFlag');
+    },
+  },
 ];
 
 export const MODAL_TITLE_BY_TARGET: Record<ModLoadTarget, string> = {
-  [MOD_LOAD_TARGET.CLIENT_SERVER]: 'Add Client & Server Mod',
-  [MOD_LOAD_TARGET.SERVER_ONLY]: 'Add Server-Only Mod',
-  [MOD_LOAD_TARGET.CLIENT_OPTIONAL]: 'Add Client-Optional Mod',
+  get [MOD_LOAD_TARGET.CLIENT_SERVER]() {
+    return i18n.t('mods.addMod.titles.clientServer');
+  },
+  get [MOD_LOAD_TARGET.SERVER_ONLY]() {
+    return i18n.t('mods.addMod.titles.serverOnly');
+  },
+  get [MOD_LOAD_TARGET.CLIENT_OPTIONAL]() {
+    return i18n.t('mods.addMod.titles.clientOptional');
+  },
 };
 
 export function formatModSize(sizeBytes: number | null): string {
-  if (sizeBytes === null || sizeBytes <= 0) return 'Unknown size';
+  if (sizeBytes === null || sizeBytes <= 0) return i18n.t('mods.size.unknown');
   const mb = sizeBytes / (1024 * 1024);
-  if (mb >= 1024) return `${(mb / 1024).toFixed(2)} GB`;
-  return `${mb.toFixed(1)} MB`;
+  if (mb >= 1024) return i18n.t('mods.size.gigabytes', { value: (mb / 1024).toFixed(2) });
+  return i18n.t('mods.size.megabytes', { value: mb.toFixed(1) });
 }
 
 export function toggleIdInSet(prev: Set<string>, id: string): Set<string> {
@@ -44,15 +62,15 @@ export function validateLocalModForm({
 }): Record<string, string> {
   const errors: Record<string, string> = {};
   if (!name.trim()) {
-    errors.name = 'Mod name is required.';
+    errors.name = i18n.t('mods.validation.nameRequired');
   }
   const trimmedFolder = folderName.trim();
   if (!trimmedFolder) {
-    errors.folderName = 'Mod folder name is required.';
+    errors.folderName = i18n.t('mods.validation.folderRequired');
   } else if (!trimmedFolder.startsWith('@') || trimmedFolder.length < 2) {
-    errors.folderName = 'Mod folder name must start with @ and include at least one character.';
+    errors.folderName = i18n.t('mods.validation.folderFormat');
   } else if (trimmedFolder.includes('..') || /[;/\\\0]/.test(trimmedFolder)) {
-    errors.folderName = 'Mod folder name contains forbidden characters.';
+    errors.folderName = i18n.t('mods.validation.folderForbidden');
   }
   return errors;
 }

@@ -7,7 +7,7 @@ import {
   type SteamChallengeEventDto,
 } from '@aegis/api-contracts';
 
-import { resolveApiErrorMessage } from '../../../core/i18n/i18n';
+import { i18n, resolveApiErrorMessage } from '../../../core/i18n/i18n';
 import {
   notifyApiError,
   notifyBackground,
@@ -49,15 +49,9 @@ export function useSteamAuthChallenge() {
           setActiveChallenge(payload);
 
           if (payload.type === 'OTP_CODE') {
-            notifyInfo(
-              'Steam Guard Verification',
-              'Steam Guard code required. Enter the verification code sent to your email/app.',
-            );
+            notifyInfo(i18n.t('steam.toasts.otpTitle'), i18n.t('steam.toasts.otpDescription'));
           } else {
-            notifyInfo(
-              'Steam Guard Confirmation',
-              'Steam Guard confirmation required. Open your Steam Mobile App and approve the sign-in prompt.',
-            );
+            notifyInfo(i18n.t('steam.toasts.pushTitle'), i18n.t('steam.toasts.pushDescription'));
           }
         } catch {
           // Ignore parse errors
@@ -136,7 +130,7 @@ export function useSteamAuthChallenge() {
       });
       notifySuccess('STEAM_CHALLENGE_SUBMITTED');
     } catch (err) {
-      notifyApiError(err, 'Failed to Submit 2FA Code');
+      notifyApiError(err, i18n.t('steam.toasts.submitFailed'));
       throw err;
     }
   };
@@ -149,7 +143,7 @@ export function useSteamAuthChallenge() {
       await apiClient.steam.abortChallenge({ challengeId });
       notifySuccess('STEAM_CHALLENGE_ABORTED');
     } catch (err) {
-      notifyApiError(err, 'Failed to Cancel Challenge');
+      notifyApiError(err, i18n.t('steam.toasts.cancelFailed'));
     }
   };
 

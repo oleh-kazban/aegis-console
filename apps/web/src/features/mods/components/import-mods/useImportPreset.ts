@@ -4,7 +4,7 @@ import { useMutation } from '@tanstack/react-query';
 
 import { apiClient } from '@aegis/api-client';
 import type { ModImportMode, ModPresetDto } from '@aegis/api-contracts';
-import { extractApiFieldErrors, notifyApiError, resolveFieldErrors } from '@aegis/web/core';
+import { extractApiFieldErrors, i18n, notifyApiError, resolveFieldErrors } from '@aegis/web/core';
 
 import { useInvalidateMods } from '../../mods.queries';
 
@@ -33,7 +33,7 @@ export function useImportPreset({
       setApiFieldErrors(fieldErrors);
       // Field errors are shown inline, so the toast is only for failures the form cannot show.
       if (Object.keys(fieldErrors).length === 0) {
-        notifyApiError(err, 'Failed to Import Mod Preset');
+        notifyApiError(err, i18n.t('mods.import.failed'));
       }
     },
   });

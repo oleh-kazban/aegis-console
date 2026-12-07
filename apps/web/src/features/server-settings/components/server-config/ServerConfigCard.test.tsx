@@ -1036,7 +1036,7 @@ describe('ServerConfigCard', () => {
       expect(apiClient.serverConfig.releaseConfigLock).toHaveBeenCalledTimes(1);
       expect(showToast.error).toHaveBeenCalledWith(
         'Configuration Invalid',
-        '1 error(s) block saving. Line 1: Mission folder missing',
+        '1 error blocks saving. Line 1: Mission folder missing',
         undefined,
       );
     });
@@ -1171,7 +1171,7 @@ describe('ServerConfigCard', () => {
       });
       expect(showToast.error).toHaveBeenCalledWith(
         'Configuration Invalid',
-        '1 error(s) block saving. Line 1: steamQueryPort conflicts with gamePort.',
+        '1 error blocks saving. Line 1: steamQueryPort conflicts with gamePort.',
         undefined,
       );
       expect(editor).not.toHaveAttribute('readonly');

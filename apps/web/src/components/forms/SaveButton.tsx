@@ -1,8 +1,7 @@
 import type { MouseEvent } from 'react';
+import { useTranslation } from 'react-i18next';
 
 import { Button, type LabelledButtonProps, Tooltip } from '@aegis/ui';
-
-export const NO_CHANGES_HINT = 'No changes to save';
 
 export interface SaveButtonProps extends Omit<LabelledButtonProps, 'disabled' | 'isLoading'> {
   /** False while the form matches its saved values; the button is then inert. */
@@ -15,6 +14,7 @@ export interface SaveButtonProps extends Omit<LabelledButtonProps, 'disabled' | 
  * `aria-disabled` rather than `disabled`, so it stays focusable and can explain itself.
  */
 export function SaveButton({ hasChanges, isPending, onClick, ...props }: SaveButtonProps) {
+  const { t } = useTranslation();
   const isInert = !hasChanges;
 
   const handleClick = (event: MouseEvent<HTMLButtonElement>) => {
@@ -26,7 +26,7 @@ export function SaveButton({ hasChanges, isPending, onClick, ...props }: SaveBut
   };
 
   return (
-    <Tooltip content={NO_CHANGES_HINT} disabled={!isInert}>
+    <Tooltip content={t('shell.forms.noChanges')} disabled={!isInert}>
       <Button
         variant="primary"
         {...props}

@@ -51,11 +51,34 @@ function isKnownErrorCode(code: unknown): code is ApiErrorCode {
   return typeof code === 'string' && code in enUSTranslations.errors;
 }
 
-function translateErrorCode(code: ApiErrorCode, params?: ApiErrorParams): ToastTranslationEntry {
+/** Codes whose text is plural: the param that holds the count, passed to i18next as `count`. */
+const COUNT_PARAM: Partial<Record<ApiErrorCode | NotificationCode, string>> = {
+  CONFIG_VALIDATION_FAILED: 'errorCount',
+  MODS_BATCH_ADDED: 'addedCount',
+};
+
+function withCount(code: ApiErrorCode | NotificationCode, params?: ApiErrorParams): ApiErrorParams {
+  const countParam = COUNT_PARAM[code];
   const safeParams = params ?? {};
+  return countParam && countParam in safeParams
+    ? { ...safeParams, count: safeParams[countParam] }
+    : safeParams;
+}
+
+function translateErrorCode(code: ApiErrorCode, params?: ApiErrorParams): ToastTranslationEntry {
+  const safeParams = withCount(code, params);
   return {
     title: i18n.t(`errors.${code}.title`, safeParams),
     description: i18n.t(`errors.${code}.description`, safeParams),
+  };
+}
+
+function clientError(
+  code: 'REQUEST_TIMED_OUT' | 'CONNECTION_LOST' | 'UNEXPECTED_RESPONSE',
+): ToastTranslationEntry {
+  return {
+    title: i18n.t(`clientErrors.${code}.title`),
+    description: i18n.t(`clientErrors.${code}.description`),
   };
 }
 
@@ -93,21 +116,23 @@ function extractErrorDetails(error: unknown): {
 
 export function resolveApiErrorMessage(
   error: unknown,
-  fallbackTitle = 'Operation Failed',
-  fallbackDescription = 'An unexpected error occurred. Please try again.',
+  fallbackTitleArg?: string,
+  fallbackDescriptionArg?: string,
 ): ToastTranslationEntry {
   const { errorCode, params, apiMessage } = extractErrorDetails(error);
+  const fallbackTitle = fallbackTitleArg ?? i18n.t('shell.errors.operationFailed');
+  const fallbackDescription = fallbackDescriptionArg ?? i18n.t('shell.errors.unexpected');
 
   if (error instanceof ApiError && error.mayHaveSucceeded) {
-    return { ...enUSTranslations.clientErrors.REQUEST_TIMED_OUT };
+    return clientError('REQUEST_TIMED_OUT');
   }
 
   if (isConnectionProblem(error)) {
-    return { ...enUSTranslations.clientErrors.CONNECTION_LOST };
+    return clientError('CONNECTION_LOST');
   }
 
   if (error instanceof ApiError && error.kind === 'unexpected-response') {
-    return { ...enUSTranslations.clientErrors.UNEXPECTED_RESPONSE };
+    return clientError('UNEXPECTED_RESPONSE');
   }
 
   if (errorCode) {
@@ -180,7 +205,7 @@ export function resolveNotificationMessage(
   code: NotificationCode,
   params?: ApiErrorParams,
 ): ToastTranslationEntry {
-  const interpolationParams = params ?? {};
+  const interpolationParams = withCount(code, params);
   return {
     title: i18n.t(`notifications.${code}.title`, interpolationParams),
     description: i18n.t(`notifications.${code}.description`, interpolationParams),

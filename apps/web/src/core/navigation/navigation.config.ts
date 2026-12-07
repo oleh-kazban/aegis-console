@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 
 import type { ModuleFlags } from '../features/feature-flags.types';
+import type { TranslationCatalog } from '../i18n/locales/en-US';
 
 export type AppRoutePath =
   | '/dashboard'
@@ -82,44 +83,49 @@ export function getNavigationScope(pathname: string): NavigationScope {
 }
 
 export interface RouteBreadcrumbMeta {
-  breadcrumb: string;
+  breadcrumb: RouteLabelKey;
 }
 
-export const ROUTE_BREADCRUMBS: Record<AppRoutePath, string> = {
-  '/dashboard': 'Dashboard',
-  '/system': 'System telemetry',
-  '/players': 'Players',
-  '/mods': 'Mods',
-  '/maintenance': 'Maintenance',
-  '/audit': 'Audit log',
-  '/logs/rpt': 'Server logs',
-  '/logs/adm': 'Administration logs',
-  '/logs/script': 'Script logs',
-  '/world/map': 'Tactical map',
-  '/world/loot': 'Loot heatmap',
-  '/economy/types': 'Types workbench',
-  '/economy/cfgspawnabletypes': 'Spawnable types',
-  '/profile': 'Operator profile',
-  '/settings/server': 'Server settings',
-  '/settings/steam': 'Steam CMD & Workshop',
-  '/settings/app': 'Appliance settings',
-  '/settings/discord': 'Discord webhooks',
-  '/settings/operators': 'Console operators',
-  '/settings/automation': 'Automation & watchdog',
-  '/settings/backups': 'Backups & retention',
-};
+/** Dictionary key of each route's label; translated where it is shown (R-STR-1). */
+export const ROUTE_BREADCRUMBS = {
+  '/dashboard': 'shell.nav.dashboard',
+  '/system': 'shell.nav.system',
+  '/players': 'shell.nav.players',
+  '/mods': 'shell.nav.mods',
+  '/maintenance': 'shell.nav.maintenance',
+  '/audit': 'shell.nav.audit',
+  '/logs/rpt': 'shell.nav.logsRpt',
+  '/logs/adm': 'shell.nav.logsAdm',
+  '/logs/script': 'shell.nav.logsScript',
+  '/world/map': 'shell.nav.worldMap',
+  '/world/loot': 'shell.nav.worldLoot',
+  '/economy/types': 'shell.nav.economyTypes',
+  '/economy/cfgspawnabletypes': 'shell.nav.economySpawnableTypes',
+  '/profile': 'shell.nav.profile',
+  '/settings/server': 'shell.nav.settingsServer',
+  '/settings/steam': 'shell.nav.settingsSteam',
+  '/settings/app': 'shell.nav.settingsApp',
+  '/settings/discord': 'shell.nav.settingsDiscord',
+  '/settings/operators': 'shell.nav.settingsOperators',
+  '/settings/automation': 'shell.nav.settingsAutomation',
+  '/settings/backups': 'shell.nav.settingsBackups',
+} as const satisfies Record<AppRoutePath, `shell.nav.${string}`>;
+
+export type RouteLabelKey = (typeof ROUTE_BREADCRUMBS)[AppRoutePath];
 
 export interface NavigationItemConfig {
   to: AppRoutePath;
-  label: string;
+  /** Dictionary key. */
+  label: RouteLabelKey;
   icon: LucideIcon;
   featureFlag?: keyof ModuleFlags;
 }
 
+export type NavigationSectionId = keyof TranslationCatalog['shell']['navSections'];
+
 export interface NavigationSectionConfig {
-  id: string;
-  title: string;
-  ariaLabel: string;
+  /** Also names the dictionary entry `shell.navSections.<id>` with the title and aria label. */
+  id: NavigationSectionId;
   featureFlag?: keyof ModuleFlags;
   items: NavigationItemConfig[];
 }
@@ -127,8 +133,6 @@ export interface NavigationSectionConfig {
 export const SERVER_NAVIGATION_SECTIONS: NavigationSectionConfig[] = [
   {
     id: 'overview',
-    title: 'Overview',
-    ariaLabel: 'Overview Navigation',
     items: [
       {
         to: '/dashboard',
@@ -144,8 +148,6 @@ export const SERVER_NAVIGATION_SECTIONS: NavigationSectionConfig[] = [
   },
   {
     id: 'operations',
-    title: 'Operations',
-    ariaLabel: 'Operations Navigation',
     items: [
       {
         to: '/players',
@@ -167,8 +169,6 @@ export const SERVER_NAVIGATION_SECTIONS: NavigationSectionConfig[] = [
   },
   {
     id: 'observability',
-    title: 'Observability',
-    ariaLabel: 'Observability Navigation',
     items: [
       {
         to: '/logs/rpt',
@@ -179,8 +179,6 @@ export const SERVER_NAVIGATION_SECTIONS: NavigationSectionConfig[] = [
   },
   {
     id: 'world',
-    title: 'World',
-    ariaLabel: 'World Navigation',
     featureFlag: 'worldMap',
     items: [
       {
@@ -197,8 +195,6 @@ export const SERVER_NAVIGATION_SECTIONS: NavigationSectionConfig[] = [
   },
   {
     id: 'configuration',
-    title: 'Configuration',
-    ariaLabel: 'Configuration Navigation',
     items: [
       {
         to: '/economy/types',
@@ -224,8 +220,6 @@ export const SERVER_NAVIGATION_SECTIONS: NavigationSectionConfig[] = [
 export const APPLIANCE_NAVIGATION_SECTIONS: NavigationSectionConfig[] = [
   {
     id: 'infrastructure',
-    title: 'Infrastructure',
-    ariaLabel: 'Infrastructure Navigation',
     items: [
       {
         to: '/settings/steam',
@@ -236,8 +230,6 @@ export const APPLIANCE_NAVIGATION_SECTIONS: NavigationSectionConfig[] = [
   },
   {
     id: 'appliance',
-    title: 'Appliance',
-    ariaLabel: 'Appliance Navigation',
     items: [
       {
         to: '/settings/app',
@@ -261,8 +253,6 @@ export const APPLIANCE_NAVIGATION_SECTIONS: NavigationSectionConfig[] = [
 export const USER_NAVIGATION_SECTIONS: NavigationSectionConfig[] = [
   {
     id: 'account',
-    title: 'Account',
-    ariaLabel: 'Account Navigation',
     items: [
       {
         to: '/profile',

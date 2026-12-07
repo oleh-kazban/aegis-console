@@ -1,7 +1,7 @@
 import { type FormEvent, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 
 import {
-  formatStopDelay,
   STOP_DELAY_PRESETS_SEC,
   STOP_MESSAGE_MAX_LENGTH,
   type StopServerRequestDto,
@@ -40,6 +40,7 @@ export function StopServerDialog({
   const [message, setMessage] = useState('');
   const [clientError, setClientError] = useState<string | null>(null);
 
+  const { t } = useTranslation();
   const copy = GRACEFUL_STOP_COPY[kind];
   const isDelayed = delaySec > 0;
   const messageError = clientError ?? fieldErrors.message;
@@ -64,14 +65,16 @@ export function StopServerDialog({
 
   return (
     <Modal
-      title={copy.dialogTitle(serverName)}
-      description={copy.dialogSubtitle}
+      title={t(`maintenance.${kind}.dialogTitle`, { name: serverName })}
+      description={t(`maintenance.${kind}.dialogSubtitle`)}
       isBusy={isPending}
       onClose={onClose}
     >
       <form noValidate onSubmit={handleSubmit} className="space-y-5">
         <fieldset>
-          <legend className="text-xs font-medium text-[var(--color-text-main)]">When</legend>
+          <legend className="text-xs font-medium text-[var(--color-text-main)]">
+            {t('maintenance.dialog.when')}
+          </legend>
           <div className="mt-2 grid grid-cols-3 gap-2 sm:grid-cols-6">
             {STOP_DELAY_PRESETS_SEC.map(preset => (
               <label
@@ -95,7 +98,12 @@ export function StopServerDialog({
             ))}
           </div>
           <p className="mt-2 text-xs text-[var(--color-text-secondary)]">
-            {isDelayed ? copy.delayedSummary(formatStopDelay(delaySec)) : copy.nowSummary}
+            {isDelayed
+              ? t(`maintenance.${kind}.delayedSummary`, {
+                  // Presets are whole minutes. The in-game warning stays English (game content).
+                  delay: t('maintenance.delay.minutes', { count: delaySec / 60 }),
+                })
+              : t(`maintenance.${kind}.nowSummary`)}
           </p>
           {delayError && (
             <p role="alert" className="mt-1 text-xs text-[var(--color-danger)]">
@@ -107,7 +115,7 @@ export function StopServerDialog({
         {isDelayed && (
           <Input
             ref={messageRef}
-            label="In-game warning (optional)"
+            label={t('maintenance.dialog.warningLabel')}
             placeholder={copy.defaultWarning(delaySec)}
             value={message}
             maxLength={STOP_MESSAGE_MAX_LENGTH}
@@ -122,7 +130,7 @@ export function StopServerDialog({
 
         <div className="flex justify-end gap-2.5">
           <Button variant="secondary" disabled={isPending} onClick={onClose}>
-            Cancel
+            {t('common.actions.cancel')}
           </Button>
           <Button
             type="submit"
@@ -131,7 +139,9 @@ export function StopServerDialog({
             leftIcon={copy.icon}
             isLoading={isPending}
           >
-            {isDelayed ? copy.submitDelayed : copy.submitNow}
+            {isDelayed
+              ? t(`maintenance.${kind}.submitDelayed`)
+              : t(`maintenance.${kind}.submitNow`)}
           </Button>
         </div>
       </form>

@@ -1,4 +1,5 @@
 import { type ReactNode, Suspense } from 'react';
+import { useTranslation } from 'react-i18next';
 
 import { Outlet, useLocation, useMatches } from '@tanstack/react-router';
 
@@ -18,10 +19,11 @@ export function RootLayout() {
 }
 
 function RouteDocumentTitle() {
-  const page = [...useMatches()].reverse().find(match => match.staticData?.breadcrumb)
+  const { t } = useTranslation();
+  const pageKey = [...useMatches()].reverse().find(match => match.staticData?.breadcrumb)
     ?.staticData?.breadcrumb;
   const { pathname } = useLocation();
-  useDocumentTitle(page, isServerRoute(pathname));
+  useDocumentTitle(pageKey ? t(pageKey) : undefined, isServerRoute(pathname));
   return null;
 }
 

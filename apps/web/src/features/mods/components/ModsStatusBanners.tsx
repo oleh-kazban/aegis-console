@@ -1,3 +1,5 @@
+import { Trans, useTranslation } from 'react-i18next';
+
 import type { ServerStatus } from '@aegis/api-contracts';
 import { Button, Notice } from '@aegis/ui';
 
@@ -16,34 +18,34 @@ export function ModsStatusBanners({
   isCustomSorted: boolean;
   onResetSort: () => void;
 }) {
+  const { t } = useTranslation();
   const showReorderPaused = (isFiltered || isCustomSorted) && !isServerLocked;
 
   let reorderPausedText = '';
   if (isFiltered && isCustomSorted) {
-    reorderPausedText =
-      'Load order drag-and-drop and move controls are disabled while search, status filters, or custom sorting are active.';
+    reorderPausedText = t('mods.banners.reorderPausedFilteredAndSorted');
   } else if (isFiltered) {
-    reorderPausedText =
-      'Load order drag-and-drop and move controls are disabled while search or status filters are active.';
+    reorderPausedText = t('mods.banners.reorderPausedFiltered');
   } else if (isCustomSorted) {
-    reorderPausedText =
-      'Load order drag-and-drop and move controls are disabled while custom sorting is active.';
+    reorderPausedText = t('mods.banners.reorderPausedSorted');
   }
 
   return (
     <>
       {isServerLocked && (
-        <Notice variant="warning" title="Server is Active — Mod Configuration Locked">
-          This server is currently <strong className="uppercase">{serverStatus}</strong>. Adding,
-          editing, toggling, reordering, and deleting mods are disabled while the process is active.
-          You may still check for Steam Workshop updates.
+        <Notice variant="warning" title={t('mods.banners.lockedTitle')}>
+          <Trans
+            t={t}
+            i18nKey="mods.banners.lockedBody"
+            values={{ status: t(`serverStatus.${serverStatus}`) }}
+            components={{ status: <strong className="uppercase" /> }}
+          />
         </Notice>
       )}
 
       {updateAvailableCount > 0 && (
-        <Notice variant="info" title="Workshop Updates Available">
-          {updateAvailableCount} update(s) available on Steam Workshop compared to your recorded
-          sync timestamps.
+        <Notice variant="info" title={t('mods.banners.updatesTitle')}>
+          {t('mods.banners.updatesBody', { count: updateAvailableCount })}
         </Notice>
       )}
 
@@ -52,7 +54,7 @@ export function ModsStatusBanners({
           {showReorderPaused && <span>{reorderPausedText}</span>}
           {isCustomSorted && (
             <Button variant="text" onClick={onResetSort}>
-              Reset to Load Order
+              {t('mods.banners.resetSort')}
             </Button>
           )}
         </div>

@@ -1,5 +1,10 @@
-import { fireEvent, render, screen } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import {
+  restoreEnglish,
+  switchToUkrainianTestBundle,
+} from '@aegis/web/core/i18n/__fixtures__/uk-test-bundle';
 
 import { StopServerDialog, type StopServerDialogProps } from './StopServerDialog';
 
@@ -131,5 +136,44 @@ describe('StopServerDialog', () => {
       screen.getByRole('button', { name: /Stop now/ }).closest('form') as HTMLElement,
     );
     expect(onSubmit).not.toHaveBeenCalled();
+  });
+
+  // R-STR-2: the delay in the summary is a plural-aware dictionary text, not the English contract
+  // text from formatStopDelay. Assumed keys: maintenance.delay.minutes_{one,few,many,other}
+  // ({{count}}). The presets are whole minutes, so seconds and hours never show here.
+  describe('delay in the current language', () => {
+    const UK_DELAY = {
+      maintenance: {
+        stop: { delayedSummary: 'UK зупинка через {{delay}}' },
+        delay: {
+          minutes_one: '{{count}} хвилину',
+          minutes_few: '{{count}} хвилини',
+          minutes_many: '{{count}} хвилин',
+          minutes_other: '{{count}} хвилини',
+        },
+      },
+    };
+
+    afterEach(async () => {
+      cleanup();
+      await act(async () => {
+        await restoreEnglish();
+      });
+    });
+
+    it.each([
+      ['1 min', 'UK зупинка через 1 хвилину'],
+      ['5 min', 'UK зупинка через 5 хвилин'],
+      ['30 min', 'UK зупинка через 30 хвилин'],
+    ])('shows the %s delay from the dictionary in the summary', async (label, summary) => {
+      await act(async () => {
+        await switchToUkrainianTestBundle(UK_DELAY);
+      });
+      renderDialog();
+
+      fireEvent.click(preset(label));
+
+      expect(screen.getByText(summary)).toBeInTheDocument();
+    });
   });
 });

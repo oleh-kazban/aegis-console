@@ -1,6 +1,8 @@
 import { Fragment, type ReactElement, type ReactNode, useContext, useEffect, useRef } from 'react';
+import { useTranslation } from 'react-i18next';
 
 import { Link, useLocation, useMatches } from '@tanstack/react-router';
+import type { TFunction } from 'i18next';
 import { Bell, HelpCircle, Menu, Settings } from 'lucide-react';
 
 import {
@@ -15,6 +17,7 @@ import {
 import {
   acknowledgeGreeting,
   getUserGreetingNotificationId,
+  i18n,
   isGreetingAcknowledged,
   useActiveServer,
   useLayoutStore,
@@ -43,24 +46,21 @@ interface BreadcrumbTrailProps {
   scope: string;
 }
 
-function getTrailCrumbs({
-  isLoading,
-  isDashboard,
-  activeServer,
-  subpageLabel,
-  scope,
-}: BreadcrumbTrailProps): Crumb[] {
+function getTrailCrumbs(
+  { isLoading, isDashboard, activeServer, subpageLabel, scope }: BreadcrumbTrailProps,
+  t: TFunction,
+): Crumb[] {
   const workspace: Crumb = {
     id: 'workspace',
     link: (
       <Link to="/dashboard" search={activeServer ? { serverId: activeServer.id } : undefined}>
-        Workspace
+        {t('shell.header.workspace')}
       </Link>
     ),
   };
 
   if (scope === 'user') {
-    return [workspace, { id: 'page', label: subpageLabel ?? 'Operator profile' }];
+    return [workspace, { id: 'page', label: subpageLabel ?? t('shell.nav.profile') }];
   }
 
   if (scope === 'appliance') {
@@ -70,12 +70,12 @@ function getTrailCrumbs({
         id: 'appliance',
         link: (
           <Link to="/settings/steam" search={() => ({})}>
-            Appliance Administration
+            {t('shell.header.applianceAdministration')}
           </Link>
         ),
       },
     ];
-    return subpageLabel && subpageLabel !== 'Appliance Administration'
+    return subpageLabel && subpageLabel !== t('shell.header.applianceAdministration')
       ? [...crumbs, { id: 'page', label: subpageLabel }]
       : crumbs;
   }
@@ -85,7 +85,7 @@ function getTrailCrumbs({
       workspace,
       {
         id: 'servers',
-        link: <Link to="/dashboard">Servers</Link>,
+        link: <Link to="/dashboard">{t('shell.header.servers')}</Link>,
       },
       {
         id: 'server',
@@ -106,7 +106,7 @@ function getTrailCrumbs({
       id: 'servers',
       link: (
         <Link to="/dashboard" search={search}>
-          Servers
+          {t('shell.header.servers')}
         </Link>
       ),
     };
@@ -130,20 +130,21 @@ function getTrailCrumbs({
 
   // When no server is selected (e.g. zero servers registered)
   if (isDashboard) {
-    return [workspace, { id: 'page', label: 'Servers' }];
+    return [workspace, { id: 'page', label: t('shell.header.servers') }];
   }
 
   return [
     workspace,
-    { id: 'servers', link: <Link to="/dashboard">Servers</Link> },
+    { id: 'servers', link: <Link to="/dashboard">{t('shell.header.servers')}</Link> },
     { id: 'page', label: subpageLabel },
   ];
 }
 
 function BreadcrumbTrail(props: BreadcrumbTrailProps) {
-  const crumbs = getTrailCrumbs(props);
+  const { t } = useTranslation();
+  const crumbs = getTrailCrumbs(props, t);
   return (
-    <Breadcrumbs aria-label="Breadcrumb" className="min-w-0 text-xs">
+    <Breadcrumbs aria-label={t('shell.header.breadcrumb')} className="min-w-0 text-xs">
       <BreadcrumbList>
         {crumbs.map((crumb, index) => {
           const isLast = index === crumbs.length - 1;
@@ -167,6 +168,7 @@ function BreadcrumbTrail(props: BreadcrumbTrailProps) {
 
 /* Workspace Top Header Bar */
 export function Header() {
+  const { t } = useTranslation();
   const { isMobileSidebarOpen, toggleMobileSidebar } = useLayoutStore();
   const { activeServer, isLoading } = useActiveServer();
   const { scope, isAppliance } = useNavigationContext();
@@ -186,8 +188,9 @@ export function Header() {
   const matchedBreadcrumb = [...(matches ?? [])]
     .reverse()
     .find(match => Boolean(match.staticData?.breadcrumb))?.staticData?.breadcrumb;
-  const subpageLabel =
-    matchedBreadcrumb ?? (pathname.startsWith('/settings') ? 'Settings' : undefined);
+  let subpageLabel: string | undefined;
+  if (matchedBreadcrumb) subpageLabel = t(matchedBreadcrumb);
+  else if (pathname.startsWith('/settings')) subpageLabel = t('shell.header.settings');
 
   useEffect(() => {
     const previousUserId = prevUserIdRef.current;
@@ -203,15 +206,16 @@ export function Header() {
       return;
     }
 
-    const displayName = user.displayName?.trim() || user.username.trim() || 'Operator';
+    const displayName =
+      user.displayName?.trim() || user.username.trim() || i18n.t('shell.header.operatorFallback');
     const operatorId = user.id;
 
     addNotification({
       id: getUserGreetingNotificationId(operatorId),
-      title: `Welcome to Aegis Console, ${displayName}`,
-      description: 'Review the operator FAQ for server controls, mod keys, and troubleshooting.',
+      title: i18n.t('shell.header.greeting.title', { name: displayName }),
+      description: i18n.t('shell.header.greeting.description'),
       severity: 'info',
-      actionLabel: 'Open FAQ',
+      actionLabel: i18n.t('shell.header.greeting.action'),
       onAction: item => {
         markAsRead(item.id);
         acknowledgeGreeting(operatorId);
@@ -256,7 +260,7 @@ export function Header() {
           {/* Sidebar toggle button (mobile / future desktop collapse hook) */}
           <button
             type="button"
-            aria-label="Toggle navigation menu"
+            aria-label={t('shell.header.toggleNavigation')}
             aria-expanded={isMobileSidebarOpen}
             onClick={toggleMobileSidebar}
             className="lg:hidden p-2 rounded-lg border border-[var(--color-border)] text-[var(--color-text-secondary)] hover:bg-[var(--color-surface-hover)] transition-colors mr-1 cursor-pointer"
@@ -301,8 +305,8 @@ export function Header() {
               }
               dismissNotification(id);
             }}
-            emptyText="No notifications yet"
-            emptyDescription="Server alerts and operation updates will appear here"
+            emptyText={t('shell.header.notificationsEmpty')}
+            emptyDescription={t('shell.header.notificationsEmptyDescription')}
             alignment="end"
             className="border-0 bg-transparent shadow-none text-[var(--color-text-secondary)] hover:text-[var(--color-text-main)]"
             triggerIcon={<Bell className="w-[19px] h-[19px] overflow-visible" aria-hidden="true" />}
@@ -312,8 +316,8 @@ export function Header() {
           <Link
             to="/settings/steam"
             search={() => ({})}
-            aria-label="Appliance administration"
-            title="Appliance Administration"
+            aria-label={t('shell.header.applianceAdministrationLabel')}
+            title={t('shell.header.applianceAdministration')}
             className={`p-2 rounded-lg transition-colors cursor-pointer ${
               isAppliance
                 ? 'bg-[var(--color-primary-light)] text-[var(--color-primary)]'
@@ -327,7 +331,7 @@ export function Header() {
           {/* Help / Docs */}
           <button
             type="button"
-            aria-label="Documentation and help"
+            aria-label={t('shell.header.help')}
             aria-expanded={isFaqOpen}
             onClick={() => toggleFaqModal()}
             className="p-2 rounded-lg text-[var(--color-text-secondary)] hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text-main)] transition-colors cursor-pointer"

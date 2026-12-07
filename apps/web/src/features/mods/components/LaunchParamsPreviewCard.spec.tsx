@@ -59,7 +59,7 @@ describe('LaunchParamsPreviewCard', () => {
     );
 
     expect(screen.getByText('Mods Missing @Folder Name')).toBeInTheDocument();
-    expect(screen.getByText(/2 enabled mod\(s\) do not have a configured/i)).toBeInTheDocument();
+    expect(screen.getByText(/2 enabled mods do not have a configured/i)).toBeInTheDocument();
     expect(
       screen.getByText('No enabled client/server mods with a @folderName'),
     ).toBeInTheDocument();

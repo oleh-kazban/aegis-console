@@ -1,3 +1,5 @@
+import { useTranslation } from 'react-i18next';
+
 import { Navigate, useNavigate } from '@tanstack/react-router';
 import { Compass, LayoutDashboard } from 'lucide-react';
 
@@ -8,22 +10,23 @@ import { useDocumentTitle } from '../../core/navigation/useDocumentTitle';
 import { useAuth } from '../auth';
 
 function NotFoundPage() {
+  const { t } = useTranslation();
   const navigate = useNavigate();
-  useDocumentTitle('Page not found', false);
+  useDocumentTitle(t('shell.notFound.documentTitle'), false);
 
   return (
     <PageContainer>
       <ErrorPage
         icon={Compass}
-        label="ERROR 404"
-        title="Page not found"
-        description="The page you are looking for does not exist or has been moved."
+        label={t('shell.notFound.label')}
+        title={t('shell.notFound.title')}
+        description={t('shell.notFound.description')}
         primaryAction={{
-          label: 'Back to dashboard',
+          label: t('shell.notFound.backToDashboard'),
           icon: LayoutDashboard,
           onClick: () => void navigate({ to: '/dashboard' }),
         }}
-        hint="If you entered the address manually, check it and try again."
+        hint={t('shell.notFound.hint')}
       />
     </PageContainer>
   );

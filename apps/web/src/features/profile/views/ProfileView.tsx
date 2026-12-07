@@ -1,3 +1,5 @@
+import { useTranslation } from 'react-i18next';
+
 import { PageContainer } from '@aegis/web/components';
 
 import { useProfileQuery } from '../api/profile.queries';
@@ -7,6 +9,7 @@ import { ProfileIdentityCard } from '../components/ProfileIdentityCard';
 import { ThemeSelectorCard } from '../components/ThemeSelectorCard';
 
 export function ProfileView() {
+  const { t } = useTranslation();
   const { data: profile, isLoading } = useProfileQuery();
 
   return (
@@ -14,11 +17,10 @@ export function ProfileView() {
       <div className="space-y-6">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-[var(--color-text-main)]">
-            Operator Profile & Preferences
+            {t('profile.view.title')}
           </h1>
           <p className="text-sm text-[var(--color-text-muted)] mt-1">
-            Configure operator identity, regional temporal formatting, client theme, and stateful
-            active sessions.
+            {t('profile.view.subtitle')}
           </p>
         </div>
 

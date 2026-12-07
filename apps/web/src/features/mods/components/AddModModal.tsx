@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 
 import { FolderPlus, Link2, PackagePlus, Search } from 'lucide-react';
 
@@ -20,17 +21,12 @@ export interface AddModModalProps {
 
 type AddModTab = 'url' | 'search' | 'local';
 
-const MODAL_TAB_ITEMS = [
-  { id: 'url', label: 'URL / ID / Collection', icon: <Link2 className="w-3.5 h-3.5" /> },
-  { id: 'search', label: 'Search Workshop', icon: <Search className="w-3.5 h-3.5" /> },
-  { id: 'local', label: 'Local Mod', icon: <FolderPlus className="w-3.5 h-3.5" /> },
-];
-
 function AddModDialog({
   serverId,
   installedWorkshopIds,
   onClose,
 }: Omit<AddModModalProps, 'isOpen'>) {
+  const { t } = useTranslation();
   const [activeTab, setActiveTab] = useState<AddModTab>('url');
   const [loadTargetByTab, setLoadTargetByTab] = useState<Record<AddModTab, ModLoadTarget>>({
     url: MOD_LOAD_TARGET.CLIENT_SERVER,
@@ -46,12 +42,21 @@ function AddModDialog({
   };
 
   const modalTitle = MODAL_TITLE_BY_TARGET[loadTargetByTab[activeTab]];
+  const tabItems = [
+    { id: 'url', label: t('mods.addMod.tabs.url'), icon: <Link2 className="w-3.5 h-3.5" /> },
+    { id: 'search', label: t('mods.addMod.tabs.search'), icon: <Search className="w-3.5 h-3.5" /> },
+    {
+      id: 'local',
+      label: t('mods.addMod.tabs.local'),
+      icon: <FolderPlus className="w-3.5 h-3.5" />,
+    },
+  ];
 
   return (
     <Modal
       size="lg"
       title={modalTitle}
-      description="Resolve a Steam Workshop item or collection, search Workshop, or register a local mod"
+      description={t('mods.addMod.description')}
       icon={
         <div className="p-2 rounded-lg bg-[var(--color-primary-light)] text-[var(--color-primary)]">
           <PackagePlus className="w-5 h-5" />
@@ -62,8 +67,8 @@ function AddModDialog({
       <Tabs
         value={activeTab}
         onChange={val => setActiveTab(val as AddModTab)}
-        items={MODAL_TAB_ITEMS}
-        aria-label="Add mod source"
+        items={tabItems}
+        aria-label={t('mods.addMod.tabsLabel')}
       >
         <TabContent value="url">
           <UrlLookupTab

@@ -1,4 +1,5 @@
 import { type MouseEvent, useId } from 'react';
+import { useTranslation } from 'react-i18next';
 
 import { useQuery } from '@tanstack/react-query';
 import { Play } from 'lucide-react';
@@ -25,6 +26,7 @@ export interface StartServerTileProps {
  * (`aria-disabled`) and says why as visible text above it.
  */
 export function StartServerTile({ server }: StartServerTileProps) {
+  const { t } = useTranslation();
   const hintId = useId();
 
   const readiness = useQuery({
@@ -36,7 +38,7 @@ export function StartServerTile({ server }: StartServerTileProps) {
     serverId: server.id,
     request: id => apiClient.servers.start(id),
     successCode: 'SERVER_START_REQUESTED',
-    errorTitle: 'Start Failed',
+    errorTitle: t('maintenance.start.errorTitle'),
   });
 
   const blocker = getStartBlocker({
@@ -56,8 +58,8 @@ export function StartServerTile({ server }: StartServerTileProps) {
 
   return (
     <LifecycleActionTile
-      title="Start server"
-      description="Launch the DayZ server with its compiled launch command. It counts as running once it has stayed up for the startup window."
+      title={t('maintenance.start.title')}
+      description={t('maintenance.start.description')}
       hint={blocker}
       hintId={hintId}
       action={
@@ -69,7 +71,7 @@ export function StartServerTile({ server }: StartServerTileProps) {
           aria-describedby={blocker ? hintId : undefined}
           onClick={handleClick}
         >
-          Start server
+          {t('maintenance.start.button')}
         </Button>
       }
     />

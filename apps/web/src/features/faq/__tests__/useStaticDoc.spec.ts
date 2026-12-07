@@ -35,8 +35,12 @@ describe('useStaticDoc and fetchStaticDoc', () => {
   describe('queryKeys contract', () => {
     it('produces predictable query keys for caching', () => {
       expect(staticDocQueryKeys.all).toEqual(['static-doc']);
-      expect(staticDocQueryKeys.doc('faq')).toEqual(['static-doc', 'faq']);
-      expect(staticDocQueryKeys.doc('history')).toEqual(['static-doc', 'history']);
+      expect(staticDocQueryKeys.doc('faq', 'en-US')).toEqual(['static-doc', 'faq', 'en-US']);
+      expect(staticDocQueryKeys.doc('history', 'uk-UA')).toEqual([
+        'static-doc',
+        'history',
+        'uk-UA',
+      ]);
     });
   });
 

@@ -40,18 +40,28 @@ export const DEFAULT_SORT_STATE: ModSortState = { key: 'order', direction: 'asc'
 export const MOD_COLUMNS_STORAGE_KEY = 'dsm.mods.table.columns';
 export const LOCKED_MOD_COLUMN_IDS = new Set<string>(['order', 'mod', 'enabled', 'actions']);
 
+const modColumn = (id: ModColumnId, isVisible: boolean, canHide: boolean): TableColumnItem => ({
+  id,
+  // Read at use time, so a language switch relabels the columns.
+  get label() {
+    return i18n.t(`mods.columns.${id}`);
+  },
+  isVisible,
+  canHide,
+});
+
 export const DEFAULT_MOD_COLUMNS: TableColumnItem[] = [
-  { id: 'order', label: 'Order', isVisible: true, canHide: false },
-  { id: 'mod', label: 'Mod', isVisible: true, canHide: false },
-  { id: 'folderName', label: '@Folder', isVisible: true, canHide: true },
-  { id: 'loadTarget', label: 'Target', isVisible: true, canHide: true },
-  { id: 'sizeBytes', label: 'Size', isVisible: true, canHide: true },
-  { id: 'syncStatus', label: 'Sync Status', isVisible: true, canHide: true },
-  { id: 'remoteUpdatedAt', label: 'Workshop Updated', isVisible: false, canHide: true },
-  { id: 'lastSyncedAt', label: 'Last Synced', isVisible: false, canHide: true },
-  { id: 'createdAt', label: 'Added', isVisible: false, canHide: true },
-  { id: 'enabled', label: 'Enabled', isVisible: true, canHide: false },
-  { id: 'actions', label: 'Actions', isVisible: true, canHide: false },
+  modColumn('order', true, false),
+  modColumn('mod', true, false),
+  modColumn('folderName', true, true),
+  modColumn('loadTarget', true, true),
+  modColumn('sizeBytes', true, true),
+  modColumn('syncStatus', true, true),
+  modColumn('remoteUpdatedAt', false, true),
+  modColumn('lastSyncedAt', false, true),
+  modColumn('createdAt', false, true),
+  modColumn('enabled', true, false),
+  modColumn('actions', true, false),
 ];
 
 const DEFAULT_COLUMN_BY_ID = new Map(DEFAULT_MOD_COLUMNS.map(col => [col.id, col]));
@@ -80,14 +90,14 @@ export function getSyncBadgeProps(syncStatus: ModSyncStatus): {
 } {
   switch (syncStatus) {
     case 'up_to_date':
-      return { status: 'success', label: 'Up to date' };
+      return { status: 'success', label: i18n.t('mods.syncStatus.upToDate') };
     case 'update_available':
-      return { status: 'warning', label: 'Update available' };
+      return { status: 'warning', label: i18n.t('mods.syncStatus.updateAvailable') };
     case 'not_synced':
-      return { status: 'neutral', label: 'Not synced' };
+      return { status: 'neutral', label: i18n.t('mods.syncStatus.notSynced') };
     case 'local':
     default:
-      return { status: 'info', label: 'Local' };
+      return { status: 'info', label: i18n.t('mods.syncStatus.local') };
   }
 }
 
@@ -96,12 +106,12 @@ export function getTargetLabel(target: ModLoadTarget): {
   color: 'primary' | 'info' | 'default';
 } {
   if (target === MOD_LOAD_TARGET.CLIENT_SERVER) {
-    return { label: 'Client & Server', color: 'primary' };
+    return { label: i18n.t('mods.targets.clientServer'), color: 'primary' };
   }
   if (target === MOD_LOAD_TARGET.SERVER_ONLY) {
-    return { label: 'Server Only', color: 'info' };
+    return { label: i18n.t('mods.targets.serverOnly'), color: 'info' };
   }
-  return { label: 'Client Optional', color: 'default' };
+  return { label: i18n.t('mods.targets.clientOptional'), color: 'default' };
 }
 
 function normalizeStoredColumns(stored: unknown): {
@@ -132,12 +142,7 @@ function normalizeStoredColumns(stored: unknown): {
       isVisible = rawVisible;
     }
 
-    normalized.push({
-      id: def.id,
-      label: def.label,
-      isVisible,
-      canHide: !isLocked,
-    });
+    normalized.push(modColumn(rawId as ModColumnId, isVisible, !isLocked));
   }
 
   return { normalized, seen };

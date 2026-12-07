@@ -2,6 +2,7 @@ import type { QueryClient } from '@tanstack/react-query';
 
 import { serverStopFailedEventSchema } from '@aegis/api-contracts';
 
+import { i18n } from '../i18n';
 import { notifyBackground } from '../notifications/notify';
 import { serverQueries, type ServerStopFailure } from '../server/server.queries';
 
@@ -20,8 +21,8 @@ export function applyServerStopFailed(queryClient: QueryClient, data: unknown): 
   queryClient.setQueryData(serverQueries.stopFailure(serverId).queryKey, failure);
   notifyBackground({
     id: `server.stop.failed:${serverId}`,
-    title: 'The scheduled stop did not run',
-    description: `${message} The server is still running; Force-stop is still available.`,
+    title: i18n.t('shell.serverEvents.stopFailed.title'),
+    description: i18n.t('shell.serverEvents.stopFailed.description', { message }),
     severity: 'danger',
   });
 }

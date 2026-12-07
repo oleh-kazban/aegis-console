@@ -1,3 +1,5 @@
+import { useTranslation } from 'react-i18next';
+
 import type { SteamSettingsDto } from '@aegis/api-contracts';
 import { Card, Input, ProgressBar } from '@aegis/ui';
 
@@ -5,10 +7,11 @@ import type { SteamSettingsFormState } from '../hooks/useSteamSettingsForm';
 import { resolveStorageVariant } from '../steam-settings.utils';
 
 function WorkshopCapacityBar({ storage }: { storage?: { totalBytes: number; freeBytes: number } }) {
+  const { t } = useTranslation();
   if (!storage || storage.totalBytes <= 0) {
     return (
       <p className="mt-1 text-xs text-[var(--color-text-muted)]">
-        Volume capacity unknown until path is created and verified
+        {t('steam.paths.capacityUnknown')}
       </p>
     );
   }
@@ -28,8 +31,11 @@ function WorkshopCapacityBar({ storage }: { storage?: { totalBytes: number; free
         variant={variant}
         size="sm"
         showValue
-        valueLabel={`${freeGb.toFixed(1)} GB free of ${totalGb.toFixed(1)} GB`}
-        aria-label="Workshop storage partition capacity"
+        valueLabel={t('steam.paths.capacityValue', {
+          free: freeGb.toFixed(1),
+          total: totalGb.toFixed(1),
+        })}
+        aria-label={t('steam.paths.capacityLabel')}
       />
     </div>
   );
@@ -41,59 +47,50 @@ interface SteamStoragePathsCardProps {
 }
 
 export function SteamStoragePathsCard({ settings, form }: SteamStoragePathsCardProps) {
+  const { t } = useTranslation();
   const { values, fieldErrors, setField } = form;
 
   return (
-    <Card
-      title="Filesystem & Workshop Storage Paths"
-      subtitle="Local filesystem directories for the SteamCMD binary, workshop downloads, and session metadata"
-    >
+    <Card title={t('steam.paths.title')} subtitle={t('steam.paths.subtitle')}>
       <div className="space-y-4 pt-2">
         <div className="space-y-1">
           <Input
-            label="SteamCMD Binary Path"
-            placeholder="e.g. C:\steamcmd\steamcmd.exe or /usr/games/steamcmd"
+            label={t('steam.paths.steamCmdLabel')}
+            placeholder={t('steam.paths.steamCmdPlaceholder')}
             value={values.steamCmdPath}
             error={fieldErrors.steamCmdPath}
             onChange={e => {
               setField('steamCmdPath', e.target.value);
             }}
           />
-          <p className="text-xs text-[var(--color-text-muted)]">
-            Absolute path to the executable binary or its parent directory.
-          </p>
+          <p className="text-xs text-[var(--color-text-muted)]">{t('steam.paths.steamCmdHint')}</p>
         </div>
 
         <div className="space-y-1">
           <Input
-            label="Workshop Staging Path"
-            placeholder="e.g. D:\DayZServer\steamapps\workshop"
+            label={t('steam.paths.workshopLabel')}
+            placeholder={t('steam.paths.workshopPlaceholder')}
             value={values.steamWorkshopPath}
             error={fieldErrors.steamWorkshopPath}
             onChange={e => {
               setField('steamWorkshopPath', e.target.value);
             }}
           />
-          <p className="text-xs text-[var(--color-text-muted)]">
-            Directory where DayZ mods are downloaded. Needs capacity for 50GB–200GB+.
-          </p>
+          <p className="text-xs text-[var(--color-text-muted)]">{t('steam.paths.workshopHint')}</p>
           <WorkshopCapacityBar storage={settings.storageStats?.workshop} />
         </div>
 
         <div className="space-y-1">
           <Input
-            label="SteamCMD Working Folder"
-            placeholder="e.g. C:\DayZServer\steamapps"
+            label={t('steam.paths.metaLabel')}
+            placeholder={t('steam.paths.metaPlaceholder')}
             value={values.steamMetaPath}
             error={fieldErrors.steamMetaPath}
             onChange={e => {
               setField('steamMetaPath', e.target.value);
             }}
           />
-          <p className="text-xs text-[var(--color-text-muted)]">
-            Folder where SteamCMD runs are started. Session files are kept by SteamCMD next to its
-            program, not here.
-          </p>
+          <p className="text-xs text-[var(--color-text-muted)]">{t('steam.paths.metaHint')}</p>
         </div>
       </div>
     </Card>

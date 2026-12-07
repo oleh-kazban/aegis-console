@@ -2,6 +2,8 @@ import { z } from 'zod';
 
 export const PASSWORD_MIN_LENGTH = 8;
 export const PASSWORD_MAX_LENGTH = 64;
+export const USERNAME_MIN_LENGTH = 3;
+export const USERNAME_MAX_LENGTH = 32;
 const PASSWORD_NUMBER = /\d/;
 const PASSWORD_LOWER = /[a-z]/;
 const PASSWORD_UPPER = /[A-Z]/;
@@ -36,6 +38,6 @@ export const passwordSchema = createPasswordSchema('Password');
 
 export const usernameSchema = z
   .string()
-  .min(3, 'Username must be at least 3 characters')
-  .max(32, 'Username must not exceed 32 characters')
+  .min(USERNAME_MIN_LENGTH, `Username must be at least ${USERNAME_MIN_LENGTH} characters`)
+  .max(USERNAME_MAX_LENGTH, `Username must not exceed ${USERNAME_MAX_LENGTH} characters`)
   .regex(/^[A-Za-z0-9._-]+$/, 'Username may contain only letters, digits, ".", "_" and "-"');

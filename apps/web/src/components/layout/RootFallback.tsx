@@ -1,9 +1,11 @@
 import { useEffect } from 'react';
+import { useTranslation } from 'react-i18next';
 
 import type { ErrorComponentProps } from '@tanstack/react-router';
 import { RefreshCw, RotateCcw, TriangleAlert } from 'lucide-react';
 
 import { Loader } from '@aegis/ui';
+import { i18n } from '@aegis/web/core';
 
 import { ErrorPage } from './ErrorPage';
 import { PageContainer } from './PageContainer';
@@ -25,50 +27,50 @@ export interface RootErrorFallbackProps extends Partial<ErrorComponentProps> {
   variant?: 'inline' | 'screen';
 }
 
-const DEFAULT_ERROR_TEXT = 'An unexpected routing error occurred.';
-
 /** Technical text for support: the error, the route and the time. No request data, no stack. */
 function describeError(error: unknown): string {
   const text =
     error instanceof Error
       ? `${error.name}: ${error.message}`
-      : String(error ?? DEFAULT_ERROR_TEXT);
-  return [text, `Route: ${window.location.pathname}`, `Time: ${new Date().toISOString()}`].join(
-    '\n',
-  );
+      : String(error ?? i18n.t('shell.crash.unknownError'));
+  return [
+    text,
+    i18n.t('shell.crash.route', { path: window.location.pathname }),
+    i18n.t('shell.crash.time', { time: new Date().toISOString() }),
+  ].join('\n');
 }
 
 export function RootErrorFallback({ error, reset, variant = 'screen' }: RootErrorFallbackProps) {
+  const { t } = useTranslation();
+  const documentTitle = t('shell.crash.documentTitle');
   useEffect(() => {
     const previous = document.title;
-    document.title = 'Something went wrong · Aegis';
+    document.title = documentTitle;
     return () => {
       document.title = previous;
     };
-  }, []);
+  }, [documentTitle]);
 
   const reload = {
-    label: 'Reload console',
+    label: t('shell.crash.reload'),
     icon: RefreshCw,
     onClick: () => window.location.reload(),
   };
-  const retry = reset ? { label: 'Try again', icon: RotateCcw, onClick: () => reset() } : undefined;
+  const retry = reset
+    ? { label: t('shell.crash.retry'), icon: RotateCcw, onClick: () => reset() }
+    : undefined;
 
   const page = (
     <ErrorPage
       variant={variant}
       tone="danger"
       icon={TriangleAlert}
-      label="ERROR"
-      title="Something went wrong"
-      description={
-        retry
-          ? 'The console hit an unexpected problem. Try again, or reload the console.'
-          : 'The console hit an unexpected problem. Reload the console to continue.'
-      }
+      label={t('shell.crash.label')}
+      title={t('shell.crash.title')}
+      description={retry ? t('shell.crash.descriptionRetry') : t('shell.crash.descriptionReload')}
       primaryAction={retry ?? reload}
       secondaryAction={retry ? reload : undefined}
-      hint="If the problem continues, contact your administrator."
+      hint={t('shell.crash.hint')}
       details={describeError(error)}
     />
   );

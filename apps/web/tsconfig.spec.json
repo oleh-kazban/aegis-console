@@ -6,6 +6,7 @@
     "types": ["node", "vite/client", "@testing-library/jest-dom/vitest"]
   },
   "include": [
+    "src/**/*.d.ts",
     "src/**/*.test.ts",
     "src/**/*.test.tsx",
     "src/**/*.spec.ts",

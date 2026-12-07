@@ -1,5 +1,10 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
+
+import {
+  restoreEnglish,
+  switchToUkrainianTestBundle,
+} from '@aegis/web/core/i18n/__fixtures__/uk-test-bundle';
 
 import { ModsStatusBanners } from './ModsStatusBanners';
 
@@ -46,14 +51,30 @@ describe('ModsStatusBanners', () => {
     renderBanners({ serverStatus: 'running', isServerLocked: true });
 
     expect(screen.getByText('Server is Active — Mod Configuration Locked')).toBeInTheDocument();
-    expect(screen.getByText('running')).toBeInTheDocument();
+    expect(screen.getByText('Running')).toBeInTheDocument();
+    expect(screen.queryByText('running')).not.toBeInTheDocument();
+  });
+
+  it('shows the server status label in the active language', async () => {
+    await act(async () => {
+      await switchToUkrainianTestBundle({ serverStatus: { running: 'uk-running' } });
+    });
+    try {
+      renderBanners({ serverStatus: 'running', isServerLocked: true });
+
+      expect(screen.getByText('uk-running')).toBeInTheDocument();
+    } finally {
+      await act(async () => {
+        await restoreEnglish();
+      });
+    }
   });
 
   it('shows the update notice with the count only when updates are available', () => {
     renderBanners({ updateAvailableCount: 3 });
 
     expect(screen.getByText('Workshop Updates Available')).toBeInTheDocument();
-    expect(screen.getByText(/3 update\(s\) available on Steam Workshop/)).toBeInTheDocument();
+    expect(screen.getByText(/3 updates available on Steam Workshop/)).toBeInTheDocument();
   });
 
   it('explains the paused reorder for filters', () => {

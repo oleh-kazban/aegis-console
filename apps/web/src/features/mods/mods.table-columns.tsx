@@ -20,6 +20,7 @@ import {
   Toggle,
   type useSortableList,
 } from '@aegis/ui';
+import { i18n } from '@aegis/web/core/i18n';
 
 import {
   formatModTimestamp,
@@ -45,9 +46,9 @@ export function formatByteSize(bytes: number | null): string {
   if (bytes === null || bytes <= 0) return '—';
   const mb = bytes / (1024 * 1024);
   if (mb >= 1024) {
-    return `${(mb / 1024).toFixed(2)} GB`;
+    return i18n.t('mods.size.gigabytes', { value: (mb / 1024).toFixed(2) });
   }
-  return `${mb.toFixed(1)} MB`;
+  return i18n.t('mods.size.megabytes', { value: mb.toFixed(1) });
 }
 
 export function buildModRowMenuOptions(params: {
@@ -78,7 +79,7 @@ export function buildModRowMenuOptions(params: {
   const options: DotsFloatingMenuOption[] = [
     {
       id: 'edit',
-      label: 'Edit',
+      label: i18n.t('common.actions.edit'),
       icon: <Pencil className="w-3.5 h-3.5" />,
       disabled: isServerLocked,
       onSelect: onEdit,
@@ -88,7 +89,7 @@ export function buildModRowMenuOptions(params: {
   if (mod.sourceType === MOD_SOURCE_TYPE.WORKSHOP) {
     options.push({
       id: 'mark-synced',
-      label: 'Mark as synced',
+      label: i18n.t('mods.table.markSynced'),
       icon: <CheckCircle2 className="w-3.5 h-3.5" />,
       disabled: isServerLocked,
       onSelect: onMarkSynced,
@@ -98,21 +99,21 @@ export function buildModRowMenuOptions(params: {
   options.push(
     {
       id: 'move-up',
-      label: 'Move up',
+      label: i18n.t('mods.table.moveUp'),
       icon: <ArrowUp className="w-3.5 h-3.5" />,
       disabled: !canReorder || index === 0,
       onSelect: onMoveUp,
     },
     {
       id: 'move-down',
-      label: 'Move down',
+      label: i18n.t('mods.table.moveDown'),
       icon: <ArrowDown className="w-3.5 h-3.5" />,
       disabled: !canReorder || index >= totalMods - 1,
       onSelect: onMoveDown,
     },
     {
       id: 'delete',
-      label: 'Delete',
+      label: i18n.t('common.actions.delete'),
       icon: <Trash2 className="w-3.5 h-3.5" />,
       destructive: true,
       disabled: isServerLocked,
@@ -149,13 +150,15 @@ interface ModColumnDefinition {
 
 export const MOD_COLUMN_REGISTRY: Record<ModColumnId, ModColumnDefinition> = {
   order: {
-    label: 'Order',
+    get label() {
+      return i18n.t('mods.columns.order');
+    },
     sortKey: 'order',
     renderCell: ({ mod, canReorder, handleProps }) => (
       <div className="flex items-center gap-2">
         <button
           type="button"
-          aria-label={`Reorder ${mod.name}`}
+          aria-label={i18n.t('mods.table.reorder', { name: mod.name })}
           disabled={!canReorder}
           {...handleProps}
           className={`p-1 rounded text-[var(--color-text-muted)] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--color-primary)] ${
@@ -173,7 +176,9 @@ export const MOD_COLUMN_REGISTRY: Record<ModColumnId, ModColumnDefinition> = {
     ),
   },
   mod: {
-    label: 'Mod',
+    get label() {
+      return i18n.t('mods.columns.mod');
+    },
     sortKey: 'name',
     renderCell: ({ mod }) => (
       <div className="space-y-0.5">
@@ -185,26 +190,34 @@ export const MOD_COLUMN_REGISTRY: Record<ModColumnId, ModColumnDefinition> = {
             rel="noopener noreferrer"
             className="inline-flex items-center gap-1 whitespace-nowrap text-[11px] font-mono text-[var(--color-primary)] hover:underline"
           >
-            Workshop #{mod.workshopId}
+            {i18n.t('mods.table.workshopLink', { id: mod.workshopId })}
             <ExternalLink className="w-3 h-3 shrink-0" />
           </a>
         ) : (
-          <span className="text-[11px] text-[var(--color-text-muted)]">Local directory mod</span>
+          <span className="text-[11px] text-[var(--color-text-muted)]">
+            {i18n.t('mods.table.localMod')}
+          </span>
         )}
       </div>
     ),
   },
   folderName: {
-    label: '@Folder',
+    get label() {
+      return i18n.t('mods.columns.folderName');
+    },
     renderCell: ({ mod }) =>
       mod.folderName ? (
         <code className="font-mono text-xs text-[var(--color-text-main)]">{mod.folderName}</code>
       ) : (
-        <span className="text-xs italic text-[var(--color-status-warning)]">Missing @folder</span>
+        <span className="text-xs italic text-[var(--color-status-warning)]">
+          {i18n.t('mods.table.missingFolder')}
+        </span>
       ),
   },
   loadTarget: {
-    label: 'Target',
+    get label() {
+      return i18n.t('mods.columns.loadTarget');
+    },
     sortKey: 'loadTarget',
     renderCell: ({ mod }) => {
       const targetTag = getTargetLabel(mod.loadTarget);
@@ -216,7 +229,9 @@ export const MOD_COLUMN_REGISTRY: Record<ModColumnId, ModColumnDefinition> = {
     },
   },
   sizeBytes: {
-    label: 'Size',
+    get label() {
+      return i18n.t('mods.columns.sizeBytes');
+    },
     sortKey: 'sizeBytes',
     renderCell: ({ mod }) => (
       <span className="font-mono text-xs whitespace-nowrap text-[var(--color-text-secondary)]">
@@ -225,7 +240,9 @@ export const MOD_COLUMN_REGISTRY: Record<ModColumnId, ModColumnDefinition> = {
     ),
   },
   syncStatus: {
-    label: 'Sync Status',
+    get label() {
+      return i18n.t('mods.columns.syncStatus');
+    },
     sortKey: 'syncStatus',
     renderCell: ({ mod }) => {
       const badge = getSyncBadgeProps(mod.syncStatus);
@@ -233,7 +250,9 @@ export const MOD_COLUMN_REGISTRY: Record<ModColumnId, ModColumnDefinition> = {
     },
   },
   remoteUpdatedAt: {
-    label: 'Workshop Updated',
+    get label() {
+      return i18n.t('mods.columns.remoteUpdatedAt');
+    },
     sortKey: 'remoteUpdatedAt',
     renderCell: ({ mod }) => (
       <span className="font-mono text-xs whitespace-nowrap text-[var(--color-text-secondary)]">
@@ -242,7 +261,9 @@ export const MOD_COLUMN_REGISTRY: Record<ModColumnId, ModColumnDefinition> = {
     ),
   },
   lastSyncedAt: {
-    label: 'Last Synced',
+    get label() {
+      return i18n.t('mods.columns.lastSyncedAt');
+    },
     sortKey: 'lastSyncedAt',
     renderCell: ({ mod }) => (
       <span className="font-mono text-xs whitespace-nowrap text-[var(--color-text-secondary)]">
@@ -251,7 +272,9 @@ export const MOD_COLUMN_REGISTRY: Record<ModColumnId, ModColumnDefinition> = {
     ),
   },
   createdAt: {
-    label: 'Added',
+    get label() {
+      return i18n.t('mods.columns.createdAt');
+    },
     sortKey: 'createdAt',
     renderCell: ({ mod }) => (
       <span className="font-mono text-xs whitespace-nowrap text-[var(--color-text-secondary)]">
@@ -260,7 +283,9 @@ export const MOD_COLUMN_REGISTRY: Record<ModColumnId, ModColumnDefinition> = {
     ),
   },
   enabled: {
-    label: 'Enabled',
+    get label() {
+      return i18n.t('mods.columns.enabled');
+    },
     sortKey: 'enabled',
     align: 'center',
     headClassName: 'w-20 whitespace-nowrap',
@@ -269,13 +294,15 @@ export const MOD_COLUMN_REGISTRY: Record<ModColumnId, ModColumnDefinition> = {
       <Toggle
         checked={mod.enabled}
         disabled={isServerLocked}
-        aria-label={`Enable ${mod.name}`}
+        aria-label={i18n.t('mods.table.enable', { name: mod.name })}
         onChange={e => onToggleEnabled(e.target.checked)}
       />
     ),
   },
   actions: {
-    label: 'Actions',
+    get label() {
+      return i18n.t('mods.columns.actions');
+    },
     align: 'right',
     renderCell: ({
       mod,
@@ -290,7 +317,7 @@ export const MOD_COLUMN_REGISTRY: Record<ModColumnId, ModColumnDefinition> = {
       onDelete,
     }) => (
       <DotsFloatingMenu
-        ariaLabel={`Actions for ${mod.name}`}
+        ariaLabel={i18n.t('mods.table.actions', { name: mod.name })}
         options={buildModRowMenuOptions({
           mod,
           index,

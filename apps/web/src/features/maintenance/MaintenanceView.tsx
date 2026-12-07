@@ -1,3 +1,5 @@
+import { Trans, useTranslation } from 'react-i18next';
+
 import { useNavigate } from '@tanstack/react-router';
 
 import { EmptyServersState, PageContainer } from '@aegis/web/components';
@@ -7,6 +9,7 @@ import { ServerLifecycleCard } from './components/ServerLifecycleCard';
 
 /** Maintenance & Lifecycle page (DSM-00169): lifecycle actions for the active server. */
 export function MaintenanceView() {
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const { servers, activeServer, isLoading } = useActiveServer();
 
@@ -23,7 +26,7 @@ export function MaintenanceView() {
       <PageContainer>
         <div className="space-y-6">
           <h1 className="text-2xl font-bold tracking-tight text-[var(--color-text-main)]">
-            Maintenance &amp; Lifecycle
+            {t('maintenance.page.title')}
           </h1>
           <EmptyServersState onAddServer={() => void navigate({ to: '/settings/server' })} />
         </div>
@@ -36,12 +39,16 @@ export function MaintenanceView() {
       <div className="space-y-8">
         <div className="border-b border-[var(--color-border)] pb-6">
           <h1 className="text-2xl font-bold tracking-tight text-[var(--color-text-main)]">
-            Maintenance &amp; Lifecycle
+            {t('maintenance.page.title')}
           </h1>
           <p className="mt-1 text-sm text-[var(--color-text-secondary)]">
-            Control the DayZ server process for{' '}
-            <span className="font-semibold text-[var(--color-text-main)]">{activeServer.name}</span>
-            .
+            <Trans
+              i18nKey="maintenance.page.subtitle"
+              values={{ name: activeServer.name }}
+              components={{
+                name: <span className="font-semibold text-[var(--color-text-main)]" />,
+              }}
+            />
           </p>
         </div>
         <ServerLifecycleCard server={activeServer} />

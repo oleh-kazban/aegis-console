@@ -1,12 +1,14 @@
 import { useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 
 import { KeyRound, ShieldAlert } from 'lucide-react';
 
 import { createPasswordSchema } from '@aegis/api-contracts';
 import { Card, Notice, PasswordInput } from '@aegis/ui';
 import { SaveButton } from '@aegis/web/components';
-import { notifyApiError, notifySuccess, useEditableForm } from '@aegis/web/core';
+import { i18n, notifyApiError, notifySuccess, useEditableForm } from '@aegis/web/core';
 
+import { translateCredentialMessage } from '../../auth';
 import { useChangePasswordMutation } from '../api/profile.mutations';
 
 import { PasswordStrengthBar } from './PasswordStrengthBar';
@@ -14,7 +16,9 @@ import { PasswordStrengthBar } from './PasswordStrengthBar';
 type PasswordField = 'currentPassword' | 'newPassword' | 'confirmPassword';
 
 function validateNewPassword(password: string): string | undefined {
-  return createPasswordSchema('New password').safeParse(password).error?.issues[0]?.message;
+  return translateCredentialMessage(
+    createPasswordSchema('New password').safeParse(password).error?.issues[0]?.message,
+  );
 }
 
 type PasswordValues = Record<PasswordField, string>;
@@ -31,17 +35,20 @@ function validatePasswordForm({
   confirmPassword,
 }: PasswordValues): Partial<Record<PasswordField, string>> {
   const errors: Partial<Record<PasswordField, string>> = {};
-  if (!currentPassword) errors.currentPassword = 'Current password is required.';
+  if (!currentPassword) {
+    errors.currentPassword = i18n.t('profile.validation.currentPasswordRequired');
+  }
   const newPasswordError = validateNewPassword(newPassword);
   if (newPasswordError) {
     errors.newPassword = newPasswordError;
   } else if (newPassword !== confirmPassword) {
-    errors.confirmPassword = 'New password and confirmation do not match.';
+    errors.confirmPassword = i18n.t('profile.validation.passwordsDoNotMatch');
   }
   return errors;
 }
 
 export function PasswordRotationCard() {
+  const { t } = useTranslation();
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -83,7 +90,7 @@ export function PasswordRotationCard() {
           notifySuccess('PASSWORD_ROTATED');
         },
         onError: (err: unknown) => {
-          if (!reportServerErrors(err)) notifyApiError(err, 'Password Rotation Failed');
+          if (!reportServerErrors(err)) notifyApiError(err, t('profile.password.failed'));
         },
         onSettled: () => {
           inFlightRef.current = false;
@@ -93,25 +100,21 @@ export function PasswordRotationCard() {
   };
 
   return (
-    <Card
-      title="Security & Password Rotation"
-      subtitle="Update account authentication credentials. Auto-terminates other active device sessions."
-    >
+    <Card title={t('profile.password.title')} subtitle={t('profile.password.subtitle')}>
       <form
         ref={registerForm}
         noValidate
         onSubmit={e => handleSubmit(e, submitValidForm)}
         className="space-y-6"
       >
-        <Notice variant="warning" title="Session Invalidation Policy" icon={ShieldAlert}>
-          Rotating your password immediately invalidates all active tokens and sessions on other
-          browsers and workstations. Your current session will remain authenticated.
+        <Notice variant="warning" title={t('profile.password.noticeTitle')} icon={ShieldAlert}>
+          {t('profile.password.noticeText')}
         </Notice>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-start">
           <PasswordInput
             id="current-password-input"
-            label="Current Password"
+            label={t('profile.password.currentLabel')}
             placeholder="••••••••••••"
             value={currentPassword}
             error={fieldErrors.currentPassword}
@@ -125,7 +128,7 @@ export function PasswordRotationCard() {
           <div>
             <PasswordInput
               id="new-password-input"
-              label="New Password"
+              label={t('profile.password.newLabel')}
               placeholder="••••••••••••"
               value={newPassword}
               error={fieldErrors.newPassword}
@@ -140,12 +143,12 @@ export function PasswordRotationCard() {
 
           <PasswordInput
             id="confirm-password-input"
-            label="Confirm New Password"
+            label={t('profile.password.confirmLabel')}
             placeholder="••••••••••••"
             value={confirmPassword}
             error={
               fieldErrors.confirmPassword ??
-              (confirmMismatch ? 'Passwords do not match' : undefined)
+              (confirmMismatch ? t('profile.password.mismatch') : undefined)
             }
             onChange={e => {
               setConfirmPassword(e.target.value);
@@ -162,7 +165,7 @@ export function PasswordRotationCard() {
             isPending={changePasswordMutation.isPending}
             leftIcon={KeyRound}
           >
-            Rotate Credentials
+            {t('profile.password.submit')}
           </SaveButton>
         </div>
       </form>

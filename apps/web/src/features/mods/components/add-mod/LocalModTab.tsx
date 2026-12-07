@@ -1,4 +1,5 @@
 import type { RefObject } from 'react';
+import { useTranslation } from 'react-i18next';
 
 import type { ModLoadTarget } from '@aegis/api-contracts';
 import { Button, Input, Select } from '@aegis/ui';
@@ -20,6 +21,7 @@ export function LocalModTab({
   onClose: () => void;
   discardGuardSlot: RefObject<DiscardGuard | null>;
 }) {
+  const { t } = useTranslation();
   const {
     name,
     setName,
@@ -35,8 +37,8 @@ export function LocalModTab({
   return (
     <form ref={registerForm} noValidate onSubmit={handleSubmit} className="space-y-4">
       <Input
-        label="Mod Name"
-        placeholder="e.g. Server Custom Scripts"
+        label={t('mods.fields.name')}
+        placeholder={t('mods.addMod.local.namePlaceholder')}
         value={name}
         error={fieldErrors.name}
         onChange={e => {
@@ -46,8 +48,8 @@ export function LocalModTab({
 
       <div className="space-y-1">
         <Input
-          label="@Folder Name"
-          placeholder="e.g. @ServerCustomScripts"
+          label={t('mods.fields.folder')}
+          placeholder={t('mods.addMod.local.folderPlaceholder')}
           value={folderName}
           error={fieldErrors.folderName}
           onChange={e => {
@@ -55,12 +57,12 @@ export function LocalModTab({
           }}
         />
         <p className="text-xs text-[var(--color-text-muted)]">
-          Must start with @ and match the directory inside your server install folder.
+          {t('mods.addMod.local.folderHint')}
         </p>
       </div>
 
       <Select
-        label="Load Target"
+        label={t('mods.fields.loadTarget')}
         options={LOAD_TARGET_OPTIONS}
         value={loadTarget}
         onChange={val => {
@@ -70,10 +72,10 @@ export function LocalModTab({
 
       <div className="flex justify-end gap-3 pt-4 border-t border-[var(--color-border)]">
         <Button variant="secondary" type="button" onClick={() => confirmDiscard(onClose)}>
-          Cancel
+          {t('common.actions.cancel')}
         </Button>
         <Button variant="primary" type="submit" isLoading={isPending}>
-          Add Local Mod
+          {t('mods.addMod.local.submit')}
         </Button>
       </div>
     </form>

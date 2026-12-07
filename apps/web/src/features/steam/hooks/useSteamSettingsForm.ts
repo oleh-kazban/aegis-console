@@ -5,7 +5,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { apiClient } from '@aegis/api-client';
 import type { SteamSettingsDto, UpdateSteamSettingsDto } from '@aegis/api-contracts';
 
-import { notifyApiError, notifySuccess, useEditableForm } from '../../../core';
+import { i18n, notifyApiError, notifySuccess, useEditableForm } from '../../../core';
 import {
   buildSteamSettingsDto,
   resolveAccountErrors,
@@ -54,7 +54,7 @@ export function useSteamSettingsForm(settings: SteamSettingsDto) {
       markSaved();
     },
     onError: (err: Error) => {
-      if (!reportServerErrors(err)) notifyApiError(err, 'Failed to Save Steam Settings');
+      if (!reportServerErrors(err)) notifyApiError(err, i18n.t('steam.toasts.saveFailed'));
     },
     onSettled: () => {
       updateInFlightRef.current = false;

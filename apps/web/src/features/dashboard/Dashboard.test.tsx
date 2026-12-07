@@ -132,8 +132,10 @@ describe('Dashboard Component', () => {
     expect(screen.queryByText('usr-456')).not.toBeInTheDocument();
     expect(screen.queryByText(/Session User ID/i)).not.toBeInTheDocument();
     expect(screen.getByText(/Role:/)).toBeInTheDocument();
+    expect(screen.getByText('Administrator')).toBeInTheDocument();
     expect(screen.getByText(/DayZ Chernarus/)).toBeInTheDocument();
-    expect(screen.getByText(/running/)).toBeInTheDocument();
+    expect(screen.getByText(/\(Running\)/)).toBeInTheDocument();
+    expect(screen.queryByText(/\(running\)/)).not.toBeInTheDocument();
     expect(screen.queryByTestId('zero-state-banner')).not.toBeInTheDocument();
 
     await waitFor(() => {
@@ -146,7 +148,10 @@ describe('Dashboard Component', () => {
     expect(screen.getByTestId('create-server-modal')).toBeInTheDocument();
   });
 
-  it.each(['root', 'setup'] as const)('shows the real role %s', role => {
+  it.each([
+    { role: 'root', label: 'Root' },
+    { role: 'setup', label: 'Setup' },
+  ] as const)('shows the label of the real role $role', ({ role, label }) => {
     vi.mocked(useActiveServer).mockReturnValue({
       servers: [],
       activeServer: null,
@@ -167,8 +172,9 @@ describe('Dashboard Component', () => {
       </AuthContext.Provider>,
     );
 
-    expect(screen.getByText(role)).toBeInTheDocument();
-    expect(screen.queryByText('admin')).not.toBeInTheDocument();
+    expect(screen.getByText(label)).toBeInTheDocument();
+    expect(screen.queryByText(role)).not.toBeInTheDocument();
+    expect(screen.queryByText('Administrator')).not.toBeInTheDocument();
   });
 
   it('handles health check query failure gracefully', async () => {

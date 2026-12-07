@@ -1,16 +1,13 @@
+import { useTranslation } from 'react-i18next';
+
 import { Link, useNavigate, useRouter } from '@tanstack/react-router';
 import { LogOut } from 'lucide-react';
 
 import { useConfirmDiscardAll } from '@aegis/web/core';
-import { useAuth, type UserRole } from '@aegis/web/features/auth';
-
-const ROLE_LABELS: Record<UserRole, string> = {
-  root: 'Root',
-  admin: 'Administrator',
-  setup: 'Setup',
-};
+import { useAuth } from '@aegis/web/features/auth';
 
 export function UserProfile() {
+  const { t } = useTranslation();
   const { user, logout } = useAuth();
   const router = useRouter();
   const navigate = useNavigate();
@@ -28,8 +25,8 @@ export function UserProfile() {
   };
 
   // Derive initials from displayName or username (e.g., "Alex Kovac" -> "AK", "Administrator" -> "AD")
-  const displayName = user?.displayName || user?.username || 'Administrator';
-  const displayRole = user?.role ? ROLE_LABELS[user.role] : 'Administrator';
+  const displayName = user?.displayName || user?.username || t('shell.userProfile.roles.admin');
+  const displayRole = t(`shell.userProfile.roles.${user?.role ?? 'admin'}`);
   const parts = displayName
     .trim()
     .split(/[\s._-]+/)
@@ -42,7 +39,7 @@ export function UserProfile() {
       <Link
         to="/profile"
         search={() => ({})}
-        title="View profile & preferences"
+        title={t('shell.userProfile.viewProfile')}
         className="flex items-center gap-2.5 min-w-0 hover:opacity-85 transition-opacity"
       >
         <div className="w-[30px] h-[30px] rounded-full bg-[var(--color-primary-light)] text-[var(--color-primary)] flex items-center justify-center text-xs font-semibold shrink-0 uppercase">
@@ -58,8 +55,8 @@ export function UserProfile() {
       <button
         type="button"
         onClick={handleLogout}
-        aria-label="Sign out"
-        title="Sign out"
+        aria-label={t('shell.userProfile.signOut')}
+        title={t('shell.userProfile.signOut')}
         className="p-1 text-[var(--color-text-secondary)] hover:text-[var(--color-danger)] rounded transition-colors cursor-pointer"
       >
         <LogOut className="w-4 h-4" />

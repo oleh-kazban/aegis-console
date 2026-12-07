@@ -11,6 +11,7 @@ import {
   type UpdateServerDto,
 } from '@aegis/api-contracts';
 import {
+  i18n,
   notifyApiError,
   notifySuccess,
   serverQueries,
@@ -43,14 +44,17 @@ export function useServerSettingsPage() {
   // Delete Mutation declared ahead of detail query to guard active query state
   const deleteMutation = useMutation({
     mutationFn: () => {
-      if (!activeServerId) throw new Error('No active server selected');
+      if (!activeServerId) throw new Error(i18n.t('serverSettings.errors.noActiveServer'));
       return apiClient.servers.delete(activeServerId);
     },
     onSuccess: () => {
       const cachedDetail = activeServerId
         ? queryClient.getQueryData<ServerDetailDto>(serverQueryKeys.detail(activeServerId))
         : undefined;
-      const deletedServerName = cachedDetail?.name ?? activeServer?.name ?? 'Server';
+      const deletedServerName =
+        cachedDetail?.name ??
+        activeServer?.name ??
+        i18n.t('serverSettings.page.deletedServerFallback');
       deleteDoneRef.current?.();
       const deletedId = activeServerId;
       if (deletedId) {
@@ -78,7 +82,7 @@ export function useServerSettingsPage() {
         });
       }
     },
-    onError: (err: Error) => notifyApiError(err, 'Delete Failed'),
+    onError: (err: Error) => notifyApiError(err, i18n.t('serverSettings.page.deleteErrorTitle')),
     onSettled: () => {
       deleteInFlightRef.current = false;
     },
@@ -101,7 +105,7 @@ export function useServerSettingsPage() {
   // Save Mutation
   const updateMutation = useMutation({
     mutationFn: (payload: UpdateServerDto) => {
-      if (!activeServerId) throw new Error('No active server selected');
+      if (!activeServerId) throw new Error(i18n.t('serverSettings.errors.noActiveServer'));
       return apiClient.servers.update(activeServerId, payload);
     },
     onSuccess: updatedServer => {
@@ -114,7 +118,8 @@ export function useServerSettingsPage() {
     },
     // The single decision point; it runs even after the form unmounted, and then it toasts.
     onError: err => {
-      if (!reportErrorRef.current?.(err)) notifyApiError(err, 'Update Failed');
+      if (!reportErrorRef.current?.(err))
+        notifyApiError(err, i18n.t('serverSettings.page.updateErrorTitle'));
     },
     onSettled: () => {
       updateInFlightRef.current = false;

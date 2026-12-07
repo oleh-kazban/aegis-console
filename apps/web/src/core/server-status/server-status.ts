@@ -66,7 +66,9 @@ function exitDetail(lastExit: ServerLastExitDto): string | null {
   if (lastExit.signal) {
     return lastExit.signal;
   }
-  return lastExit.exitCode === null ? null : `exit ${lastExit.exitCode}`;
+  return lastExit.exitCode === null
+    ? null
+    : i18n.t('shell.serverExit.exitCode', { code: lastExit.exitCode });
 }
 
 /**
@@ -87,7 +89,7 @@ export function getServerExitPresentation(
 export function describeServerExit(lastExit: ServerLastExitDto): ServerExitPresentation {
   const reason = i18n.t(`serverExitReason.${lastExit.reason}`);
   const detail = exitDetail(lastExit);
-  const label = detail ? `${reason} (${detail})` : reason;
+  const label = detail ? i18n.t('shell.serverExit.label', { reason, detail }) : reason;
   const at = new Date(lastExit.at).toLocaleString(i18n.language);
-  return { label, description: `${label} at ${at}` };
+  return { label, description: i18n.t('shell.serverExit.description', { label, at }) };
 }

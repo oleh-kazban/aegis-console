@@ -193,10 +193,15 @@ function noControlBreakChars(val: string): boolean {
   return !/[\r\n\0]/.test(val);
 }
 
+export const SERVER_NAME_MAX_LENGTH = 64;
+export const RCON_PASSWORD_MIN_LENGTH = 6;
+export const RCON_PASSWORD_MAX_LENGTH = 32;
+const RCON_PASSWORD_LENGTH_MESSAGE = `RCON password must be between ${RCON_PASSWORD_MIN_LENGTH} and ${RCON_PASSWORD_MAX_LENGTH} characters`;
+
 export const serverNameSchema = z
   .string()
   .min(1, 'Name is required')
-  .max(64)
+  .max(SERVER_NAME_MAX_LENGTH)
   .refine(noControlBreakChars, 'Control characters (CR, LF, null bytes) are forbidden');
 
 export const rconIpSchema = z
@@ -205,8 +210,8 @@ export const rconIpSchema = z
 
 export const rconPasswordSchema = z
   .string()
-  .min(6, 'RCON password must be between 6 and 32 characters')
-  .max(32, 'RCON password must be between 6 and 32 characters')
+  .min(RCON_PASSWORD_MIN_LENGTH, RCON_PASSWORD_LENGTH_MESSAGE)
+  .max(RCON_PASSWORD_MAX_LENGTH, RCON_PASSWORD_LENGTH_MESSAGE)
   .regex(
     RCON_PASSWORD_ASCII_REGEX,
     'RCON password must use printable ASCII characters without whitespace, quotes, or backslashes',

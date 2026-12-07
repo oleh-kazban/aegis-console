@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 
 import { AlertCircle, Upload } from 'lucide-react';
 
@@ -21,10 +22,9 @@ export interface ImportModsModalProps {
   onClose: () => void;
 }
 
-const TAB_ITEMS = [
-  { id: 'file', label: 'Upload File' },
-  { id: 'json', label: 'Paste JSON' },
-];
+// A code sample of the preset format, the same in every language.
+const PRESET_JSON_EXAMPLE =
+  '{\\n  "steamWsMods": [\\n    { "workshopId": "1559212036", "name": "CF" }\\n  ],\\n  "steamWsServerMods": []\\n}';
 
 function useInstalledWorkshopIds(
   installedMods: ServerModDto[],
@@ -47,6 +47,7 @@ function ImportModsDialog({
   isServerLocked = false,
   onClose,
 }: Omit<ImportModsModalProps, 'isOpen'>) {
+  const { t } = useTranslation();
   const [activeTab, setActiveTab] = useState<'file' | 'json'>('file');
   const [strategy, setStrategy] = useState<ModImportMode>(MOD_IMPORT_MODE.MERGE);
   const [pastedText, setPastedText] = useState<string>('');
@@ -100,8 +101,8 @@ function ImportModsDialog({
     <>
       <Modal
         size="lg"
-        title="Import Mod Preset"
-        description="Import a DayZ launcher JSON preset containing client and server workshop mods."
+        title={t('mods.import.title')}
+        description={t('mods.import.description')}
         icon={
           <div className="p-2 rounded-lg bg-[var(--color-primary-light)] text-[var(--color-primary)]">
             <Upload className="w-5 h-5" />
@@ -112,42 +113,44 @@ function ImportModsDialog({
         footer={
           <>
             <Button variant="secondary" type="button" onClick={requestClose}>
-              Cancel
+              {t('common.actions.cancel')}
             </Button>
             <Button
               variant="primary"
               type="button"
               isLoading={isPending}
               disabled={!canSubmit}
-              title={isServerLocked ? 'Cannot import mods while server is active' : undefined}
+              title={isServerLocked ? t('mods.import.lockedHint') : undefined}
               onClick={handleImportClick}
             >
-              Import Preset
+              {t('mods.import.submit')}
             </Button>
           </>
         }
       >
         <div className="space-y-5 text-left">
           {isServerLocked && (
-            <Notice variant="warning" title="Server is Active — Mod Configuration Locked">
-              Mod configuration cannot be modified while the server process is active. Stop the
-              server to import presets.
+            <Notice variant="warning" title={t('mods.banners.lockedTitle')}>
+              {t('mods.import.lockedBody')}
             </Notice>
           )}
 
           <Tabs
             value={activeTab}
             onChange={val => setActiveTab(val as 'file' | 'json')}
-            items={TAB_ITEMS}
-            aria-label="Preset intake method"
+            items={[
+              { id: 'file', label: t('mods.import.tabs.file') },
+              { id: 'json', label: t('mods.import.tabs.json') },
+            ]}
+            aria-label={t('mods.import.tabsLabel')}
           >
             <TabContent value="file">
               <div className="pt-2">
                 <FileUploader
                   accept=".json"
                   maxSizeBytes={2 * 1024 * 1024}
-                  label="Preset File (.json)"
-                  helperText="Select or drop a DayZ launcher preset JSON file up to 2 MB."
+                  label={t('mods.import.fileLabel')}
+                  helperText={t('mods.import.fileHint')}
                   disabled={isServerLocked}
                   value={selectedFile}
                   onChange={handleFileChange}
@@ -160,7 +163,7 @@ function ImportModsDialog({
                   htmlFor="paste-preset-json"
                   className="block text-xs font-medium text-[var(--color-text-main)]"
                 >
-                  Preset JSON Content
+                  {t('mods.import.jsonLabel')}
                 </label>
                 <textarea
                   id="paste-preset-json"
@@ -171,7 +174,7 @@ function ImportModsDialog({
                     clearApiFieldErrors();
                     setPastedText(e.target.value);
                   }}
-                  placeholder='{\n  "steamWsMods": [\n    { "workshopId": "1559212036", "name": "CF" }\n  ],\n  "steamWsServerMods": []\n}'
+                  placeholder={PRESET_JSON_EXAMPLE}
                   className="w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] p-3 font-mono text-xs text-[var(--color-text-main)] placeholder:text-[var(--color-text-muted)] focus:border-[var(--color-primary)] focus:outline-none focus:ring-1 focus:ring-[var(--color-primary)] disabled:cursor-not-allowed disabled:opacity-50"
                   disabled={isServerLocked}
                 />
@@ -218,11 +221,11 @@ function ImportModsDialog({
 
       {isConfirmingReplace && (
         <Confirmation
-          title="Replace Workshop Mods"
-          description={`${diff.removedCount} Workshop mod(s) not in the preset will be removed from this server. Mods already installed keep their settings.`}
+          title={t('mods.import.replaceTitle')}
+          description={t('mods.import.replaceDescription', { count: diff.removedCount })}
           variant="danger"
-          confirmLabel="Replace Mods"
-          cancelLabel="Cancel"
+          confirmLabel={t('mods.import.replaceConfirm')}
+          cancelLabel={t('common.actions.cancel')}
           isLoading={isPending}
           onConfirm={submitImport}
           onCancel={() => setIsConfirmingReplace(false)}

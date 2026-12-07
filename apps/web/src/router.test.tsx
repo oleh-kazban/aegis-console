@@ -11,6 +11,7 @@ import {
   queryClient,
   ROUTE_BREADCRUMBS,
 } from '@aegis/web/core';
+import { i18n } from '@aegis/web/core/i18n';
 import { AuthProvider } from '@aegis/web/features/auth';
 import { authStorage } from '@aegis/web/features/auth/auth.storage';
 import type { AuthContextValue } from '@aegis/web/features/auth/auth.types';
@@ -279,9 +280,11 @@ describe('Router Topology & Navigation', () => {
         vi.spyOn(apiClient.servers, 'list').mockResolvedValue([server]);
         renderRoute(path, mockAdminAuth);
 
+        // ROUTE_BREADCRUMBS holds dictionary keys; the title shows the English text.
+        const text = i18n.t(label);
         const expected = isServerRoute(path)
-          ? `${label} · ${server.name} · Aegis`
-          : `${label} · Aegis`;
+          ? `${text} · ${server.name} · Aegis`
+          : `${text} · Aegis`;
         await waitFor(() => {
           expect(document.title).toBe(expected);
         });

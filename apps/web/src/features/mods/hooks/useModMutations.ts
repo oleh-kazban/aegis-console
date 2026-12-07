@@ -2,7 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 
 import { apiClient } from '@aegis/api-client';
 import type { ServerModDto, ServerModsListResponseDto } from '@aegis/api-contracts';
-import { notifyApiError, notifySuccess } from '@aegis/web/core';
+import { i18n, notifyApiError, notifySuccess } from '@aegis/web/core';
 
 import { modsQueryKeys, useInvalidateMods } from '../mods.queries';
 
@@ -17,7 +17,7 @@ export function useModMutations(serverId: string, options: { onDeleted?: () => v
       invalidateMods();
       notifySuccess(updated.enabled ? 'MOD_ENABLED' : 'MOD_DISABLED', { name: updated.name });
     },
-    onError: (err: Error) => notifyApiError(err, 'Failed to Toggle Mod'),
+    onError: (err: Error) => notifyApiError(err, i18n.t('mods.errors.toggleFailed')),
   });
 
   const markSyncedMutation = useMutation({
@@ -27,7 +27,7 @@ export function useModMutations(serverId: string, options: { onDeleted?: () => v
       invalidateMods();
       notifySuccess('MOD_MARKED_SYNCED', { name: updated.name });
     },
-    onError: (err: Error) => notifyApiError(err, 'Failed to Mark Mod as Synced'),
+    onError: (err: Error) => notifyApiError(err, i18n.t('mods.errors.markSyncedFailed')),
   });
 
   const deleteMutation = useMutation({
@@ -37,7 +37,7 @@ export function useModMutations(serverId: string, options: { onDeleted?: () => v
       invalidateMods();
       notifySuccess('MOD_DELETED', { name: mod.name });
     },
-    onError: (err: Error) => notifyApiError(err, 'Failed to Remove Mod'),
+    onError: (err: Error) => notifyApiError(err, i18n.t('mods.errors.removeFailed')),
   });
 
   const reorderMutation = useMutation({
@@ -70,7 +70,7 @@ export function useModMutations(serverId: string, options: { onDeleted?: () => v
       if (context?.previous) {
         queryClient.setQueryData(modsQueryKeys.list(serverId), context.previous);
       }
-      notifyApiError(err, 'Failed to Save Load Order');
+      notifyApiError(err, i18n.t('mods.errors.reorderFailed'));
     },
   });
 
@@ -80,7 +80,7 @@ export function useModMutations(serverId: string, options: { onDeleted?: () => v
       queryClient.setQueryData(modsQueryKeys.list(serverId), result);
       notifySuccess('MOD_UPDATES_CHECKED', { count: result.updateAvailableCount });
     },
-    onError: (err: Error) => notifyApiError(err, 'Update Check Failed'),
+    onError: (err: Error) => notifyApiError(err, i18n.t('mods.errors.updateCheckFailed')),
   });
 
   return {

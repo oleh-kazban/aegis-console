@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 
 import { Link } from '@tanstack/react-router';
 import { Check, ChevronsUpDown, Plus, Search, Server as ServerIcon } from 'lucide-react';
@@ -11,6 +12,7 @@ import {
 } from '@aegis/web/core';
 
 export function ServerSelector() {
+  const { t } = useTranslation();
   const { servers, activeServer, setActiveServerId, isLoading } = useActiveServer();
 
   const [isOpen, setIsOpen] = useState(false);
@@ -63,7 +65,7 @@ export function ServerSelector() {
       {/* Trigger Button */}
       <button
         type="button"
-        aria-label="Select DayZ server instance"
+        aria-label={t('shell.serverSelector.select')}
         aria-haspopup="listbox"
         aria-expanded={isOpen}
         aria-describedby={activeBadge ? statusDescriptionId : undefined}
@@ -77,7 +79,7 @@ export function ServerSelector() {
               <div className="h-3.5 w-24 bg-[var(--color-border)] rounded animate-pulse my-0.5" />
             ) : (
               <span className="text-xs font-semibold text-[var(--color-text-main)] truncate">
-                {activeServer ? activeServer.name : 'No server registered'}
+                {activeServer ? activeServer.name : t('shell.serverSelector.noServer')}
               </span>
             )}
             {activeBadge && (
@@ -95,8 +97,11 @@ export function ServerSelector() {
             {activeBadge && (
               <span id={statusDescriptionId} className="sr-only">
                 {activeExit
-                  ? `Status: ${activeBadge.label}. ${activeExit.description}.`
-                  : `Status: ${activeBadge.label}.`}
+                  ? t('shell.serverSelector.statusWithExit', {
+                      status: activeBadge.label,
+                      exit: activeExit.description,
+                    })
+                  : t('shell.serverSelector.status', { status: activeBadge.label })}
               </span>
             )}
           </div>
@@ -108,7 +113,7 @@ export function ServerSelector() {
       {isOpen && (
         <div
           role="listbox"
-          aria-label="Server instances"
+          aria-label={t('shell.serverSelector.instances')}
           className="absolute left-0 right-0 mt-1.5 z-50 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] shadow-lg overflow-hidden flex flex-col py-1 animate-in fade-in zoom-in-95 duration-100"
         >
           {/* Search Bar if > 3 servers */}
@@ -117,7 +122,7 @@ export function ServerSelector() {
               <Search className="w-3.5 h-3.5 text-[var(--color-text-muted)] shrink-0" />
               <input
                 type="text"
-                placeholder="Filter servers..."
+                placeholder={t('shell.serverSelector.filter')}
                 value={searchQuery}
                 onChange={e => setSearchQuery(e.target.value)}
                 className="w-full text-xs bg-transparent text-[var(--color-text-main)] placeholder-[var(--color-text-muted)] focus:outline-none"
@@ -129,7 +134,7 @@ export function ServerSelector() {
           <div className="max-h-56 overflow-y-auto py-1">
             {filteredServers.length === 0 ? (
               <div className="px-3 py-2 text-xs text-[var(--color-text-muted)] text-center">
-                No servers found
+                {t('shell.serverSelector.noMatches')}
               </div>
             ) : (
               filteredServers.map((server: ServerSummaryDto) => {
@@ -157,7 +162,7 @@ export function ServerSelector() {
                       <div className="flex flex-col min-w-0">
                         <span className="truncate">{server.name}</span>
                         <span className="text-[10px] text-[var(--color-text-muted)]">
-                          Port: {server.gamePort}
+                          {t('shell.serverSelector.port', { port: server.gamePort })}
                         </span>
                       </div>
                     </div>
@@ -175,7 +180,7 @@ export function ServerSelector() {
               className="flex items-center gap-2 px-2.5 py-1.5 rounded text-xs text-[var(--color-primary)] hover:bg-[var(--color-surface-hover)] transition-colors font-medium"
             >
               <Plus className="w-3.5 h-3.5 shrink-0" />
-              <span>Add new server</span>
+              <span>{t('shell.serverSelector.addServer')}</span>
             </Link>
           </div>
         </div>

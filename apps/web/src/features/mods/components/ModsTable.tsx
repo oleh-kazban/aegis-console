@@ -1,3 +1,5 @@
+import { useTranslation } from 'react-i18next';
+
 import { Box, Plus } from 'lucide-react';
 
 import type { ServerModDto } from '@aegis/api-contracts';
@@ -33,15 +35,14 @@ function ModsEmptyRow({
   isServerLocked: boolean;
   onOpenAddModal: () => void;
 }) {
+  const { t } = useTranslation();
   return (
     <TableEmpty
       colSpan={colSpan}
       icon={<Box className="w-5 h-5" />}
-      title={hasAnyMods ? 'No matching mods' : 'No mods configured'}
+      title={hasAnyMods ? t('mods.table.emptyFilteredTitle') : t('mods.table.emptyTitle')}
       description={
-        hasAnyMods
-          ? 'Try clearing your search query or status filters.'
-          : 'Add Steam Workshop items, collections, or local mods to build your server load order.'
+        hasAnyMods ? t('mods.table.emptyFilteredDescription') : t('mods.table.emptyDescription')
       }
       action={
         !hasAnyMods ? (
@@ -51,7 +52,7 @@ function ModsEmptyRow({
             disabled={isServerLocked}
             onClick={onOpenAddModal}
           >
-            Add Mod
+            {t('mods.header.addMod')}
           </Button>
         ) : undefined
       }
@@ -158,10 +159,11 @@ export function ModsTable({
   onDelete: (mod: ServerModDto) => void;
   onOpenAddModal: () => void;
 }) {
+  const { t } = useTranslation();
   const { isItemDragging, getItemDropIndicator, getItemProps, getHandleProps } = sortable;
 
   return (
-    <Table aria-label="Server mods inventory">
+    <Table aria-label={t('mods.table.label')}>
       <TableHeader>
         <TableRow>
           {visibleColumns.map(col => {

@@ -1,3 +1,5 @@
+import { i18n } from '@aegis/web/core';
+
 const UNITS = [
   ['d', 86400],
   ['h', 3600],
@@ -13,8 +15,9 @@ export function formatUptime(seconds: number): string {
   for (const [label, size] of UNITS) {
     const count = Math.floor(rest / size);
     rest -= count * size;
-    if (count > 0 || (parts.length === 0 && size === 1)) parts.push(`${count}${label}`);
-    else if (parts.length > 0) break;
+    if (count > 0 || (parts.length === 0 && size === 1)) {
+      parts.push(count + i18n.t(`dashboard.uptimeUnits.${label}`));
+    } else if (parts.length > 0) break;
     if (parts.length === 2) break;
   }
   return parts.join(' ');

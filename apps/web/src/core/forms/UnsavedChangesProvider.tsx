@@ -1,4 +1,5 @@
 import { type ReactNode, useCallback, useContext, useMemo, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 
 import { useBlocker } from '@tanstack/react-router';
 
@@ -16,6 +17,7 @@ import {
  * mounted (component tests); the app uses `UnsavedChangesProvider`.
  */
 export function UnsavedChangesScope({ children }: { children: ReactNode }) {
+  const { t } = useTranslation();
   const sourcesRef = useRef(new Set<DirtySource>());
   const pendingRef = useRef<Promise<boolean> | null>(null);
   const [resolvePrompt, setResolvePrompt] = useState<((discard: boolean) => void) | null>(null);
@@ -58,10 +60,10 @@ export function UnsavedChangesScope({ children }: { children: ReactNode }) {
       {resolvePrompt && (
         <Confirmation
           variant="warning"
-          title="Discard unsaved changes?"
-          description="You have changes that have not been saved. They will be lost if you continue."
-          cancelLabel="Keep editing"
-          confirmLabel="Discard changes"
+          title={t('shell.forms.discard.title')}
+          description={t('shell.forms.discard.description')}
+          cancelLabel={t('shell.forms.discard.keepEditing')}
+          confirmLabel={t('shell.forms.discard.confirm')}
           onCancel={() => resolvePrompt(false)}
           onConfirm={() => resolvePrompt(true)}
         />

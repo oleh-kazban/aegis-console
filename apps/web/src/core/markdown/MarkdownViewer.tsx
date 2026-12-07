@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import { useTranslation } from 'react-i18next';
 
 import { Search } from 'lucide-react';
 import { marked } from 'marked';
@@ -14,6 +15,7 @@ export interface MarkdownViewerProps {
 }
 
 export function MarkdownViewer({ content, searchQuery = '', className = '' }: MarkdownViewerProps) {
+  const { t } = useTranslation();
   const { filteredContent, matchCount } = useMemo(
     () => filterMarkdownSections(content, searchQuery),
     [content, searchQuery],
@@ -35,8 +37,8 @@ export function MarkdownViewer({ content, searchQuery = '', className = '' }: Ma
     return (
       <EmptyState
         icon={<Search className="w-8 h-8 text-[var(--color-text-muted)]" />}
-        title="No documentation matches your search"
-        description={`No sections matching "${searchQuery}" were found. Try another keyword.`}
+        title={t('shell.markdown.noMatchesTitle')}
+        description={t('shell.markdown.noMatchesDescription', { query: searchQuery })}
         className="py-12"
       />
     );

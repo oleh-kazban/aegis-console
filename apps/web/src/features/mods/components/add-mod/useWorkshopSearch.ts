@@ -9,7 +9,7 @@ import {
   WORKSHOP_SEARCH_MAX_PAGE,
   type WorkshopSearchResponseDto,
 } from '@aegis/api-contracts';
-import { notifyApiError, notifySuccess } from '@aegis/web/core';
+import { i18n, notifyApiError, notifySuccess } from '@aegis/web/core';
 
 import { useInvalidateMods } from '../../mods.queries';
 
@@ -53,7 +53,7 @@ export function useWorkshopSearch({
         setSearchResult(null);
         return;
       }
-      notifyApiError(err, 'Workshop Search Failed');
+      notifyApiError(err, i18n.t('mods.addMod.search.searchFailed'));
     },
     onSettled: () => {
       searchInFlightRef.current = false;
@@ -70,7 +70,7 @@ export function useWorkshopSearch({
       });
       onClose();
     },
-    onError: (err: Error) => notifyApiError(err, 'Failed to Add Selected Mods'),
+    onError: (err: Error) => notifyApiError(err, i18n.t('mods.addMod.search.addFailed')),
     onSettled: () => {
       batchAddInFlightRef.current = false;
     },

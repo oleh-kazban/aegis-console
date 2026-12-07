@@ -2,6 +2,7 @@ import type { QueryClient } from '@tanstack/react-query';
 
 import { serverRestartFailedEventSchema } from '@aegis/api-contracts';
 
+import { i18n } from '../i18n';
 import { notifyBackground } from '../notifications/notify';
 import { serverQueries, type ServerRestartFailure } from '../server/server.queries';
 
@@ -23,16 +24,11 @@ export function applyServerRestartFailed(queryClient: QueryClient, data: unknown
     at: new Date().toISOString(),
   };
   queryClient.setQueryData(serverQueries.restartFailure(serverId).queryKey, failure);
+  const textKey = phase === 'start' ? 'restartStartFailed' : 'restartFailed';
   notifyBackground({
     id: `server.restart.failed:${serverId}`,
-    title:
-      phase === 'start'
-        ? 'The server stopped but did not start again'
-        : 'The scheduled restart did not run',
-    description:
-      phase === 'start'
-        ? `${message} Check the launch settings, then start it from the Start tile.`
-        : `${message} The server is still running; Force-stop is still available.`,
+    title: i18n.t(`shell.serverEvents.${textKey}.title`),
+    description: i18n.t(`shell.serverEvents.${textKey}.description`, { message }),
     severity: 'danger',
   });
 }

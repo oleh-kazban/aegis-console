@@ -1,8 +1,8 @@
 import type { ReactNode } from 'react';
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { apiClient, ApiError } from '@aegis/api-client';
 import {
@@ -15,6 +15,10 @@ import {
 } from '@aegis/api-contracts';
 import { showToast } from '@aegis/ui';
 import { enUSTranslations, serverQueryKeys } from '@aegis/web/core';
+import {
+  restoreEnglish,
+  switchToUkrainianTestBundle,
+} from '@aegis/web/core/i18n/__fixtures__/uk-test-bundle';
 
 import { serverConfigQueryKeys } from './components/server-config/server-config.queries';
 import { ServerSettingsView } from './ServerSettingsView';
@@ -518,10 +522,15 @@ describe('ServerSettingsView', () => {
       renderView();
 
       await waitFor(() => {
-        expect(screen.getByText(label)).toBeInTheDocument();
+        expect(screen.getByText(/Configuration Locked/i)).toBeInTheDocument();
       });
 
-      expect(screen.getByText(/Configuration Locked/i)).toBeInTheDocument();
+      // The label shows in the header tag and in the locked notice, never the raw code.
+      const notice = screen.getByText(/Configuration Locked/i).closest('[role="status"]');
+      expect(notice).not.toBeNull();
+      expect(notice?.querySelector('strong')).toHaveTextContent(new RegExp(`^${label}$`));
+      expect(screen.getAllByText(label)).toHaveLength(2);
+      expect(screen.queryByText(status)).not.toBeInTheDocument();
       expect(screen.getByDisplayValue('2402')).toBeDisabled();
       expect(screen.getByDisplayValue('C:\\DayZServer\\Namalsk')).toBeDisabled();
       expect(screen.getByText(/Server must be stopped before deletion/i)).toBeInTheDocument();
@@ -543,7 +552,8 @@ describe('ServerSettingsView', () => {
       await waitFor(() => {
         expect(screen.getByDisplayValue('DayZ Namalsk')).toBeInTheDocument();
       });
-      expect(screen.getByText(label)).toBeInTheDocument();
+      // A locked (running) server shows the label in the locked notice too; the header tag comes first.
+      expect(screen.getAllByText(label)[0]).toBeInTheDocument();
     },
   );
 
@@ -2285,6 +2295,62 @@ describe('ServerSettingsView', () => {
       await waitFor(() => {
         expect(saveButton()).toHaveAttribute('aria-disabled', 'true');
       });
+    });
+  });
+
+  // R-STR-4: the contract messages shown inline in GeneralInfoCard and NetworkRconCard come from
+  // the dictionary. Assumed keys: serverSettings.validation.portRange ({{min}}, {{max}}),
+  // serverSettings.validation.serverName.controlCharacters,
+  // serverSettings.validation.rconPassword.length ({{min}}, {{max}}),
+  // serverSettings.validation.rconIp.
+  describe('inline contract messages in the current language (R-STR-4)', () => {
+    const UK_SERVER_VALIDATION = {
+      serverSettings: {
+        validation: {
+          portRange: 'UK порт від {{min}} до {{max}}',
+          serverName: { controlCharacters: 'UK назва без керівних символів' },
+          rconPassword: { length: 'UK пароль RCON від {{min}} до {{max}} символів' },
+          rconIp: 'UK IP RCON має бути IPv4',
+        },
+      },
+    };
+
+    afterEach(async () => {
+      cleanup();
+      await act(async () => {
+        await restoreEnglish();
+      });
+    });
+
+    it('shows the port, name, RCON IP and RCON password messages from the dictionary', async () => {
+      await act(async () => {
+        await switchToUkrainianTestBundle(UK_SERVER_VALIDATION);
+      });
+      renderView();
+      await waitFor(() => {
+        expect(screen.getByDisplayValue(mockServerDetail.name)).toBeInTheDocument();
+      });
+
+      fireEvent.change(screen.getByDisplayValue(String(mockServerDetail.gamePort)), {
+        target: { value: '500' },
+      });
+      fireEvent.change(screen.getByDisplayValue(String(mockServerDetail.rconPort)), {
+        target: { value: '0' },
+      });
+      fireEvent.change(screen.getByLabelText(/Server Name/i), { target: { value: 'Bad\0Name' } });
+      fireEvent.change(screen.getByLabelText(/BattlEye RCON Bind IP/i), {
+        target: { value: 'not-ipv4' },
+      });
+      fireEvent.change(screen.getByLabelText(/BattlEye RCON Password/i), {
+        target: { value: 'ab' },
+      });
+      fireEvent.click(screen.getByRole('button', { name: /Save changes/i }));
+
+      expect(screen.getAllByText('UK порт від 1024 до 65535')).toHaveLength(2);
+      expect(screen.getByText('UK назва без керівних символів')).toBeInTheDocument();
+      expect(screen.getByText('UK IP RCON має бути IPv4')).toBeInTheDocument();
+      expect(screen.getByText('UK пароль RCON від 6 до 32 символів')).toBeInTheDocument();
+      expect(apiClient.servers.update).not.toHaveBeenCalled();
     });
   });
 });

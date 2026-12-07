@@ -1,3 +1,5 @@
+import { useTranslation } from 'react-i18next';
+
 import type { FlavorTextItem } from './flavor-text.data';
 import { useFlavorText } from './use-flavor-text';
 
@@ -23,7 +25,12 @@ export function FlavorText({
   const { flavorText: activeFlavorText } = useFlavorText({
     interval: controlledItem ? 0 : (interval ?? 60_000),
   });
-  const current = controlledItem ?? activeFlavorText;
+  const { t } = useTranslation();
+  const current: FlavorTextItem = controlledItem ?? {
+    id: activeFlavorText.id,
+    title: t(`flavor.items.${activeFlavorText.id}.title`),
+    subTitle: t(`flavor.items.${activeFlavorText.id}.subTitle`),
+  };
 
   if (variant === 'hero') {
     return (

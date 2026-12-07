@@ -1,11 +1,15 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { apiClient, ApiError } from '@aegis/api-client';
 import type { ServerModDto } from '@aegis/api-contracts';
 import { showToast } from '@aegis/ui';
 import { UnsavedChangesScope } from '@aegis/web/core';
+import {
+  restoreEnglish,
+  switchToUkrainianTestBundle,
+} from '@aegis/web/core/i18n/__fixtures__/uk-test-bundle';
 
 import { ImportModsModal, type ImportModsModalProps } from './ImportModsModal';
 
@@ -370,9 +374,7 @@ describe('ImportModsModal (DSM-00355)', () => {
       // Submitting asks for confirmation first because a mod will be removed
       fireEvent.click(screen.getByRole('button', { name: 'Import Preset' }));
       const confirmDialog = screen.getByRole('alertdialog', { name: 'Replace Workshop Mods' });
-      expect(confirmDialog).toHaveTextContent(
-        '1 Workshop mod(s) not in the preset will be removed',
-      );
+      expect(confirmDialog).toHaveTextContent('1 Workshop mod not in the preset will be removed');
       expect(mockImportPreset).not.toHaveBeenCalled();
 
       fireEvent.click(within(confirmDialog).getByRole('button', { name: 'Replace Mods' }));
@@ -390,7 +392,7 @@ describe('ImportModsModal (DSM-00355)', () => {
       await waitFor(() => {
         expect(showToast.success).toHaveBeenCalledWith(
           'Workshop Mods Replaced',
-          'Added 0, kept 1 and removed 1 Workshop mod(s).',
+          'Replaced the Workshop mods: 0 mods added, 1 mod kept, 1 mod removed.',
           undefined,
         );
         expect(mockOnClose).toHaveBeenCalledTimes(1);
@@ -725,6 +727,38 @@ describe('ImportModsModal (DSM-00355)', () => {
       const submitBtn = screen.getByRole('button', { name: 'Import Preset' });
       expect(submitBtn).toBeDisabled();
       expect(submitBtn).toHaveAttribute('title', 'Cannot import mods while server is active');
+    });
+  });
+
+  // R-STR-1: the open diff preview follows a language switch; the target labels must not be
+  // fixed in the language that was active when the file was read.
+  describe('language switch with the diff preview open', () => {
+    afterEach(async () => {
+      cleanup();
+      await act(async () => {
+        await restoreEnglish();
+      });
+    });
+
+    it('shows the load target labels in the new language without other input', async () => {
+      const { container } = renderModal();
+      const file = createPresetJsonFile({
+        steamWsMods: [{ workshopId: '1559212036', name: 'Community Framework' }],
+        steamWsServerMods: [{ workshopId: '1565871491', name: 'Trader' }],
+      });
+      const fileInput = container.querySelector('input[type="file"]') as HTMLInputElement;
+      fireEvent.change(fileInput, { target: { files: [file] } });
+      expect(await screen.findByText('ID: 1559212036 • Client & Server')).toBeInTheDocument();
+      expect(screen.getByText('ID: 1565871491 • Server Only')).toBeInTheDocument();
+
+      await act(async () => {
+        await switchToUkrainianTestBundle({
+          mods: { targets: { clientServer: 'UK Клієнт і сервер', serverOnly: 'UK Лише сервер' } },
+        });
+      });
+
+      expect(screen.getByText('ID: 1559212036 • UK Клієнт і сервер')).toBeInTheDocument();
+      expect(screen.getByText('ID: 1565871491 • UK Лише сервер')).toBeInTheDocument();
     });
   });
 });

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 
 import { KeyRound, Radio, ShieldAlert } from 'lucide-react';
 
@@ -22,6 +23,7 @@ function SteamGuardChallengeDialog({
   onSubmitOtp,
   onAbort,
 }: SteamGuardChallengeDialogProps) {
+  const { t } = useTranslation();
   const [otpCode, setOtpCode] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const submittingRef = useRef(false);
@@ -72,12 +74,8 @@ function SteamGuardChallengeDialog({
   return (
     <Modal
       size="sm"
-      title={isOtp ? 'Steam Guard Code Required' : 'Steam Mobile Push Confirmation'}
-      description={
-        isOtp
-          ? 'Enter the 5-character OTP verification code'
-          : 'Approve the login prompt on your mobile device'
-      }
+      title={isOtp ? t('steam.guard.otpTitle') : t('steam.guard.pushTitle')}
+      description={isOtp ? t('steam.guard.otpDescription') : t('steam.guard.pushDescription')}
       icon={
         <div className="p-2 rounded-lg bg-[var(--color-primary-light)] text-[var(--color-primary)]">
           {isOtp ? <KeyRound className="w-5 h-5" /> : <Radio className="w-5 h-5 animate-pulse" />}
@@ -89,15 +87,15 @@ function SteamGuardChallengeDialog({
       <div className="space-y-5">
         <div className="space-y-2">
           <div className="flex justify-between text-xs text-[var(--color-text-muted)] font-mono">
-            <span>Challenge Timeout</span>
+            <span>{t('steam.guard.timeout')}</span>
             <span className={remainingSeconds < 20 ? 'text-[var(--color-danger)] font-bold' : ''}>
-              {remainingSeconds}s remaining
+              {t('steam.guard.remaining', { seconds: remainingSeconds })}
             </span>
           </div>
           <ProgressBar
             value={progressPercent}
             size="sm"
-            aria-label="Challenge timeout"
+            aria-label={t('steam.guard.timeoutLabel')}
             variant={remainingSeconds < 20 ? 'danger' : 'primary'}
           />
         </div>
@@ -106,21 +104,19 @@ function SteamGuardChallengeDialog({
           <form noValidate onSubmit={handleSubmit} className="space-y-4">
             <div className="space-y-1">
               <Input
-                label="Steam Guard Code"
-                placeholder="5 characters (e.g. 8K9B2)"
+                label={t('steam.guard.codeLabel')}
+                placeholder={t('steam.guard.codePlaceholder')}
                 value={otpCode}
                 onChange={handleOtpChange}
                 maxLength={5}
                 className="font-mono text-center text-lg tracking-widest uppercase"
               />
-              <p className="text-xs text-[var(--color-text-muted)]">
-                Check your Steam Mobile Authenticator or associated account email.
-              </p>
+              <p className="text-xs text-[var(--color-text-muted)]">{t('steam.guard.codeHint')}</p>
             </div>
 
             <div className="flex justify-end gap-3 pt-2">
               <Button variant="ghost" type="button" onClick={onAbort}>
-                Cancel
+                {t('common.actions.cancel')}
               </Button>
               <Button
                 variant="primary"
@@ -128,7 +124,7 @@ function SteamGuardChallengeDialog({
                 disabled={otpCode.length !== 5 || submitting || remainingSeconds === 0}
                 isLoading={submitting}
               >
-                Submit Code
+                {t('steam.guard.submit')}
               </Button>
             </div>
           </form>
@@ -143,17 +139,14 @@ function SteamGuardChallengeDialog({
 
             <div className="space-y-1 max-w-xs mx-auto">
               <p className="text-sm font-medium text-[var(--color-text-main)]">
-                Waiting for Steam Mobile App confirmation...
+                {t('steam.guard.waiting')}
               </p>
-              <p className="text-xs text-[var(--color-text-muted)]">
-                Open the Steam app on your smartphone and tap &ldquo;Approve&rdquo; to complete
-                authentication.
-              </p>
+              <p className="text-xs text-[var(--color-text-muted)]">{t('steam.guard.pushHint')}</p>
             </div>
 
             <div className="flex justify-center pt-2">
               <Button variant="ghost" onClick={onAbort}>
-                Cancel Login
+                {t('steam.guard.cancelLogin')}
               </Button>
             </div>
           </div>

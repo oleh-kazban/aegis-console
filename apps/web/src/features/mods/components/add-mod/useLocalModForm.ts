@@ -6,6 +6,7 @@ import { apiClient } from '@aegis/api-client';
 import { type AddServerModDto, MOD_SOURCE_TYPE, type ModLoadTarget } from '@aegis/api-contracts';
 import {
   type DiscardGuard,
+  i18n,
   notifyApiError,
   notifySuccess,
   useEditableForm,
@@ -40,7 +41,7 @@ export function useLocalModForm({
       onClose();
     },
     onError: (err: Error) => {
-      if (!reportServerErrors(err)) notifyApiError(err, 'Failed to Add Local Mod');
+      if (!reportServerErrors(err)) notifyApiError(err, i18n.t('mods.addMod.local.failed'));
     },
     onSettled: () => {
       inFlightRef.current = false;

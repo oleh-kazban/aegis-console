@@ -9,7 +9,7 @@ import { z } from 'zod';
 
 import {
   AuthedLayout,
-  PlaceholderView,
+  PlannedPage,
   RootErrorFallback,
   RootLayout,
   RootLoader,
@@ -30,6 +30,7 @@ import {
   type ModuleFlags,
   type NavigationScope,
   ROUTE_BREADCRUMBS,
+  type RouteLabelKey,
 } from './core';
 
 export interface RouterContext {
@@ -156,24 +157,14 @@ const systemRoute = createRoute({
   getParentRoute: () => authedRoute,
   path: '/system',
   staticData: { breadcrumb: ROUTE_BREADCRUMBS['/system'] },
-  component: () => (
-    <PlaceholderView
-      title="System Telemetry"
-      description="Host aggregate resources, DayZ server process footprint, and manager service utilization over time."
-    />
-  ),
+  component: () => <PlannedPage page="system" />,
 });
 
 const playersRoute = createRoute({
   getParentRoute: () => authedRoute,
   path: '/players',
   staticData: { breadcrumb: ROUTE_BREADCRUMBS['/players'] },
-  component: () => (
-    <PlaceholderView
-      title="In-Game Players"
-      description="Real-time connected player list, identity resolver (Steam64 / DayZ ID / BattlEye GUID), and RCON moderation actions."
-    />
-  ),
+  component: () => <PlannedPage page="players" />,
 });
 
 const modsRoute = createRoute({
@@ -199,12 +190,7 @@ const auditRoute = createRoute({
   getParentRoute: () => authedRoute,
   path: '/audit',
   staticData: { breadcrumb: ROUTE_BREADCRUMBS['/audit'], scope: 'appliance' },
-  component: () => (
-    <PlaceholderView
-      title="Audit Event Stream"
-      description="Full-text searchable audit log capturing operator interventions, logins, and automated background tasks."
-    />
-  ),
+  component: () => <PlannedPage page="audit" />,
 });
 
 // Logs Subsystem
@@ -220,36 +206,21 @@ const logsRptRoute = createRoute({
   getParentRoute: () => authedRoute,
   path: '/logs/rpt',
   staticData: { breadcrumb: ROUTE_BREADCRUMBS['/logs/rpt'] },
-  component: () => (
-    <PlaceholderView
-      title="Server RPT Logs"
-      description="Live streaming runtime engine logs, diagnostics, and collision geometry output."
-    />
-  ),
+  component: () => <PlannedPage page="logsRpt" />,
 });
 
 const logsAdmRoute = createRoute({
   getParentRoute: () => authedRoute,
   path: '/logs/adm',
   staticData: { breadcrumb: ROUTE_BREADCRUMBS['/logs/adm'] },
-  component: () => (
-    <PlaceholderView
-      title="Administration Logs"
-      description="Live streaming player combat events, damage tracking, and connection/disconnection activity."
-    />
-  ),
+  component: () => <PlannedPage page="logsAdm" />,
 });
 
 const logsScriptRoute = createRoute({
   getParentRoute: () => authedRoute,
   path: '/logs/script',
   staticData: { breadcrumb: ROUTE_BREADCRUMBS['/logs/script'] },
-  component: () => (
-    <PlaceholderView
-      title="Script Engine Logs"
-      description="Live streaming Enforce script output, mod execution traces, and unhandled exceptions."
-    />
-  ),
+  component: () => <PlannedPage page="logsScript" />,
 });
 
 // World Subsystem (Gated by worldMap)
@@ -270,12 +241,7 @@ const worldMapRoute = createRoute({
       throw redirect({ to: '/dashboard' });
     }
   },
-  component: () => (
-    <PlaceholderView
-      title="Tactical GIS World Map"
-      description="High-resolution interactive world map with real-time entity tracking and coordinate navigation."
-    />
-  ),
+  component: () => <PlannedPage page="worldMap" />,
 });
 
 const worldLootRoute = createRoute({
@@ -287,12 +253,7 @@ const worldLootRoute = createRoute({
       throw redirect({ to: '/dashboard' });
     }
   },
-  component: () => (
-    <PlaceholderView
-      title="Central Economy Loot Heatmap"
-      description="Spatial loot distribution density and tier cluster visualization across the map."
-    />
-  ),
+  component: () => <PlannedPage page="worldLoot" />,
 });
 
 // Economy Subsystem (Gated by economyWorkbench)
@@ -313,12 +274,7 @@ const economyTypesRoute = createRoute({
       throw redirect({ to: '/dashboard' });
     }
   },
-  component: () => (
-    <PlaceholderView
-      title="Types Workbench"
-      description="High-performance virtualized types.xml editor with pre-commit XML schema validation and diff rollback."
-    />
-  ),
+  component: () => <PlannedPage page="economyTypes" />,
 });
 
 const economySpawnsRoute = createRoute({
@@ -330,12 +286,7 @@ const economySpawnsRoute = createRoute({
       throw redirect({ to: '/dashboard' });
     }
   },
-  component: () => (
-    <PlaceholderView
-      title="Spawnable Types Editor"
-      description="cfgspawnabletypes.xml weapon attachments, vehicle parts, and cargo preset configuration."
-    />
-  ),
+  component: () => <PlannedPage page="economySpawnableTypes" />,
 });
 
 // Profile & Personal Preferences
@@ -373,12 +324,7 @@ const settingsAppRoute = createRoute({
   getParentRoute: () => authedRoute,
   path: '/settings/app',
   staticData: { breadcrumb: ROUTE_BREADCRUMBS['/settings/app'], scope: 'appliance' },
-  component: () => (
-    <PlaceholderView
-      title="DSM Appliance Settings"
-      description="Daemon web server port, reverse proxy trust, database WAL management, and module toggles."
-    />
-  ),
+  component: () => <PlannedPage page="settingsApp" />,
 });
 
 const settingsDiscordRoute = createRoute({
@@ -390,48 +336,28 @@ const settingsDiscordRoute = createRoute({
       throw redirect({ to: '/dashboard' });
     }
   },
-  component: () => (
-    <PlaceholderView
-      title="Discord Notifications"
-      description="Outbound webhook channels for lifecycle announcements, admin alerts, and 30-second live status presence."
-    />
-  ),
+  component: () => <PlannedPage page="settingsDiscord" />,
 });
 
 const settingsOperatorsRoute = createRoute({
   getParentRoute: () => authedRoute,
   path: '/settings/operators',
   staticData: { breadcrumb: ROUTE_BREADCRUMBS['/settings/operators'], scope: 'appliance' },
-  component: () => (
-    <PlaceholderView
-      title="Console Operators"
-      description="Administrator account management and session supervision."
-    />
-  ),
+  component: () => <PlannedPage page="settingsOperators" />,
 });
 
 const settingsAutomationRoute = createRoute({
   getParentRoute: () => authedRoute,
   path: '/settings/automation',
   staticData: { breadcrumb: ROUTE_BREADCRUMBS['/settings/automation'] },
-  component: () => (
-    <PlaceholderView
-      title="Automation & Watchdog"
-      description="Scheduled cron restart pipelines with warning broadcasts, and tri-vector watchdog health checks."
-    />
-  ),
+  component: () => <PlannedPage page="settingsAutomation" />,
 });
 
 const settingsBackupsRoute = createRoute({
   getParentRoute: () => authedRoute,
   path: '/settings/backups',
   staticData: { breadcrumb: ROUTE_BREADCRUMBS['/settings/backups'] },
-  component: () => (
-    <PlaceholderView
-      title="Backups & Retention"
-      description="Automated server data snapshots, retention policies, and one-click recovery point restoration."
-    />
-  ),
+  component: () => <PlannedPage page="settingsBackups" />,
 });
 
 // 6. Construct complete route tree
@@ -490,7 +416,8 @@ declare module '@tanstack/react-router' {
     router: typeof router;
   }
   interface StaticDataRouteOption {
-    breadcrumb?: string;
+    /** Dictionary key of the page label. */
+    breadcrumb?: RouteLabelKey;
     scope?: NavigationScope;
   }
 }

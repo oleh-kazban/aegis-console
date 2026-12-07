@@ -26,28 +26,30 @@ export function getStartBlocker({
   previewFailed,
 }: StartReadinessInput): string | null {
   if (status === SERVER_STATUS.RUNNING) {
-    return 'The server is already running.';
+    return i18n.t('maintenance.blockers.alreadyRunning');
   }
   if (status === SERVER_STATUS.STARTING) {
-    return 'The server is already starting.';
+    return i18n.t('maintenance.blockers.alreadyStarting');
   }
   if (status === SERVER_STATUS.STOPPING) {
-    return 'The server is stopping. Wait until it has stopped.';
+    return i18n.t('maintenance.blockers.stopping');
   }
   if (previewFailed) {
     return null;
   }
   if (!preview) {
-    return 'Checking whether the server can start…';
+    return i18n.t('maintenance.blockers.checking');
   }
   if (preview.editLock) {
-    return `serverDZ.cfg is being edited by ${preview.editLock.holderName}. Start is available once editing ends.`;
+    return i18n.t('maintenance.blockers.editLocked', {
+      holderName: preview.editLock.holderName,
+    });
   }
   if (!preview.command.ready) {
     const issue = preview.command.issues.find(item => item.severity === 'error');
     return issue
-      ? `The launch command is not ready: ${issue.message}`
-      : 'The launch command is not ready.';
+      ? i18n.t('maintenance.blockers.commandNotReadyWithIssue', { issue: issue.message })
+      : i18n.t('maintenance.blockers.commandNotReady');
   }
   return null;
 }
@@ -58,7 +60,7 @@ export function getStartBlocker({
  */
 export function getForceStopBlocker(status: ServerStatus): string | null {
   if (status === SERVER_STATUS.STOPPED || status === SERVER_STATUS.FAILED) {
-    return 'The server is not running.';
+    return i18n.t('maintenance.blockers.notRunning');
   }
   return null;
 }
@@ -82,22 +84,22 @@ export function getGracefulStopBlocker({
   restartRequested,
 }: GracefulStopState): string | null {
   if (status === SERVER_STATUS.STARTING) {
-    return 'The server is still starting. Wait until it is running.';
+    return i18n.t('maintenance.blockers.stillStarting');
   }
   if (status === SERVER_STATUS.STOPPING) {
     return restartRequested
-      ? 'The server is restarting. It starts again once it has stopped.'
-      : 'The server is already stopping.';
+      ? i18n.t('maintenance.blockers.restarting')
+      : i18n.t('maintenance.blockers.alreadyStopping');
   }
   if (status !== SERVER_STATUS.RUNNING) {
     return kind === 'restart'
-      ? 'The server is not running. Use Start instead.'
-      : 'The server is not running.';
+      ? i18n.t('maintenance.blockers.notRunningUseStart')
+      : i18n.t('maintenance.blockers.notRunning');
   }
   if (pendingStop) {
     return restartRequested
-      ? 'A restart is already scheduled. Cancel it to choose another time.'
-      : 'A stop is already scheduled. Cancel it to choose another time.';
+      ? i18n.t('maintenance.blockers.restartScheduled')
+      : i18n.t('maintenance.blockers.stopScheduled');
   }
   return null;
 }
@@ -121,12 +123,15 @@ export function formatCountdown(remainingMs: number): string {
 /** Label of a delay preset in the Stop dialog. */
 export function formatDelayPreset(delaySec: number): string {
   if (delaySec === 0) {
-    return 'Now';
+    return i18n.t('maintenance.dialog.delayNow');
   }
-  return `${delaySec / 60} min`;
+  return i18n.t('maintenance.dialog.delayMinutes', { minutes: delaySec / 60 });
 }
 
 /** "PID 4242 · started 17 Nov 2026, 10:00" for the process summary line. */
 export function formatRuntime(runtime: { pid: number; startedAt: string }): string {
-  return `PID ${runtime.pid} · started ${new Date(runtime.startedAt).toLocaleString(i18n.language)}`;
+  return i18n.t('maintenance.lifecycle.runtime', {
+    pid: runtime.pid,
+    startedAt: new Date(runtime.startedAt).toLocaleString(i18n.language),
+  });
 }

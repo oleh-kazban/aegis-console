@@ -448,7 +448,7 @@ describe('AddModModal', () => {
       });
 
       fireEvent.click(screen.getByLabelText('Select Community Online Tools'));
-      fireEvent.click(screen.getByRole('button', { name: 'Add 1 Mod(s)' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Add 1 Mod' }));
 
       await waitFor(() => {
         expect(apiClient.mods.batchAdd).toHaveBeenCalledWith(SERVER_ID, {
@@ -666,7 +666,7 @@ describe('AddModModal', () => {
         }),
       );
 
-      const batchAddBtn = screen.getByRole('button', { name: 'Add 1 Mod(s)' });
+      const batchAddBtn = screen.getByRole('button', { name: 'Add 1 Mod' });
       fireEvent.click(batchAddBtn);
       fireEvent.click(batchAddBtn);
       await waitFor(() => {

@@ -52,7 +52,7 @@ export const enUSUiTranslations = {
     bulkActions: 'Table bulk actions',
     lockedColumn: 'Locked column',
     reorderColumn: 'Reorder {{label}} column',
-    columnsHidden_one: '{{count}} columns hidden',
+    columnsHidden_one: '{{count}} column hidden',
     columnsHidden_other: '{{count}} columns hidden',
     toggleColumns: 'Toggle column visibility',
     searchColumns: 'Search columns',

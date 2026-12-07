@@ -1,4 +1,5 @@
 import type { SyntheticEvent } from 'react';
+import { useTranslation } from 'react-i18next';
 
 import { Save, Terminal, Trash2 } from 'lucide-react';
 
@@ -28,18 +29,18 @@ export function SteamSettingsHeader({
   isSaving,
   onSave,
 }: SteamSettingsHeaderProps) {
+  const { t } = useTranslation();
   return (
     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-[var(--color-border)]">
       <div>
         <div className="flex items-center gap-3">
           <h1 className="text-2xl font-bold tracking-tight text-[var(--color-text-main)]">
-            Steam CMD & Workshop
+            {t('steam.page.title')}
           </h1>
           <SteamSessionBadge status={sessionStatus} />
         </div>
         <p className="mt-1 text-sm text-[var(--color-text-secondary)]">
-          Manage SteamCMD binary pathing, workshop storage volumes, encrypted credentials, and
-          branch targets.
+          {t('steam.page.subtitle')}
         </p>
       </div>
 
@@ -50,7 +51,7 @@ export function SteamSettingsHeader({
           onClick={onClearSession}
           isLoading={isClearingSession}
         >
-          Clear Session Tokens
+          {t('steam.page.clearTokens')}
         </Button>
         <Button
           variant="secondary"
@@ -58,10 +59,10 @@ export function SteamSettingsHeader({
           onClick={onRunDiagnostics}
           isLoading={isRunningDiagnostics}
         >
-          Run Diagnostics
+          {t('steam.page.runDiagnostics')}
         </Button>
         <SaveButton leftIcon={Save} hasChanges={hasChanges} isPending={isSaving} onClick={onSave}>
-          Save Changes
+          {t('steam.page.save')}
         </SaveButton>
       </div>
     </div>

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Trans, useTranslation } from 'react-i18next';
 
 import { Check, Copy, Terminal } from 'lucide-react';
 
@@ -18,6 +19,7 @@ function CopyableFlagRow({
   value: string;
   emptyLabel: string;
 }) {
+  const { t } = useTranslation();
   const [copied, setCopied] = useState(false);
 
   const handleCopy = async () => {
@@ -39,7 +41,7 @@ function CopyableFlagRow({
               void handleCopy();
             }}
           >
-            {copied ? 'Copied' : 'Copy'}
+            {copied ? t('mods.launch.copied') : t('common.actions.copy')}
           </Button>
         )}
       </div>
@@ -51,6 +53,7 @@ function CopyableFlagRow({
 }
 
 export function LaunchParamsPreviewCard({ launchPreview }: LaunchParamsPreviewCardProps) {
+  const { t } = useTranslation();
   const [copiedAll, setCopiedAll] = useState(false);
   const combinedText = launchPreview.combinedArgs.join(' ');
 
@@ -63,8 +66,8 @@ export function LaunchParamsPreviewCard({ launchPreview }: LaunchParamsPreviewCa
 
   return (
     <Card
-      title="Launch Parameter Preview"
-      subtitle="Read-only DayZ CLI flags compiled from enabled mods in ascending load order"
+      title={t('mods.launch.title')}
+      subtitle={t('mods.launch.subtitle')}
       actions={
         combinedText ? (
           <Button
@@ -74,30 +77,33 @@ export function LaunchParamsPreviewCard({ launchPreview }: LaunchParamsPreviewCa
               void handleCopyCombined();
             }}
           >
-            {copiedAll ? 'Copied All Flags' : 'Copy Combined Flags'}
+            {copiedAll ? t('mods.launch.copiedAll') : t('mods.launch.copyAll')}
           </Button>
         ) : undefined
       }
     >
       <div className="space-y-4">
         {launchPreview.missingFolderCount > 0 && (
-          <Notice variant="warning" title="Mods Missing @Folder Name">
-            {launchPreview.missingFolderCount} enabled mod(s) do not have a configured{' '}
-            <code className="font-mono">@folderName</code> and are excluded from the compiled launch
-            flags. Edit each mod to assign its <code className="font-mono">@folderName</code>.
+          <Notice variant="warning" title={t('mods.launch.missingTitle')}>
+            <Trans
+              t={t}
+              i18nKey="mods.launch.missing"
+              count={launchPreview.missingFolderCount}
+              components={{ code: <code className="font-mono" /> }}
+            />
           </Notice>
         )}
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
           <CopyableFlagRow
-            label="Client & Server Mods (-mod=)"
+            label={t('mods.launch.clientServer')}
             value={launchPreview.modFlag}
-            emptyLabel="No enabled client/server mods with a @folderName"
+            emptyLabel={t('mods.launch.clientServerEmpty')}
           />
           <CopyableFlagRow
-            label="Server-Only Mods (-serverMod=)"
+            label={t('mods.launch.serverOnly')}
             value={launchPreview.serverModFlag}
-            emptyLabel="No enabled server-only mods with a @folderName"
+            emptyLabel={t('mods.launch.serverOnlyEmpty')}
           />
         </div>
       </div>

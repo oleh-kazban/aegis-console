@@ -51,7 +51,7 @@ export const defaultMessages: UiMessages = {
     bulkActions: 'Table bulk actions',
     lockedColumn: 'Locked column',
     reorderColumn: ({ label }) => `Reorder ${label} column`,
-    columnsHidden: ({ count }) => `${count} columns hidden`,
+    columnsHidden: ({ count }) => `${count} ${count === 1 ? 'column' : 'columns'} hidden`,
     toggleColumns: 'Toggle column visibility',
     searchColumns: 'Search columns',
     clearColumnSearch: 'Clear column search',

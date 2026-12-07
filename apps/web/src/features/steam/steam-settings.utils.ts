@@ -5,15 +5,37 @@ import {
   type UpdateSteamSettingsDto,
 } from '@aegis/api-contracts';
 import type { ProgressBarVariant, SelectOption } from '@aegis/ui';
+import { i18n } from '@aegis/web/core/i18n';
 
+// Labels are getters, so they are read in the current language when rendered.
 export const AUTH_MODE_OPTIONS: SelectOption[] = [
-  { value: 'anonymous', label: 'Anonymous (Public installations)' },
-  { value: 'account', label: 'Dedicated Steam Account (Workshop & private branches)' },
+  {
+    value: 'anonymous',
+    get label() {
+      return i18n.t('steam.auth.modes.anonymous');
+    },
+  },
+  {
+    value: 'account',
+    get label() {
+      return i18n.t('steam.auth.modes.account');
+    },
+  },
 ];
 
 export const APP_ID_OPTIONS: SelectOption[] = [
-  { value: '223350', label: '223350 (DayZ Server - Stable)' },
-  { value: '1042420', label: '1042420 (DayZ Experimental Server)' },
+  {
+    value: '223350',
+    get label() {
+      return i18n.t('steam.appIds.stable');
+    },
+  },
+  {
+    value: '1042420',
+    get label() {
+      return i18n.t('steam.appIds.experimental');
+    },
+  },
 ];
 
 export function resolveAccountErrors(
@@ -25,10 +47,10 @@ export function resolveAccountErrors(
   if (authMode !== 'account') return {};
   const errors: Record<string, string> = {};
   if (!username.trim()) {
-    errors.steamUsername = 'Steam username is required for dedicated account mode';
+    errors.steamUsername = i18n.t('steam.auth.usernameRequired');
   }
   if (!hasPassword && !password.trim()) {
-    errors.steamPassword = 'Password is required when configuring a dedicated Steam account';
+    errors.steamPassword = i18n.t('steam.auth.passwordRequired');
   }
   return errors;
 }

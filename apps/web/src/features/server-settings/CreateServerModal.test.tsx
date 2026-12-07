@@ -1,11 +1,15 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { apiClient, ApiError } from '@aegis/api-client';
 import { DEFAULT_LAUNCH_OPTIONS, type ServerWarningDto } from '@aegis/api-contracts';
 import { showToast } from '@aegis/ui';
 import { serverQueryKeys, UnsavedChangesScope } from '@aegis/web/core';
+import {
+  restoreEnglish,
+  switchToUkrainianTestBundle,
+} from '@aegis/web/core/i18n/__fixtures__/uk-test-bundle';
 
 import { CreateServerModal } from './CreateServerModal';
 
@@ -39,6 +43,22 @@ vi.mock('@aegis/api-client', async importOriginal => {
     },
   };
 });
+
+const UK_SERVER_VALIDATION = {
+  serverSettings: {
+    validation: {
+      portRange: 'UK порт від {{min}} до {{max}}',
+      serverName: {
+        tooLong: 'UK назва до {{max}} символів',
+        controlCharacters: 'UK назва без керівних символів',
+      },
+      rconPassword: {
+        length: 'UK пароль RCON від {{min}} до {{max}} символів',
+        characters: 'UK пароль RCON: недопустимі символи',
+      },
+    },
+  },
+};
 
 // jsdom does not turn the Escape key into the native `cancel` event, so fire it on the dialog.
 const pressEscape = (dialog: HTMLElement = screen.getByRole('dialog')) =>
@@ -688,6 +708,94 @@ describe('CreateServerModal', () => {
       expect(
         queryClient.getQueryData<{ id: string }[]>(serverQueryKeys.list())?.map(s => s.id),
       ).toContain('srv-new');
+    });
+  });
+
+  // R-STR-4: the contract messages shown inline come from the dictionary. Assumed keys:
+  // serverSettings.validation.portRange ({{min}}, {{max}}),
+  // serverSettings.validation.serverName.{tooLong ({{max}}), controlCharacters},
+  // serverSettings.validation.rconPassword.{length ({{min}}, {{max}}), characters}.
+  describe('inline contract messages in the current language (R-STR-4)', () => {
+    afterEach(async () => {
+      cleanup();
+      await act(async () => {
+        await restoreEnglish();
+      });
+    });
+
+    const inUkrainian = () =>
+      act(async () => {
+        await switchToUkrainianTestBundle(UK_SERVER_VALIDATION);
+      });
+
+    const fillValidForm = () => {
+      fireEvent.change(screen.getByLabelText(/Server Name/i), { target: { value: 'Test' } });
+      fireEvent.change(screen.getByLabelText(/Installation Path/i), {
+        target: { value: 'C:\\DayZ' },
+      });
+    };
+
+    const create = () => fireEvent.click(screen.getByRole('button', { name: /^Create Server$/i }));
+
+    it('shows the port range message from the dictionary for out-of-range ports', async () => {
+      await inUkrainian();
+      renderModal(true);
+      fillValidForm();
+      fireEvent.change(screen.getByLabelText(/^Game Port$/i), { target: { value: '500' } });
+      fireEvent.change(screen.getByLabelText(/RCON Port/i), { target: { value: '70000' } });
+
+      create();
+
+      expect(screen.getAllByText('UK порт від 1024 до 65535')).toHaveLength(2);
+      expect(screen.queryByText('Port must be between 1024 and 65535.')).not.toBeInTheDocument();
+    });
+
+    it('shows the server name message from the dictionary for control characters', async () => {
+      await inUkrainian();
+      renderModal(true);
+      fillValidForm();
+      fireEvent.change(screen.getByLabelText(/Server Name/i), { target: { value: 'Bad\0Name' } });
+
+      create();
+
+      expect(screen.getByText('UK назва без керівних символів')).toBeInTheDocument();
+    });
+
+    it('shows the server name message from the dictionary for a name over 64 characters', async () => {
+      await inUkrainian();
+      renderModal(true);
+      fillValidForm();
+      fireEvent.change(screen.getByLabelText(/Server Name/i), {
+        target: { value: 'N'.repeat(65) },
+      });
+
+      create();
+
+      expect(screen.getByText('UK назва до 64 символів')).toBeInTheDocument();
+    });
+
+    it('shows the RCON password length message from the dictionary', async () => {
+      await inUkrainian();
+      renderModal(true);
+      fillValidForm();
+      fireEvent.change(screen.getByLabelText(/RCON Password/i), { target: { value: '123' } });
+
+      create();
+
+      expect(screen.getByText('UK пароль RCON від 6 до 32 символів')).toBeInTheDocument();
+    });
+
+    it('shows the RCON password character message from the dictionary', async () => {
+      await inUkrainian();
+      renderModal(true);
+      fillValidForm();
+      fireEvent.change(screen.getByLabelText(/RCON Password/i), {
+        target: { value: 'bad pass"word' },
+      });
+
+      create();
+
+      expect(screen.getByText('UK пароль RCON: недопустимі символи')).toBeInTheDocument();
     });
   });
 });

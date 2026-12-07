@@ -1,3 +1,5 @@
+import { useTranslation } from 'react-i18next';
+
 import { Check } from 'lucide-react';
 
 import { checkPasswordRules, PASSWORD_MIN_LENGTH } from '@aegis/api-contracts';
@@ -8,6 +10,7 @@ export interface PasswordStrengthBarProps {
 }
 
 export function PasswordStrengthBar({ password = '', className = '' }: PasswordStrengthBarProps) {
+  const { t } = useTranslation();
   const rules = checkPasswordRules(password);
   const hasLength = rules.lengthOk;
   const hasNumber = rules.number;
@@ -17,12 +20,12 @@ export function PasswordStrengthBar({ password = '', className = '' }: PasswordS
   const hasNoWhitespace = rules.noWhitespace;
 
   const checklist = [
-    { label: `At least ${PASSWORD_MIN_LENGTH}`, valid: hasLength },
-    { label: '1+ number', valid: hasNumber },
-    { label: '1+ symbol', valid: hasSymbol },
-    { label: 'Uppercase', valid: hasUpper },
-    { label: 'Lowercase', valid: hasLower },
-    { label: 'No spaces', valid: hasNoWhitespace },
+    { label: t('profile.strength.rules.length', { min: PASSWORD_MIN_LENGTH }), valid: hasLength },
+    { label: t('profile.strength.rules.number'), valid: hasNumber },
+    { label: t('profile.strength.rules.symbol'), valid: hasSymbol },
+    { label: t('profile.strength.rules.upper'), valid: hasUpper },
+    { label: t('profile.strength.rules.lower'), valid: hasLower },
+    { label: t('profile.strength.rules.noSpaces'), valid: hasNoWhitespace },
   ];
 
   const metCount = [hasLength, hasNumber, hasSymbol, hasUpper, hasLower, hasNoWhitespace].filter(
@@ -30,29 +33,29 @@ export function PasswordStrengthBar({ password = '', className = '' }: PasswordS
   ).length;
 
   let score = 0;
-  let label = 'Empty';
+  let label = t('profile.strength.empty');
   let barColorClass = 'bg-[var(--color-border-subtle)]';
   let labelColorClass = 'text-[var(--color-text-muted)]';
 
   if (password.length > 0) {
     if (metCount <= 2) {
       score = 1;
-      label = 'Weak';
+      label = t('profile.strength.weak');
       barColorClass = 'bg-[var(--color-status-danger)]';
       labelColorClass = 'text-[var(--color-status-danger)]';
     } else if (metCount <= 4) {
       score = 2;
-      label = 'Fair';
+      label = t('profile.strength.fair');
       barColorClass = 'bg-[var(--color-status-warning)]';
       labelColorClass = 'text-[var(--color-status-warning)]';
     } else if (metCount === 5) {
       score = 3;
-      label = 'Good';
+      label = t('profile.strength.good');
       barColorClass = 'bg-[var(--color-primary)]';
       labelColorClass = 'text-[var(--color-primary)]';
     } else {
       score = 4;
-      label = 'Strong';
+      label = t('profile.strength.strong');
       barColorClass = 'bg-[var(--color-status-success)]';
       labelColorClass = 'text-[var(--color-status-success)]';
     }
@@ -61,7 +64,7 @@ export function PasswordStrengthBar({ password = '', className = '' }: PasswordS
   return (
     <div className={`space-y-2 mt-2 ${className}`.trim()}>
       <div className="flex items-center justify-between text-xs">
-        <span className="text-[var(--color-text-muted)]">Password Strength</span>
+        <span className="text-[var(--color-text-muted)]">{t('profile.strength.label')}</span>
         <span className={`font-semibold transition-colors ${labelColorClass}`}>{label}</span>
       </div>
 

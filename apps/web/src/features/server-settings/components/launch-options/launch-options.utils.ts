@@ -3,6 +3,7 @@ import {
   LAUNCH_FPS_RANGE,
   type LaunchOptionsDto,
 } from '@aegis/api-contracts';
+import { i18n } from '@aegis/web/core/i18n';
 
 export type LaunchBooleanOption = Exclude<keyof LaunchOptionsDto, 'cpuCount' | 'limitFPS'>;
 
@@ -23,51 +24,19 @@ export const LAUNCH_OPTION_FIELD_ERROR_KEYS = {
   limitFPS: 'launchOptions.limitFPS',
 } as const;
 
+/** Label and description live in the dictionary under `serverSettings.launch.options.<key>`. */
 export interface LaunchBooleanOptionMeta {
   key: LaunchBooleanOption;
   flag: string;
-  label: string;
-  description: string;
 }
 
 export const LAUNCH_BOOLEAN_OPTIONS: readonly LaunchBooleanOptionMeta[] = [
-  {
-    key: 'doLogs',
-    flag: '-doLogs',
-    label: 'Server logs',
-    description: 'Write the server .RPT and script logs to the profile directory.',
-  },
-  {
-    key: 'adminLog',
-    flag: '-adminLog',
-    label: 'Admin log',
-    description: 'Record player connections, chat, kills, and hits in the .ADM log.',
-  },
-  {
-    key: 'netLog',
-    flag: '-netLog',
-    label: 'Network log',
-    description: 'Log network traffic statistics for troubleshooting desync.',
-  },
-  {
-    key: 'freezeCheck',
-    flag: '-freezeCheck',
-    label: 'Freeze check',
-    description: 'Stop the server and write a dump when it hangs for more than five minutes.',
-  },
-  {
-    key: 'scriptDebug',
-    flag: '-scriptDebug=true',
-    label: 'Script debug',
-    description: 'Extra script diagnostics. Costs performance; not for production.',
-  },
-  {
-    key: 'filePatching',
-    flag: '-filePatching',
-    label: 'File patching',
-    description:
-      'Load unpacked, unsigned data. Development only — a security risk on live servers.',
-  },
+  { key: 'doLogs', flag: '-doLogs' },
+  { key: 'adminLog', flag: '-adminLog' },
+  { key: 'netLog', flag: '-netLog' },
+  { key: 'freezeCheck', flag: '-freezeCheck' },
+  { key: 'scriptDebug', flag: '-scriptDebug=true' },
+  { key: 'filePatching', flag: '-filePatching' },
 ];
 
 export function toLaunchOptionsFormState(options: LaunchOptionsDto): LaunchOptionsFormState {
@@ -105,25 +74,33 @@ export function toLaunchOptionsDto(state: LaunchOptionsFormState): LaunchOptions
 function validateRange(
   value: string,
   range: { min: number; max: number },
-  label: string,
+  messageKey: 'serverSettings.validation.cpuCountRange' | 'serverSettings.validation.fpsLimitRange',
 ): string | null {
   const parsed = toOptionalNumber(value);
   if (parsed === null) {
     return null;
   }
   if (!Number.isInteger(parsed) || parsed < range.min || parsed > range.max) {
-    return `${label} must be a whole number between ${range.min} and ${range.max}, or empty for the engine default.`;
+    return i18n.t(messageKey, { min: range.min, max: range.max });
   }
   return null;
 }
 
 export function validateLaunchOptions(state: LaunchOptionsFormState): Record<string, string> {
   const errors: Record<string, string> = {};
-  const cpuError = validateRange(state.cpuCount, LAUNCH_CPU_COUNT_RANGE, 'CPU count');
+  const cpuError = validateRange(
+    state.cpuCount,
+    LAUNCH_CPU_COUNT_RANGE,
+    'serverSettings.validation.cpuCountRange',
+  );
   if (cpuError) {
     errors[LAUNCH_OPTION_FIELD_ERROR_KEYS.cpuCount] = cpuError;
   }
-  const fpsError = validateRange(state.limitFPS, LAUNCH_FPS_RANGE, 'FPS limit');
+  const fpsError = validateRange(
+    state.limitFPS,
+    LAUNCH_FPS_RANGE,
+    'serverSettings.validation.fpsLimitRange',
+  );
   if (fpsError) {
     errors[LAUNCH_OPTION_FIELD_ERROR_KEYS.limitFPS] = fpsError;
   }

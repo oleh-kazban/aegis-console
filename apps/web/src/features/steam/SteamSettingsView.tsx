@@ -1,3 +1,5 @@
+import { useTranslation } from 'react-i18next';
+
 import { useQuery } from '@tanstack/react-query';
 
 import { apiClient } from '@aegis/api-client';
@@ -11,6 +13,7 @@ import { resolveAuthFailureMessage, useSteamAuthChallenge } from './hooks/useSte
 import { useSteamSessionActions } from './hooks/useSteamSessionActions';
 
 export function SteamSettingsView() {
+  const { t } = useTranslation();
   const { activeChallenge, authFailure, clearAuthFailure, respondToChallenge, abortChallenge } =
     useSteamAuthChallenge();
 
@@ -37,7 +40,7 @@ export function SteamSettingsView() {
         />
       ) : (
         <div className="py-12 flex justify-center text-sm text-[var(--color-text-muted)]">
-          Loading Steam configuration...
+          {t('steam.page.loading')}
         </div>
       )}
 

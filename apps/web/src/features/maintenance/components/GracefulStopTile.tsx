@@ -1,4 +1,5 @@
 import { type MouseEvent, useId, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Undo2 } from 'lucide-react';
@@ -41,16 +42,16 @@ function describeFailure(
   failure: ServerStopFailure | ServerRestartFailure,
   kind: GracefulStopKind,
 ) {
+  const { message } = failure;
   if (kind === 'restart' && 'phase' in failure && failure.phase === 'start') {
     return {
-      title: 'The server stopped but did not start again',
-      body: `${failure.message} Check the launch settings, then start it from the Start tile.`,
+      title: i18n.t('maintenance.restart.startFailedTitle'),
+      body: i18n.t('maintenance.failure.startPhase', { message }),
     };
   }
   return {
-    title:
-      kind === 'restart' ? 'The scheduled restart did not run' : 'The scheduled stop did not run',
-    body: `${failure.message} The server is still running; Force-stop is still available.`,
+    title: i18n.t(`maintenance.${kind}.failedTitle`),
+    body: i18n.t('maintenance.failure.stillRunning', { message }),
   };
 }
 
@@ -60,6 +61,7 @@ function describeFailure(
  * failed in the background (SSE) as an inline notice.
  */
 export function GracefulStopTile({ kind, server }: GracefulStopTileProps) {
+  const { t } = useTranslation();
   const copy = GRACEFUL_STOP_COPY[kind];
   const hintId = useId();
   const queryClient = useQueryClient();
@@ -86,13 +88,13 @@ export function GracefulStopTile({ kind, server }: GracefulStopTileProps) {
     successCode: result => (result.pendingStop ? copy.scheduled : copy.requested),
     successParams: (result: ServerDetailDto): ApiErrorParams =>
       result.pendingStop ? { time: timeOf(result.pendingStop.executeAt) } : {},
-    errorTitle: copy.errorTitle,
+    errorTitle: t(`maintenance.${kind}.errorTitle`),
   });
   const cancel = useServerLifecycleAction({
     serverId: server.id,
     request: id => apiClient.servers.cancelStop(id),
     successCode: copy.cancelled,
-    errorTitle: 'Cancel Failed',
+    errorTitle: t('maintenance.cancelErrorTitle'),
   });
 
   const blocker = getGracefulStopBlocker({
@@ -128,8 +130,8 @@ export function GracefulStopTile({ kind, server }: GracefulStopTileProps) {
   return (
     <>
       <LifecycleActionTile
-        title={copy.title}
-        description={copy.description}
+        title={t(`maintenance.${kind}.title`)}
+        description={t(`maintenance.${kind}.description`)}
         hint={ownPending ? null : blocker}
         hintId={hintId}
         action={
@@ -143,12 +145,14 @@ export function GracefulStopTile({ kind, server }: GracefulStopTileProps) {
               <>
                 <div className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-subtle)] px-3 py-2 text-xs">
                   <p className="font-semibold text-[var(--color-text-main)]">
-                    {copy.scheduledFor} {timeOf(ownPending.executeAt)}
+                    {t(`maintenance.${kind}.scheduledFor`, { time: timeOf(ownPending.executeAt) })}
                   </p>
                   <p className="text-[var(--color-text-secondary)]">
                     {remainingMs > 0
-                      ? `${copy.countdown} ${formatCountdown(remainingMs)}`
-                      : copy.due}
+                      ? t(`maintenance.${kind}.countdown`, {
+                          countdown: formatCountdown(remainingMs),
+                        })
+                      : t(`maintenance.${kind}.due`)}
                   </p>
                 </div>
                 <Button
@@ -157,7 +161,7 @@ export function GracefulStopTile({ kind, server }: GracefulStopTileProps) {
                   isLoading={cancel.isPending}
                   onClick={() => cancel.run()}
                 >
-                  {copy.cancel}
+                  {t(`maintenance.${kind}.cancel`)}
                 </Button>
               </>
             ) : (
@@ -169,7 +173,7 @@ export function GracefulStopTile({ kind, server }: GracefulStopTileProps) {
                 aria-describedby={blocker ? hintId : undefined}
                 onClick={handleClick}
               >
-                {copy.button}
+                {t(`maintenance.${kind}.button`)}
               </Button>
             )}
           </div>

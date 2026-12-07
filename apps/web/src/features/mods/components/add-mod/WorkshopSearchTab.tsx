@@ -1,3 +1,5 @@
+import { useTranslation } from 'react-i18next';
+
 import { Link } from '@tanstack/react-router';
 import { ExternalLink, Search } from 'lucide-react';
 
@@ -25,6 +27,7 @@ export function WorkshopSearchTab({
   /** Closes on user cancel; asks first when the Local Mod tab holds unsaved input. */
   onCancel: () => void;
 }) {
+  const { t } = useTranslation();
   const {
     query,
     setQuery,
@@ -56,8 +59,8 @@ export function WorkshopSearchTab({
       >
         <div className="flex-1">
           <Input
-            label="Search DayZ Steam Workshop"
-            placeholder="e.g. CF, Community Online Tools, Trader..."
+            label={t('mods.addMod.search.label')}
+            placeholder={t('mods.addMod.search.placeholder')}
             value={query}
             leftIcon={Search}
             onChange={e => setQuery(e.target.value)}
@@ -65,7 +68,7 @@ export function WorkshopSearchTab({
         </div>
         <div className="pt-6">
           <Button variant="secondary" type="submit" isLoading={isSearching}>
-            Search
+            {t('mods.addMod.search.submit')}
           </Button>
         </div>
       </form>
@@ -73,20 +76,19 @@ export function WorkshopSearchTab({
       {missingApiKey && (
         <Notice
           variant="warning"
-          title="Steam Web API Key Required"
+          title={t('mods.addMod.search.apiKeyTitle')}
           action={
             <Link
               to="/settings/steam"
               onClick={onCancel}
               className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--color-primary)] hover:underline"
             >
-              Configure Steam Web API Key in Steam Settings
+              {t('mods.addMod.search.apiKeyLink')}
               <ExternalLink className="w-3.5 h-3.5" />
             </Link>
           }
         >
-          Workshop keyword search requires a Steam Web API Key encrypted in the DSM appliance vault.
-          You can still add mods anytime via the URL / ID / Collection tab without a key.
+          {t('mods.addMod.search.apiKeyBody')}
         </Notice>
       )}
 
@@ -94,7 +96,7 @@ export function WorkshopSearchTab({
         <div className="space-y-3">
           {searchResult.items.length === 0 ? (
             <p className="text-xs text-[var(--color-text-muted)] py-6 text-center">
-              No matching DayZ Workshop items found.
+              {t('mods.addMod.search.noResults')}
             </p>
           ) : (
             <>
@@ -120,7 +122,7 @@ export function WorkshopSearchTab({
                 onLoadTargetChange={onLoadTargetChange}
                 markAsInstalled={markAsInstalled}
                 onMarkAsInstalledChange={setMarkAsInstalled}
-                markAsInstalledDescription="Initialize sync status as Up to date"
+                markAsInstalledDescription={t('mods.addMod.search.markInstalledHint')}
               />
             </>
           )}
@@ -129,7 +131,7 @@ export function WorkshopSearchTab({
 
       <div className="flex justify-end gap-3 pt-4 border-t border-[var(--color-border)]">
         <Button variant="secondary" type="button" onClick={onCancel}>
-          Cancel
+          {t('common.actions.cancel')}
         </Button>
         <Button
           variant="primary"
@@ -138,7 +140,9 @@ export function WorkshopSearchTab({
           isLoading={isAdding}
           onClick={handleBatchAdd}
         >
-          {selectedItems.length > 0 ? `Add ${selectedItems.length} Mod(s)` : 'Add Selected'}
+          {selectedItems.length > 0
+            ? t('mods.addMod.search.addCount', { count: selectedItems.length })
+            : t('mods.addMod.search.addSelected')}
         </Button>
       </div>
     </div>

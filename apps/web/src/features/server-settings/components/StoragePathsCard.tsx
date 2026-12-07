@@ -1,3 +1,5 @@
+import { Trans, useTranslation } from 'react-i18next';
+
 import { FolderSearch } from 'lucide-react';
 
 import type {
@@ -18,7 +20,7 @@ import {
   type StatusTagSemanticStatus,
   Tag,
 } from '@aegis/ui';
-import { resolveServerFsIssueMessage } from '@aegis/web/core';
+import { i18n, resolveServerFsIssueMessage } from '@aegis/web/core';
 
 export interface StoragePathsCardProps {
   installPath: string;
@@ -69,14 +71,11 @@ function joinDerivedPath(basePath: string, ...relativeSegments: string[]): strin
   return `${prefix}${separator}${normalizedRelative}`;
 }
 
-const STATUS_TAG_PRESENTATION: Record<
-  ServerFsCheckStatus,
-  { status: StatusTagSemanticStatus; label: string }
-> = {
-  valid: { status: 'success', label: 'Valid' },
-  warning: { status: 'warning', label: 'Warning' },
-  error: { status: 'danger', label: 'Error' },
-  skipped: { status: 'neutral', label: 'Skipped' },
+const STATUS_TAG_STATUS: Record<ServerFsCheckStatus, StatusTagSemanticStatus> = {
+  valid: 'success',
+  warning: 'warning',
+  error: 'danger',
+  skipped: 'neutral',
 };
 
 function groupIssuesByTarget(
@@ -95,30 +94,38 @@ function groupIssuesByTarget(
 }
 
 function renderOverallNotice(result: ValidateServerPathsResponseDto) {
+  const count = result.issues.length;
+  const values = { platform: result.platform };
+  const components = { platform: <code className="font-mono" /> };
+
   if (!result.valid) {
     return (
-      <Notice variant="danger" title="Issues Detected">
-        One or more configured DayZ paths failed host validation ({result.issues.length} diagnostic
-        item{result.issues.length === 1 ? '' : 's'}). Review the highlighted diagnostics below.
+      <Notice variant="danger" title={i18n.t('serverSettings.storage.issuesTitle')}>
+        {i18n.t('serverSettings.storage.issuesBody', { count })}
       </Notice>
     );
   }
 
-  if (result.issues.length > 0) {
+  if (count > 0) {
     return (
-      <Notice variant="warning" title="Verified with Warnings">
-        Required DayZ paths passed validation on{' '}
-        <code className="font-mono">{result.platform}</code>, with {result.issues.length}{' '}
-        non-blocking warning
-        {result.issues.length === 1 ? '' : 's'} to review.
+      <Notice variant="warning" title={i18n.t('serverSettings.storage.warningsTitle')}>
+        <Trans
+          i18nKey="serverSettings.storage.warningsBody"
+          count={count}
+          values={values}
+          components={components}
+        />
       </Notice>
     );
   }
 
   return (
-    <Notice variant="success" title="Verified">
-      Installation, executable, profile, and mission paths are verified on{' '}
-      <code className="font-mono">{result.platform}</code>.
+    <Notice variant="success" title={i18n.t('serverSettings.storage.verifiedTitle')}>
+      <Trans
+        i18nKey="serverSettings.storage.verifiedBody"
+        values={values}
+        components={components}
+      />
     </Notice>
   );
 }
@@ -135,7 +142,7 @@ function PathDiagnostics({
   status: ServerFsPathStatusDto;
   issues: ServerFsDiagnosticIssueDto[];
 }) {
-  const presentation = STATUS_TAG_PRESENTATION[status.status];
+  const { t } = useTranslation();
   const showMissionContents =
     status.target === 'missionPath' &&
     status.exists &&
@@ -146,21 +153,28 @@ function PathDiagnostics({
   return (
     <div data-testid={`path-diagnostics-${status.target}`} className="space-y-1.5">
       <div className="flex flex-wrap items-center gap-1.5">
-        <StatusTag status={presentation.status} label={presentation.label} />
+        <StatusTag
+          status={STATUS_TAG_STATUS[status.status]}
+          label={t(`serverSettings.storage.status.${status.status}`)}
+        />
 
         {status.target === 'installPath' && status.executablePath && (
           <span className="text-[11px] font-mono text-[var(--color-text-secondary)] break-all">
-            Executable: {status.executablePath}
+            {t('serverSettings.storage.executable', { path: status.executablePath })}
           </span>
         )}
 
         {showMissionContents && (
           <>
             <Tag variant="subtle" color={status.hasInitScript ? 'success' : 'danger'} mono>
-              init.c {status.hasInitScript ? 'present' : 'missing'}
+              {status.hasInitScript
+                ? t('serverSettings.storage.filePresent', { file: 'init.c' })
+                : t('serverSettings.storage.fileMissing', { file: 'init.c' })}
             </Tag>
             <Tag variant="subtle" color={status.hasEconomyDb ? 'success' : 'warning'} mono>
-              db/ {status.hasEconomyDb ? 'present' : 'missing'}
+              {status.hasEconomyDb
+                ? t('serverSettings.storage.filePresent', { file: 'db/' })
+                : t('serverSettings.storage.fileMissing', { file: 'db/' })}
             </Tag>
           </>
         )}
@@ -198,6 +212,7 @@ export function StoragePathsCard({
   onMissionPathChange,
   onValidatePaths,
 }: StoragePathsCardProps) {
+  const { t } = useTranslation();
   const issuesByTarget = validationResult
     ? groupIssuesByTarget(validationResult.issues)
     : undefined;
@@ -230,8 +245,8 @@ export function StoragePathsCard({
 
   return (
     <Card
-      title="Storage & File System Paths"
-      subtitle="Host machine installation directory and derived server data paths"
+      title={t('serverSettings.storage.title')}
+      subtitle={t('serverSettings.storage.subtitle')}
       actions={
         <div className="flex flex-col items-end gap-1.5">
           <Button
@@ -242,11 +257,10 @@ export function StoragePathsCard({
             disabled={isValidating}
             onClick={onValidatePaths}
           >
-            Validate Paths
+            {t('serverSettings.storage.validate')}
           </Button>
           <p className="max-w-xs text-right text-xs text-[var(--color-text-secondary)]">
-            The check briefly writes and removes a small temporary file in the profile and BattlEye
-            folders.
+            {t('serverSettings.storage.validateHint')}
           </p>
         </div>
       }
@@ -258,8 +272,8 @@ export function StoragePathsCard({
           <div className="space-y-2">
             <Input
               id="server-install-path"
-              label="Installation Path"
-              placeholder="e.g. C:\DayZServer"
+              label={t('serverSettings.storage.installPath')}
+              placeholder={t('serverSettings.storage.installPathPlaceholder')}
               value={installPath}
               disabled={isServerLocked}
               error={installPathError}
@@ -275,7 +289,7 @@ export function StoragePathsCard({
 
           <div className="space-y-2">
             <span className="block text-xs font-medium text-[var(--color-text-secondary)]">
-              Profile Directory
+              {t('serverSettings.storage.profileDirectory')}
             </span>
             <p
               data-testid="derived-profile-path"
@@ -293,7 +307,7 @@ export function StoragePathsCard({
 
           <div className="space-y-2">
             <span className="block text-xs font-medium text-[var(--color-text-secondary)]">
-              BattlEye Directory
+              {t('serverSettings.storage.battleyeDirectory')}
             </span>
             <p
               data-testid="derived-battleye-path"
@@ -313,9 +327,9 @@ export function StoragePathsCard({
             <Select
               id="missionPath"
               name="missionPath"
-              label="Active Mission"
-              placeholder="Select a mission..."
-              emptyText="No missions discovered under mpmissions/"
+              label={t('serverSettings.storage.mission')}
+              placeholder={t('serverSettings.storage.missionPlaceholder')}
+              emptyText={t('serverSettings.storage.missionEmpty')}
               disabled={isServerLocked}
               error={missionPathError}
               options={missionOptions}

@@ -1,3 +1,5 @@
+import { useTranslation } from 'react-i18next';
+
 import { Fingerprint, Trash2 } from 'lucide-react';
 
 import type { SteamSettingsDto } from '@aegis/api-contracts';
@@ -20,6 +22,7 @@ export function SteamSessionBanner({
   onLoginSession,
   isLoggingIn,
 }: SteamSessionBannerProps) {
+  const { t } = useTranslation();
   return (
     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] shadow-[var(--shadow-card)]">
       <div className="flex items-center gap-3">
@@ -28,10 +31,10 @@ export function SteamSessionBanner({
         </div>
         <div>
           <div className="text-sm font-semibold text-[var(--color-text-main)]">
-            SteamCMD Authentication Session
+            {t('steam.session.bannerTitle')}
           </div>
           <div className="text-xs text-[var(--color-text-muted)]">
-            Cached session tickets enable automated headless mod updates without interactive prompts
+            {t('steam.session.bannerDescription')}
           </div>
         </div>
       </div>
@@ -46,7 +49,7 @@ export function SteamSessionBanner({
               onClick={onClearSession}
               isLoading={isClearingSession}
             >
-              Clear Session
+              {t('steam.session.clear')}
             </Button>
           ) : (
             <Button
@@ -55,7 +58,7 @@ export function SteamSessionBanner({
               onClick={onLoginSession}
               isLoading={isLoggingIn}
             >
-              Authenticate Session
+              {t('steam.session.authenticate')}
             </Button>
           ))}
       </div>

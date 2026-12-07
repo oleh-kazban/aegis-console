@@ -1,3 +1,5 @@
+import { useTranslation } from 'react-i18next';
+
 import { AlertTriangle, CircleCheck, CircleX } from 'lucide-react';
 
 import type { ConfigDiagnosticDto } from '@aegis/api-contracts';
@@ -16,27 +18,32 @@ export function ConfigDiagnosticsList({
   isServerResult,
   onSelectLine,
 }: ConfigDiagnosticsListProps) {
+  const { t } = useTranslation();
   const { errors, warnings } = countDiagnostics(diagnostics);
-  const sourceLabel = isServerResult ? 'Server validation' : 'Live checks';
+  const sourceLabel = isServerResult
+    ? t('serverSettings.config.diagnostics.serverSource')
+    : t('serverSettings.config.diagnostics.liveSource');
 
   if (diagnostics.length === 0) {
     return (
       <p className="flex items-center gap-2 text-xs text-[var(--color-status-success)]">
         <CircleCheck aria-hidden="true" className="w-4 h-4 shrink-0" />
-        {sourceLabel}: no problems found.
+        {isServerResult
+          ? t('serverSettings.config.diagnostics.serverNoProblems')
+          : t('serverSettings.config.diagnostics.liveNoProblems')}
       </p>
     );
   }
 
   return (
-    <section aria-label="Configuration problems" className="space-y-2">
+    <section aria-label={t('serverSettings.config.diagnostics.region')} className="space-y-2">
       <div className="flex flex-wrap items-center gap-2">
         <span className="text-xs font-semibold text-[var(--color-text-main)]">{sourceLabel}</span>
         <Tag variant="subtle" color={errors > 0 ? 'danger' : 'default'}>
-          {errors} {errors === 1 ? 'error' : 'errors'}
+          {t('serverSettings.config.diagnostics.errors', { count: errors })}
         </Tag>
         <Tag variant="subtle" color={warnings > 0 ? 'warning' : 'default'}>
-          {warnings} {warnings === 1 ? 'warning' : 'warnings'}
+          {t('serverSettings.config.diagnostics.warnings', { count: warnings })}
         </Tag>
       </div>
       <ul className="max-h-48 overflow-y-auto rounded-lg border border-[var(--color-border)] divide-y divide-[var(--color-border)]">
@@ -59,11 +66,20 @@ export function ConfigDiagnosticsList({
                   }`}
                 />
                 <span className="font-mono text-[var(--color-text-muted)] shrink-0">
-                  Ln {diagnostic.line}, Col {diagnostic.column}
+                  {t('serverSettings.config.diagnostics.position', {
+                    line: diagnostic.line,
+                    column: diagnostic.column,
+                  })}
                 </span>
                 <span className="text-[var(--color-text-main)]">
-                  <span className="sr-only">{isError ? 'Error: ' : 'Warning: '}</span>
-                  {diagnostic.message}
+                  <span className="sr-only">
+                    {isError
+                      ? t('serverSettings.config.diagnostics.errorPrefix')
+                      : t('serverSettings.config.diagnostics.warningPrefix')}
+                  </span>
+                  {t(`serverSettings.config.diagnostics.messages.${diagnostic.code}`, {
+                    defaultValue: diagnostic.message,
+                  })}
                 </span>
               </button>
             </li>

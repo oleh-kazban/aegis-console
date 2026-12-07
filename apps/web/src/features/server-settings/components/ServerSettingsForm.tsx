@@ -1,3 +1,5 @@
+import { Trans, useTranslation } from 'react-i18next';
+
 import type { ServerDetailDto, UpdateServerDto } from '@aegis/api-contracts';
 import { Notice } from '@aegis/ui';
 
@@ -16,6 +18,7 @@ interface ServerSettingsFormProps {
 }
 
 export function ServerSettingsForm(props: ServerSettingsFormProps) {
+  const { t } = useTranslation();
   const { detail } = props;
   const {
     values,
@@ -39,11 +42,12 @@ export function ServerSettingsForm(props: ServerSettingsFormProps) {
       className="space-y-6"
     >
       {isServerLocked && (
-        <Notice variant="warning" title="Server is Active — Configuration Locked">
-          This server is currently <strong className="uppercase">{detail.status}</strong>. Server
-          identity, network settings, credentials, file paths, and launch parameters are locked to
-          prevent runtime state corruption. Only description and default instance assignment may be
-          changed while active.
+        <Notice variant="warning" title={t('serverSettings.page.lockedTitle')}>
+          <Trans
+            i18nKey="serverSettings.page.lockedBody"
+            values={{ status: t(`serverStatus.${detail.status}`) }}
+            components={{ status: <strong className="uppercase" /> }}
+          />
         </Notice>
       )}
 

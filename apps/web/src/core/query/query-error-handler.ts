@@ -2,7 +2,7 @@ import { CancelledError, type Query } from '@tanstack/react-query';
 
 import { ApiError, isConnectionProblem } from '@aegis/api-client';
 
-import { resolveApiErrorMessage } from '../i18n';
+import { i18n, resolveApiErrorMessage } from '../i18n';
 import { isConnectionToastShown, notifyApiError, resetConnectionOutage } from '../notifications';
 
 declare module '@tanstack/react-query' {
@@ -10,8 +10,6 @@ declare module '@tanstack/react-query' {
     queryMeta: { suppressErrorToast?: boolean };
   }
 }
-
-const FALLBACK_TITLE = 'Could Not Load Data';
 
 export interface QueryErrorHandlerDeps {
   notify?: (error: unknown, fallbackTitle?: string) => unknown;
@@ -48,6 +46,7 @@ export function createQueryErrorHandler({
   return {
     onQueryError(error, query) {
       if (isCancelled(error)) return;
+      const fallbackTitle = i18n.t('shell.errors.couldNotLoadData');
       if (error instanceof ApiError && error.status === 401) return;
 
       if (isConnectionProblem(error)) {
@@ -55,13 +54,13 @@ export function createQueryErrorHandler({
         // polled one) while other requests keep resetting the gate.
         if (outage.isShown() || now() - lastConnectionToast < windowMs) return;
         lastConnectionToast = now();
-        notify(error, FALLBACK_TITLE);
+        notify(error, fallbackTitle);
         return;
       }
 
       if (query.meta?.suppressErrorToast === true) return;
 
-      const { title, description } = resolveApiErrorMessage(error, FALLBACK_TITLE);
+      const { title, description } = resolveApiErrorMessage(error, fallbackTitle);
       const key = `${title}\n${description}`;
       const current = now();
       for (const [entry, shownAt] of lastShown) {
@@ -69,7 +68,7 @@ export function createQueryErrorHandler({
       }
       if (lastShown.has(key)) return;
       lastShown.set(key, current);
-      notify(error, FALLBACK_TITLE);
+      notify(error, fallbackTitle);
     },
     onRequestSucceeded() {
       outage.reset();
