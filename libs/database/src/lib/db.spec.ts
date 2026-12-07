@@ -27,7 +27,7 @@ describe('Database Initialization (no seed)', () => {
       expect(seededServers).toHaveLength(0);
 
       const migrations = instance.sqlite.prepare('SELECT * FROM _dsm_migrations').all();
-      expect(migrations).toHaveLength(14);
+      expect(migrations).toHaveLength(15);
     } finally {
       instance.close();
     }
@@ -351,7 +351,7 @@ describe('Database Initialization (no seed)', () => {
         // Idempotent re-run
         runMigrations(instance.sqlite);
         const migrations = instance.sqlite.prepare('SELECT * FROM _dsm_migrations').all();
-        expect(migrations).toHaveLength(14);
+        expect(migrations).toHaveLength(15);
       } finally {
         instance.close();
       }

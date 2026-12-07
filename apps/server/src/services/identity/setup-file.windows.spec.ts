@@ -19,7 +19,8 @@ function capture(command: string, args: string[]): string {
   return result.stdout;
 }
 
-describe('setup credentials file ACL on Windows', () => {
+// Real icacls calls exceed the 5 s default when the gate runs every suite in parallel.
+describe('setup credentials file ACL on Windows', { timeout: 20_000 }, () => {
   let dir: string;
 
   beforeEach(() => {

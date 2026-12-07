@@ -16,6 +16,7 @@ import {
   SERVER_EXIT_REASON_VALUES,
   SERVER_STATUS,
   SERVER_STATUS_VALUES,
+  SUPPORTED_LOCALES,
   USER_ROLE_VALUES,
 } from '@aegis/api-contracts';
 
@@ -30,6 +31,7 @@ export const users = sqliteTable('users', {
   timeFormat: text('time_format', { enum: ['12h', '24h'] })
     .notNull()
     .default('24h'),
+  locale: text('locale', { enum: SUPPORTED_LOCALES }),
   createdAt: integer('created_at', { mode: 'timestamp' }).notNull(),
   lastLoginAt: integer('last_login_at', { mode: 'timestamp' }),
 });

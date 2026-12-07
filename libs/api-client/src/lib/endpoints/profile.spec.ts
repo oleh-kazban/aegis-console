@@ -55,6 +55,19 @@ describe('Profile Endpoint Client', () => {
     expect(result).toEqual(mockProfile);
   });
 
+  it.each(['uk-UA', null] as const)(
+    'sends locale %j through on profile update (R-LNG-1)',
+    async locale => {
+      vi.mocked(mockHttpClient.patch).mockResolvedValueOnce({});
+
+      await endpoint.update({ locale });
+
+      expect(mockHttpClient.patch).toHaveBeenLastCalledWith('/api/v1/profile', userProfileSchema, {
+        locale,
+      });
+    },
+  );
+
   it('calls client.post for password rotation', async () => {
     const changeDto = {
       currentPassword: 'oldPass1!',

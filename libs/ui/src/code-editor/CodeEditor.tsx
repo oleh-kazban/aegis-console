@@ -15,6 +15,7 @@ import {
   fieldAttributesExtension,
   isExternalSync,
   languageExtension,
+  phrasesExtension,
   readOnlyExtension,
   readOnlyRangesExtension,
   searchExtension,
@@ -53,7 +54,7 @@ export function CodeEditor({
   const readOnly = readOnlyProp || disabled;
   const generatedId = useId();
   const id = externalId ?? generatedId;
-  const searchLabels = useUiMessages().codeEditor.search;
+  const { search: searchLabels, phrases } = useUiMessages().codeEditor;
   const searchLabelsRef = useRef(searchLabels);
   const fieldAttributes = {
     id,
@@ -84,6 +85,7 @@ export function CodeEditor({
             compartments.ariaLabel.of(ariaLabelExtension(ariaLabel)),
             compartments.field.of(fieldAttributesExtension(fieldAttributes)),
             compartments.search.of(searchExtension(searchLabelsRef)),
+            compartments.phrases.of(phrasesExtension(phrases)),
             readOnlyRangesExtension(readOnlyRanges),
             EditorView.updateListener.of(update => {
               if (update.docChanged && !update.transactions.some(isExternalSync)) {
@@ -150,6 +152,12 @@ export function CodeEditor({
       effects: compartments.search.reconfigure(searchExtension(searchLabelsRef)),
     });
   }, [compartments, searchLabels]);
+
+  useEffect(() => {
+    viewRef.current?.dispatch({
+      effects: compartments.phrases.reconfigure(phrasesExtension(phrases)),
+    });
+  }, [compartments, phrases]);
 
   useEffect(() => {
     viewRef.current?.dispatch({ effects: setReadOnlyRanges(readOnlyRanges) });

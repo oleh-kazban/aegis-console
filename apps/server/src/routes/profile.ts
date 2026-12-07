@@ -1,7 +1,7 @@
 import { and, eq, ne, sql } from 'drizzle-orm';
 import type { FastifyInstance, FastifyPluginAsync } from 'fastify';
 
-import { changePasswordSchema, updateProfileSchema } from '@aegis/api-contracts';
+import { changePasswordSchema, localeSchema, updateProfileSchema } from '@aegis/api-contracts';
 import { hashPassword, users, verifyPassword } from '@aegis/database';
 
 import { normalizeEmail } from '../services/identity/login-name';
@@ -11,6 +11,9 @@ import { parseOrSend } from '../utils/request-parse';
 
 const normalizedOrNull = (value: string | null | undefined) =>
   value ? normalizeEmail(value) || null : null;
+
+// A stored language this build does not know (a downgrade or a manual edit) reads as none.
+const knownLocale = (value: string | null) => localeSchema.safeParse(value).data ?? null;
 
 /** The email to store, or undefined when none was sent or it equals the stored one after normalization. */
 function changedEmail(
@@ -68,6 +71,7 @@ export const registerProfileRoutes: FastifyPluginAsync = async fastify => {
         role: user.role,
         timezone: user.timezone ?? 'UTC',
         timeFormat: user.timeFormat ?? '24h',
+        locale: knownLocale(user.locale),
         createdAt: user.createdAt.toISOString(),
         lastLoginAt: user.lastLoginAt ? user.lastLoginAt.toISOString() : null,
       });
@@ -85,7 +89,7 @@ export const registerProfileRoutes: FastifyPluginAsync = async fastify => {
       });
       if (!parsed) return;
 
-      const { displayName, email, timezone, timeFormat } = parsed;
+      const { displayName, email, timezone, timeFormat, locale } = parsed;
 
       // Validate timezone as IANA identifier if provided
       if (timezone !== undefined) {
@@ -122,6 +126,9 @@ export const registerProfileRoutes: FastifyPluginAsync = async fastify => {
       if (timeFormat !== undefined) {
         updates.timeFormat = timeFormat;
       }
+      if (locale !== undefined) {
+        updates.locale = locale;
+      }
 
       if (Object.keys(updates).length > 0 && !saveProfile(fastify, user.id, updates)) {
         const message = 'This email is already used by another account';
@@ -144,6 +151,7 @@ export const registerProfileRoutes: FastifyPluginAsync = async fastify => {
         role: updated.role,
         timezone: updated.timezone ?? 'UTC',
         timeFormat: updated.timeFormat ?? '24h',
+        locale: knownLocale(updated.locale),
         createdAt: updated.createdAt.toISOString(),
         lastLoginAt: updated.lastLoginAt ? updated.lastLoginAt.toISOString() : null,
       });

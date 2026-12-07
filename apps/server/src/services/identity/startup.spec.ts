@@ -35,7 +35,8 @@ const NOTICE =
 const T0 = new Date('2026-11-25T23:00:00.000Z');
 const HOUR = 60 * 60 * 1000;
 
-describe('prepareIdentity', () => {
+// Real scrypt and file ACL calls exceed the 5 s default when the gate runs every suite in parallel.
+describe('prepareIdentity', { timeout: 20_000 }, () => {
   let dbi: DatabaseInstance;
   let dataDir: string;
   let file: string;

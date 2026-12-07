@@ -490,6 +490,16 @@ export const migrations: DsmMigration[] = [
       ensureUserEmailIndex(sqlite);
     },
   },
+  {
+    id: '0015_user_locale',
+    name: 'Add the operator interface language',
+    up: sqlite => {
+      const columns = sqlite.pragma('table_info(users)') as { name: string }[];
+      if (!columns.some(c => c.name === 'locale')) {
+        sqlite.exec('ALTER TABLE users ADD COLUMN locale TEXT;');
+      }
+    },
+  },
 ];
 
 export function runMigrations(sqlite: Database.Database, options?: MigrationOptions): void {

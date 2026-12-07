@@ -3,6 +3,7 @@ import { type ReactNode, useEffect, useMemo, useState } from 'react';
 import { apiClient, ApiError } from '@aegis/api-client';
 import type { SignInResponseDto } from '@aegis/api-contracts';
 
+import { applyLanguage } from '../../core/i18n';
 import {
   clearAllNotificationHistories,
   clearNotifications,
@@ -129,6 +130,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (userId) useNotificationStore.getState().hydrate(userId);
   }, [userId]);
+
+  // R-LNG-4: the profile language wins once signed in; a failed load keeps the language in use.
+  // A setup session has no profile (the role gate answers 403), so it is skipped.
+  const isSetup = user?.role === 'setup';
+  useEffect(() => {
+    if (!userId || isSetup) return;
+    let active = true;
+    apiClient.profile
+      .get()
+      .then(profile => {
+        if (active && profile.locale) return applyLanguage(profile.locale);
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, [userId, isSetup]);
 
   useEffect(() => {
     const existingToken = authStorage.getToken();

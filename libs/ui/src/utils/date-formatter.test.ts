@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { formatDateOnly, formatTimestamp, parseDateOnly, toDateOnlyString } from './date-formatter';
 
@@ -119,6 +119,39 @@ describe('date-formatter utilities', () => {
       } as unknown as Date;
 
       expect(formatTimestamp(invalidDate)).toBe('[Invalid Custom Date]');
+    });
+  });
+
+  // CR-1, R-LNG-7 (docs/product/translations.md): kit defaults follow the document language.
+  describe('defaults that follow the document language', () => {
+    afterEach(() => {
+      document.documentElement.lang = '';
+      vi.useRealTimers();
+    });
+
+    it('formats a date older than 7 days in the document language', () => {
+      vi.setSystemTime(new Date('2026-10-27T12:00:00Z'));
+      document.documentElement.lang = 'uk-UA';
+      const tenDaysAgo = new Date('2026-10-17T12:00:00Z');
+
+      expect(formatTimestamp(tenDaysAgo)).toBe(tenDaysAgo.toLocaleDateString('uk-UA'));
+    });
+
+    it('formats a date-only value in the document language when no locale is passed', () => {
+      document.documentElement.lang = 'uk-UA';
+      const expected = new Intl.DateTimeFormat('uk-UA', {
+        year: 'numeric',
+        month: 'short',
+        day: 'numeric',
+      }).format(new Date(2025, 4, 15));
+
+      expect(formatDateOnly('2025-05-15')).toBe(expected);
+    });
+
+    it('still uses an explicit locale over the document language', () => {
+      document.documentElement.lang = 'uk-UA';
+
+      expect(formatDateOnly('2025-05-15', 'en-US')).toContain('May');
     });
   });
 });

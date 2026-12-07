@@ -81,6 +81,7 @@ export const defaultMessages: UiMessages = {
       replaceAll: 'Replace all',
       close: 'Close search',
     },
+    phrases: {},
   },
   logViewer: { followingPaused: 'Following paused' },
 };

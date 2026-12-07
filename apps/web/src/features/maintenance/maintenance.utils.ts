@@ -4,6 +4,7 @@ import {
   type ServerPendingStopDto,
   type ServerStatus,
 } from '@aegis/api-contracts';
+import { i18n } from '@aegis/web/core/i18n';
 
 import type { GracefulStopKind } from './graceful-stop.copy';
 
@@ -127,5 +128,5 @@ export function formatDelayPreset(delaySec: number): string {
 
 /** "PID 4242 · started 17 Nov 2026, 10:00" for the process summary line. */
 export function formatRuntime(runtime: { pid: number; startedAt: string }): string {
-  return `PID ${runtime.pid} · started ${new Date(runtime.startedAt).toLocaleString()}`;
+  return `PID ${runtime.pid} · started ${new Date(runtime.startedAt).toLocaleString(i18n.language)}`;
 }

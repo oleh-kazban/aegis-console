@@ -1,5 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 
+import { useUiMessages } from '../messages';
+
 import { createDiffView } from './CodeEditor.extensions';
 import type { CodeDiffViewProps } from './CodeEditor.types';
 
@@ -16,6 +18,7 @@ export function CodeDiffView({
   containerClassName = '',
   ariaLabel,
 }: CodeDiffViewProps) {
+  const { phrases } = useUiMessages().codeEditor;
   const containerRef = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState<number | null>(null);
 
@@ -41,9 +44,16 @@ export function CodeDiffView({
   useEffect(() => {
     const parent = containerRef.current;
     if (!parent || !measured) return;
-    const view = createDiffView({ parent, original, modified, language, layout: effectiveLayout });
+    const view = createDiffView({
+      parent,
+      original,
+      modified,
+      language,
+      layout: effectiveLayout,
+      phrases,
+    });
     return () => view.destroy();
-  }, [original, modified, language, effectiveLayout, measured]);
+  }, [original, modified, language, effectiveLayout, measured, phrases]);
 
   return (
     <div

@@ -88,6 +88,6 @@ export function describeServerExit(lastExit: ServerLastExitDto): ServerExitPrese
   const reason = i18n.t(`serverExitReason.${lastExit.reason}`);
   const detail = exitDetail(lastExit);
   const label = detail ? `${reason} (${detail})` : reason;
-  const at = new Date(lastExit.at).toLocaleString();
+  const at = new Date(lastExit.at).toLocaleString(i18n.language);
   return { label, description: `${label} at ${at}` };
 }

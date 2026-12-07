@@ -4,6 +4,7 @@ import { ArrowDownToLine } from 'lucide-react';
 
 import { Button } from '../button';
 import { useUiMessages } from '../messages';
+import { documentLocale } from '../utils';
 
 import { detectLogSeverity } from './logSeverity';
 import type { LogSeverity, LogViewerProps } from './LogViewer.types';
@@ -166,7 +167,9 @@ export function LogViewer({
           onClick={jumpToLatest}
           className="absolute bottom-3 right-5 shadow-[var(--shadow-card)]"
         >
-          {unseen > 0 ? `${unseen.toLocaleString()} new · Jump to latest` : 'Jump to latest'}
+          {unseen > 0
+            ? `${unseen.toLocaleString(documentLocale())} new · Jump to latest`
+            : 'Jump to latest'}
         </Button>
       )}
       <span role="status" className="sr-only">

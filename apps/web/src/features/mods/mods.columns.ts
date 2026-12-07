@@ -5,6 +5,7 @@ import {
   type ServerModDto,
 } from '@aegis/api-contracts';
 import type { StatusTagStatus, TableColumnItem } from '@aegis/ui';
+import { i18n } from '@aegis/web/core/i18n';
 
 export type ModColumnId =
   | 'order'
@@ -55,16 +56,22 @@ export const DEFAULT_MOD_COLUMNS: TableColumnItem[] = [
 
 const DEFAULT_COLUMN_BY_ID = new Map(DEFAULT_MOD_COLUMNS.map(col => [col.id, col]));
 
-const MOD_DATE_FORMATTER = new Intl.DateTimeFormat(undefined, {
-  dateStyle: 'medium',
-  timeStyle: 'short',
-});
+const modDateFormatters = new Map<string, Intl.DateTimeFormat>();
+
+function modDateFormatter(language: string): Intl.DateTimeFormat {
+  let formatter = modDateFormatters.get(language);
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat(language, { dateStyle: 'medium', timeStyle: 'short' });
+    modDateFormatters.set(language, formatter);
+  }
+  return formatter;
+}
 
 export function formatModTimestamp(value: string | Date | null): string {
   if (value === null) return '—';
   const date = value instanceof Date ? value : new Date(value);
   if (Number.isNaN(date.getTime())) return '—';
-  return MOD_DATE_FORMATTER.format(date);
+  return modDateFormatter(i18n.language).format(date);
 }
 
 export function getSyncBadgeProps(syncStatus: ModSyncStatus): {

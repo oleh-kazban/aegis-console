@@ -1,16 +1,29 @@
 import { useRef, useState } from 'react';
 
-import { Check, Globe, Mail, Shield, User } from 'lucide-react';
+import { Check, Globe, Languages, Mail, Shield, User } from 'lucide-react';
 import { z } from 'zod';
 
-import type { UserProfileDto } from '@aegis/api-contracts';
+import type { AppLocale, UserProfileDto } from '@aegis/api-contracts';
 import { Card, Input, Select, type SelectOption, Tag, Toggle } from '@aegis/ui';
 import { SaveButton } from '@aegis/web/components';
-import { notifyApiError, notifySuccess, useEditableForm } from '@aegis/web/core';
+import {
+  applyLanguage,
+  i18n,
+  notifyApiError,
+  notifySuccess,
+  resolveLanguage,
+  useEditableForm,
+} from '@aegis/web/core';
 
 import { useUpdateProfileMutation } from '../api/profile.mutations';
 
 const emailSchema = z.string().email();
+
+// Each language is named in its own language, never translated.
+const LANGUAGE_OPTIONS: SelectOption<AppLocale>[] = [
+  { value: 'en-US', label: 'English' },
+  { value: 'uk-UA', label: 'Українська' },
+];
 
 const COMMON_TIMEZONES: { value: string; label: string }[] = [
   { value: 'UTC', label: 'UTC (Coordinated Universal Time)' },
@@ -35,14 +48,18 @@ interface IdentityValues extends Record<string, unknown> {
   email: string;
   timezone: string;
   timeFormat: '12h' | '24h';
+  locale: AppLocale;
 }
 
-function toProfilePayload(values: IdentityValues) {
+// D3: the language is sent only once the operator has picked one, so an unrelated save does not pin
+// the browser language.
+function toProfilePayload(values: IdentityValues, sendLocale = true) {
   return {
     displayName: values.displayName.trim() || null,
     email: values.email.trim() || null,
     timezone: values.timezone,
     timeFormat: values.timeFormat,
+    locale: sendLocale ? values.locale : undefined,
   };
 }
 
@@ -63,6 +80,8 @@ export function ProfileIdentityCard({ profile, isLoading }: ProfileIdentityCardP
   const [email, setEmail] = useState(profile?.email ?? '');
   const [timezone, setTimezone] = useState(profile?.timezone ?? 'UTC');
   const [timeFormat, setTimeFormat] = useState<'12h' | '24h'>(profile?.timeFormat ?? '24h');
+  const baselineLocale = resolveLanguage({ profile: profile?.locale, stored: i18n.language });
+  const [locale, setLocale] = useState<AppLocale>(baselineLocale);
 
   const updateProfileMutation = useUpdateProfileMutation();
   const inFlightRef = useRef(false);
@@ -75,12 +94,13 @@ export function ProfileIdentityCard({ profile, isLoading }: ProfileIdentityCardP
     reportServerErrors,
     markSaved,
   } = useEditableForm({
-    values: { displayName, email, timezone, timeFormat },
+    values: { displayName, email, timezone, timeFormat, locale },
     baseline: {
       displayName: profile?.displayName ?? '',
       email: profile?.email ?? '',
       timezone: profile?.timezone ?? 'UTC',
       timeFormat: profile?.timeFormat ?? '24h',
+      locale: baselineLocale,
     },
     toPayload: toProfilePayload,
     validate: validateIdentity,
@@ -102,9 +122,12 @@ export function ProfileIdentityCard({ profile, isLoading }: ProfileIdentityCardP
     if (inFlightRef.current) return;
     inFlightRef.current = true;
 
-    updateProfileMutation.mutate(toProfilePayload({ displayName, email, timezone, timeFormat }), {
+    const values = { displayName, email, timezone, timeFormat, locale };
+    const sendLocale = Boolean(profile?.locale) || locale !== baselineLocale;
+    updateProfileMutation.mutate(toProfilePayload(values, sendLocale), {
       onSuccess: () => {
         markSaved();
+        if (sendLocale) void applyLanguage(values.locale);
         notifySuccess('PROFILE_UPDATED');
       },
       onError: (err: unknown) => {
@@ -229,6 +252,21 @@ export function ProfileIdentityCard({ profile, isLoading }: ProfileIdentityCardP
               disabled={isLoading || updateProfileMutation.isPending}
             />
           </div>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <Select
+            id="operator-locale"
+            label="Interface language"
+            options={LANGUAGE_OPTIONS}
+            value={locale}
+            error={fieldErrors.locale}
+            onChange={val => {
+              if (val) setLocale(val);
+            }}
+            disabled={isLoading || updateProfileMutation.isPending}
+            leftIcon={Languages}
+          />
         </div>
 
         <div className="flex justify-end pt-4 border-t border-[var(--color-border-subtle)]">

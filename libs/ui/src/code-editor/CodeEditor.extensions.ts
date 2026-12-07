@@ -140,12 +140,17 @@ export function searchExtension(labels: { current: SearchLabels }): Extension {
   return search({ createPanel: view => createSearchPanel(view, labels) });
 }
 
+export function phrasesExtension(phrases: Record<string, string>): Extension {
+  return EditorState.phrases.of(phrases);
+}
+
 export interface CodeEditorCompartments {
   language: Compartment;
   readOnly: Compartment;
   ariaLabel: Compartment;
   field: Compartment;
   search: Compartment;
+  phrases: Compartment;
 }
 
 export function createCompartments(): CodeEditorCompartments {
@@ -155,6 +160,7 @@ export function createCompartments(): CodeEditorCompartments {
     ariaLabel: new Compartment(),
     field: new Compartment(),
     search: new Compartment(),
+    phrases: new Compartment(),
   };
 }
 
@@ -173,8 +179,9 @@ export function editorSetup(): Extension {
   ];
 }
 
-function diffSetup(language: CodeEditorLanguage): Extension {
+function diffSetup(language: CodeEditorLanguage, phrases: Record<string, string>): Extension {
   return [
+    phrasesExtension(phrases),
     lineNumbers(),
     changeSignGutter(),
     highlightSpecialChars(),
@@ -195,16 +202,24 @@ export interface DiffViewOptions {
   modified: string;
   language: CodeEditorLanguage;
   layout: CodeDiffViewLayout;
+  phrases: Record<string, string>;
 }
 
-export function createDiffView({ parent, original, modified, language, layout }: DiffViewOptions): {
+export function createDiffView({
+  parent,
+  original,
+  modified,
+  language,
+  layout,
+  phrases,
+}: DiffViewOptions): {
   destroy(): void;
 } {
   if (layout === 'side-by-side') {
     return new MergeView({
       parent,
-      a: { doc: original, extensions: diffSetup(language) },
-      b: { doc: modified, extensions: diffSetup(language) },
+      a: { doc: original, extensions: diffSetup(language, phrases) },
+      b: { doc: modified, extensions: diffSetup(language, phrases) },
       gutter: true,
       highlightChanges: true,
       collapseUnchanged: COLLAPSE_UNCHANGED,
@@ -215,7 +230,7 @@ export function createDiffView({ parent, original, modified, language, layout }:
     state: EditorState.create({
       doc: modified,
       extensions: [
-        diffSetup(language),
+        diffSetup(language, phrases),
         unifiedMergeView({
           original,
           gutter: true,

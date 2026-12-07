@@ -30,9 +30,14 @@ export function parseDateOnly(dateString: string): Date {
   return date;
 }
 
+/** The page language (`<html lang>`), so kit formatting follows the app language; else the runtime default. */
+export function documentLocale(): string | undefined {
+  return typeof document === 'undefined' ? undefined : document.documentElement.lang || undefined;
+}
+
 export function formatDateOnly(
   dateOrString: string | Date,
-  locale = 'en-US',
+  locale = documentLocale(),
   options?: Intl.DateTimeFormatOptions,
 ): string {
   const date = typeof dateOrString === 'string' ? parseDateOnly(dateOrString) : dateOrString;
@@ -70,7 +75,7 @@ export function formatTimestamp(timestamp: string | Date): string {
     if (diffHours < 24) return `${diffHours}h ago`;
     const diffDays = Math.floor(diffHours / 24);
     if (diffDays < 7) return `${diffDays}d ago`;
-    return date.toLocaleDateString();
+    return date.toLocaleDateString(documentLocale());
   } catch {
     return String(timestamp);
   }

@@ -5,6 +5,7 @@ import type {
   ConfigRevisionSource,
   ServerDzConfigResponseDto,
 } from '@aegis/api-contracts';
+import { i18n } from '@aegis/web/core/i18n';
 
 import type { ConfigEditorMode, ConfigEditSession } from './server-config.types';
 
@@ -57,7 +58,7 @@ export function countDiagnostics(diagnostics: readonly ConfigDiagnosticDto[]): {
 
 export function formatConfigTimestamp(iso: string): string {
   const date = new Date(iso);
-  return Number.isNaN(date.getTime()) ? iso : date.toLocaleString();
+  return Number.isNaN(date.getTime()) ? iso : date.toLocaleString(i18n.language);
 }
 
 const REVISION_SOURCE_LABELS: Record<ConfigRevisionSource, string> = {

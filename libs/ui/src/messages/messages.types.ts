@@ -59,6 +59,8 @@ export interface UiMessages {
       replaceAll: string;
       close: string;
     };
+    /** CodeMirror built-in phrases, keyed by the English phrase. */
+    phrases: Record<string, string>;
   };
   logViewer: { followingPaused: string };
 }

@@ -5,6 +5,8 @@ import type {
   ServerStatus,
 } from '@aegis/api-contracts';
 
+import { enUSUiTranslations, type UiTranslations } from './en-US.ui';
+
 export type ClientErrorCode = 'CONNECTION_LOST' | 'REQUEST_TIMED_OUT' | 'UNEXPECTED_RESPONSE';
 
 export type NotificationCode =
@@ -62,9 +64,11 @@ export interface TranslationCatalog {
   serverStatus: Record<ServerStatus, string>;
   serverExitReason: Record<ServerExitReason, string>;
   serverFsIssues: Record<ServerFsIssueCode, string>;
+  ui: UiTranslations;
 }
 
 export const enUSTranslations: TranslationCatalog = {
+  ui: enUSUiTranslations,
   errors: {
     AUTH_INVALID_CREDENTIALS: {
       title: 'Authentication Failed',

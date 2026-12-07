@@ -15,6 +15,8 @@ import {
   type NotificationCode,
   type ToastTranslationEntry,
 } from './locales/en-US';
+import { ukUATranslations } from './locales/uk-UA';
+import { initialLanguage } from './language';
 
 export const SERVER_MESSAGE_PREFERRED_CODES: readonly ApiErrorCode[] = [
   'STORAGE_PATH_INVALID',
@@ -27,12 +29,17 @@ export const resources = {
   'en-US': {
     translation: enUSTranslations,
   },
+  'uk-UA': {
+    translation: ukUATranslations,
+  },
 } as const;
 
 if (!i18n.isInitialized) {
+  const lng = initialLanguage();
+  document.documentElement.lang = lng;
   void i18n.use(initReactI18next).init({
     resources,
-    lng: 'en-US',
+    lng,
     fallbackLng: 'en-US',
     interpolation: {
       escapeValue: false,

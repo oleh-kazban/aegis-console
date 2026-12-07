@@ -13,6 +13,7 @@ import type {
 import { Button, Notice } from '@aegis/ui';
 import {
   extractApiFieldErrors,
+  i18n,
   resolveFieldErrors,
   serverQueries,
   serverQueryKeys,
@@ -33,7 +34,7 @@ export interface GracefulStopTileProps {
   server: ServerSummaryDto;
 }
 
-const timeOf = (iso: string) => new Date(iso).toLocaleTimeString();
+const timeOf = (iso: string) => new Date(iso).toLocaleTimeString(i18n.language);
 
 /** Title and text of the inline notice for a stop or restart that failed in the background. */
 function describeFailure(

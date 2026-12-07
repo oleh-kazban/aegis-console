@@ -22,7 +22,8 @@ const NOTICE =
 const PAIR = { username: 'setup-1a2b3c4d5e6f', password: 'Zk3-pQ9_vL2xW8nB5mT7rY1uC4hJ6dA0' };
 const EXPIRES = new Date('2026-11-25T23:36:00.000Z');
 
-describe('setup credentials file', () => {
+// Real file ACL calls exceed the 5 s default when the gate runs every suite in parallel.
+describe('setup credentials file', { timeout: 20_000 }, () => {
   let dir: string;
   let file: string;
 

@@ -3,8 +3,9 @@ import { Component, type ErrorInfo, type ReactNode, useEffect } from 'react';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { RouterProvider } from '@tanstack/react-router';
 
-import { Toaster } from '@aegis/ui';
+import { Toaster, UiMessagesProvider } from '@aegis/ui';
 import { RootErrorFallback } from '@aegis/web/components';
+import { useKitMessages } from '@aegis/web/core/i18n/kit-messages';
 
 import { AuthProvider, useAuth } from './features/auth';
 import { ThemeProvider } from './features/theme';
@@ -59,17 +60,23 @@ function InnerApp() {
   return <RouterProvider router={router} context={{ auth, features }} />;
 }
 
+function KitMessagesProvider({ children }: { children: ReactNode }) {
+  return <UiMessagesProvider messages={useKitMessages()}>{children}</UiMessagesProvider>;
+}
+
 export function App() {
   return (
     <AppErrorBoundary>
       <QueryClientProvider client={queryClient}>
         <ThemeProvider>
-          <Toaster />
-          <AuthProvider>
-            <FeatureFlagsProvider>
-              <InnerApp />
-            </FeatureFlagsProvider>
-          </AuthProvider>
+          <KitMessagesProvider>
+            <Toaster />
+            <AuthProvider>
+              <FeatureFlagsProvider>
+                <InnerApp />
+              </FeatureFlagsProvider>
+            </AuthProvider>
+          </KitMessagesProvider>
         </ThemeProvider>
       </QueryClientProvider>
     </AppErrorBoundary>

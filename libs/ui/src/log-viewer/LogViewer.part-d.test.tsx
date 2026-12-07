@@ -1,6 +1,6 @@
 /// <reference types="vite/client" />
 import { fireEvent, render, screen } from '@testing-library/react';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 
 import { defaultMessages, UiMessagesProvider } from '../messages';
 
@@ -181,5 +181,24 @@ describe('detectLogSeverity script lines with a clock prefix (CR-1)', () => {
     ['12:03:11 SCRIPT (W): y', 'warning'],
   ] as const)('%s is %s', (line, severity) => {
     expect(detectLogSeverity(line)).toBe(severity);
+  });
+});
+
+// CR-1, R-LNG-7 (docs/product/translations.md): the unseen counter follows the document language.
+describe('LogViewer unseen counter language (CR-1)', () => {
+  afterEach(() => {
+    document.documentElement.lang = '';
+  });
+
+  it('formats the unseen count in the document language', () => {
+    document.documentElement.lang = 'uk-UA';
+    const { rerender } = render(<LogViewer lines={makeLines(1_000)} ariaLabel="Log" />);
+    scrollTo(0);
+
+    rerender(<LogViewer lines={makeLines(13_345)} ariaLabel="Log" />);
+
+    expect(screen.getByRole('button', { name: /Jump to latest/ }).textContent).toContain(
+      (12345).toLocaleString('uk-UA'),
+    );
   });
 });

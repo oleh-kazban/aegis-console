@@ -89,7 +89,9 @@ describe('ProfileIdentityCard', () => {
       timezone: 'Atlantic/Reykjavik',
     };
     render(<ProfileIdentityCard profile={customTzProfile} />);
-    expect(screen.getByRole('combobox')).toHaveTextContent('Atlantic/Reykjavik');
+    expect(screen.getByRole('combobox', { name: 'Regional Timezone' })).toHaveTextContent(
+      'Atlantic/Reykjavik',
+    );
   });
 
   it('rejects invalid email client-side without calling mutation and sets noValidate on form (QA-03)', () => {

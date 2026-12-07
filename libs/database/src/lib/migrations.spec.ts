@@ -691,6 +691,7 @@ describe('Database Migrations — 0007_server_config_editor', () => {
           MIGRATION_0012_ID,
           MIGRATION_0013_ID,
           MIGRATION_0014_ID,
+          '0015_user_locale',
         ]);
 
         expect(
@@ -1364,11 +1365,12 @@ describe('Database Migrations — 0014_user_email_unique (AC-5, AC-6)', () => {
       .prepare("SELECT name FROM sqlite_master WHERE type = 'index' AND name = ?")
       .get(INDEX) !== undefined;
 
-  it('is registered last, after 0013, with a name', () => {
+  it('is registered right after 0013, with a name', () => {
     const migration = findMigration(MIGRATION_0014_ID);
+    const ids = migrations.map(m => m.id);
 
     expect(migration.name).toBeTruthy();
-    expect(migrations[migrations.length - 1]?.id).toBe(MIGRATION_0014_ID);
+    expect(ids.indexOf(MIGRATION_0014_ID)).toBe(ids.indexOf(MIGRATION_0013_ID) + 1);
   });
 
   it('creates the unique index on the normalized email and rejects a case or space variant', () => {
