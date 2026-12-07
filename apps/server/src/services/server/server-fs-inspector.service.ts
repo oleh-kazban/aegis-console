@@ -486,7 +486,7 @@ function inspectBattleyeDirectory(
       target: SERVER_FS_PATH_TARGET.BATTLEYE_PATH,
       severity: SERVER_FS_ISSUE_SEVERITY.ERROR,
       code: 'BATTLEYE_DIR_NOT_WRITABLE',
-      message: `BattlEye directory '${resolvedBattleye}' is not writable by the DSM service.`,
+      message: `BattlEye directory '${resolvedBattleye}' is not writable by the Aegis service.`,
       path: resolvedBattleye,
     });
   }
@@ -634,7 +634,7 @@ function inspectProfileAndBattlEye(
       target: SERVER_FS_PATH_TARGET.PROFILE_PATH,
       severity: SERVER_FS_ISSUE_SEVERITY.ERROR,
       code: 'PROFILE_DIR_NOT_WRITABLE',
-      message: `Profile directory '${profileReal}' is not writable by the DSM service.`,
+      message: `Profile directory '${profileReal}' is not writable by the Aegis service.`,
       path: profileReal,
     });
   }

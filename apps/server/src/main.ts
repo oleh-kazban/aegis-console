@@ -55,7 +55,7 @@ async function bootstrap() {
 
   try {
     const address = await app.listen({ port: config.PORT, host: config.HOST });
-    app.log.info(`DayZ Server Manager daemon running on ${address}`);
+    app.log.info(`Aegis running on ${address}`);
   } catch (err) {
     app.log.error(err);
     process.exit(1);

@@ -4,6 +4,7 @@ import { Check, ChevronDown } from 'lucide-react';
 
 import { Button } from '../button/Button';
 import { useMenuKeyboard, useMergedRef, usePopup } from '../hooks';
+import { useUiMessages } from '../messages';
 import { PopupSurface } from '../popup/PopupSurface';
 
 import type { FloatingMenuOption, FloatingMenuProps } from './FloatingMenu.types';
@@ -33,13 +34,14 @@ export function FloatingMenu<T extends string>({
   options,
   value,
   ariaLabel,
-  placeholder = 'Select option...',
+  placeholder,
   onChange,
   alignment = 'end',
   disabled = false,
   className = '',
   containerClassName = '',
 }: FloatingMenuProps<T>) {
+  const messages = useUiMessages();
   const {
     isOpen,
     close,
@@ -78,7 +80,8 @@ export function FloatingMenu<T extends string>({
     triggerRef.current?.focus();
   };
 
-  const displayLabel = currentSelectedOption?.label ?? placeholder;
+  const displayLabel =
+    currentSelectedOption?.label ?? placeholder ?? messages.floatingMenu.placeholder;
   const displayIcon = currentSelectedOption?.icon;
   const isPlaceholder = !currentSelectedOption;
 

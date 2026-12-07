@@ -6,7 +6,7 @@
 
 Running a DayZ server usually means juggling batch scripts, editing large config files by hand, and hoping a missing bracket does not break the server. When a server crashes at 2 AM or a mod update quietly breaks compatibility, you dig through raw log files to find out why.
 
-**Aegis** is a self-hosted web console for administering DayZ Dedicated Servers, on Windows x64 and Linux x64. It runs on the same machine as the game server, supervises the process, edits its configuration safely, and manages Steam Workshop mods. Its purpose is the **DayZ Server Manager** (DSM), and it is built on four pillars: security, consistency, comfort for the people who run servers, and a modern interface.
+**Aegis** is a self-hosted web console for administering DayZ Dedicated Servers, on Windows x64 and Linux x64. It runs on the same machine as the game server, supervises the process, edits its configuration safely, and manages Steam Workshop mods. It is built on four pillars: security, consistency, comfort for the people who run servers, and a modern interface.
 
 > **Status: early development.** Aegis is not ready for production use. Part of the console is built, part is a placeholder page, and part is planned. This README says which is which.
 
@@ -30,6 +30,7 @@ _These images are design previews of where the console is going. The current con
 - **Mods.** Add Workshop and local mods, set their load order, search and look up Workshop items and collections, check for updates, and import or export a launcher preset.
 - **Steam.** Store SteamCMD settings and credentials (encrypted), sign in with Steam Guard, and run a diagnostics check.
 - **Interface.** 12 themes (six light, six dark), responsive layout, live updates through server-sent events, and an in-app help modal.
+- **Languages.** English and Ukrainian. Each operator picks a language in their profile; until then the console follows the browser language.
 
 ## What is not built yet
 
@@ -38,9 +39,10 @@ These are planned. Some pages exist in the console as placeholders.
 - Download and update of the game server and of mods with SteamCMD, and `.bikey` key handling
 - The `types.xml` economy workbench and the world map
 - Log viewer pages, host and process telemetry, player management
+- Operator accounts and the audit log
 - Backups and restore, scheduled restarts, Discord notifications
 - Installer packages, services (Windows and systemd), and in-app updates
-- Translations (English only for now)
+- More languages (Polish, German, Italian and French)
 
 The full list, with status, is the [feature map](docs/product/feature-map.md). Finished work is listed in the [release history](history.md).
 
@@ -48,7 +50,7 @@ The full list, with status, is the [feature map](docs/product/feature-map.md). F
 
 ## Documentation
 
-- **[Operator cheatsheet and FAQ](faq.md):** default ports, why a graceful shutdown matters, how mod signature keys work, and what to back up.
+- **[Operator cheatsheet and FAQ](faq.md):** default ports, why a graceful shutdown matters, how mod signature keys work, and what to back up. Also [in Ukrainian](faq.uk-UA.md).
 - **[Release history](history.md):** completed work, generated from the backlog.
 - **In-app help:** press <kbd>Shift + ?</kbd> anywhere in the console, or use the help icon in the header.
 - **[Project documentation](docs/README.md):** architecture, conventions and the product plan, for people who work on Aegis.
@@ -88,11 +90,9 @@ Aegis is a standalone, self-hosted application that runs on the same machine (or
 [![Nx](https://img.shields.io/badge/Nx-143055?style=for-the-badge&logo=nx&logoColor=white)](https://nx.dev/)
 [![pnpm](https://img.shields.io/badge/pnpm-4A4A4A?style=for-the-badge&logo=pnpm&logoColor=F69220)](https://pnpm.io/)
 
-Built from the ground up as a modern, high-throughput monorepo:
-
-- **Frontend:** React 19, Vite, TanStack Router (100% type-safe search parameters), TanStack Query v5, and Tailwind CSS v4.
-- **Backend:** Node.js, Fastify modular REST engine, Server-Sent Events (SSE) for sub-second telemetry streaming, and SQLite via Drizzle ORM.
-- **Monorepo Architecture:** Integrated Nx workspace with `pnpm` and strict module boundary enforcement (`@nx/enforce-module-boundaries`).
+- **Frontend:** React 19, Vite, TanStack Router (typed routes and search parameters), TanStack Query v5, Tailwind CSS v4, and i18next for translations.
+- **Backend:** Node.js, a Fastify REST API, server-sent events for live status, and SQLite through Drizzle ORM.
+- **Monorepo:** an Nx workspace with `pnpm` and enforced module boundaries (`@nx/enforce-module-boundaries`).
 
 ---
 
@@ -127,7 +127,7 @@ Built from the ground up as a modern, high-throughput monorepo:
 
    Open [http://localhost:4200](http://localhost:4200) in your browser.
 
-4. **Sign in.** On the first start the backend creates a temporary setup account and writes its username and password to `manager-data/setup-credentials.txt`. The console prints where the file is and when it expires. Sign in with these credentials. Aegis then opens the setup screen, where you choose the username and password of the root account. The setup account is deleted when you finish. If the setup credentials are lost or have expired (they last 60 minutes), restart Aegis to create new ones. There is no default account or password.
+4. **Sign in.** On the first start the backend creates a temporary setup account and writes its username and password to `manager-data/setup-credentials.txt`. The server log prints where the file is and when it expires. Sign in with these credentials. Aegis then opens the setup screen, where you choose the username and password of the root account. The setup account is deleted when you finish. If the setup credentials are lost or have expired (they last 60 minutes), restart Aegis to create new ones. There is no default account or password.
 
 Settings, environment variables and Windows notes are in [getting started](docs/engineering/getting-started.md).
 
@@ -135,22 +135,22 @@ Settings, environment variables and Windows notes are in [getting started](docs/
 
 ## Workspace Commands
 
-| Command                | Purpose                                                                |
-| :--------------------- | :--------------------------------------------------------------------- |
-| `pnpm start:web`       | Starts the web console development server (`http://localhost:4200`)    |
-| `pnpm start:server`    | Starts the Fastify backend dev server (`http://localhost:5000`)        |
-| `pnpm docs:sync`       | Synchronizes static documentation and compiles backlog release history |
-| `pnpm build`           | Compiles production builds for all applications and packages           |
-| `pnpm typecheck`       | Runs project-wide TypeScript verification (`tsc --noEmit`)             |
-| `pnpm lint`            | Runs ESLint Flat Config with module boundary and import order checks   |
-| `pnpm lint:fix`        | Automatically fixes linting and import sorting violations              |
-| `pnpm format:check`    | Checks code formatting against Prettier rules                          |
-| `pnpm format`          | Auto-formats all source files with Prettier                            |
-| `pnpm check:cycles`    | Detects circular dependencies across apps and libraries (`madge`)      |
-| `pnpm test`            | Runs the Vitest suites of every project                                |
-| `pnpm test:coverage`   | Runs every test suite with coverage reporting                          |
-| `pnpm storybook`       | Starts Storybook for `@aegis/ui` (`http://localhost:6006`)             |
-| `pnpm build-storybook` | Builds a static Storybook for the `@aegis/ui` component kit            |
+| Command                | Purpose                                                                 |
+| :--------------------- | :---------------------------------------------------------------------- |
+| `pnpm start:web`       | Starts the web console development server (`http://localhost:4200`)     |
+| `pnpm start:server`    | Starts the Fastify backend dev server (`http://localhost:5000`)         |
+| `pnpm docs:sync`       | Regenerates the release history and copies it and the FAQs into the app |
+| `pnpm build`           | Compiles production builds for all applications and packages            |
+| `pnpm typecheck`       | Runs project-wide TypeScript verification (`tsc --noEmit`)              |
+| `pnpm lint`            | Runs ESLint Flat Config with module boundary and import order checks    |
+| `pnpm lint:fix`        | Automatically fixes linting and import sorting violations               |
+| `pnpm format:check`    | Checks code formatting against Prettier rules                           |
+| `pnpm format`          | Auto-formats all source files with Prettier                             |
+| `pnpm check:cycles`    | Detects circular dependencies across apps and libraries (`madge`)       |
+| `pnpm test`            | Runs the Vitest suites of every project                                 |
+| `pnpm test:coverage`   | Runs every test suite with coverage reporting                           |
+| `pnpm storybook`       | Starts Storybook for `@aegis/ui` (`http://localhost:6006`)              |
+| `pnpm build-storybook` | Builds a static Storybook for the `@aegis/ui` component kit             |
 
 ---
 
@@ -171,6 +171,7 @@ dayz-server-manager/
 │   └── rcon/         # BattlEye RCON client over UDP
 ├── docs/             # Project documentation
 ├── faq.md            # Operator cheatsheet
+├── faq.uk-UA.md      # Operator cheatsheet in Ukrainian
 ├── history.md        # Release history (generated)
 └── LICENSE
 ```

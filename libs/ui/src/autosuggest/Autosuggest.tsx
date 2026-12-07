@@ -38,9 +38,9 @@ export function Autosuggest<T>({
   getOptionLabel,
   getOptionKey,
   renderOption,
-  placeholder = 'Search...',
+  placeholder: placeholderProp,
   minChars = 1,
-  emptyText = 'No results found',
+  emptyText: emptyTextProp,
   loadingText,
   clearLabel,
   isLoading = false,
@@ -49,6 +49,8 @@ export function Autosuggest<T>({
   'aria-label': ariaLabel,
 }: AutosuggestProps<T>) {
   const messages = useUiMessages();
+  const placeholder = placeholderProp ?? messages.autosuggest.placeholder;
+  const emptyText = emptyTextProp ?? messages.autosuggest.noResults;
   const generatedId = useId();
   const inputId = externalId ?? generatedId;
   const listboxId = `${inputId}-listbox`;

@@ -15,13 +15,13 @@ export interface ConfirmationProps {
 
   /**
    * Cancel button label.
-   * @default 'Cancel'
+   * @default messages.confirmation.cancel ('Cancel')
    */
   cancelLabel?: string;
 
   /**
    * Confirm button label.
-   * @default 'Confirm'
+   * @default messages.confirmation.confirm ('Confirm')
    */
   confirmLabel?: string;
 

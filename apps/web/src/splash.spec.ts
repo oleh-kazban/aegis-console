@@ -298,13 +298,7 @@ describe('Pre-Bootstrap Animated Splash Screen (DSM-00101 & DSM-00102)', () => {
       const root = createRoot(testHost);
 
       await act(async () => {
-        root.render(
-          React.createElement(
-            'div',
-            { id: 'app-mounted' },
-            'DayZ Server Manager Application Active',
-          ),
-        );
+        root.render(React.createElement('div', { id: 'app-mounted' }, 'Aegis Application Active'));
       });
 
       // Assert complete removal of splash DOM nodes
@@ -315,7 +309,7 @@ describe('Pre-Bootstrap Animated Splash Screen (DSM-00101 & DSM-00102)', () => {
       // Assert presence of newly mounted application
       const mountedApp = testHost.querySelector('#app-mounted');
       expect(mountedApp).not.toBeNull();
-      expect(mountedApp?.textContent).toBe('DayZ Server Manager Application Active');
+      expect(mountedApp?.textContent).toBe('Aegis Application Active');
 
       // Cleanup
       await act(async () => {

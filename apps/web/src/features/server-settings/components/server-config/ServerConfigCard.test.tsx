@@ -416,7 +416,7 @@ describe('ServerConfigCard', () => {
 
     expect(await screen.findByText('serverDZ.cfg does not exist')).toBeInTheDocument();
     expect(
-      screen.getByText('Stop the server to create the file from the DSM template.'),
+      screen.getByText('Stop the server to create the file from the Aegis template.'),
     ).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Create from template' })).toBeDisabled();
 
@@ -444,7 +444,7 @@ describe('ServerConfigCard', () => {
     });
     expect(showToast.success).toHaveBeenCalledWith(
       'serverDZ.cfg Created',
-      'serverDZ.cfg for "DayZ Namalsk" was created from the DSM template.',
+      'serverDZ.cfg for "DayZ Namalsk" was created from the Aegis template.',
       undefined,
     );
     expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: serverQueryKeys.detail(SERVER_ID) });
@@ -495,7 +495,7 @@ describe('ServerConfigCard', () => {
 
     const secondEditor = await screen.findByLabelText('serverDZ.cfg contents');
     expect(secondEditor).toHaveAttribute('readonly');
-    expect(screen.getByText(/Last change: Modified outside DSM/i)).toBeInTheDocument();
+    expect(screen.getByText(/Last change: Modified outside Aegis/i)).toBeInTheDocument();
   });
 
   it('disables Edit and displays running warning when isServerRunning is true', async () => {

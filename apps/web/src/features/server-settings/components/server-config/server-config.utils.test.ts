@@ -199,7 +199,7 @@ describe('server-config.utils', () => {
       expect(revisionSourceLabel('editor')).toBe('Saved in editor');
       expect(revisionSourceLabel('restore')).toBe('Restored revision');
       expect(revisionSourceLabel('template')).toBe('Created from template');
-      expect(revisionSourceLabel('external')).toBe('Modified outside DSM');
+      expect(revisionSourceLabel('external')).toBe('Modified outside Aegis');
     });
   });
 });

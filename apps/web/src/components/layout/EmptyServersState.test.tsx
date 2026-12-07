@@ -13,7 +13,7 @@ describe('EmptyServersState', () => {
       screen.getByRole('heading', { level: 2, name: 'No DayZ Servers Registered' }),
     ).toBeInTheDocument();
     expect(
-      screen.getByText(/Your DayZ Server Manager control plane is initialized with zero servers/i),
+      screen.getByText(/Your Aegis control plane is initialized with zero servers/i),
     ).toBeInTheDocument();
 
     const button = screen.getByRole('button', { name: /Add DayZ Server/i });

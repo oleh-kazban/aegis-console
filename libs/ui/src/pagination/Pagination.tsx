@@ -69,7 +69,7 @@ export function Pagination({
       className={`flex flex-wrap items-center justify-between gap-4 text-xs font-sans text-[var(--color-text-secondary)] ${className}`.trim()}
     >
       <span role="status" aria-live="polite" className="sr-only">
-        Page {safePage} of {Math.max(1, totalPages)}
+        {text.pageOf({ page: safePage, total: Math.max(1, totalPages) })}
       </span>
 
       {/* Left section: Item range counter */}

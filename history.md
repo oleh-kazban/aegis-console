@@ -1,6 +1,6 @@
 # Release History & Changelog
 
-This document records all completed product backlog items and operational features deployed to the DayZ Server Manager (DSM) platform.
+This document records all completed product backlog items and operational features delivered in Aegis.
 
 ---
 

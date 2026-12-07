@@ -180,7 +180,7 @@ export interface TableBulkActionsProps extends HTMLAttributes<HTMLDivElement> {
 
   /**
    * Accessible clear button text.
-   * @default 'Clear selection'
+   * @default messages.table.clearSelection ('Clear selection')
    */
   clearLabel?: string;
 
@@ -239,19 +239,19 @@ export interface TableColumnVisibilityProps {
 
   /**
    * Trigger button label text.
-   * @default 'Columns'
+   * @default messages.table.columns ('Columns')
    */
   triggerLabel?: string;
 
   /**
    * Popover dialog title heading.
-   * @default 'Visible columns'
+   * @default messages.table.columnsTitle ('Visible columns')
    */
   title?: string;
 
   /**
    * Popover dialog descriptive subtitle.
-   * @default 'Choose what appears in your table.'
+   * @default messages.table.columnsSubtitle ('Choose what appears in your table.')
    */
   subtitle?: string;
 
@@ -263,7 +263,7 @@ export interface TableColumnVisibilityProps {
 
   /**
    * Search input placeholder.
-   * @default 'Find a column...'
+   * @default messages.table.columnsSearchPlaceholder ('Find a column...')
    */
   searchPlaceholder?: string;
 

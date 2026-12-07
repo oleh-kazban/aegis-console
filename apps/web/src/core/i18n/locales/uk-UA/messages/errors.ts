@@ -1,0 +1,312 @@
+// Ukrainian API error toasts (R13 part C). Terms: docs/product/translations.md section 5.
+export const errorsUkUA = {
+  AUTH_INVALID_CREDENTIALS: {
+    title: 'Не вдалося увійти',
+    description: 'Неправильне ім’я користувача або пароль. Перевірте дані й спробуйте ще раз.',
+  },
+  AUTH_TOKEN_MISSING_OR_INVALID: {
+    title: 'Сеанс завершився',
+    description: 'Ваш сеанс відсутній або недійсний. Увійдіть ще раз.',
+  },
+  AUTH_SSE_TICKET_INVALID: {
+    title: 'Оновлення наживо недоступні',
+    description: 'З’єднання для оновлень наживо відхилено. Воно відновиться автоматично.',
+  },
+  AUTH_TOKEN_TYPE_INVALID: {
+    title: 'Недійсний токен авторизації',
+    description: 'Тип наданого токена не підходить для цієї дії.',
+  },
+  AUTH_REFRESH_TOKEN_INVALID: {
+    title: 'Сеанс завершився',
+    description: 'Ваш сеанс завершився. Увійдіть ще раз.',
+  },
+  AUTH_USER_NOT_FOUND: {
+    title: 'Обліковий запис не знайдено',
+    description: 'Не вдалося знайти обліковий запис користувача, який увійшов.',
+  },
+  AUTH_FORBIDDEN_ADMIN_REQUIRED: {
+    title: 'Доступ заборонено',
+    description: 'Для цієї дії потрібні права адміністратора.',
+  },
+  AUTH_FORBIDDEN_ROOT_REQUIRED: {
+    title: 'Доступ заборонено',
+    description: 'Цю дію може виконати лише обліковий запис root.',
+  },
+  AUTH_SETUP_ALREADY_COMPLETE: {
+    title: 'Налаштування вже завершено',
+    description: 'Увійдіть у свій обліковий запис, щоб продовжити.',
+  },
+  AUTH_SETUP_SESSION_EXPIRED: {
+    title: 'Сеанс налаштування завершився',
+    description: 'Перезапустіть Aegis, щоб створити нові дані для налаштування.',
+  },
+  AUTH_USERNAME_TAKEN: {
+    title: 'Ім’я користувача вже зайняте',
+    description: 'Виберіть інше ім’я користувача.',
+  },
+  AUTH_TOO_MANY_ATTEMPTS: {
+    title: 'Забагато спроб входу',
+    description: 'Забагато невдалих спроб. Спробуйте ще раз через {{retryAfterSeconds}} с.',
+  },
+  AUTH_EMAIL_TAKEN: {
+    title: 'Ця електронна пошта вже використовується',
+    description: 'Укажіть іншу адресу електронної пошти.',
+  },
+  AUTH_RATE_LIMIT_EXCEEDED: {
+    title: 'Забагато запитів',
+    description: 'Виявлено забагато спроб. Зачекайте трохи, перш ніж спробувати знову.',
+  },
+  AUTH_PASSWORD_MISMATCH: {
+    title: 'Пароль не збігається',
+    description: 'Поточний пароль указано неправильно.',
+  },
+  AUTH_SESSION_INVALID: {
+    title: 'Сеанс недійсний',
+    description: 'Ваш сеанс недійсний або завершився. Увійдіть ще раз.',
+  },
+  AUTH_SESSION_EXPIRED: {
+    title: 'Сеанс завершився',
+    description: 'Ваш сеанс завершився або його відкликано. Увійдіть ще раз.',
+  },
+  AUTH_SESSION_NOT_FOUND: {
+    title: 'Сеанс не знайдено',
+    description: 'Потрібний сеанс не знайдено, або його вже завершено.',
+  },
+  VALIDATION_FAILED: {
+    title: 'Помилка перевірки',
+    description: 'Перегляньте виділені поля й виправте неправильні значення.',
+  },
+  SERVER_NOT_FOUND: {
+    title: 'Сервер не знайдено',
+    description: 'Не вдалося знайти сервер з ID «{{id}}».',
+  },
+  SERVER_NAME_CONFLICT: {
+    title: 'Назва сервера вже зайнята',
+    description: 'Сервер з назвою «{{name}}» уже існує. Виберіть унікальну назву.',
+  },
+  SERVER_PORT_COLLISION: {
+    title: 'Конфлікт портів',
+    description: 'Порт {{port}} уже використовує сервер «{{occupiedBy}}».',
+  },
+  SERVER_PORTS_NOT_DISTINCT: {
+    title: 'Порти сервера повторюються',
+    description: 'Ігровий порт, порт запитів і порт RCON мають бути різними.',
+  },
+  SERVER_RUNNING_CONFIG_LOCKED: {
+    title: 'Конфігурацію заблоковано',
+    description:
+      'Не можна змінювати конфігурацію сервера, порти, облікові дані чи шляхи до файлів, поки «{{name}}» має стан «{{status}}».',
+  },
+  SERVER_RUNNING_DELETE_LOCKED: {
+    title: 'Видалення заблоковано',
+    description:
+      'Не можна видалити «{{name}}», поки він має стан «{{status}}». Спершу зупиніть сервер.',
+  },
+  INVALID_STEAMCMD_PATH: {
+    title: 'Неправильний шлях до SteamCMD',
+    description: 'Указаний виконуваний файл SteamCMD не існує або не має прав на виконання.',
+  },
+  STORAGE_PATH_NOT_WRITABLE: {
+    title: 'Шлях недоступний для запису',
+    description: 'Указаний шлях недоступний для запису або його не вдається створити.',
+  },
+  STORAGE_PATH_INVALID: {
+    title: 'Неправильний шлях сховища',
+    description: 'Указаний шлях сховища неправильний або містить заборонені переходи між теками.',
+  },
+  INSUFFICIENT_STORAGE_SPACE: {
+    title: 'Недостатньо місця на диску',
+    description: 'На цільовому томі менше місця, ніж мінімально потрібно.',
+  },
+  STEAM_USERNAME_REQUIRED: {
+    title: 'Потрібне ім’я користувача',
+    description: 'У режимі окремого облікового запису потрібно вказати ім’я користувача Steam.',
+  },
+  VAULT_ENCRYPTION_FAILED: {
+    title: 'Не вдалося зашифрувати',
+    description: 'Не вдалося зашифрувати облікові дані ключем сховища Aegis.',
+  },
+  VAULT_KEY_UNAVAILABLE: {
+    title: 'Ключ сховища недоступний',
+    description: 'Головний ключ шифрування сховища недоступний або не пройшов перевірку.',
+  },
+  SESSION_CLEAR_FAILED: {
+    title: 'Не вдалося очистити сеанс',
+    description:
+      'Не вдалося видалити збережені токени сеансу через блокування файлу або брак прав доступу.',
+  },
+  STEAM_PASSWORD_REJECTED: {
+    title: 'Steam відхилив пароль',
+    description: 'Steam не прийняв збережений пароль. Оновіть пароль і увійдіть ще раз.',
+  },
+  STEAM_LOGIN_FAILED: {
+    title: 'Не вдалося увійти в Steam',
+    description: 'Steam відхилив вхід. Причина: {{reason}}',
+  },
+  CHALLENGE_NOT_FOUND_OR_EXPIRED: {
+    title: 'Час підтвердження минув',
+    description: 'Сеанс підтвердження Steam Guard не знайдено, або його час минув.',
+  },
+  CHALLENGE_PROCESS_INVALID: {
+    title: 'Процес SteamCMD неактивний',
+    description: 'Процес SteamCMD завершився або не може отримати введення.',
+  },
+  TASK_CONCURRENCY_CONFLICT: {
+    title: 'Конфлікт завдань',
+    description: 'Зараз уже виконується інша операція SteamCMD або діагностика.',
+  },
+  INTERNAL_SERVER_ERROR: {
+    title: 'Внутрішня помилка сервера',
+    description: 'На сервері сталася неочікувана помилка. Спробуйте ще раз.',
+  },
+  MOD_NOT_FOUND: {
+    title: 'Мод не знайдено',
+    description: 'Потрібний мод не знайдено на цьому сервері.',
+  },
+  MOD_ALREADY_INSTALLED: {
+    title: 'Мод уже встановлено',
+    description: 'Мод «{{identifier}}» уже налаштовано на цьому сервері.',
+  },
+  MOD_REORDER_INVALID: {
+    title: 'Неправильний порядок завантаження',
+    description: 'Надісланий порядок завантаження модів не збігається з поточним списком модів.',
+  },
+  STEAM_WORKSHOP_INVALID_INPUT: {
+    title: 'Неправильне значення Workshop',
+    description:
+      'Введіть числовий ID Workshop або правильне посилання Workshop на steamcommunity.com.',
+  },
+  STEAM_WORKSHOP_NOT_FOUND: {
+    title: 'Елемент Workshop не знайдено',
+    description: 'Елемент Steam Workshop «{{workshopId}}» не знайдено, або він приватний.',
+  },
+  STEAM_WORKSHOP_API_ERROR: {
+    title: 'Steam Workshop недоступний',
+    description: 'Не вдалося отримати метадані з API Steam Workshop. Спробуйте ще раз.',
+  },
+  STEAM_WEB_API_KEY_REQUIRED: {
+    title: 'Потрібен ключ Steam Web API',
+    description: 'Укажіть ключ Steam Web API у налаштуваннях Steam, щоб шукати в Workshop.',
+  },
+  CONFIG_PATH_INVALID: {
+    title: 'Неправильний шлях конфігурації',
+    description:
+      'Один або кілька шляхів конфігурації не пройшли перевірку меж або вказують на символьне посилання.',
+  },
+  CONFIG_WRITE_FAILED: {
+    title: 'Не вдалося записати конфігурацію',
+    description:
+      'Не вдалося атомарно записати файли конфігурації DayZ на диск. Перевірте права доступу до файлів.',
+  },
+  CONFIG_BACKUP_FAILED: {
+    title: 'Не вдалося створити резервну копію',
+    description:
+      'Резервне копіювання перед зміною файлів конфігурації не вдалося. Файли на диску не змінено.',
+  },
+  CONFIG_RCON_PASSWORD_REQUIRED: {
+    title: 'Потрібен пароль RCON',
+    description: 'Укажіть пароль BattlEye RCON, перш ніж створювати файл BattlEye RCON.',
+  },
+  CONFIG_EDIT_LOCKED: {
+    title: 'Конфігурацію редагують',
+    description:
+      'serverDZ.cfg зараз редагує {{holderName}}. Спробуйте ще раз, коли редагування завершиться.',
+  },
+  CONFIG_LOCK_NOT_HELD: {
+    title: 'Блокування редагування втрачено',
+    description:
+      'Цей редактор більше не тримає блокування редагування serverDZ.cfg. Ваші зміни не записано.',
+  },
+  CONFIG_HASH_MISMATCH: {
+    title: 'Файл змінено на диску',
+    description:
+      'serverDZ.cfg змінено після завантаження. Перезавантажте файл, перш ніж записувати знову.',
+  },
+  CONFIG_VALIDATION_FAILED: {
+    title: 'Конфігурація неправильна',
+    description:
+      'Помилок, що блокують збереження: {{count}}. Рядок {{firstLine}}: {{firstMessage}}',
+    description_one: '{{count}} помилка блокує збереження. Рядок {{firstLine}}: {{firstMessage}}',
+    description_few: '{{count}} помилки блокують збереження. Рядок {{firstLine}}: {{firstMessage}}',
+    description_many:
+      '{{count}} помилок блокують збереження. Рядок {{firstLine}}: {{firstMessage}}',
+    description_other:
+      '{{count}} помилки блокують збереження. Рядок {{firstLine}}: {{firstMessage}}',
+  },
+  CONFIG_FILE_TOO_LARGE: {
+    title: 'Конфігурація завелика',
+    description: 'serverDZ.cfg не може перевищувати 64 КБ.',
+  },
+  CONFIG_FILE_EXISTS: {
+    title: 'Конфігурація вже існує',
+    description: 'serverDZ.cfg уже існує. Перезавантажте, щоб редагувати наявний файл.',
+  },
+  CONFIG_FILE_MISSING: {
+    title: 'Конфігурації немає',
+    description: 'serverDZ.cfg не існує. Спершу створіть його із шаблону.',
+  },
+  CONFIG_REVISION_NOT_FOUND: {
+    title: 'Версію не знайдено',
+    description: 'Вибраної версії serverDZ.cfg більше не існує.',
+  },
+  SERVER_CONFIG_EDIT_IN_PROGRESS: {
+    title: 'Конфігурацію редагують',
+    description:
+      'serverDZ.cfg зараз редагує {{holderName}}. Зачекайте, доки редагування завершиться.',
+  },
+  SERVER_ALREADY_RUNNING: {
+    title: 'Сервер уже працює',
+    description: '«{{name}}» уже працює.',
+  },
+  SERVER_TRANSITION_IN_PROGRESS: {
+    title: 'Сервер зайнятий',
+    description: '«{{name}}» має стан «{{status}}». Зачекайте, доки це завершиться.',
+  },
+  SERVER_NOT_RUNNING: {
+    title: 'Сервер не працює',
+    description: '«{{name}}» не має запущеного процесу, який можна зупинити.',
+  },
+  SERVER_LAUNCH_NOT_READY: {
+    title: 'Не вдається запустити сервер',
+    description: '{{reason}}',
+  },
+  SERVER_START_FAILED: {
+    title: 'Не вдалося запустити сервер',
+    description: '{{reason}}',
+  },
+  SERVER_STOP_FAILED: {
+    title: 'Не вдалося зупинити сервер',
+    description: '{{reason}}',
+  },
+  SERVER_LOG_FILE_INVALID: {
+    title: 'Неправильний файл журналу',
+    description: 'Потрібний файл журналу не є файлом .RPT у теці профілю.',
+  },
+  SERVER_LOG_NOT_FOUND: {
+    title: 'Файл журналу не знайдено',
+    description: 'Файлу журналу «{{file}}» для «{{name}}» більше не існує.',
+  },
+  SERVER_STOP_ALREADY_PENDING: {
+    title: 'Зупинку вже заплановано',
+    description: 'Для «{{name}}» уже заплановано зупинку. Скасуйте її, перш ніж планувати іншу.',
+  },
+  SERVER_STOP_NOT_PENDING: {
+    title: 'Немає запланованої зупинки',
+    description: '«{{name}}» не має запланованої зупинки, яку можна скасувати.',
+  },
+  SERVER_RCON_NOT_CONFIGURED: {
+    title: 'RCON не налаштовано',
+    description:
+      '«{{name}}» не має пароля BattlEye RCON, тому його не можна безпечно зупинити. Задайте пароль у налаштуваннях сервера або зупиніть сервер примусово.',
+  },
+  SERVER_RCON_UNREACHABLE: {
+    title: 'RCON недоступний',
+    description:
+      'Не вдалося під’єднатися до BattlEye RCON для «{{name}}» ({{reason}}). Нічого не зупинено; примусова зупинка досі доступна.',
+  },
+  SERVER_RCON_LOGIN_FAILED: {
+    title: 'Не вдалося увійти в RCON',
+    description:
+      'BattlEye відхилив пароль RCON для «{{name}}». Нічого не зупинено; перевірте пароль RCON або зупиніть сервер примусово.',
+  },
+};

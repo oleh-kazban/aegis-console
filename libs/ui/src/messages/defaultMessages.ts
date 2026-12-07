@@ -1,3 +1,5 @@
+import { documentLocale } from '../utils/date-formatter';
+
 import type { UiMessages } from './messages.types';
 
 export const defaultMessages: UiMessages = {
@@ -10,22 +12,49 @@ export const defaultMessages: UiMessages = {
     showLess: 'Show fewer breadcrumbs',
   },
   modal: { close: 'Close dialog' },
-  datePicker: { select: 'Select date', clear: 'Clear date' },
+  confirmation: {
+    cancel: 'Cancel',
+    confirm: 'Confirm',
+    keywordLabel: 'Confirmation keyword',
+    keywordHint: ({ keyword }) => `Type "${keyword}" to confirm this action.`,
+    countdown: ({ label, seconds }) => `${label} (${seconds}s)`,
+  },
+  datePicker: {
+    select: 'Select date',
+    clear: 'Clear date',
+    required: 'A date is required.',
+    outOfRange: 'Select a date within the allowed range.',
+  },
   autosuggest: {
     clear: 'Clear search',
     suggestions: 'Search suggestions',
     searching: 'Searching...',
+    placeholder: 'Search...',
+    noResults: 'No results found',
   },
+  passwordInput: { show: 'Show password', hide: 'Hide password' },
+  floatingMenu: { placeholder: 'Select option...' },
   fileUploader: {
     prompt: 'Click to upload or drag and drop',
     removeNamed: ({ name }) => `Remove ${name}`,
     upload: 'Upload file',
+    tooLarge: ({ size }) => `File size exceeds the maximum allowed limit of ${size}.`,
+    invalidType: 'File type is not supported. Please select an allowed file format.',
+    onlyOne: ({ name }) => `Only one file is allowed. Using ${name}.`,
+    upTo: ({ size }) => `up to ${size}`,
+    selected: ({ name }) => `${name} selected`,
+    removed: ({ name }) => `${name} removed`,
   },
   notificationMenu: {
     title: 'Notifications',
     empty: 'No notifications',
     emptyDescription: "You're all caught up with server activity",
     dismissItem: ({ title }) => `Dismiss notification: ${title}`,
+    newCount: ({ count }) => `${count} new`,
+    markAllRead: 'Mark all as read',
+    trigger: ({ count }) => `Notifications (${count} unread)`,
+    triggerNoUnread: 'Notifications (no unread)',
+    viewAll: 'View all activity',
   },
   pagination: {
     label: 'Pagination Navigation',
@@ -34,6 +63,7 @@ export const defaultMessages: UiMessages = {
     goToNext: 'Go to next page',
     goToLast: 'Go to last page',
     page: ({ page }) => `Page ${page}`,
+    pageOf: ({ page, total }) => `Page ${page} of ${total}`,
     rowsPerPage: 'Rows per page:',
     showing: ({ from, to, total }) =>
       total === 0
@@ -44,6 +74,7 @@ export const defaultMessages: UiMessages = {
     options: 'Options',
     noOptions: 'No options available',
     clearSelection: 'Clear selection',
+    placeholder: 'Select an option...',
   },
   table: {
     noRecords: 'No records found',
@@ -51,21 +82,41 @@ export const defaultMessages: UiMessages = {
     bulkActions: 'Table bulk actions',
     lockedColumn: 'Locked column',
     reorderColumn: ({ label }) => `Reorder ${label} column`,
+    reorderHint: ({ label }) => `Drag or use arrow keys to reorder ${label}`,
     columnsHidden: ({ count }) => `${count} ${count === 1 ? 'column' : 'columns'} hidden`,
     toggleColumns: 'Toggle column visibility',
     searchColumns: 'Search columns',
     clearColumnSearch: 'Clear column search',
     loading: 'Loading',
     columnMoved: ({ name, position, total }) => `Moved ${name} to position ${position} of ${total}`,
+    columns: 'Columns',
+    columnsTitle: 'Visible columns',
+    columnsSubtitle: 'Choose what appears in your table.',
+    columnsSearchPlaceholder: 'Find a column...',
+    columnsVisible: ({ visible, total }) => `${visible} of ${total}`,
+    noColumns: 'No columns found',
+    showAll: 'Show all',
+    resetColumns: 'Reset to default',
+    selected: ({ count }) => `${count} ${count === 1 ? 'item' : 'items'} selected`,
+    clearSelection: 'Clear selection',
   },
   kpiCard: { loading: 'Loading' },
   tag: { remove: 'Remove tag', removeNamed: ({ name }) => `Remove ${name}` },
-  tagInput: { suggestions: 'Tag suggestions' },
+  tagInput: {
+    suggestions: 'Tag suggestions',
+    placeholder: 'Add tag...',
+    duplicate: 'Tag already added',
+    maxTags: ({ count }) => `Maximum ${count} ${count === 1 ? 'tag' : 'tags'} allowed`,
+    invalid: 'Invalid tag',
+  },
   tagSelect: {
     options: 'Options',
     clearAll: 'Clear all selections',
     clearSearch: 'Clear search query',
     search: 'Search options',
+    placeholder: 'Select options...',
+    searchPlaceholder: 'Search options...',
+    noOptions: 'No options found',
   },
   codeEditor: {
     search: {
@@ -83,5 +134,10 @@ export const defaultMessages: UiMessages = {
     },
     phrases: {},
   },
-  logViewer: { followingPaused: 'Following paused' },
+  logViewer: {
+    followingPaused: 'Following paused',
+    empty: 'No log lines yet.',
+    jumpToLatest: 'Jump to latest',
+    newLines: ({ count }) => `${count.toLocaleString(documentLocale())} new · Jump to latest`,
+  },
 };

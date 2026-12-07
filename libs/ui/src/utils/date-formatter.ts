@@ -51,10 +51,10 @@ export function formatDateOnly(
 }
 
 /**
- * Formats a Date or date string into human-friendly relative time.
+ * Formats a Date or date string into relative time in the page language (`Intl.RelativeTimeFormat`).
  *
  * @param timestamp - ISO string or Date instance.
- * @returns Human-readable string representation (e.g. "Just now", "5m ago", "2h ago").
+ * @returns Relative time ("now", "5m ago" in English); a date after 7 days; the input when it is not a date.
  */
 export function formatTimestamp(timestamp: string | Date): string {
   try {
@@ -63,19 +63,23 @@ export function formatTimestamp(timestamp: string | Date): string {
       return String(timestamp);
     }
 
-    const diffMs = Date.now() - date.getTime();
-    if (diffMs < 0) {
-      return 'Just now';
+    const locale = documentLocale();
+    // 'auto' only for "now": it would turn -1 day into "yesterday", a calendar day, not 24 hours.
+    const rtf = new Intl.RelativeTimeFormat(locale, { numeric: 'always', style: 'narrow' });
+    const diffSec = Math.floor((Date.now() - date.getTime()) / 1000);
+    if (diffSec < 60) {
+      return new Intl.RelativeTimeFormat(locale, { numeric: 'auto', style: 'narrow' }).format(
+        0,
+        'second',
+      );
     }
-    const diffSec = Math.floor(diffMs / 1000);
-    if (diffSec < 60) return 'Just now';
     const diffMin = Math.floor(diffSec / 60);
-    if (diffMin < 60) return `${diffMin}m ago`;
+    if (diffMin < 60) return rtf.format(-diffMin, 'minute');
     const diffHours = Math.floor(diffMin / 60);
-    if (diffHours < 24) return `${diffHours}h ago`;
+    if (diffHours < 24) return rtf.format(-diffHours, 'hour');
     const diffDays = Math.floor(diffHours / 24);
-    if (diffDays < 7) return `${diffDays}d ago`;
-    return date.toLocaleDateString(documentLocale());
+    if (diffDays < 7) return rtf.format(-diffDays, 'day');
+    return date.toLocaleDateString(locale);
   } catch {
     return String(timestamp);
   }

@@ -216,7 +216,7 @@ export function generateReleaseHistory(backlogSource: string, destination: strin
 
   let md = '# Release History & Changelog\n\n';
   md +=
-    'This document records all completed product backlog items and operational features deployed to the DayZ Server Manager (DSM) platform.\n\n';
+    'This document records all completed product backlog items and operational features delivered in Aegis.\n\n';
 
   if (doneItems.length > 0) {
     md += '---\n\n';
@@ -255,6 +255,11 @@ export function runSync(options?: { workspaceRoot?: string }): void {
   const targetDir = path.resolve(root, 'apps/web/public/assets/content');
   const targetFaq = path.resolve(targetDir, 'faq.md');
   const targetHistory = path.resolve(targetDir, 'history.md');
+  // Translated FAQ copies: faq.<locale>.md at the root, served from <locale>/faq.md.
+  const localizedFaqs = fs
+    .readdirSync(root)
+    .map(name => /^faq\.([a-z]{2}-[A-Z]{2})\.md$/.exec(name)?.[1])
+    .filter((locale): locale is string => locale !== undefined);
 
   // Precondition guard GUARD-01: verify before any file system write
   try {
@@ -276,6 +281,10 @@ export function runSync(options?: { workspaceRoot?: string }): void {
   // Copy both root faq.md and root history.md into web content directory
   copyFile(faqPath, targetFaq);
   copyFile(rootHistoryPath, targetHistory);
+  for (const locale of localizedFaqs) {
+    fs.mkdirSync(path.resolve(targetDir, locale), { recursive: true });
+    copyFile(path.resolve(root, `faq.${locale}.md`), path.resolve(targetDir, locale, 'faq.md'));
+  }
   console.log(
     `[docs:sync] Synchronized faq.md and history.md (root and web assets in ${targetDir})`,
   );

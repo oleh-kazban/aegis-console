@@ -1,3 +1,6 @@
+import { defaultMessages } from '../messages/defaultMessages';
+import type { UiMessages } from '../messages/messages.types';
+
 export function formatFileSize(bytes: number): string {
   if (!Number.isFinite(bytes) || bytes <= 0) {
     return '0 B';
@@ -51,6 +54,7 @@ export function validateFileSize(file: File, maxSizeBytes?: number): boolean {
 export function getConstraintsHint(
   accept?: string | string[],
   maxSizeBytes?: number,
+  upTo: UiMessages['fileUploader']['upTo'] = defaultMessages.fileUploader.upTo,
 ): string | null {
   const hints: string[] = [];
   if (accept) {
@@ -58,7 +62,7 @@ export function getConstraintsHint(
     hints.push(raw);
   }
   if (maxSizeBytes !== undefined) {
-    hints.push(`up to ${formatFileSize(maxSizeBytes)}`);
+    hints.push(upTo({ size: formatFileSize(maxSizeBytes) }));
   }
   if (hints.length === 0) return null;
   return hints.join(' • ');

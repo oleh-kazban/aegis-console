@@ -51,7 +51,7 @@ export function Select<T extends string | number = string>({
   helperText,
   disabled = false,
   required = false,
-  placeholder = 'Select an option...',
+  placeholder: placeholderProp,
   clearable = false,
   leftIcon: LeftIcon,
   options,
@@ -67,6 +67,7 @@ export function Select<T extends string | number = string>({
   containerClassName = '',
 }: SelectProps<T>) {
   const messages = useUiMessages();
+  const placeholder = placeholderProp ?? messages.select.placeholder;
   const generatedId = useId();
   const selectId = externalId ?? generatedId;
   const listboxId = `${selectId}-listbox`;

@@ -172,13 +172,15 @@ describe('ProfileIdentityCard interface language (R-LNG-3)', () => {
     await waitFor(() => expect(showToast.success).toHaveBeenCalledTimes(1), WAIT);
     await waitFor(
       () =>
-        expect(screen.getByRole('button', { name: 'Save Preferences' })).toHaveAttribute(
-          'aria-disabled',
-          'true',
-        ),
+        // The saved language is now active, so the names come from the current dictionary.
+        expect(
+          screen.getByRole('button', { name: i18n.t('profile.identity.save') }),
+        ).toHaveAttribute('aria-disabled', 'true'),
       WAIT,
     );
-    expect(languageSelect()).toHaveTextContent('Українська');
+    expect(
+      screen.getByRole('combobox', { name: i18n.t('profile.identity.languageLabel') }),
+    ).toHaveTextContent('Українська');
   });
 
   it('leaves the language out of the update when the profile has none and another field changes (Q-1)', async () => {

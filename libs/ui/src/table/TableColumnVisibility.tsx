@@ -55,7 +55,7 @@ function ColumnRowTrailingIcon({
       <button
         type="button"
         aria-label={messages.table.reorderColumn({ label })}
-        title={`Drag or use arrow keys to reorder ${label}`}
+        title={messages.table.reorderHint({ label })}
         {...handleProps}
         className="p-1 -mr-1 rounded hover:bg-[var(--color-surface-hover)] focus-visible:focus-ring cursor-grab active:cursor-grabbing text-[var(--color-text-muted)] opacity-40 group-hover:opacity-80 shrink-0"
       >
@@ -133,11 +133,11 @@ export function TableColumnVisibility({
   onColumnsReorder,
   onReset,
   onShowAll,
-  triggerLabel = 'Columns',
-  title = 'Visible columns',
-  subtitle = 'Choose what appears in your table.',
+  triggerLabel,
+  title,
+  subtitle,
   alignment = 'end',
-  searchPlaceholder = 'Find a column...',
+  searchPlaceholder,
   popupClassName = '',
   disabled = false,
 }: TableColumnVisibilityProps) {
@@ -248,7 +248,7 @@ export function TableColumnVisibility({
           aria-hidden="true"
           className="w-3.5 h-3.5 shrink-0 text-[var(--color-text-secondary)]"
         />
-        <span>{triggerLabel}</span>
+        <span>{triggerLabel ?? messages.table.columns}</span>
         {hiddenCount > 0 && (
           <span
             aria-label={messages.table.columnsHidden({ count: hiddenCount })}
@@ -282,12 +282,19 @@ export function TableColumnVisibility({
           {/* Header matching Editor.png */}
           <div className="flex flex-col gap-0.5 px-0.5 pt-0.5">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-[var(--color-text-main)]">{title}</span>
+              <span className="text-xs font-semibold text-[var(--color-text-main)]">
+                {title ?? messages.table.columnsTitle}
+              </span>
               <span className="text-caption font-mono text-[var(--color-text-muted)]">
-                {columns.length - hiddenCount} of {columns.length}
+                {messages.table.columnsVisible({
+                  visible: columns.length - hiddenCount,
+                  total: columns.length,
+                })}
               </span>
             </div>
-            <p className="text-caption text-[var(--color-text-muted)]">{subtitle}</p>
+            <p className="text-caption text-[var(--color-text-muted)]">
+              {subtitle ?? messages.table.columnsSubtitle}
+            </p>
           </div>
 
           {/* Search Input */}
@@ -303,7 +310,7 @@ export function TableColumnVisibility({
               type="text"
               value={searchQuery}
               onChange={e => setSearchQuery(e.target.value)}
-              placeholder={searchPlaceholder}
+              placeholder={searchPlaceholder ?? messages.table.columnsSearchPlaceholder}
               className="w-full pl-8 pr-7 py-1 text-xs rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-subtle)]/50 text-[var(--color-text-main)] placeholder:text-[var(--color-text-muted)] focus:focus-ring focus:border-[var(--color-primary)] transition-colors"
             />
             {searchQuery && (
@@ -321,7 +328,7 @@ export function TableColumnVisibility({
           <div className="max-h-60 overflow-y-auto space-y-0.5 py-0.5 pr-0.5">
             {filteredColumns.length === 0 ? (
               <div className="py-4 text-center text-xs text-[var(--color-text-muted)]">
-                No columns found
+                {messages.table.noColumns}
               </div>
             ) : (
               filteredColumns.map(col => {
@@ -348,11 +355,11 @@ export function TableColumnVisibility({
           {/* Footer Actions */}
           <div className="pt-2 border-t border-[var(--color-border)]/60 flex items-center justify-between text-xs px-1">
             <Button variant="text" onClick={handleShowAll}>
-              Show all
+              {messages.table.showAll}
             </Button>
             {onReset && (
               <Button variant="text" onClick={onReset}>
-                Reset to default
+                {messages.table.resetColumns}
               </Button>
             )}
           </div>

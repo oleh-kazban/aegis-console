@@ -557,7 +557,7 @@ describe('ServerSettingsView', () => {
     },
   );
 
-  it('renders empty zero-state notice when zero servers exist in DSM console', async () => {
+  it('renders empty zero-state notice when zero servers exist in the Aegis console', async () => {
     mockServers = [];
     currentActiveSummary = null;
     currentDetail = null;
@@ -671,7 +671,7 @@ describe('ServerSettingsView', () => {
       expect(apiClient.servers.delete).toHaveBeenCalledWith(mockActiveServerSummary.id);
       expect(showToast.success).toHaveBeenCalledWith(
         'Server Deleted',
-        'Server "DayZ Namalsk" has been removed from DayZ Server Manager.',
+        'Server "DayZ Namalsk" has been removed from Aegis.',
         undefined,
       );
       expect(mockSetActiveServerId).toHaveBeenCalledWith(mockDefaultServerSummary.id, {

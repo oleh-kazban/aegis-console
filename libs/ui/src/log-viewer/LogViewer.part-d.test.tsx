@@ -202,3 +202,30 @@ describe('LogViewer unseen counter language (CR-1)', () => {
     );
   });
 });
+
+// R-LNG-6 (docs/product/translations.md): the jump button text comes from the dictionary.
+describe('LogViewer jump button messages', () => {
+  const messages = {
+    logViewer: {
+      jumpToLatest: 'До останніх',
+      newLines: ({ count }: { count: number }) => `Нових: ${count}`,
+    },
+  };
+
+  it('takes the jump label and the new-line count from the messages provider', () => {
+    const { rerender } = render(
+      <UiMessagesProvider messages={messages}>
+        <LogViewer lines={makeLines(1_000)} ariaLabel="Log" />
+      </UiMessagesProvider>,
+    );
+    scrollTo(0);
+    expect(screen.getByRole('button', { name: 'До останніх' })).toBeInTheDocument();
+
+    rerender(
+      <UiMessagesProvider messages={messages}>
+        <LogViewer lines={makeLines(1_010)} ariaLabel="Log" />
+      </UiMessagesProvider>,
+    );
+    expect(screen.getByRole('button', { name: 'Нових: 10' })).toBeInTheDocument();
+  });
+});

@@ -299,3 +299,75 @@ describe('table.columnsHidden default', () => {
     expect(defaultMessages.table.columnsHidden({ count: 3 })).toBe('3 columns hidden');
   });
 });
+
+// R-LNG-6 (docs/product/translations.md): texts that were hard-coded now come from the dictionary.
+describe('components read the new kit messages', () => {
+  it('Pagination page status', () => {
+    render(<Pagination page={2} totalPages={5} onPageChange={vi.fn()} />, {
+      wrapper: withMessages({
+        pagination: {
+          pageOf: ({ page, total }: { page: number; total: number }) =>
+            `Сторінка ${page} з ${total}`,
+        },
+      }),
+    });
+    expect(screen.getByRole('status')).toHaveTextContent('Сторінка 2 з 5');
+  });
+
+  it('NotificationMenu trigger name without unread items', () => {
+    render(<NotificationMenu notifications={[]} />, {
+      wrapper: withMessages({ notificationMenu: { triggerNoUnread: 'Сповіщення (нових немає)' } }),
+    });
+    expect(screen.getByRole('button', { name: 'Сповіщення (нових немає)' })).toBeInTheDocument();
+  });
+
+  it('NotificationMenu ariaLabel prop beats the provider', () => {
+    render(<NotificationMenu notifications={[]} ariaLabel="Inbox" />, {
+      wrapper: withMessages({ notificationMenu: { triggerNoUnread: 'Сповіщення (нових немає)' } }),
+    });
+    expect(screen.getByRole('button', { name: 'Inbox' })).toBeInTheDocument();
+  });
+
+  it('NotificationMenu trigger name, title, new count and mark-all-read label', () => {
+    render(
+      <NotificationMenu
+        notifications={[
+          {
+            id: 'n1',
+            title: 'Backup done',
+            severity: 'success',
+            timestamp: new Date().toISOString(),
+            read: false,
+          },
+        ]}
+        onMarkAllAsRead={vi.fn()}
+      />,
+      {
+        wrapper: withMessages({
+          notificationMenu: {
+            title: 'Сповіщення',
+            trigger: ({ count }: { count: number }) => `Сповіщення (непрочитаних: ${count})`,
+            newCount: ({ count }: { count: number }) => `Нових: ${count}`,
+            markAllRead: 'Позначити всі прочитаними',
+          },
+        }),
+      },
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Сповіщення (непрочитаних: 1)' }));
+
+    expect(screen.getByRole('dialog', { name: 'Сповіщення' })).toBeInTheDocument();
+    expect(screen.getByText('Нових: 1')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Позначити всі прочитаними' })).toBeInTheDocument();
+  });
+});
+
+// R-STR-2 (docs/product/translations.md): count messages use the singular for one.
+describe('tagInput.maxTags default', () => {
+  it('says "Maximum 1 tag allowed" for one tag', () => {
+    expect(defaultMessages.tagInput.maxTags({ count: 1 })).toBe('Maximum 1 tag allowed');
+  });
+
+  it('says "Maximum 5 tags allowed" for five tags', () => {
+    expect(defaultMessages.tagInput.maxTags({ count: 5 })).toBe('Maximum 5 tags allowed');
+  });
+});

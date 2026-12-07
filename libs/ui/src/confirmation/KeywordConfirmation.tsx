@@ -1,6 +1,7 @@
 import { type KeyboardEvent, useEffect, useId, useRef, useState } from 'react';
 
 import { Input } from '../input';
+import { useUiMessages } from '../messages';
 
 import { ConfirmDialogShell } from './ConfirmDialogShell';
 import type { KeywordConfirmationProps } from './KeywordConfirmation.types';
@@ -12,14 +13,15 @@ export function KeywordConfirmation({
   keyword,
   title,
   description,
-  cancelLabel = 'Cancel',
-  confirmLabel = 'Confirm',
+  cancelLabel,
+  confirmLabel,
   variant = 'danger',
   timerValue = 0,
   isLoading = false,
   onCancel,
   onConfirm,
 }: KeywordConfirmationProps) {
+  const messages = useUiMessages();
   const [inputValue, setInputValue] = useState('');
   const inputRef = useRef<HTMLInputElement>(null);
   const cancelRef = useRef<HTMLButtonElement>(null);
@@ -50,8 +52,8 @@ export function KeywordConfirmation({
     <ConfirmDialogShell
       title={title}
       description={description}
-      cancelLabel={cancelLabel}
-      confirmLabel={confirmLabel}
+      cancelLabel={cancelLabel ?? messages.confirmation.cancel}
+      confirmLabel={confirmLabel ?? messages.confirmation.confirm}
       variant={variant}
       remainingTime={remainingTime}
       isLoading={isLoading}
@@ -63,7 +65,7 @@ export function KeywordConfirmation({
       <div className="space-y-1.5">
         <Input
           ref={inputRef}
-          label="Confirmation keyword"
+          label={messages.confirmation.keywordLabel}
           value={inputValue}
           onChange={event => setInputValue(event.target.value)}
           onKeyDown={handleInputKeyDown}
@@ -74,7 +76,7 @@ export function KeywordConfirmation({
           aria-describedby={instructionId}
         />
         <p id={instructionId} className="text-xs text-[var(--color-text-muted)]">
-          {`Type "${keyword}" to confirm this action.`}
+          {messages.confirmation.keywordHint({ keyword })}
         </p>
       </div>
     </ConfirmDialogShell>

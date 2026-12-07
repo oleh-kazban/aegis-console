@@ -4,6 +4,8 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
+import { UiMessagesProvider } from '../messages';
+
 import { type TableColumnItem } from './Table.types';
 import { TableColumnVisibility } from './TableColumnVisibility';
 
@@ -333,5 +335,71 @@ describe('TableColumnVisibility', () => {
         screen.getByPlaceholderText('Find a column...'),
       );
     });
+  });
+});
+
+// R-LNG-6 (docs/product/translations.md): kit text comes from the dictionary; a prop still wins.
+describe('TableColumnVisibility messages', () => {
+  const UK_TABLE = {
+    table: {
+      columns: 'Стовпці',
+      columnsTitle: 'Видимі стовпці',
+      columnsSubtitle: 'Виберіть, що показувати.',
+      columnsSearchPlaceholder: 'Знайти стовпець...',
+      columnsVisible: ({ visible, total }: { visible: number; total: number }) =>
+        `${visible} з ${total}`,
+      noColumns: 'Стовпців не знайдено',
+      showAll: 'Показати всі',
+      resetColumns: 'Скинути',
+      reorderHint: ({ label }: { label: string }) => `Перетягніть ${label}`,
+    },
+  };
+
+  it('takes every text from the messages provider when no prop is passed', async () => {
+    const user = userEvent.setup();
+    render(
+      <UiMessagesProvider messages={UK_TABLE}>
+        <TableColumnVisibility
+          columns={mockColumns}
+          onColumnVisibilityChange={vi.fn()}
+          onColumnsReorder={vi.fn()}
+          onReset={vi.fn()}
+        />
+      </UiMessagesProvider>,
+    );
+
+    await user.click(screen.getByRole('button', { name: /Стовпці/ }));
+
+    expect(screen.getByText('Видимі стовпці')).toBeInTheDocument();
+    expect(screen.getByText('Виберіть, що показувати.')).toBeInTheDocument();
+    expect(screen.getByText('3 з 5')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Показати всі' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Скинути' })).toBeInTheDocument();
+    expect(screen.getByTitle('Перетягніть Category')).toBeInTheDocument();
+
+    await user.type(screen.getByPlaceholderText('Знайти стовпець...'), 'zzz');
+    expect(screen.getByText('Стовпців не знайдено')).toBeInTheDocument();
+  });
+
+  it('keeps the text props over the messages provider', async () => {
+    const user = userEvent.setup();
+    render(
+      <UiMessagesProvider messages={UK_TABLE}>
+        <TableColumnVisibility
+          columns={mockColumns}
+          onColumnVisibilityChange={vi.fn()}
+          triggerLabel="Fields"
+          title="Shown fields"
+          subtitle="Pick fields."
+          searchPlaceholder="Find a field..."
+        />
+      </UiMessagesProvider>,
+    );
+
+    await user.click(screen.getByRole('button', { name: /Fields/ }));
+
+    expect(screen.getByText('Shown fields')).toBeInTheDocument();
+    expect(screen.getByText('Pick fields.')).toBeInTheDocument();
+    expect(screen.getByPlaceholderText('Find a field...')).toBeInTheDocument();
   });
 });

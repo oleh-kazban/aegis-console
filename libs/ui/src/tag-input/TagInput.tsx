@@ -30,7 +30,7 @@ export function TagInput({
   name,
   label,
   error,
-  placeholder = 'Add tag...',
+  placeholder: placeholderProp,
   value,
   onChange,
   suggestions,
@@ -47,6 +47,7 @@ export function TagInput({
   className = '',
 }: TagInputProps) {
   const messages = useUiMessages();
+  const placeholder = placeholderProp ?? messages.tagInput.placeholder;
   const generatedId = useId();
   const inputId = externalId ?? generatedId;
   const listboxId = `${inputId}-listbox`;
@@ -110,12 +111,12 @@ export function TagInput({
       if (!tag) return;
 
       if (value.includes(tag)) {
-        setLocalError('Tag already added');
+        setLocalError(messages.tagInput.duplicate);
         return;
       }
 
       if (maxTags !== undefined && value.length >= maxTags) {
-        setLocalError(`Maximum ${maxTags} tags allowed`);
+        setLocalError(messages.tagInput.maxTags({ count: maxTags }));
         return;
       }
 
@@ -126,7 +127,7 @@ export function TagInput({
           return;
         }
         if (!result) {
-          setLocalError('Invalid tag');
+          setLocalError(messages.tagInput.invalid);
           return;
         }
       }
@@ -136,7 +137,7 @@ export function TagInput({
       setInputValue('');
       setHighlightedIndex(-1);
     },
-    [maxTags, onChange, transformTag, validateTag, value],
+    [maxTags, messages, onChange, transformTag, validateTag, value],
   );
 
   const removeTag = (tagToRemove: string) => {

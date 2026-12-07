@@ -16,15 +16,16 @@ interface NotificationHeaderProps {
 }
 
 function NotificationHeader({ unreadCount, onMarkAllAsRead }: NotificationHeaderProps) {
+  const messages = useUiMessages();
   return (
     <div className="flex items-center justify-between px-3.5 py-3 border-b border-[var(--color-border-subtle)] bg-[var(--color-surface)]">
       <div className="flex items-center gap-2">
         <span className="text-xs font-semibold text-[var(--color-text-main)] tracking-tight">
-          Notifications
+          {messages.notificationMenu.title}
         </span>
         {unreadCount > 0 && (
           <span className="px-2 py-0.5 rounded-full text-micro font-semibold bg-[var(--color-primary-light)] text-[var(--color-primary)]">
-            {unreadCount} new
+            {messages.notificationMenu.newCount({ count: unreadCount })}
           </span>
         )}
       </div>
@@ -36,7 +37,7 @@ function NotificationHeader({ unreadCount, onMarkAllAsRead }: NotificationHeader
           className="flex items-center gap-1.5 text-caption font-medium text-[var(--color-text-muted)] hover:text-[var(--color-primary)] transition-colors focus-visible:focus-ring rounded cursor-pointer"
         >
           <Check className="w-3 h-3 stroke-[2.5]" aria-hidden="true" />
-          <span>Mark all as read</span>
+          <span>{messages.notificationMenu.markAllRead}</span>
         </button>
       )}
     </div>
@@ -83,7 +84,7 @@ export function NotificationMenu({
   onMarkAllAsRead,
   onDismissItem,
   onViewAll,
-  viewAllLabel = 'View all activity',
+  viewAllLabel,
   emptyText,
   emptyDescription,
   alignment = 'end',
@@ -134,7 +135,9 @@ export function NotificationMenu({
   const shouldAnimateBell = unreadCount > 0 && !isOpen && !disabled;
   const computedAriaLabel =
     ariaLabel ??
-    (unreadCount > 0 ? `Notifications (${unreadCount} unread)` : 'Notifications (no unread)');
+    (unreadCount > 0
+      ? messages.notificationMenu.trigger({ count: unreadCount })
+      : messages.notificationMenu.triggerNoUnread);
   const transformOrigin = getPopupTransformOrigin(popupPosition, alignment);
 
   return (
@@ -217,7 +220,7 @@ export function NotificationMenu({
                 onClick={onViewAll}
                 className="w-full py-1.5 text-xs font-medium text-[var(--color-text-secondary)] hover:text-[var(--color-primary)] hover:bg-[var(--color-surface-subtle)] transition-colors rounded-lg focus-visible:focus-ring cursor-pointer text-center"
               >
-                {viewAllLabel} &rarr;
+                {viewAllLabel ?? messages.notificationMenu.viewAll} &rarr;
               </button>
             </div>
           )}

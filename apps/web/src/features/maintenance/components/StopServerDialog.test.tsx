@@ -145,6 +145,7 @@ describe('StopServerDialog', () => {
     const UK_DELAY = {
       maintenance: {
         stop: { delayedSummary: 'UK зупинка через {{delay}}' },
+        dialog: { delayMinutes: '{{minutes}} хв' },
         delay: {
           minutes_one: '{{count}} хвилину',
           minutes_few: '{{count}} хвилини',
@@ -162,9 +163,9 @@ describe('StopServerDialog', () => {
     });
 
     it.each([
-      ['1 min', 'UK зупинка через 1 хвилину'],
-      ['5 min', 'UK зупинка через 5 хвилин'],
-      ['30 min', 'UK зупинка через 30 хвилин'],
+      ['1 хв', 'UK зупинка через 1 хвилину'],
+      ['5 хв', 'UK зупинка через 5 хвилин'],
+      ['30 хв', 'UK зупинка через 30 хвилин'],
     ])('shows the %s delay from the dictionary in the summary', async (label, summary) => {
       await act(async () => {
         await switchToUkrainianTestBundle(UK_DELAY);

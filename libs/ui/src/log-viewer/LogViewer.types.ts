@@ -31,7 +31,7 @@ export interface LogViewerProps {
    */
   height?: number | string;
 
-  /** Shown when there are no lines. @default 'No log lines yet.' */
+  /** Shown when there are no lines. @default messages.logViewer.empty ('No log lines yet.') */
   emptyText?: ReactNode;
 
   className?: string;

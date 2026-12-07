@@ -10,6 +10,7 @@ import {
 } from 'react';
 
 import { FormField } from '../form-field/FormField';
+import { useUiMessages } from '../messages';
 
 import type { FileUploaderProps } from './FileUploader.types';
 import {
@@ -19,9 +20,6 @@ import {
   validateFileType,
 } from './FileUploader.utils';
 import { DropZonePrompt, SelectedFileCard } from './FileUploaderParts';
-
-const defaultSelectedAnnouncement = (name: string) => `${name} selected`;
-const defaultRemovedAnnouncement = (name: string) => `${name} removed`;
 
 export function FileUploader({
   id: externalId,
@@ -41,9 +39,10 @@ export function FileUploader({
   'aria-describedby': externalDescribedBy,
   name,
   required = false,
-  selectedAnnouncement = defaultSelectedAnnouncement,
-  removedAnnouncement = defaultRemovedAnnouncement,
+  selectedAnnouncement,
+  removedAnnouncement,
 }: FileUploaderProps) {
+  const { fileUploader: text } = useUiMessages();
   const generatedId = useId();
   const inputId = externalId ?? generatedId;
   const isControlled = value !== undefined;
@@ -75,12 +74,12 @@ export function FileUploader({
 
   const promptId = `${inputId}-prompt`;
   const constraintsId = `${inputId}-constraints`;
-  const constraintsHint = getConstraintsHint(accept, maxSizeBytes);
+  const constraintsHint = getConstraintsHint(accept, maxSizeBytes, text.upTo);
 
   const handleFile = (file: File): boolean => {
     if (disabled) return false;
     if (maxSizeBytes !== undefined && !validateFileSize(file, maxSizeBytes)) {
-      const message = `File size exceeds the maximum allowed limit of ${formatFileSize(maxSizeBytes)}.`;
+      const message = text.tooLarge({ size: formatFileSize(maxSizeBytes) });
       if (inputRef.current) {
         inputRef.current.value = '';
       }
@@ -93,7 +92,7 @@ export function FileUploader({
       return false;
     }
     if (!validateFileType(file, accept)) {
-      const message = 'File type is not supported. Please select an allowed file format.';
+      const message = text.invalidType;
       if (inputRef.current) {
         inputRef.current.value = '';
       }
@@ -110,7 +109,9 @@ export function FileUploader({
     if (!isControlled) {
       setInternalFile(file);
     }
-    setAnnouncement(selectedAnnouncement(file.name));
+    setAnnouncement(
+      selectedAnnouncement ? selectedAnnouncement(file.name) : text.selected({ name: file.name }),
+    );
     pendingFocus.current = 'card';
     onChange?.(file);
     return true;
@@ -120,7 +121,7 @@ export function FileUploader({
     if (!files || files.length === 0) return;
     const accepted = handleFile(files[0]);
     setExtraFileMessage(
-      accepted && files.length > 1 ? `Only one file is allowed. Using ${files[0].name}.` : null,
+      accepted && files.length > 1 ? text.onlyOne({ name: files[0].name }) : null,
     );
   };
 
@@ -185,7 +186,13 @@ export function FileUploader({
     }
     setInternalError(null);
     setExtraFileMessage(null);
-    if (currentFile) setAnnouncement(removedAnnouncement(currentFile.name));
+    if (currentFile) {
+      setAnnouncement(
+        removedAnnouncement
+          ? removedAnnouncement(currentFile.name)
+          : text.removed({ name: currentFile.name }),
+      );
+    }
     pendingFocus.current = 'zone';
     if (!isControlled) {
       setInternalFile(null);

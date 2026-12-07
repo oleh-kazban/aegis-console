@@ -38,11 +38,11 @@ export const serverSettingsEnUS = {
     zoneTitle: 'Danger Zone',
     title: 'Delete Server Instance',
     description:
-      'Permanently deregistrates this server from DSM console. Game files and missions on disk remain intact.',
+      'Permanently removes this server from the Aegis console. Game files and missions on disk remain intact.',
     lockedHint: 'Server must be stopped before deletion.',
     button: 'Delete server',
     confirmDescription:
-      'Are you sure you want to delete "{{name}}"? This action removes the server from DayZ Server Manager. Game files and missions on disk remain intact.',
+      'Are you sure you want to delete "{{name}}"? This action removes the server from Aegis. Game files and missions on disk remain intact.',
   },
   validation: {
     nameRequired: 'Server name is required.',
@@ -188,7 +188,7 @@ export const serverSettingsEnUS = {
     notLaunchable: 'The server cannot be launched with these settings',
     review: 'Review before launching',
     sources: {
-      managed: 'DSM',
+      managed: 'Aegis',
       mods: 'Mods',
       operator: 'Options',
     },
@@ -245,8 +245,8 @@ export const serverSettingsEnUS = {
       lostExpired:
         'Your edit session expired. Unsaved changes were not written; they stay visible read-only until you dismiss this.',
       missingTitle: 'serverDZ.cfg does not exist',
-      missingRunning: 'Stop the server to create the file from the DSM template.',
-      missingStopped: 'Create it from the DSM template, then review and save your settings.',
+      missingRunning: 'Stop the server to create the file from the Aegis template.',
+      missingStopped: 'Create it from the Aegis template, then review and save your settings.',
     },
     diagnostics: {
       serverSource: 'Server validation',
@@ -278,7 +278,7 @@ export const serverSettingsEnUS = {
         editor: 'Saved in editor',
         restore: 'Restored revision',
         template: 'Created from template',
-        external: 'Modified outside DSM',
+        external: 'Modified outside Aegis',
       },
     },
   },

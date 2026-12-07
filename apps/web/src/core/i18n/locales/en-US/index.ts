@@ -501,7 +501,7 @@ export const enUSTranslations: TranslationCatalog = {
     },
     SERVER_CONFIG_CREATED: {
       title: 'serverDZ.cfg Created',
-      description: 'serverDZ.cfg for "{{name}}" was created from the DSM template.',
+      description: 'serverDZ.cfg for "{{name}}" was created from the Aegis template.',
     },
     SERVER_CONFIG_RESTORED: {
       title: 'Revision Restored',
@@ -509,7 +509,7 @@ export const enUSTranslations: TranslationCatalog = {
     },
     SERVER_DELETED: {
       title: 'Server Deleted',
-      description: 'Server "{{name}}" has been removed from DayZ Server Manager.',
+      description: 'Server "{{name}}" has been removed from Aegis.',
     },
     SERVER_START_REQUESTED: {
       title: 'Server Starting',
@@ -659,7 +659,7 @@ export const enUSTranslations: TranslationCatalog = {
   serverExitReason: {
     start_failed: 'Failed to start',
     crashed: 'Crashed',
-    exited_while_offline: 'Exited while DSM was offline',
+    exited_while_offline: 'Exited while Aegis was offline',
     force_stopped: 'Force-stopped',
     stopped: 'Stopped via RCON',
     shutdown_timeout: 'Killed after shutdown timeout',
@@ -677,17 +677,18 @@ export const enUSTranslations: TranslationCatalog = {
     EXECUTABLE_MISSING:
       'DayZ dedicated server executable was not found in the installation directory.',
     EXECUTABLE_NOT_FILE: 'DayZ server executable path is not a regular file.',
-    EXECUTABLE_NOT_EXECUTABLE: 'DayZ server binary lacks execute permissions for the DSM service.',
+    EXECUTABLE_NOT_EXECUTABLE:
+      'DayZ server binary lacks execute permissions for the Aegis service.',
     PROFILE_PATH_NOT_RELATIVE:
       'Profile path must be relative to the installation directory (e.g. profiles).',
     PROFILE_SYMLINK_ESCAPE: 'Profile path resolves outside the installation directory.',
     PROFILE_DIR_MISSING: 'Profile directory does not exist on the host filesystem.',
     PROFILE_PATH_NOT_DIRECTORY: 'Profile path points to a file instead of a directory.',
-    PROFILE_DIR_NOT_WRITABLE: 'Profile directory is not writable by the DSM service.',
+    PROFILE_DIR_NOT_WRITABLE: 'Profile directory is not writable by the Aegis service.',
     BATTLEYE_DIR_MISSING: 'BattlEye directory does not exist yet under the profile directory.',
     BATTLEYE_PATH_NOT_DIRECTORY:
       'BattlEye path exists inside the profile directory but is not a directory.',
-    BATTLEYE_DIR_NOT_WRITABLE: 'BattlEye directory is not writable by the DSM service.',
+    BATTLEYE_DIR_NOT_WRITABLE: 'BattlEye directory is not writable by the Aegis service.',
     MPMISSIONS_DIR_MISSING: 'No mpmissions directory was found inside the installation directory.',
     MPMISSIONS_PATH_NOT_DIRECTORY:
       'The mpmissions path inside the installation directory is not a directory.',

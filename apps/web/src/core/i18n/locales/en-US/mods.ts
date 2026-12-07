@@ -187,7 +187,7 @@ export const modsEnUS = {
       apiKeyTitle: 'Steam Web API Key Required',
       apiKeyLink: 'Configure Steam Web API Key in Steam Settings',
       apiKeyBody:
-        'Workshop keyword search requires a Steam Web API Key encrypted in the DSM appliance vault. You can still add mods anytime via the URL / ID / Collection tab without a key.',
+        'Workshop keyword search requires a Steam Web API Key encrypted in the Aegis appliance vault. You can still add mods anytime via the URL / ID / Collection tab without a key.',
       noResults: 'No matching DayZ Workshop items found.',
       markInstalledHint: 'Initialize sync status as Up to date',
       addSelected: 'Add Selected',

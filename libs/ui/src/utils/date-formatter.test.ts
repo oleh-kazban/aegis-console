@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { formatDateOnly, formatTimestamp, parseDateOnly, toDateOnlyString } from './date-formatter';
 
@@ -38,64 +38,95 @@ describe('date-formatter utilities', () => {
       expect(formatTimestamp('Yesterday at 4:00 PM')).toBe('Yesterday at 4:00 PM');
     });
 
-    it('formats ISO date strings as relative time', () => {
-      const now = new Date('2026-10-27T12:00:00Z');
-      vi.setSystemTime(now);
+    // R-LNG-7, CR-2: relative time follows the document language; units count elapsed time
+    // (numeric 'always'), only "now" uses the idiomatic form (numeric 'auto').
+    describe('relative time', () => {
+      beforeEach(() => {
+        vi.setSystemTime(new Date('2026-10-27T12:00:00Z'));
+      });
 
-      expect(formatTimestamp('2026-10-27T11:55:00Z')).toBe('5m ago');
-      expect(formatTimestamp('2026-10-27T10:00:00Z')).toBe('2h ago');
-      expect(formatTimestamp('2026-10-27T12:00:10Z')).toBe('Just now');
+      afterEach(() => {
+        document.documentElement.lang = '';
+        vi.useRealTimers();
+      });
 
-      vi.useRealTimers();
-    });
+      describe('in en-US', () => {
+        beforeEach(() => {
+          document.documentElement.lang = 'en-US';
+        });
 
-    it('formats dates less than 60 seconds ago as "Just now"', () => {
-      const now = new Date('2026-10-27T12:00:00Z');
-      vi.setSystemTime(now);
+        it('says now for less than 60 seconds ago and for a future time', () => {
+          expect(formatTimestamp(new Date('2026-10-27T11:59:30Z'))).toBe('now');
+          expect(formatTimestamp(new Date('2026-10-27T11:59:01Z'))).toBe('now');
+          expect(formatTimestamp('2026-10-27T12:00:10Z')).toBe('now');
+        });
 
-      const thirtySecsAgo = new Date('2026-10-27T11:59:30Z');
-      expect(formatTimestamp(thirtySecsAgo)).toBe('Just now');
+        it('counts minutes from 60 seconds up to 59 minutes', () => {
+          expect(formatTimestamp(new Date('2026-10-27T11:59:00Z'))).toBe('1m ago');
+          expect(formatTimestamp('2026-10-27T11:55:00Z')).toBe('5m ago');
+          expect(formatTimestamp(new Date('2026-10-27T11:01:00Z'))).toBe('59m ago');
+        });
 
-      vi.useRealTimers();
-    });
+        it('counts hours from 60 minutes up to 23 hours', () => {
+          expect(formatTimestamp(new Date('2026-10-27T11:00:00Z'))).toBe('1h ago');
+          expect(formatTimestamp('2026-10-27T10:00:00Z')).toBe('2h ago');
+          expect(formatTimestamp(new Date('2026-10-26T13:00:00Z'))).toBe('23h ago');
+        });
 
-    it('formats dates less than 60 minutes ago as "Xm ago"', () => {
-      const now = new Date('2026-10-27T12:00:00Z');
-      vi.setSystemTime(now);
+        it('counts days from 24 hours up to 6 days, never "yesterday"', () => {
+          expect(formatTimestamp(new Date('2026-10-26T12:00:00Z'))).toBe('1d ago');
+          expect(formatTimestamp(new Date('2026-10-21T12:00:00Z'))).toBe('6d ago');
+        });
 
-      const fiveMinsAgo = new Date('2026-10-27T11:55:00Z');
-      expect(formatTimestamp(fiveMinsAgo)).toBe('5m ago');
+        it('shows the date for 7 days or more', () => {
+          const sevenDaysAgo = new Date('2026-10-20T12:00:00Z');
 
-      const fiftyNineMinsAgo = new Date('2026-10-27T11:01:00Z');
-      expect(formatTimestamp(fiftyNineMinsAgo)).toBe('59m ago');
+          expect(formatTimestamp(sevenDaysAgo)).toBe(sevenDaysAgo.toLocaleDateString('en-US'));
+        });
+      });
 
-      vi.useRealTimers();
-    });
+      describe('in uk-UA', () => {
+        const now = new Intl.RelativeTimeFormat('uk-UA', { numeric: 'auto', style: 'narrow' });
+        const units = new Intl.RelativeTimeFormat('uk-UA', {
+          numeric: 'always',
+          style: 'narrow',
+        });
 
-    it('formats dates less than 24 hours ago as "Xh ago"', () => {
-      const now = new Date('2026-10-27T12:00:00Z');
-      vi.setSystemTime(now);
+        beforeEach(() => {
+          document.documentElement.lang = 'uk-UA';
+        });
 
-      const twoHoursAgo = new Date('2026-10-27T10:00:00Z');
-      expect(formatTimestamp(twoHoursAgo)).toBe('2h ago');
+        it('says now for less than 60 seconds ago and for a future time', () => {
+          expect(formatTimestamp(new Date('2026-10-27T11:59:30Z'))).toBe(now.format(0, 'second'));
+          expect(formatTimestamp('2026-10-27T12:00:10Z')).toBe(now.format(0, 'second'));
+        });
 
-      const twentyThreeHoursAgo = new Date('2026-10-26T13:00:00Z');
-      expect(formatTimestamp(twentyThreeHoursAgo)).toBe('23h ago');
+        it('counts minutes, hours and days in Ukrainian', () => {
+          expect(formatTimestamp(new Date('2026-10-27T11:59:00Z'))).toBe(
+            units.format(-1, 'minute'),
+          );
+          expect(formatTimestamp(new Date('2026-10-27T11:01:00Z'))).toBe(
+            units.format(-59, 'minute'),
+          );
+          expect(formatTimestamp(new Date('2026-10-27T11:00:00Z'))).toBe(units.format(-1, 'hour'));
+          expect(formatTimestamp(new Date('2026-10-26T13:00:00Z'))).toBe(units.format(-23, 'hour'));
+          expect(formatTimestamp(new Date('2026-10-24T12:00:00Z'))).toBe(units.format(-3, 'day'));
+          expect(formatTimestamp(new Date('2026-10-21T12:00:00Z'))).toBe(units.format(-6, 'day'));
+        });
 
-      vi.useRealTimers();
-    });
+        it('says one day ago with the number, not «учора»', () => {
+          const oneDayAgo = formatTimestamp(new Date('2026-10-26T12:00:00Z'));
 
-    it('formats dates less than 7 days ago as "Xd ago"', () => {
-      const now = new Date('2026-10-27T12:00:00Z');
-      vi.setSystemTime(now);
+          expect(oneDayAgo).toContain('1');
+          expect(oneDayAgo).not.toMatch(/учора|вчора/);
+        });
 
-      const threeDaysAgo = new Date('2026-10-24T12:00:00Z');
-      expect(formatTimestamp(threeDaysAgo)).toBe('3d ago');
+        it('shows the date in Ukrainian for 7 days or more', () => {
+          const tenDaysAgo = new Date('2026-10-17T12:00:00Z');
 
-      const sixDaysAgo = new Date('2026-10-21T12:00:00Z');
-      expect(formatTimestamp(sixDaysAgo)).toBe('6d ago');
-
-      vi.useRealTimers();
+          expect(formatTimestamp(tenDaysAgo)).toBe(tenDaysAgo.toLocaleDateString('uk-UA'));
+        });
+      });
     });
 
     it('formats dates 7 days or older using toLocaleDateString()', () => {

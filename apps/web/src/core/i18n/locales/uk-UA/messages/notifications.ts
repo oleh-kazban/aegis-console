@@ -1,0 +1,190 @@
+// Ukrainian success toasts (R13 part C). Terms: docs/product/translations.md section 5.
+export const notificationsUkUA = {
+  CONNECTION_RESTORED: {
+    title: 'З’єднання відновлено',
+    description: 'Сервер Aegis знову доступний.',
+  },
+  SERVER_CREATED: {
+    title: 'Сервер створено',
+    description: 'Сервер «{{name}}» успішно створено.',
+  },
+  SERVER_INSTALL_PATH_MISSING: {
+    title: 'Теку встановлення не знайдено',
+    description: 'Теки «{{path}}» ще не існує. Сервер збережено; підготуйте його пізніше.',
+  },
+  SERVER_EXECUTABLE_MISSING: {
+    title: 'Файли сервера не знайдено',
+    description:
+      'У «{{path}}» ще немає виконуваного файлу сервера DayZ. Сервер збережено; установіть файли сервера пізніше.',
+  },
+  SERVER_UPDATED: {
+    title: 'Налаштування збережено',
+    description: 'Конфігурацію «{{name}}» успішно оновлено.',
+  },
+  SERVER_CONFIG_SAVED: {
+    title: 'serverDZ.cfg збережено',
+    description: 'serverDZ.cfg для «{{name}}» перевірено й записано на диск.',
+  },
+  SERVER_CONFIG_CREATED: {
+    title: 'serverDZ.cfg створено',
+    description: 'serverDZ.cfg для «{{name}}» створено із шаблону Aegis.',
+  },
+  SERVER_CONFIG_RESTORED: {
+    title: 'Версію відновлено',
+    description: 'Вибрану версію serverDZ.cfg для «{{name}}» записано на диск.',
+  },
+  SERVER_DELETED: {
+    title: 'Сервер видалено',
+    description: 'Сервер «{{name}}» видалено з Aegis.',
+  },
+  SERVER_START_REQUESTED: {
+    title: 'Сервер запускається',
+    description: '«{{name}}» запускається. Його стан оновлюється наживо.',
+  },
+  SERVER_STOP_REQUESTED: {
+    title: 'Сервер зупиняється',
+    description: '«{{name}}» зберігає світ і вимикається. Його стан оновлюється наживо.',
+  },
+  SERVER_STOP_SCHEDULED: {
+    title: 'Зупинку заплановано',
+    description: '«{{name}}» зупиниться о {{time}}. Гравців попереджено.',
+  },
+  SERVER_STOP_CANCELLED: {
+    title: 'Заплановану зупинку скасовано',
+    description: '«{{name}}» працює далі. Гравцям повідомлено.',
+  },
+  SERVER_RESTART_REQUESTED: {
+    title: 'Сервер перезапускається',
+    description:
+      '«{{name}}» зберігає світ і запуститься знову, щойно зупиниться. Його стан оновлюється наживо.',
+  },
+  SERVER_RESTART_SCHEDULED: {
+    title: 'Перезапуск заплановано',
+    description: '«{{name}}» перезапуститься о {{time}}. Гравців попереджено.',
+  },
+  SERVER_RESTART_CANCELLED: {
+    title: 'Запланований перезапуск скасовано',
+    description: '«{{name}}» працює далі. Гравцям повідомлено.',
+  },
+  SERVER_FORCE_STOPPED: {
+    title: 'Сервер примусово зупинено',
+    description: 'Процес «{{name}}» завершено. Прогрес після останнього збереження втрачено.',
+  },
+  STEAM_SETTINGS_UPDATED: {
+    title: 'Налаштування Steam збережено',
+    description: 'Конфігурацію й шляхи Steam успішно оновлено.',
+  },
+  STEAM_SESSION_CLEARED: {
+    title: 'Токени сеансу очищено',
+    description: 'Збережені облікові дані SteamCMD (SSFN і VDF) видалено.',
+  },
+  STEAM_AUTH_SUCCESS: {
+    title: 'Обліковий запис Steam підтверджено',
+    description: 'Обліковий запис Steam успішно автентифіковано.',
+  },
+  STEAM_CHALLENGE_SUBMITTED: {
+    title: 'Код підтвердження надіслано',
+    description: 'Код підтвердження Steam Guard надіслано до SteamCMD.',
+  },
+  STEAM_CHALLENGE_ABORTED: {
+    title: 'Підтвердження скасовано',
+    description: 'Підтвердження автентифікації Steam Guard скасовано.',
+  },
+  STEAM_DIAGNOSTICS_COMPLETED: {
+    title: 'Діагностику завершено',
+    description: 'Діагностику з’єднання й шляхів Steam завершено.',
+  },
+  MOD_ADDED: {
+    title: 'Мод додано',
+    description: '«{{name}}» додано до списку модів сервера.',
+  },
+  MODS_BATCH_ADDED: {
+    title: 'Моди імпортовано',
+    description_one: 'Додано {{count}} мод на сервер (пропущено: {{skippedCount}}).',
+    description_few: 'Додано {{count}} моди на сервер (пропущено: {{skippedCount}}).',
+    description_many: 'Додано {{count}} модів на сервер (пропущено: {{skippedCount}}).',
+    description_other: 'Додано {{count}} мода на сервер (пропущено: {{skippedCount}}).',
+  },
+  MODS_PRESET_REPLACED: {
+    title: 'Моди зі Steam Workshop замінено',
+    description:
+      'Моди зі Steam Workshop замінено: $t(notifications.MODS_PRESET_REPLACED.added, {"count": {{addedCount}} }), $t(notifications.MODS_PRESET_REPLACED.kept, {"count": {{keptCount}} }), $t(notifications.MODS_PRESET_REPLACED.removed, {"count": {{removedCount}} }).',
+    added_one: 'додано {{count}} мод',
+    added_few: 'додано {{count}} моди',
+    added_many: 'додано {{count}} модів',
+    added_other: 'додано {{count}} мода',
+    kept_one: 'залишено {{count}} мод',
+    kept_few: 'залишено {{count}} моди',
+    kept_many: 'залишено {{count}} модів',
+    kept_other: 'залишено {{count}} мода',
+    removed_one: 'прибрано {{count}} мод',
+    removed_few: 'прибрано {{count}} моди',
+    removed_many: 'прибрано {{count}} модів',
+    removed_other: 'прибрано {{count}} мода',
+  },
+  MOD_UPDATED: {
+    title: 'Мод оновлено',
+    description: 'Конфігурацію «{{name}}» збережено.',
+  },
+  MOD_DELETED: {
+    title: 'Мод прибрано',
+    description: '«{{name}}» прибрано зі списку модів сервера.',
+  },
+  MODS_REORDERED: {
+    title: 'Порядок завантаження збережено',
+    description: 'Порядок завантаження модів оновлено.',
+  },
+  MOD_UPDATES_CHECKED: {
+    title: 'Перевірку оновлень завершено',
+    description_one: 'Метадані Steam Workshop перевірено. Доступне {{count}} оновлення.',
+    description_few: 'Метадані Steam Workshop перевірено. Доступні {{count}} оновлення.',
+    description_many: 'Метадані Steam Workshop перевірено. Доступно {{count}} оновлень.',
+    description_other: 'Метадані Steam Workshop перевірено. Доступно {{count}} оновлення.',
+  },
+  MOD_MARKED_SYNCED: {
+    title: 'Позначено як синхронізований',
+    description: '«{{name}}» тепер позначено як актуальний.',
+  },
+  MOD_ENABLED: {
+    title: 'Мод увімкнено',
+    description: '«{{name}}» тепер увімкнено для запуску сервера.',
+  },
+  MOD_DISABLED: {
+    title: 'Мод вимкнено',
+    description: '«{{name}}» вимкнено.',
+  },
+  MOD_PRESET_EXPORTED: {
+    title: 'Пресет експортовано',
+    description_one: 'Експортовано {{count}} мод у {{filename}}.',
+    description_few: 'Експортовано {{count}} моди у {{filename}}.',
+    description_many: 'Експортовано {{count}} модів у {{filename}}.',
+    description_other: 'Експортовано {{count}} мода у {{filename}}.',
+  },
+  PROFILE_UPDATED: {
+    title: 'Профіль оновлено',
+    description: 'Ваші дані й регіональні налаштування збережено.',
+  },
+  ROOT_ACCOUNT_CREATED: {
+    title: 'Обліковий запис root створено',
+    description: 'Ви увійшли як root.',
+  },
+  PASSWORD_ROTATED: {
+    title: 'Пароль змінено',
+    description: 'Ваш пароль оновлено, а всі інші активні сеанси завершено.',
+  },
+  SESSION_REVOKED: {
+    title: 'Сеанс завершено',
+    description: 'Сеанс пристрою відкликано.',
+  },
+  OTHER_SESSIONS_REVOKED: {
+    title: 'Сеанси завершено',
+    description_one: 'Завершено {{count}} інший сеанс.',
+    description_few: 'Завершено {{count}} інші сеанси.',
+    description_many: 'Завершено {{count}} інших сеансів.',
+    description_other: 'Завершено {{count}} іншого сеансу.',
+  },
+  CURRENT_SESSION_REVOKED: {
+    title: 'Ви вийшли',
+    description: 'Ваш поточний сеанс завершено.',
+  },
+};

@@ -8,7 +8,7 @@ export function TableBulkActions({
   selectedCount,
   children,
   onClearSelection,
-  clearLabel = 'Clear selection',
+  clearLabel,
   className = '',
   ...props
 }: TableBulkActionsProps) {
@@ -32,7 +32,7 @@ export function TableBulkActions({
           aria-live="polite"
           className="font-semibold text-[var(--color-primary)] whitespace-nowrap"
         >
-          {selectedCount} {selectedCount === 1 ? 'item' : 'items'} selected
+          {messages.table.selected({ count: selectedCount })}
         </span>
 
         {children && <div className="flex flex-wrap items-center gap-2">{children}</div>}
@@ -40,7 +40,7 @@ export function TableBulkActions({
 
       {onClearSelection && (
         <Button variant="text" onClick={onClearSelection} className="shrink-0">
-          {clearLabel}
+          {clearLabel ?? messages.table.clearSelection}
         </Button>
       )}
     </div>

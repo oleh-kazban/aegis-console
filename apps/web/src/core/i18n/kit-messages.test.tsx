@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import { defaultMessages, Loader, type UiMessages, UiMessagesProvider } from '@aegis/ui';
 
+import { restoreEnglish, switchToUkrainianTestBundle } from './__fixtures__/uk-test-bundle';
 import { i18n } from './index';
 import { buildKitMessages, useKitMessages } from './kit-messages';
 
@@ -19,14 +20,14 @@ const UK_TEST_BUNDLE = {
 
 afterEach(async () => {
   await act(async () => {
-    await i18n.changeLanguage('en-US');
+    await restoreEnglish();
   });
 });
 
-async function switchToUkrainianTestBundle() {
-  i18n.addResourceBundle('uk-UA', 'translation', UK_TEST_BUNDLE, true, true);
+/** Swaps in UK_TEST_BUNDLE only, so other keys fall back to English (CR-8: shared fixture). */
+async function switchToUkrainian() {
   await act(async () => {
-    await i18n.changeLanguage('uk-UA');
+    await switchToUkrainianTestBundle(UK_TEST_BUNDLE);
   });
 }
 
@@ -58,8 +59,37 @@ describe('buildKitMessages in English (R-LNG-6)', () => {
     ['table.columnsHidden', m => m.table.columnsHidden({ count: 2 })],
     ['table.columnMoved', m => m.table.columnMoved({ name: 'Status', position: 2, total: 5 })],
     ['tag.removeNamed', m => m.tag.removeNamed({ name: 'PvP' })],
+    ['confirmation.keywordHint', m => m.confirmation.keywordHint({ keyword: 'DELETE' })],
+    ['confirmation.countdown', m => m.confirmation.countdown({ label: 'Stop', seconds: 5 })],
+    ['fileUploader.tooLarge', m => m.fileUploader.tooLarge({ size: '1 MB' })],
+    ['fileUploader.onlyOne', m => m.fileUploader.onlyOne({ name: 'a.json' })],
+    ['fileUploader.upTo', m => m.fileUploader.upTo({ size: '1 MB' })],
+    ['fileUploader.selected', m => m.fileUploader.selected({ name: 'a.json' })],
+    ['fileUploader.removed', m => m.fileUploader.removed({ name: 'a.json' })],
+    ['tagInput.maxTags (1)', m => m.tagInput.maxTags({ count: 1 })],
+    ['tagInput.maxTags (many)', m => m.tagInput.maxTags({ count: 5 })],
+    ['confirmation.countdown', m => m.confirmation.countdown({ label: 'Delete', seconds: 3 })],
+    ['notificationMenu.newCount (1)', m => m.notificationMenu.newCount({ count: 1 })],
+    ['notificationMenu.newCount (many)', m => m.notificationMenu.newCount({ count: 12 })],
+    ['notificationMenu.trigger (1)', m => m.notificationMenu.trigger({ count: 1 })],
+    ['notificationMenu.trigger (many)', m => m.notificationMenu.trigger({ count: 5 })],
+    ['pagination.pageOf (1 of 1)', m => m.pagination.pageOf({ page: 1, total: 1 })],
+    ['pagination.pageOf', m => m.pagination.pageOf({ page: 3, total: 12 })],
+    ['table.reorderHint', m => m.table.reorderHint({ label: 'Status' })],
+    ['table.columnsHidden (1)', m => m.table.columnsHidden({ count: 1 })],
+    ['table.columnsVisible (1 of 1)', m => m.table.columnsVisible({ visible: 1, total: 1 })],
+    ['table.columnsVisible', m => m.table.columnsVisible({ visible: 3, total: 5 })],
+    ['table.selected (1)', m => m.table.selected({ count: 1 })],
+    ['table.selected (many)', m => m.table.selected({ count: 3 })],
+    ['logViewer.newLines (1)', m => m.logViewer.newLines({ count: 1 })],
+    ['logViewer.newLines (many)', m => m.logViewer.newLines({ count: 12345 })],
   ])('gives the English default for %s', (_name, call) => {
     expect(call(english())).toBe(call(defaultMessages));
+  });
+
+  // R-STR-2: the English one-form is singular.
+  it('says "Maximum 1 tag allowed" for one tag', () => {
+    expect(english().tagInput.maxTags({ count: 1 })).toBe('Maximum 1 tag allowed');
   });
 
   it('keeps every English CodeMirror phrase equal to its key (R-LNG-8)', () => {
@@ -74,13 +104,13 @@ describe('buildKitMessages in English (R-LNG-6)', () => {
 
 describe('buildKitMessages in another language (R-LNG-6)', () => {
   it('reads string messages from the dictionary', async () => {
-    await switchToUkrainianTestBundle();
+    await switchToUkrainian();
 
     expect(buildKitMessages(i18n.t).loader.label).toBe('Завантаження...');
   });
 
   it('interpolates function messages through i18next', async () => {
-    await switchToUkrainianTestBundle();
+    await switchToUkrainian();
 
     expect(
       buildKitMessages(i18n.t).table.columnMoved({ name: 'Status', position: 2, total: 5 }),
@@ -88,7 +118,7 @@ describe('buildKitMessages in another language (R-LNG-6)', () => {
   });
 
   it('falls back to English for a key the language lacks', async () => {
-    await switchToUkrainianTestBundle();
+    await switchToUkrainian();
 
     expect(buildKitMessages(i18n.t).modal.close).toBe('Close dialog');
   });
@@ -108,7 +138,7 @@ describe('useKitMessages (R-LNG-6)', () => {
     const { result } = renderHook(() => useKitMessages());
     const english = result.current;
 
-    await switchToUkrainianTestBundle();
+    await switchToUkrainian();
 
     expect(result.current).not.toBe(english);
     expect(result.current.loader.label).toBe('Завантаження...');
@@ -125,7 +155,7 @@ describe('useKitMessages (R-LNG-6)', () => {
     render(<Harness />);
     expect(screen.getByRole('status')).toHaveTextContent('Loading...');
 
-    await switchToUkrainianTestBundle();
+    await switchToUkrainian();
 
     expect(screen.getByRole('status')).toHaveTextContent('Завантаження...');
   });

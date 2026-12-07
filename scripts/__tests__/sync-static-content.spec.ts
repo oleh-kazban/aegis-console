@@ -521,6 +521,19 @@ describe('sync-static-content pipeline', () => {
       expect(fs.readFileSync(assetHistory, 'utf-8')).toContain('## [DSM-00101] First PBI');
     });
 
+    it('copies faq.<locale>.md into <locale>/faq.md and ignores other root files', () => {
+      fs.writeFileSync(path.join(tempDir, 'faq.md'), '# FAQ\n', 'utf-8');
+      fs.writeFileSync(path.join(tempDir, 'history.md'), '# History\n', 'utf-8');
+      fs.writeFileSync(path.join(tempDir, 'faq.uk-UA.md'), '# ЧаПи\n', 'utf-8');
+      fs.writeFileSync(path.join(tempDir, 'faq.backup.md'), '# old\n', 'utf-8');
+
+      runSync({ workspaceRoot: tempDir });
+
+      const contentDir = path.join(tempDir, 'apps/web/public/assets/content');
+      expect(fs.readFileSync(path.join(contentDir, 'uk-UA', 'faq.md'), 'utf-8')).toBe('# ЧаПи\n');
+      expect(fs.readdirSync(contentDir).sort()).toEqual(['faq.md', 'history.md', 'uk-UA']);
+    });
+
     it('GUARD-01 refusal: terminates with exit code 1 and mutates zero destination files on missing source', () => {
       const exitSpy = vi
         .spyOn(process, 'exit')

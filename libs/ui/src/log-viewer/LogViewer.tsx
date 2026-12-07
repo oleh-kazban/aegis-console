@@ -4,7 +4,6 @@ import { ArrowDownToLine } from 'lucide-react';
 
 import { Button } from '../button';
 import { useUiMessages } from '../messages';
-import { documentLocale } from '../utils';
 
 import { detectLogSeverity } from './logSeverity';
 import type { LogSeverity, LogViewerProps } from './LogViewer.types';
@@ -48,7 +47,7 @@ export function LogViewer({
   getSeverity = detectLogSeverity,
   ariaLabel,
   height = FALLBACK_VIEWPORT,
-  emptyText = 'No log lines yet.',
+  emptyText,
   className = '',
 }: LogViewerProps) {
   const messages = useUiMessages();
@@ -125,7 +124,9 @@ export function LogViewer({
         className="overflow-auto font-mono text-xs text-[var(--color-text-main)] focus-visible:focus-inset-ring"
       >
         {lines.length === 0 ? (
-          <p className="p-4 font-sans text-[var(--color-text-muted)]">{emptyText}</p>
+          <p className="p-4 font-sans text-[var(--color-text-muted)]">
+            {emptyText ?? messages.logViewer.empty}
+          </p>
         ) : (
           <div
             className="relative w-max min-w-full"
@@ -168,8 +169,8 @@ export function LogViewer({
           className="absolute bottom-3 right-5 shadow-[var(--shadow-card)]"
         >
           {unseen > 0
-            ? `${unseen.toLocaleString(documentLocale())} new · Jump to latest`
-            : 'Jump to latest'}
+            ? messages.logViewer.newLines({ count: unseen })
+            : messages.logViewer.jumpToLatest}
         </Button>
       )}
       <span role="status" className="sr-only">

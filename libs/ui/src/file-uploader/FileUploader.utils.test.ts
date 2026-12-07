@@ -123,6 +123,13 @@ describe('FileUploader.utils', () => {
       expect(getConstraintsHint(['.json', '.xml'], undefined)).toBe('.json, .xml');
     });
 
+    // R-LNG-6: the size part comes from the `upTo` message the component passes in.
+    it('formats the max size with the upTo message it is given', () => {
+      expect(getConstraintsHint('.json', 1024 * 1024, ({ size }) => `до ${size}`)).toBe(
+        '.json • до 1 MB',
+      );
+    });
+
     it('formats max size hint only', () => {
       expect(getConstraintsHint(undefined, 1024 * 1024)).toBe('up to 1 MB');
     });

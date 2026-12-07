@@ -4,8 +4,12 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { UiMessagesProvider } from '../messages';
+
 import { showModalFollowingDialogFocusingSteps } from './__fixtures__/dialogFocusingSteps';
 import { Confirmation } from './Confirmation';
+
+const UK_CONFIRMATION = { confirmation: { cancel: 'Скасувати', confirm: 'Підтвердити' } };
 
 describe('Confirmation', () => {
   const originalShowModal = HTMLDialogElement.prototype.showModal;
@@ -304,5 +308,57 @@ describe('Confirmation', () => {
 
     unmount();
     expect(handleCancel).not.toHaveBeenCalled();
+  });
+
+  // R-LNG-6 (docs/product/translations.md): kit text comes from the dictionary; a prop still wins.
+  it('takes the button labels from the messages provider when no prop is passed', () => {
+    render(
+      <UiMessagesProvider messages={UK_CONFIRMATION}>
+        <Confirmation title="Stop?" onCancel={vi.fn()} onConfirm={vi.fn()} />
+      </UiMessagesProvider>,
+    );
+
+    expect(screen.getByRole('button', { name: 'Скасувати' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Підтвердити' })).toBeInTheDocument();
+  });
+
+  it('shows the lockout countdown from the messages provider', () => {
+    render(
+      <UiMessagesProvider
+        messages={{
+          confirmation: {
+            countdown: ({ label, seconds }: { label: string; seconds: number }) =>
+              `${label} (${seconds} с)`,
+          },
+        }}
+      >
+        <Confirmation
+          title="Stop?"
+          confirmLabel="Зупинити"
+          timerValue={5}
+          onCancel={vi.fn()}
+          onConfirm={vi.fn()}
+        />
+      </UiMessagesProvider>,
+    );
+
+    expect(screen.getByRole('button', { name: 'Зупинити (5 с)' })).toBeDisabled();
+  });
+
+  it('keeps the label props over the messages provider', () => {
+    render(
+      <UiMessagesProvider messages={UK_CONFIRMATION}>
+        <Confirmation
+          title="Stop?"
+          cancelLabel="Keep running"
+          confirmLabel="Stop now"
+          onCancel={vi.fn()}
+          onConfirm={vi.fn()}
+        />
+      </UiMessagesProvider>,
+    );
+
+    expect(screen.getByRole('button', { name: 'Keep running' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Stop now' })).toBeInTheDocument();
   });
 });

@@ -91,12 +91,12 @@ export function TagSelect({
   name,
   label,
   error,
-  placeholder = 'Select options...',
+  placeholder,
   options,
   value,
   onChange,
-  searchPlaceholder = 'Search options...',
-  emptyText = 'No options found',
+  searchPlaceholder,
+  emptyText,
   maxSelections,
   clearable = true,
   disabled = false,
@@ -266,7 +266,7 @@ export function TagSelect({
           >
             {value.length === 0 && (
               <span className="text-xs text-[var(--color-text-muted)] select-none">
-                {placeholder}
+                {placeholder ?? messages.tagSelect.placeholder}
               </span>
             )}
           </div>
@@ -325,7 +325,7 @@ export function TagSelect({
                 setSearchQuery(e.target.value);
                 setHighlightedIndex(0);
               }}
-              placeholder={searchPlaceholder}
+              placeholder={searchPlaceholder ?? messages.tagSelect.searchPlaceholder}
               className="w-full pl-7 pr-7 py-1 text-xs rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-subtle)]/50 text-[var(--color-text-main)] placeholder:text-[var(--color-text-muted)] focus:focus-ring focus:border-[var(--color-primary)]"
             />
             {searchQuery && (
@@ -343,7 +343,7 @@ export function TagSelect({
           <div className="max-h-60 overflow-y-auto space-y-0.5 pr-0.5">
             {filteredOptions.length === 0 ? (
               <div className="py-4 text-center text-xs text-[var(--color-text-muted)]">
-                {emptyText}
+                {emptyText ?? messages.tagSelect.noOptions}
               </div>
             ) : (
               filteredOptions.map((opt, idx) => (

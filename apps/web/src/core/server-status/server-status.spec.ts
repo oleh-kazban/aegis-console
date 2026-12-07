@@ -142,7 +142,7 @@ describe('Server Status Model & Presentation', () => {
           signal: null,
           at,
         }),
-      ).toMatchObject({ label: 'Exited while DSM was offline' });
+      ).toMatchObject({ label: 'Exited while Aegis was offline' });
     });
 
     it('returns null for other statuses or without a recorded exit', () => {

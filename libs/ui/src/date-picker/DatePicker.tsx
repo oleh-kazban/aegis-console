@@ -59,7 +59,7 @@ export function DatePicker({
   value,
   minDate,
   maxDate,
-  placeholder = 'Select date',
+  placeholder: placeholderProp,
   label,
   error,
   className = '',
@@ -67,8 +67,8 @@ export function DatePicker({
   ariaLabel,
   locale,
   weekStartsOn,
-  requiredMessage = 'A date is required.',
-  rangeMessage = 'Select a date within the allowed range.',
+  requiredMessage,
+  rangeMessage,
   alignment = 'start',
   disabled = false,
   required = false,
@@ -76,6 +76,7 @@ export function DatePicker({
   onBlur,
 }: DatePickerProps) {
   const messages = useUiMessages();
+  const placeholder = placeholderProp ?? messages.datePicker.select;
   const generatedId = useId();
   const inputId = externalId ?? generatedId;
   const labelId = `${inputId}-label`;
@@ -138,7 +139,9 @@ export function DatePicker({
     event.preventDefault();
     setFormValidation({
       value: value ?? '',
-      message: event.currentTarget.validity.valueMissing ? requiredMessage : rangeMessage,
+      message: event.currentTarget.validity.valueMissing
+        ? (requiredMessage ?? messages.datePicker.required)
+        : (rangeMessage ?? messages.datePicker.outOfRange),
     });
     triggerRef.current?.focus();
   };

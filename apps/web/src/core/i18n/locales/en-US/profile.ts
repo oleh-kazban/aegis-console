@@ -55,8 +55,8 @@ export const profileEnUS = {
     preferredLight: 'Preferred Light Theme',
     preferredDark: 'Preferred Dark Theme',
     activeNow: 'Active Now',
-    lightHint: 'Applied when DayZ Server Manager is in light mode',
-    darkHint: 'Applied when DayZ Server Manager is in dark mode',
+    lightHint: 'Applied when Aegis is in light mode',
+    darkHint: 'Applied when Aegis is in dark mode',
   },
   password: {
     title: 'Security & Password Rotation',

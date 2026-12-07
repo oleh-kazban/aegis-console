@@ -1,6 +1,7 @@
 import { type ReactNode, type RefObject } from 'react';
 
 import { Button } from '../button';
+import { useUiMessages } from '../messages';
 import { Modal } from '../modal';
 
 import type { ConfirmationVariant } from './Confirmation.types';
@@ -39,6 +40,7 @@ export function ConfirmDialogShell({
   onConfirm,
   children,
 }: ConfirmDialogShellProps) {
+  const messages = useUiMessages();
   return (
     <Modal
       role="alertdialog"
@@ -61,7 +63,9 @@ export function ConfirmDialogShell({
             disabled={remainingTime > 0 || isLoading || isConfirmDisabled}
             onClick={onConfirm}
           >
-            {remainingTime > 0 ? `${confirmLabel} (${remainingTime}s)` : confirmLabel}
+            {remainingTime > 0
+              ? messages.confirmation.countdown({ label: confirmLabel, seconds: remainingTime })
+              : confirmLabel}
           </Button>
         </>
       }

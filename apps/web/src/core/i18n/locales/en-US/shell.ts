@@ -87,7 +87,7 @@ export const shellEnUS = {
   emptyServers: {
     title: 'No DayZ Servers Registered',
     description:
-      'Your DayZ Server Manager control plane is initialized with zero servers. Register your first DayZ Dedicated Server instance to manage missions, ports, mods, and supervise execution.',
+      'Your Aegis control plane is initialized with zero servers. Register your first DayZ Dedicated Server instance to manage missions, ports, mods, and supervise execution.',
     addServer: 'Add DayZ Server',
   },
   connection: {
@@ -178,7 +178,7 @@ export const shellEnUS = {
           'cfgspawnabletypes.xml weapon attachments, vehicle parts, and cargo preset configuration.',
       },
       settingsApp: {
-        title: 'DSM Appliance Settings',
+        title: 'Aegis Appliance Settings',
         description:
           'Daemon web server port, reverse proxy trust, database WAL management, and module toggles.',
       },

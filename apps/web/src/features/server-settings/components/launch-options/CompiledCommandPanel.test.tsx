@@ -48,7 +48,7 @@ describe('CompiledCommandPanel', () => {
     expect(within(region).getByText('/opt/dayz/DayZServer')).toBeInTheDocument();
     const items = within(region).getAllByRole('listitem');
     expect(items.map(item => item.textContent)).toEqual([
-      'DSM-config=serverDZ.cfg',
+      'Aegis-config=serverDZ.cfg',
       'Mods-mod=@CF',
       'Options-doLogs',
       'File patching warning',

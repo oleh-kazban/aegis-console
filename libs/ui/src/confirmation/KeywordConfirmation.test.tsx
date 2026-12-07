@@ -4,8 +4,19 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { UiMessagesProvider } from '../messages';
+
 import { showModalFollowingDialogFocusingSteps } from './__fixtures__/dialogFocusingSteps';
 import { KeywordConfirmation } from './KeywordConfirmation';
+
+const UK_CONFIRMATION = {
+  confirmation: {
+    cancel: 'Скасувати',
+    confirm: 'Підтвердити',
+    keywordLabel: 'Ключове слово',
+    keywordHint: ({ keyword }: { keyword: string }) => `Введіть «${keyword}», щоб підтвердити.`,
+  },
+};
 
 describe('KeywordConfirmation', () => {
   const originalShowModal = HTMLDialogElement.prototype.showModal;
@@ -554,6 +565,46 @@ describe('KeywordConfirmation', () => {
       unmount();
       expect(handleCancel).not.toHaveBeenCalled();
       expect(handleConfirm).not.toHaveBeenCalled();
+    });
+  });
+
+  // R-LNG-6 (docs/product/translations.md): kit text comes from the dictionary; a prop still wins.
+  describe('messages', () => {
+    it('takes the labels, keyword label and hint from the messages provider', () => {
+      render(
+        <UiMessagesProvider messages={UK_CONFIRMATION}>
+          <KeywordConfirmation
+            keyword="DELETE"
+            title="Delete?"
+            onCancel={vi.fn()}
+            onConfirm={vi.fn()}
+          />
+        </UiMessagesProvider>,
+      );
+
+      expect(screen.getByRole('button', { name: 'Скасувати' })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Підтвердити' })).toBeInTheDocument();
+      expect(screen.getByLabelText('Ключове слово')).toHaveAccessibleDescription(
+        'Введіть «DELETE», щоб підтвердити.',
+      );
+    });
+
+    it('keeps the label props over the messages provider', () => {
+      render(
+        <UiMessagesProvider messages={UK_CONFIRMATION}>
+          <KeywordConfirmation
+            keyword="DELETE"
+            title="Delete?"
+            cancelLabel="Keep it"
+            confirmLabel="Delete now"
+            onCancel={vi.fn()}
+            onConfirm={vi.fn()}
+          />
+        </UiMessagesProvider>,
+      );
+
+      expect(screen.getByRole('button', { name: 'Keep it' })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Delete now' })).toBeInTheDocument();
     });
   });
 });

@@ -458,7 +458,7 @@ describe('i18n Error & Notification Resolution', () => {
       });
       expect(resolveNotificationMessage('SERVER_CONFIG_CREATED', { name: 'Livonia 1PP' })).toEqual({
         title: 'serverDZ.cfg Created',
-        description: 'serverDZ.cfg for "Livonia 1PP" was created from the DSM template.',
+        description: 'serverDZ.cfg for "Livonia 1PP" was created from the Aegis template.',
       });
       expect(resolveNotificationMessage('SERVER_CONFIG_RESTORED', { name: 'Livonia 1PP' })).toEqual(
         {

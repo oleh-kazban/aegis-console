@@ -1,0 +1,21 @@
+// Ukrainian strings for the common area (R13 part C). Terms: docs/product/translations.md section 5.
+export const commonUkUA = {
+  actions: {
+    save: 'Зберегти',
+    saveChanges: 'Зберегти зміни',
+    cancel: 'Скасувати',
+    close: 'Закрити',
+    delete: 'Видалити',
+    edit: 'Редагувати',
+    remove: 'Прибрати',
+    retry: 'Повторити',
+    refresh: 'Оновити',
+    confirm: 'Підтвердити',
+    back: 'Назад',
+    copy: 'Копіювати',
+  },
+  states: {
+    loading: 'Завантаження…',
+    saving: 'Збереження…',
+  },
+};

@@ -1848,7 +1848,7 @@ describe('ServerFsInspectorService (apps/server/src/services/server)', () => {
           },
           "battleye dir not writable": {
             "issues": [
-              "battleyePath error BATTLEYE_DIR_NOT_WRITABLE path=/srv/dz/profiles/BattlEye :: BattlEye directory '/srv/dz/profiles/BattlEye' is not writable by the DSM service.",
+              "battleyePath error BATTLEYE_DIR_NOT_WRITABLE path=/srv/dz/profiles/BattlEye :: BattlEye directory '/srv/dz/profiles/BattlEye' is not writable by the Aegis service.",
             ],
             "paths": [
               "configuredPath="/srv/dz" resolvedPath="/srv/dz" status="valid" exists=true isDirectory=true executablePath="/srv/dz/DayZServer" executablePresent=true executableRunnable=true",
@@ -2184,7 +2184,7 @@ describe('ServerFsInspectorService (apps/server/src/services/server)', () => {
           },
           "profile dir not writable": {
             "issues": [
-              "profilePath error PROFILE_DIR_NOT_WRITABLE path=/srv/dz/profiles :: Profile directory '/srv/dz/profiles' is not writable by the DSM service.",
+              "profilePath error PROFILE_DIR_NOT_WRITABLE path=/srv/dz/profiles :: Profile directory '/srv/dz/profiles' is not writable by the Aegis service.",
             ],
             "paths": [
               "configuredPath="/srv/dz" resolvedPath="/srv/dz" status="valid" exists=true isDirectory=true executablePath="/srv/dz/DayZServer" executablePresent=true executableRunnable=true",
