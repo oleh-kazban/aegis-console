@@ -53,6 +53,62 @@ describe('ErrorPage', () => {
     expect(screen.queryByRole('main')).not.toBeInTheDocument();
   });
 
+  it('keeps the one-column body aligned to the left content edge (no horizontal centring)', () => {
+    render(<ErrorPage {...base} path="/x" pathLabel="Path" />);
+    const section = screen.getByRole('region', { name: 'Page not found' });
+    const column = section.firstElementChild as HTMLElement;
+    for (const el of [section, column]) {
+      expect(el.className).not.toMatch(/justify-center|mx-auto|text-center/);
+    }
+    expect(screen.getByRole('heading', { level: 1 }).className).not.toContain('text-center');
+  });
+
+  describe('path chip', () => {
+    it('shows the path with its label in monospace and the full path as a title tooltip', () => {
+      const long = '/servers/abc/some/very/long/unknown/address?x=1';
+      render(<ErrorPage {...base} path={long} pathLabel="Path" />);
+      const code = screen.getByText(long);
+      expect(code.tagName).toBe('CODE');
+      expect(code).toHaveAttribute('title', long);
+      expect(code.className).toContain('font-mono');
+      expect(code.className).toContain('truncate');
+      expect(code.parentElement).toHaveTextContent(`Path${long}`);
+    });
+
+    it('places the chip after the description and before the actions', () => {
+      render(
+        <ErrorPage
+          {...base}
+          path="/nope"
+          pathLabel="Path"
+          primaryAction={{ label: 'Go home', onClick: vi.fn() }}
+        />,
+      );
+      const description = screen.getByText('Gone.');
+      const chip = screen.getByText('/nope');
+      const button = screen.getByRole('button', { name: 'Go home' });
+      expect(description.compareDocumentPosition(chip)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+      expect(chip.compareDocumentPosition(button)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    });
+
+    it('shows the path without a label when no label is given', () => {
+      render(<ErrorPage {...base} path="/nope" />);
+      expect(screen.getByText('/nope').parentElement).toHaveTextContent(/^\/nope$/);
+    });
+
+    it('shows no chip when no path is given', () => {
+      const { container } = render(<ErrorPage {...base} pathLabel="Path" />);
+      expect(container.querySelector('code')).toBeNull();
+      expect(screen.queryByText('Path')).not.toBeInTheDocument();
+    });
+
+    it('shows no chip for an empty path', () => {
+      const { container } = render(<ErrorPage {...base} path="" pathLabel="Path" />);
+      expect(container.querySelector('code')).toBeNull();
+      expect(screen.queryByText('Path')).not.toBeInTheDocument();
+    });
+  });
+
   describe('technical details', () => {
     it('is closed by default and copies the text', async () => {
       const writeText = vi.fn().mockResolvedValue(undefined);

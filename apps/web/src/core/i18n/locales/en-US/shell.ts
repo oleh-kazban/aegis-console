@@ -122,6 +122,8 @@ export const shellEnUS = {
     title: 'Page not found',
     description: 'The page you are looking for does not exist or has been moved.',
     backToDashboard: 'Back to dashboard',
+    goBack: 'Go back',
+    pathLabel: 'Path',
     hint: 'If you entered the address manually, check it and try again.',
   },
   placeholder: {

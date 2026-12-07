@@ -18,6 +18,9 @@ export interface ErrorPageProps {
   title: string;
   description: string;
   icon: LucideIcon;
+  /** The address that failed, shown in monospace under the description. */
+  path?: string;
+  pathLabel?: string;
   primaryAction?: ErrorPageAction;
   secondaryAction?: ErrorPageAction;
   hint?: string;
@@ -119,6 +122,8 @@ export function ErrorPage({
   title,
   description,
   icon: Icon,
+  path,
+  pathLabel,
   primaryAction,
   secondaryAction,
   hint,
@@ -152,6 +157,16 @@ export function ErrorPage({
           {description}
         </p>
       </div>
+      {path && (
+        <p className="inline-flex max-w-full items-center gap-2 rounded-md border border-[var(--color-border)] bg-[var(--color-surface)] px-2.5 py-1 text-xs">
+          {pathLabel && (
+            <span className="shrink-0 text-[var(--color-text-muted)]">{pathLabel}</span>
+          )}
+          <code title={path} className="min-w-0 truncate font-mono text-[var(--color-text-main)]">
+            {path}
+          </code>
+        </p>
+      )}
       <Actions primaryAction={primaryAction} secondaryAction={secondaryAction} />
       {hint && <p className="text-xs text-[var(--color-text-muted)]">{hint}</p>}
       {details && <TechnicalDetails text={details} />}

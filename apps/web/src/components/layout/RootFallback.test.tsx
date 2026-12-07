@@ -36,6 +36,12 @@ describe('RootFallback Components', () => {
     expect(handleReset).toHaveBeenCalledTimes(1);
   });
 
+  it('shows no path chip on the crash page', () => {
+    const { container } = render(<RootErrorFallback error={new Error('boom')} reset={vi.fn()} />);
+    expect(container.querySelector('code')).toBeNull();
+    expect(screen.queryByText('Path')).not.toBeInTheDocument();
+  });
+
   it('keeps the raw error text in a closed "Technical details" section', () => {
     const { container } = render(
       <RootErrorFallback error={new Error('Database connection timeout')} reset={vi.fn()} />,

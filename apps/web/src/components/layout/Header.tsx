@@ -38,6 +38,11 @@ interface Crumb {
   label?: ReactNode;
 }
 
+/** Adds the page crumb; an unknown address (404) has no label, so the trail ends before it. */
+function withPage(crumbs: Crumb[], label: string | undefined): Crumb[] {
+  return label ? [...crumbs, { id: 'page', label }] : crumbs;
+}
+
 interface BreadcrumbTrailProps {
   isLoading: boolean;
   isDashboard: boolean;
@@ -97,7 +102,7 @@ function getTrailCrumbs(
         ),
       },
     ];
-    return !isDashboard && subpageLabel ? [...crumbs, { id: 'page', label: subpageLabel }] : crumbs;
+    return withPage(crumbs, isDashboard ? undefined : subpageLabel);
   }
 
   if (activeServer) {
@@ -113,19 +118,15 @@ function getTrailCrumbs(
     if (isDashboard) {
       return [workspace, servers, { id: 'page', label: activeServer.name }];
     }
-    return [
-      workspace,
-      servers,
-      {
-        id: 'server',
-        link: (
-          <Link to="/dashboard" search={search}>
-            {activeServer.name}
-          </Link>
-        ),
-      },
-      { id: 'page', label: subpageLabel },
-    ];
+    const server: Crumb = {
+      id: 'server',
+      link: (
+        <Link to="/dashboard" search={search}>
+          {activeServer.name}
+        </Link>
+      ),
+    };
+    return withPage([workspace, servers, server], subpageLabel);
   }
 
   // When no server is selected (e.g. zero servers registered)
@@ -133,11 +134,11 @@ function getTrailCrumbs(
     return [workspace, { id: 'page', label: t('shell.header.servers') }];
   }
 
-  return [
-    workspace,
-    { id: 'servers', link: <Link to="/dashboard">{t('shell.header.servers')}</Link> },
-    { id: 'page', label: subpageLabel },
-  ];
+  const servers: Crumb = {
+    id: 'servers',
+    link: <Link to="/dashboard">{t('shell.header.servers')}</Link>,
+  };
+  return withPage([workspace, servers], subpageLabel);
 }
 
 function BreadcrumbTrail(props: BreadcrumbTrailProps) {
