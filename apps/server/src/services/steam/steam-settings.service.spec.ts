@@ -25,6 +25,8 @@ vi.mock('@aegis/database', async importOriginal => ({
 }));
 
 const VAULT_KEY = Buffer.alloc(32, 7);
+// Absolute on both Windows and Linux; clear, login and diagnostics refuse an unset path.
+const STEAMCMD = '/opt/steamcmd/steamcmd.sh';
 const CHALLENGE_ID = 'c8273645-1234-4567-89ab-cdef01234567';
 
 async function rejection(promise: Promise<unknown>): Promise<ServiceError> {
@@ -61,13 +63,12 @@ describe('SteamSettingsService', () => {
     runDiagnostics: ReturnType<typeof vi.fn>;
   };
 
-  const build = (platform: NodeJS.Platform = 'linux') =>
+  const build = () =>
     new SteamSettingsService({
       db: dbInstance.db,
       hub,
       pathService: pathService as unknown as SteamPathService,
       runner: runner as unknown as SteamRunnerService,
-      platform,
     });
 
   const readRow = () =>
@@ -78,7 +79,11 @@ describe('SteamSettingsService', () => {
     service = build(),
   ): Promise<SteamSettingsService> => {
     await service.get(); // creates the default row
-    dbInstance.db.update(steamSettings).set(values).where(eq(steamSettings.id, 'default')).run();
+    dbInstance.db
+      .update(steamSettings)
+      .set({ steamCmdPath: STEAMCMD, ...values })
+      .where(eq(steamSettings.id, 'default'))
+      .run();
     return service;
   };
 
@@ -155,37 +160,46 @@ describe('SteamSettingsService', () => {
       dbInstance.db.delete(steamSettings).where(eq(steamSettings.id, 'default')).run();
     });
 
-    it.each([
-      [
-        'win32',
-        'C:\\steamcmd\\steamcmd.exe',
-        'C:\\DayZServer\\steamapps\\workshop',
-        'C:\\DayZServer\\steamapps',
-      ],
-      ['linux', '/usr/games/steamcmd', '/var/dayz/workshop', '/var/dayz/steamapps'],
-    ] as const)(
-      'creates the default row with the %s defaults on the first read',
-      async (platform, cmd, workshop, meta) => {
-        const dto = await build(platform).get();
+    it('creates the default row with all three paths unset when it is missing (AC-2)', async () => {
+      const dto = await build().get();
 
-        expect(dto).toMatchObject({
-          id: 'default',
-          steamCmdPath: cmd,
-          steamWorkshopPath: workshop,
-          steamMetaPath: meta,
-          authMode: 'anonymous',
-          steamUsername: null,
-          gameServerAppId: 223350,
-          workshopAppId: 221100,
-          branch: 'public',
-          hasPassword: false,
-          hasBranchPassword: false,
-          hasSteamWebApiKey: false,
-          sessionStatus: 'UNAUTHENTICATED',
-        });
-        expect(readRow().steamCmdPath).toBe(cmd);
-      },
-    );
+      expect(dto).toMatchObject({
+        id: 'default',
+        steamCmdPath: null,
+        steamWorkshopPath: null,
+        steamMetaPath: null,
+        authMode: 'anonymous',
+        steamUsername: null,
+        gameServerAppId: 223350,
+        workshopAppId: 221100,
+        branch: 'public',
+        hasPassword: false,
+        hasBranchPassword: false,
+        hasSteamWebApiKey: false,
+        sessionStatus: 'UNAUTHENTICATED',
+      });
+      expect(readRow()).toMatchObject({
+        steamCmdPath: null,
+        steamWorkshopPath: null,
+        steamMetaPath: null,
+      });
+    });
+
+    it.each(['win32', 'linux'] as const)('stores no guessed path on %s (AC-2)', async platform => {
+      const original = process.platform;
+      Object.defineProperty(process, 'platform', { value: platform });
+      try {
+        const dto = await build().get();
+
+        expect([dto.steamCmdPath, dto.steamWorkshopPath, dto.steamMetaPath]).toEqual([
+          null,
+          null,
+          null,
+        ]);
+      } finally {
+        Object.defineProperty(process, 'platform', { value: original });
+      }
+    });
 
     it('reads the existing row instead of creating a second one', async () => {
       const service = await setRow({ branch: 'experimental' });
@@ -197,13 +211,18 @@ describe('SteamSettingsService', () => {
     });
 
     it('reports the volume capacity of the workshop and meta paths', async () => {
-      pathService.getVolumeCapacity.mockImplementation(async (p: string) =>
-        p.includes('workshop')
+      pathService.getVolumeCapacity.mockImplementation(async (p: string | null) =>
+        p?.includes('workshop')
           ? { totalBytes: 500, freeBytes: 150 }
           : { totalBytes: 250, freeBytes: 80 },
       );
 
-      const dto = await build().get();
+      const dto = await (
+        await setRow({
+          steamWorkshopPath: '/var/dayz/workshop',
+          steamMetaPath: '/var/dayz/steamapps',
+        })
+      ).get();
 
       expect(dto.storageStats).toEqual({
         workshop: { totalBytes: 500, freeBytes: 150 },
@@ -364,6 +383,173 @@ describe('SteamSettingsService', () => {
       expect(err.errorCode).toBe(code);
       expect(err.message).toBe(message);
       expect(err.fieldErrors).toEqual({ [field]: { code, message } });
+    });
+  });
+
+  describe('update unset paths (AC-5, AC-7, AC-12)', () => {
+    it('saves another setting while the paths are unset and keeps them unset', async () => {
+      const service = await setRow({
+        steamCmdPath: null,
+        steamWorkshopPath: null,
+        steamMetaPath: null,
+      });
+
+      const dto = await service.update({ branch: 'experimental', workshopAppId: 221101 });
+
+      expect(dto).toMatchObject({
+        branch: 'experimental',
+        workshopAppId: 221101,
+        steamCmdPath: null,
+        steamWorkshopPath: null,
+        steamMetaPath: null,
+      });
+      expect(pathService.validateSteamCmdPath).not.toHaveBeenCalled();
+      expect(pathService.validateStoragePath).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['steamCmdPath', 'steamCmdPath'],
+      ['steamWorkshopPath', 'steamWorkshopPath'],
+      ['steamMetaPath', 'steamMetaPath'],
+    ] as const)('clears %s when null is sent, without validating it', async (field, column) => {
+      const service = await setRow({
+        steamCmdPath: STEAMCMD,
+        steamWorkshopPath: '/srv/workshop',
+        steamMetaPath: '/srv/steamapps',
+      });
+      const before = readRow();
+
+      const dto = await service.update({ [field]: null });
+
+      expect(dto[field]).toBeNull();
+      expect(readRow()[column]).toBeNull();
+      for (const other of ['steamCmdPath', 'steamWorkshopPath', 'steamMetaPath'] as const) {
+        if (other !== field) expect(readRow()[other]).toBe(before[other]);
+      }
+      expect(pathService.validateSteamCmdPath).not.toHaveBeenCalled();
+      expect(pathService.validateStoragePath).not.toHaveBeenCalled();
+    });
+
+    it('keeps the stored paths when they are left out', async () => {
+      const service = await setRow({ steamWorkshopPath: '/srv/workshop', steamMetaPath: null });
+
+      await service.update({ branch: 'beta' });
+
+      expect(readRow()).toMatchObject({
+        steamCmdPath: STEAMCMD,
+        steamWorkshopPath: '/srv/workshop',
+        steamMetaPath: null,
+      });
+    });
+
+    it('sets an unset path after it passes validation', async () => {
+      const service = await setRow({ steamCmdPath: null });
+
+      const dto = await service.update({ steamCmdPath: '/new/steamcmd.sh' });
+
+      expect(pathService.validateSteamCmdPath).toHaveBeenCalledWith('/new/steamcmd.sh');
+      expect(dto.steamCmdPath).toBe('/new/steamcmd.sh');
+    });
+
+    it('stores all three paths sent as strings, as before (AC-12)', async () => {
+      const service = await setRow({
+        steamCmdPath: null,
+        steamWorkshopPath: null,
+        steamMetaPath: null,
+      });
+
+      await service.update({
+        steamCmdPath: '/a/steamcmd.sh',
+        steamWorkshopPath: '/a/workshop',
+        steamMetaPath: '/a/meta',
+      });
+
+      expect(pathService.validateSteamCmdPath).toHaveBeenCalledWith('/a/steamcmd.sh');
+      expect(pathService.validateStoragePath).toHaveBeenCalledWith('/a/workshop');
+      expect(pathService.validateStoragePath).toHaveBeenCalledWith('/a/meta');
+      expect(readRow()).toMatchObject({
+        steamCmdPath: '/a/steamcmd.sh',
+        steamWorkshopPath: '/a/workshop',
+        steamMetaPath: '/a/meta',
+      });
+    });
+  });
+
+  describe('SteamCMD actions while the SteamCMD path is unset (AC-8)', () => {
+    const accountRow = {
+      authMode: 'account',
+      steamUsername: 'admin_user',
+      steamPasswordEncrypted: 'iv:tag:pw',
+      sessionStatus: 'AUTHENTICATED',
+    } as const;
+
+    it.each([
+      ['null', null],
+      ['empty', ''],
+      ['blank', '   '],
+      ['relative', 'steamcmd'],
+    ] as const)(
+      'refuses clearSession with 409 INVALID_STEAMCMD_PATH for a %s path',
+      async (_n, value) => {
+        const service = await setRow({ ...accountRow, steamCmdPath: value });
+
+        const err = await rejection(service.clearSession());
+
+        expect([err.statusCode, err.errorCode]).toEqual([409, 'INVALID_STEAMCMD_PATH']);
+        expect(err.fieldErrors).toBeUndefined();
+        expect(runner.clearSessionTokens).not.toHaveBeenCalled();
+        expect(readRow().sessionStatus).toBe('AUTHENTICATED');
+        expect(hub.broadcast).not.toHaveBeenCalled();
+      },
+    );
+
+    it.each([
+      ['null', null],
+      ['empty', ''],
+      ['relative', 'steamcmd'],
+    ] as const)(
+      'refuses startLogin with 409 INVALID_STEAMCMD_PATH for a %s path',
+      async (_n, value) => {
+        const service = await setRow({ ...accountRow, steamCmdPath: value });
+
+        const err = await rejection(service.startLogin());
+
+        expect([err.statusCode, err.errorCode]).toEqual([409, 'INVALID_STEAMCMD_PATH']);
+        expect(runner.spawnAuthenticatedLogin).not.toHaveBeenCalled();
+      },
+    );
+
+    it('refuses startLogin for an unset path before the account checks', async () => {
+      const service = await setRow({ authMode: 'anonymous', steamCmdPath: null });
+
+      const err = await rejection(service.startLogin());
+
+      expect(err.errorCode).toBe('INVALID_STEAMCMD_PATH');
+    });
+
+    it.each([
+      ['null', null],
+      ['empty', ''],
+      ['relative', 'steamcmd'],
+    ] as const)(
+      'refuses runDiagnostics with 409 INVALID_STEAMCMD_PATH for a %s path',
+      async (_n, value) => {
+        const service = await setRow({ steamCmdPath: value });
+
+        const err = await rejection(service.runDiagnostics());
+
+        expect([err.statusCode, err.errorCode]).toEqual([409, 'INVALID_STEAMCMD_PATH']);
+        expect(runner.runDiagnostics).not.toHaveBeenCalled();
+        expect(resolveVaultKey).not.toHaveBeenCalled();
+      },
+    );
+
+    it('never names a guessed path in the refusal', async () => {
+      const service = await setRow({ steamCmdPath: null });
+
+      const err = await rejection(service.clearSession());
+
+      expect(err.message).toBe('The SteamCMD path is not configured.');
     });
   });
 
@@ -558,7 +744,7 @@ describe('SteamSettingsService', () => {
     ])('answers with the removed count %i', async (clearedCount, message) => {
       runner.clearSessionTokens.mockResolvedValue({ success: true, clearedCount });
 
-      expect(await build().clearSession()).toEqual({ success: true, message });
+      expect(await (await setRow({})).clearSession()).toEqual({ success: true, message });
     });
 
     it('clears the tokens of the stored SteamCMD, resets the status and broadcasts it', async () => {
@@ -822,7 +1008,7 @@ describe('SteamSettingsService', () => {
     ] as const)('maps the runner failure %#', async (failure, status, code, message) => {
       runner.runDiagnostics.mockRejectedValue(failure);
 
-      const err = await rejection(build().runDiagnostics());
+      const err = await rejection((await setRow({})).runDiagnostics());
 
       expect([err.statusCode, err.errorCode, err.message]).toEqual([status, code, message]);
     });

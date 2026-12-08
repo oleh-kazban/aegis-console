@@ -12,6 +12,7 @@ import {
   buildSteamSettingsDto,
   resolveAccountErrors,
   resolveBranchPassword,
+  resolvePathPayload,
   resolveSteamPassword,
   resolveSteamWebApiKeyPayload,
   resolveStorageVariant,
@@ -65,6 +66,20 @@ describe('toSteamFormValues', () => {
       steamWebApiKey: '',
       clearApiKeyOnSave: false,
     });
+  });
+
+  it('shows unset paths as empty fields, never a guessed path (AC-4)', () => {
+    const values = toSteamFormValues({
+      ...settings,
+      steamCmdPath: null,
+      steamWorkshopPath: null,
+      steamMetaPath: null,
+    });
+    expect([values.steamCmdPath, values.steamWorkshopPath, values.steamMetaPath]).toEqual([
+      '',
+      '',
+      '',
+    ]);
   });
 
   it('turns a null username into an empty string', () => {
@@ -178,7 +193,74 @@ describe('resolveSteamWebApiKeyPayload', () => {
   });
 });
 
+describe('resolvePathPayload (AC-5, AC-6, AC-7)', () => {
+  it('omits a path equal to the stored one', () => {
+    expect(resolvePathPayload('C:\\a', 'C:\\a')).toBeUndefined();
+  });
+
+  it('omits a path that differs from the stored one only by surrounding spaces', () => {
+    expect(resolvePathPayload('  C:\\a ', 'C:\\a')).toBeUndefined();
+  });
+
+  it('omits an empty field for an unset path', () => {
+    expect(resolvePathPayload('', null)).toBeUndefined();
+  });
+
+  it('omits whitespace typed into an unset path', () => {
+    expect(resolvePathPayload('   ', null)).toBeUndefined();
+  });
+
+  it('sends a path typed into an unset field, trimmed', () => {
+    expect(resolvePathPayload(' /opt/steamcmd ', null)).toBe('/opt/steamcmd');
+  });
+
+  it('sends a changed path, trimmed', () => {
+    expect(resolvePathPayload(' C:\\b ', 'C:\\a')).toBe('C:\\b');
+  });
+
+  it('sends null when a set path is emptied', () => {
+    expect(resolvePathPayload('', 'C:\\a')).toBeNull();
+  });
+
+  it('sends null when a set path is reduced to spaces', () => {
+    expect(resolvePathPayload('   ', 'C:\\a')).toBeNull();
+  });
+});
+
 describe('buildSteamSettingsDto', () => {
+  it('sends no path keys when the paths are unchanged (AC-5)', () => {
+    const dto = buildSteamSettingsDto(
+      { ...toSteamFormValues(settings), branch: 'exp', useCustomBranch: true },
+      settings,
+    );
+    expect(dto).not.toHaveProperty('steamCmdPath');
+    expect(dto).not.toHaveProperty('steamWorkshopPath');
+    expect(dto).not.toHaveProperty('steamMetaPath');
+    expect(dto.branch).toBe('exp');
+  });
+
+  it('sends no path keys when all paths are unset and untouched (AC-5)', () => {
+    const unset = { ...settings, steamCmdPath: null, steamWorkshopPath: null, steamMetaPath: null };
+    const dto = buildSteamSettingsDto(
+      { ...toSteamFormValues(unset), workshopAppId: 221101 },
+      unset,
+    );
+    expect(dto).not.toHaveProperty('steamCmdPath');
+    expect(dto).not.toHaveProperty('steamWorkshopPath');
+    expect(dto).not.toHaveProperty('steamMetaPath');
+    expect(dto.workshopAppId).toBe(221101);
+  });
+
+  it('sends null for an emptied path and leaves the others out (AC-7)', () => {
+    const dto = buildSteamSettingsDto(
+      { ...toSteamFormValues(settings), steamMetaPath: '' },
+      settings,
+    );
+    expect(dto.steamMetaPath).toBeNull();
+    expect(dto).not.toHaveProperty('steamCmdPath');
+    expect(dto).not.toHaveProperty('steamWorkshopPath');
+  });
+
   it('trims paths and omits unset secrets', () => {
     const values = {
       ...toSteamFormValues(settings),

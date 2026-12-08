@@ -14,6 +14,8 @@ export interface SteamDiagnosticsModalProps {
   result: SteamDiagnosticsResultDto | null;
   isLoading: boolean;
   onClose: () => void;
+  /** Folders unset in the loaded settings; their cards say so instead of "Locked". */
+  notConfigured?: { workshop: boolean; meta: boolean };
 }
 
 function formatFree(bytes: number | null) {
@@ -61,23 +63,35 @@ function StorageMetricCard({
   isWritable,
   freeBytes,
   description,
+  notConfigured = false,
 }: {
   title: string;
   isWritable: boolean;
   freeBytes: number | null;
   description: string;
+  notConfigured?: boolean;
 }) {
   const { t } = useTranslation();
   return (
     <div className="p-3 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] space-y-1">
       <div className="flex items-center justify-between">
         <span className="text-xs font-semibold text-[var(--color-text-muted)]">{title}</span>
-        <Tag variant="subtle" color={isWritable ? 'success' : 'danger'}>
-          {isWritable ? t('steam.diagnostics.writable') : t('steam.diagnostics.locked')}
-        </Tag>
+        {notConfigured ? (
+          <Tag variant="subtle" color="default">
+            {t('steam.diagnostics.notConfigured')}
+          </Tag>
+        ) : (
+          <Tag variant="subtle" color={isWritable ? 'success' : 'danger'}>
+            {isWritable ? t('steam.diagnostics.writable') : t('steam.diagnostics.locked')}
+          </Tag>
+        )}
       </div>
-      <p className="text-sm font-medium text-[var(--color-text-main)]">{formatFree(freeBytes)}</p>
-      <p className="text-xs text-[var(--color-text-muted)]">{description}</p>
+      <p className="text-sm font-medium text-[var(--color-text-main)]">
+        {notConfigured ? t('steam.diagnostics.notConfiguredMain') : formatFree(freeBytes)}
+      </p>
+      <p className="text-xs text-[var(--color-text-muted)]">
+        {notConfigured ? t('steam.diagnostics.notConfiguredHint') : description}
+      </p>
     </div>
   );
 }
@@ -108,6 +122,7 @@ function SteamDiagnosticsDialog({
   result,
   isLoading,
   onClose,
+  notConfigured,
 }: Omit<SteamDiagnosticsModalProps, 'isOpen'>) {
   const { t } = useTranslation();
   return (
@@ -188,6 +203,7 @@ function SteamDiagnosticsDialog({
                 isWritable={result.workshopPathWritable}
                 freeBytes={result.workshopFreeBytes}
                 description={describeWorkshopSpace(result.workshopFreeBytes)}
+                notConfigured={notConfigured?.workshop}
               />
 
               <StorageMetricCard
@@ -195,6 +211,7 @@ function SteamDiagnosticsDialog({
                 isWritable={result.metaPathWritable}
                 freeBytes={result.metaFreeBytes}
                 description={t('steam.diagnostics.metaDescription')}
+                notConfigured={notConfigured?.meta}
               />
             </div>
 
@@ -217,7 +234,15 @@ export function SteamDiagnosticsModal({
   result,
   isLoading,
   onClose,
+  notConfigured,
 }: SteamDiagnosticsModalProps) {
   if (!isOpen) return null;
-  return <SteamDiagnosticsDialog result={result} isLoading={isLoading} onClose={onClose} />;
+  return (
+    <SteamDiagnosticsDialog
+      result={result}
+      isLoading={isLoading}
+      onClose={onClose}
+      notConfigured={notConfigured}
+    />
+  );
 }

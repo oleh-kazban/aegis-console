@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { apiClient, ApiError } from '@aegis/api-client';
@@ -381,6 +381,58 @@ describe('SteamSettingsView (REQ-01, REQ-02, REQ-03, REQ-04, REQ-07)', () => {
     expect(screen.getByText('Free space unknown')).toBeInTheDocument();
   });
 
+  it.each([
+    ['working folder', { steamMetaPath: null }, 'Metadata Storage', 'Workshop Storage'],
+    ['Workshop folder', { steamWorkshopPath: null }, 'Workshop Storage', 'Metadata Storage'],
+  ] as const)(
+    'shows an unset %s as not configured in the diagnostics modal (AC-10)',
+    async (_n, unset, unsetCard, setCard) => {
+      vi.mocked(apiClient.steam.getSettings).mockResolvedValue({
+        ...mockDefaultSettings,
+        ...unset,
+      });
+      const metaUnset = 'steamMetaPath' in unset;
+      vi.mocked(apiClient.steam.runDiagnostics).mockResolvedValue({
+        ...mockDiagnosticsResult,
+        ...(metaUnset
+          ? { metaPathWritable: false, metaFreeBytes: null }
+          : { workshopPathWritable: false, workshopFreeBytes: null }),
+      });
+
+      renderView();
+      fireEvent.click(await screen.findByRole('button', { name: 'Run Diagnostics' }));
+      const dialog = await screen.findByRole('dialog');
+      await within(dialog).findByText('No folder set');
+
+      const cardOf = (title: string) =>
+        within(dialog).getByText(title).closest('div[class*="rounded"]') as HTMLElement;
+      const unsetEl = cardOf(unsetCard);
+      expect(within(unsetEl).getByText('Not configured')).toBeInTheDocument();
+      expect(within(unsetEl).getByText('No folder set')).toBeInTheDocument();
+      expect(
+        within(unsetEl).getByText('Set this folder in the storage paths card and save.'),
+      ).toBeInTheDocument();
+      expect(within(unsetEl).queryByText('Locked')).not.toBeInTheDocument();
+      expect(within(cardOf(setCard)).queryByText('Not configured')).not.toBeInTheDocument();
+      expect(within(dialog).getAllByText('No folder set')).toHaveLength(1);
+    },
+  );
+
+  it('shows a configured but unwritable folder as Locked, not as not configured (AC-10)', async () => {
+    vi.mocked(apiClient.steam.runDiagnostics).mockResolvedValue({
+      ...mockDiagnosticsResult,
+      metaPathWritable: false,
+    });
+
+    renderView();
+    fireEvent.click(await screen.findByRole('button', { name: 'Run Diagnostics' }));
+    const dialog = await screen.findByRole('dialog');
+
+    expect(await within(dialog).findByText('Locked')).toBeInTheDocument();
+    expect(within(dialog).queryByText('Not configured')).not.toBeInTheDocument();
+    expect(within(dialog).queryByText('No folder set')).not.toBeInTheDocument();
+  });
+
   it('provides immediate onMutate diagnostics feedback opening modal in loading state and dispatching toast (REQ-10)', async () => {
     let resolveDiagPromise!: (value: SteamDiagnosticsResultDto) => void;
     const diagPromise = new Promise<SteamDiagnosticsResultDto>(resolve => {
@@ -634,14 +686,12 @@ describe('SteamSettingsView (REQ-01, REQ-02, REQ-03, REQ-04, REQ-07)', () => {
   });
 
   describe('Steam Web API Key Vault Controls (REQ-03)', () => {
-    it('renders Not Configured badge, helper link to steamcommunity.com/dev/apikey, and submits entered key', async () => {
+    it('renders Not configured badge, helper link to steamcommunity.com/dev/apikey, and submits entered key', async () => {
       renderView();
 
-      await waitFor(() => {
-        expect(screen.getByText('Steam Web API Key (Workshop Search)')).toBeInTheDocument();
-      });
-
-      expect(screen.getByText('Not Configured')).toBeInTheDocument();
+      const apiKeyTitle = await screen.findByText('Steam Web API Key (Workshop Search)');
+      const apiKeySection = apiKeyTitle.closest('div[class*="rounded-xl"]') as HTMLElement;
+      expect(within(apiKeySection).getByText('Not configured')).toBeInTheDocument();
       const apiKeyLink = screen.getByRole('link', { name: 'steamcommunity.com/dev/apikey' });
       expect(apiKeyLink).toHaveAttribute('href', 'https://steamcommunity.com/dev/apikey');
 

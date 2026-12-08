@@ -17,6 +17,8 @@ interface SteamSettingsHeaderProps {
   hasChanges: boolean;
   isSaving: boolean;
   onSave: (e: SyntheticEvent) => void;
+  /** Set while SteamCMD is not configured: the session actions are inert and described by it. */
+  disabledReasonId?: string;
 }
 
 export function SteamSettingsHeader({
@@ -28,8 +30,10 @@ export function SteamSettingsHeader({
   hasChanges,
   isSaving,
   onSave,
+  disabledReasonId,
 }: SteamSettingsHeaderProps) {
   const { t } = useTranslation();
+  const inert = disabledReasonId !== undefined;
   return (
     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-[var(--color-border)]">
       <div>
@@ -48,7 +52,9 @@ export function SteamSettingsHeader({
         <Button
           variant="secondary"
           leftIcon={Trash2}
-          onClick={onClearSession}
+          aria-disabled={inert || undefined}
+          aria-describedby={disabledReasonId}
+          onClick={inert ? undefined : onClearSession}
           isLoading={isClearingSession}
         >
           {t('steam.page.clearTokens')}
@@ -56,7 +62,9 @@ export function SteamSettingsHeader({
         <Button
           variant="secondary"
           leftIcon={Terminal}
-          onClick={onRunDiagnostics}
+          aria-disabled={inert || undefined}
+          aria-describedby={disabledReasonId}
+          onClick={inert ? undefined : onRunDiagnostics}
           isLoading={isRunningDiagnostics}
         >
           {t('steam.page.runDiagnostics')}

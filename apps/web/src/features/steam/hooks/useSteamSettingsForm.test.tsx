@@ -79,7 +79,7 @@ describe('useSteamSettingsForm', () => {
     act(() => result.current.setField('steamCmdPath', 'C:\\other'));
     expect(result.current.values.steamCmdPath).toBe('C:\\other');
     expect(result.current.hasChanges).toBe(true);
-    act(() => result.current.setField('steamCmdPath', settings.steamCmdPath));
+    act(() => result.current.setField('steamCmdPath', 'C:\\steamcmd\\steamcmd.exe'));
     expect(result.current.hasChanges).toBe(false);
   });
 
@@ -165,6 +165,43 @@ describe('useSteamSettingsForm', () => {
     expect(result.current.values.steamWebApiKey).toBe('');
     expect(result.current.values.steamPassword).toBe('');
     expect(result.current.values.branchPassword).toBe('');
+  });
+
+  it('saves another setting with all paths unset, sends no path and toasts green (AC-5)', async () => {
+    const unset = { ...settings, steamCmdPath: null, steamWorkshopPath: null, steamMetaPath: null };
+    const { result } = setup(unset);
+    act(() => result.current.setField('workshopAppId', 221101));
+    act(() => result.current.handleSubmit(fakeEvent));
+
+    await waitFor(() => expect(showToast.success).toHaveBeenCalledTimes(1));
+    const dto = vi.mocked(apiClient.steam.updateSettings).mock.calls[0]?.[0];
+    expect(dto).toMatchObject({ workshopAppId: 221101 });
+    expect(dto).not.toHaveProperty('steamCmdPath');
+    expect(dto).not.toHaveProperty('steamWorkshopPath');
+    expect(dto).not.toHaveProperty('steamMetaPath');
+    expect(showToast.error).not.toHaveBeenCalled();
+  });
+
+  it('sends a path typed into an unset field and toasts green (AC-6)', async () => {
+    const { result } = setup({ ...settings, steamCmdPath: null });
+    act(() => result.current.setField('steamCmdPath', ' D:\\steamcmd\\steamcmd.exe '));
+    act(() => result.current.handleSubmit(fakeEvent));
+
+    await waitFor(() => expect(showToast.success).toHaveBeenCalledTimes(1));
+    expect(apiClient.steam.updateSettings).toHaveBeenCalledWith(
+      expect.objectContaining({ steamCmdPath: 'D:\\steamcmd\\steamcmd.exe' }),
+    );
+  });
+
+  it('sends null when the admin empties a set path (AC-7)', async () => {
+    const { result } = setup();
+    act(() => result.current.setField('steamWorkshopPath', '  '));
+    act(() => result.current.handleSubmit(fakeEvent));
+
+    await waitFor(() => expect(showToast.success).toHaveBeenCalledTimes(1));
+    const dto = vi.mocked(apiClient.steam.updateSettings).mock.calls[0]?.[0];
+    expect(dto).toMatchObject({ steamWorkshopPath: null });
+    expect(dto).not.toHaveProperty('steamCmdPath');
   });
 
   it('ignores a second submit while the first is in flight', async () => {

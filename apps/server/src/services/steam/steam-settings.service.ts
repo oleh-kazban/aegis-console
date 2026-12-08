@@ -31,13 +31,13 @@ import {
   steamRunnerService,
   type SteamSessionStatusType,
 } from './steam-runner.service';
+import { requireSteamCmdPath } from './steamcmd-paths';
 
 export interface SteamSettingsServiceDeps {
   db: DsmDatabase;
   hub: { broadcast: (event: string, data: unknown) => void };
   pathService?: SteamPathService;
   runner?: SteamRunnerService;
-  platform?: NodeJS.Platform;
 }
 
 type SteamPathField = 'steamCmdPath' | 'steamWorkshopPath' | 'steamMetaPath';
@@ -239,9 +239,11 @@ export class SteamSettingsService {
     this.deps.db
       .update(steamSettings)
       .set({
-        steamCmdPath: data.steamCmdPath ?? current.steamCmdPath,
-        steamWorkshopPath: data.steamWorkshopPath ?? current.steamWorkshopPath,
-        steamMetaPath: data.steamMetaPath ?? current.steamMetaPath,
+        steamCmdPath: data.steamCmdPath === undefined ? current.steamCmdPath : data.steamCmdPath,
+        steamWorkshopPath:
+          data.steamWorkshopPath === undefined ? current.steamWorkshopPath : data.steamWorkshopPath,
+        steamMetaPath:
+          data.steamMetaPath === undefined ? current.steamMetaPath : data.steamMetaPath,
         authMode: effectiveMode,
         steamUsername: effectiveUsername ?? null,
         steamPasswordEncrypted: encryption.steamPassword,
@@ -259,10 +261,10 @@ export class SteamSettingsService {
   }
 
   async clearSession(): Promise<{ success: true; message: string }> {
-    const current = this.getOrCreateDefaultSettings();
+    const steamCmdPath = requireSteamCmdPath(this.getOrCreateDefaultSettings().steamCmdPath);
     let clearedCount: number;
     try {
-      ({ clearedCount } = await this.runner.clearSessionTokens(current.steamCmdPath));
+      ({ clearedCount } = await this.runner.clearSessionTokens(steamCmdPath));
     } catch (err) {
       throw new ServiceError(409, 'SESSION_CLEAR_FAILED', (err as Error).message);
     }
@@ -278,6 +280,7 @@ export class SteamSettingsService {
 
   async startLogin(): Promise<{ success: true; message: string }> {
     const current = this.getOrCreateDefaultSettings();
+    requireSteamCmdPath(current.steamCmdPath);
     if (current.authMode !== 'account' || !current.steamUsername) {
       throw new ServiceError(
         400,
@@ -336,6 +339,7 @@ export class SteamSettingsService {
 
   async runDiagnostics(): Promise<SteamDiagnosticsResultDto> {
     const current = this.getOrCreateDefaultSettings();
+    requireSteamCmdPath(current.steamCmdPath);
     const vaultKey = resolveVaultKey();
 
     try {
@@ -386,7 +390,7 @@ export class SteamSettingsService {
   private async validatePathPreconditions(data: UpdateSteamSettingsDto): Promise<void> {
     for (const { field, validate, fallbackCode, fallbackMessage } of STEAM_PATH_CHECKS) {
       const value = data[field];
-      if (value === undefined) {
+      if (value == null) {
         continue;
       }
       const check = await validate(value, this.paths);
@@ -407,15 +411,11 @@ export class SteamSettingsService {
       return existing;
     }
 
-    const win = (this.deps.platform ?? process.platform) === 'win32';
     const now = new Date();
     return db
       .insert(steamSettings)
       .values({
         id: 'default',
-        steamCmdPath: win ? 'C:\\steamcmd\\steamcmd.exe' : '/usr/games/steamcmd',
-        steamWorkshopPath: win ? 'C:\\DayZServer\\steamapps\\workshop' : '/var/dayz/workshop',
-        steamMetaPath: win ? 'C:\\DayZServer\\steamapps' : '/var/dayz/steamapps',
         authMode: 'anonymous',
         gameServerAppId: 223350,
         workshopAppId: 221100,

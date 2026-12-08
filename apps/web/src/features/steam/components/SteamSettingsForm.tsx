@@ -1,3 +1,6 @@
+import { useId } from 'react';
+import { useTranslation } from 'react-i18next';
+
 import type { SteamSettingsDto } from '@aegis/api-contracts';
 
 import { useSteamSettingsForm } from '../hooks/useSteamSettingsForm';
@@ -31,6 +34,9 @@ export function SteamSettingsForm({
 }: SteamSettingsFormProps) {
   const { registerForm, handleSubmit, hasChanges, isSaving, ...form } =
     useSteamSettingsForm(settings);
+  const { t } = useTranslation();
+  const reasonId = useId();
+  const disabledReasonId = settings.steamCmdPath === null ? reasonId : undefined;
 
   return (
     <div className="space-y-6">
@@ -43,7 +49,14 @@ export function SteamSettingsForm({
         hasChanges={hasChanges}
         isSaving={isSaving}
         onSave={handleSubmit}
+        disabledReasonId={disabledReasonId}
       />
+
+      {disabledReasonId && (
+        <p id={reasonId} className="text-xs text-[var(--color-text-muted)] sm:text-right">
+          {t('steam.session.steamCmdNotConfigured')}
+        </p>
+      )}
 
       <SteamSessionBanner
         settings={settings}
@@ -51,6 +64,7 @@ export function SteamSettingsForm({
         isClearingSession={isClearingSession}
         onLoginSession={onLoginSession}
         isLoggingIn={isLoggingIn}
+        disabledReasonId={disabledReasonId}
       />
 
       {failureMessage && (

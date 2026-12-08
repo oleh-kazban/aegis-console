@@ -426,6 +426,22 @@ describe('SteamPathService (apps/server/src/services/steam)', () => {
       }
     });
 
+    it.each([
+      ['an unset', null],
+      ['an empty', ''],
+    ] as const)(
+      'returns undefined for %s path and never measures the working directory volume (AC-10)',
+      async (_name, target) => {
+        const statfs = vi.spyOn(fsp, 'statfs').mockResolvedValue({
+          bavail: 1n,
+          bsize: 1n,
+        } as unknown as fs.StatFs);
+
+        expect(await service.getAvailableDiskSpace(target)).toBeUndefined();
+        expect(statfs).not.toHaveBeenCalled();
+      },
+    );
+
     it('returns undefined when statfs rejects', async () => {
       vi.spyOn(fsp, 'statfs').mockRejectedValue(new Error('statfs failed'));
 
@@ -449,7 +465,6 @@ describe('SteamPathService (apps/server/src/services/steam)', () => {
   describe('getVolumeCapacity (REQ-13)', () => {
     it('returns null if targetPath is empty or undefined', async () => {
       expect(await service.getVolumeCapacity('')).toBeNull();
-      // @ts-expect-error testing falsy input
       expect(await service.getVolumeCapacity(null)).toBeNull();
       // @ts-expect-error testing falsy input
       expect(await service.getVolumeCapacity(undefined)).toBeNull();

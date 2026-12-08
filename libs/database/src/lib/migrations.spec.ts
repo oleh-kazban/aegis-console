@@ -692,6 +692,7 @@ describe('Database Migrations — 0007_server_config_editor', () => {
           MIGRATION_0013_ID,
           MIGRATION_0014_ID,
           '0015_user_locale',
+          '0016_steam_settings_nullable_paths',
         ]);
 
         expect(

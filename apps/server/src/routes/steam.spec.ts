@@ -1,5 +1,7 @@
 import { eq } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
+import os from 'node:os';
+import path from 'node:path';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { steamSettingsSchema } from '@aegis/api-contracts';
@@ -16,6 +18,9 @@ import { buildApp } from '../app/app';
 import { loadEnv } from '../config/env';
 import { steamPathService } from '../services/steam/steam-path.service';
 import { steamRunnerService } from '../services/steam/steam-runner.service';
+
+// Absolute on every host and never present: the runner is mocked wherever it would run.
+const STEAMCMD = path.join(os.tmpdir(), 'dsm-route-steamcmd', 'steamcmd.exe');
 
 describe('Steam Routes (/api/v1/settings/steam)', () => {
   let app: FastifyInstance;
@@ -52,6 +57,28 @@ describe('Steam Routes (/api/v1/settings/steam)', () => {
   beforeEach(() => {
     vi.restoreAllMocks();
   });
+
+  // Clear session, login and diagnostics refuse while the SteamCMD path is unset (AC-8).
+  const configureSteamCmd = () =>
+    dbInstance.db
+      .update(steamSettings)
+      .set({ steamCmdPath: STEAMCMD })
+      .where(eq(steamSettings.id, 'default'))
+      .run();
+
+  const setRow = (values: Partial<typeof steamSettings.$inferInsert>) =>
+    dbInstance.db.update(steamSettings).set(values).where(eq(steamSettings.id, 'default')).run();
+
+  const readRow = () =>
+    dbInstance.db.select().from(steamSettings).where(eq(steamSettings.id, 'default')).get()!;
+
+  const send = (method: 'GET' | 'PATCH' | 'POST', url: string, payload?: object) =>
+    app.inject({
+      method,
+      url: `/api/v1/settings/steam${url}`,
+      headers: { authorization: `Bearer ${adminToken}` },
+      payload,
+    });
 
   afterAll(async () => {
     await app.close();
@@ -140,20 +167,41 @@ describe('Steam Routes (/api/v1/settings/steam)', () => {
       expect(body).toHaveProperty('storageStats');
     });
 
-    it('creates the default row on first read with the platform defaults (R-SVC-4 golden)', async () => {
+    it('returns all three paths unset on a new database (AC-1)', async () => {
       const res = await app.inject({
         method: 'GET',
         url: '/api/v1/settings/steam',
         headers: { authorization: `Bearer ${adminToken}` },
       });
 
-      const win = process.platform === 'win32';
+      expect(res.statusCode).toBe(200);
+      expect(res.json()).toMatchObject({
+        steamCmdPath: null,
+        steamWorkshopPath: null,
+        steamMetaPath: null,
+        authMode: 'anonymous',
+        gameServerAppId: 223350,
+        workshopAppId: 221100,
+        branch: 'public',
+      });
+      expect(res.json().storageStats).toEqual({});
+    });
+
+    it('creates a missing default row on read with no guessed paths (AC-2)', async () => {
+      dbInstance.db.delete(steamSettings).where(eq(steamSettings.id, 'default')).run();
+
+      const res = await app.inject({
+        method: 'GET',
+        url: '/api/v1/settings/steam',
+        headers: { authorization: `Bearer ${adminToken}` },
+      });
+
       expect(res.statusCode).toBe(200);
       expect(res.json()).toMatchObject({
         id: 'default',
-        steamCmdPath: win ? 'C:\\steamcmd\\steamcmd.exe' : '/usr/games/steamcmd',
-        steamWorkshopPath: win ? 'C:\\DayZServer\\steamapps\\workshop' : '/var/dayz/workshop',
-        steamMetaPath: win ? 'C:\\DayZServer\\steamapps' : '/var/dayz/steamapps',
+        steamCmdPath: null,
+        steamWorkshopPath: null,
+        steamMetaPath: null,
         authMode: 'anonymous',
         steamUsername: null,
         hasPassword: false,
@@ -165,12 +213,17 @@ describe('Steam Routes (/api/v1/settings/steam)', () => {
     });
 
     it('includes storageStats with workshop and meta partition metrics (REQ-13)', async () => {
-      vi.spyOn(steamPathService, 'getVolumeCapacity').mockImplementation((targetPath: string) => {
-        if (targetPath.includes('workshop')) {
-          return { totalBytes: 500_000_000_000, freeBytes: 150_000_000_000 };
-        }
-        return { totalBytes: 250_000_000_000, freeBytes: 80_000_000_000 };
-      });
+      dbInstance.db
+        .update(steamSettings)
+        .set({ steamWorkshopPath: '/srv/dayz/workshop', steamMetaPath: '/srv/dayz/steamapps' })
+        .where(eq(steamSettings.id, 'default'))
+        .run();
+      vi.spyOn(steamPathService, 'getVolumeCapacity').mockImplementation(
+        async (targetPath: string | null) =>
+          targetPath?.includes('workshop')
+            ? { totalBytes: 500_000_000_000, freeBytes: 150_000_000_000 }
+            : { totalBytes: 250_000_000_000, freeBytes: 80_000_000_000 },
+      );
 
       const res = await app.inject({
         method: 'GET',
@@ -541,6 +594,8 @@ describe('Steam Routes (/api/v1/settings/steam)', () => {
   });
 
   describe('POST /api/v1/settings/steam/session/clear (REQ-04)', () => {
+    beforeEach(configureSteamCmd);
+
     it('clears session tokens and updates sessionStatus to UNAUTHENTICATED', async () => {
       const clearSpy = vi.spyOn(steamRunnerService, 'clearSessionTokens').mockReturnValue({
         success: true,
@@ -615,6 +670,8 @@ describe('Steam Routes (/api/v1/settings/steam)', () => {
   });
 
   describe('POST /api/v1/settings/steam/session/login', () => {
+    beforeEach(configureSteamCmd);
+
     it('returns 400 STEAM_USERNAME_REQUIRED if authMode is not account', async () => {
       dbInstance.db
         .update(steamSettings)
@@ -803,6 +860,8 @@ describe('Steam Routes (/api/v1/settings/steam)', () => {
   });
 
   describe('POST /api/v1/settings/steam/diagnostics (REQ-07)', () => {
+    beforeEach(configureSteamCmd);
+
     it('executes diagnostics runner and returns probe metrics', async () => {
       vi.spyOn(steamRunnerService, 'runDiagnostics').mockResolvedValue({
         success: true,
@@ -981,23 +1040,11 @@ describe('Steam Routes (/api/v1/settings/steam)', () => {
   });
 
   describe('behavior pinned before the service extraction (R-SVC-4 goldens)', () => {
+    beforeEach(configureSteamCmd);
+
     const challengeId = 'c8273645-1234-4567-89ab-cdef01234567';
     const win = process.platform === 'win32';
     const storedCipher = 'iv:tag:stored';
-
-    const setRow = (values: Partial<typeof steamSettings.$inferInsert>) =>
-      dbInstance.db.update(steamSettings).set(values).where(eq(steamSettings.id, 'default')).run();
-
-    const readRow = () =>
-      dbInstance.db.select().from(steamSettings).where(eq(steamSettings.id, 'default')).get()!;
-
-    const send = (method: 'PATCH' | 'POST', url: string, payload?: Record<string, unknown>) =>
-      app.inject({
-        method,
-        url: `/api/v1/settings/steam${url}`,
-        headers: { authorization: `Bearer ${adminToken}` },
-        payload,
-      });
 
     it('reports the first invalid path (SteamCMD before workshop) and skips the later checks', async () => {
       const cmdSpy = vi.spyOn(steamPathService, 'validateSteamCmdPath').mockReturnValue({
@@ -1211,5 +1258,116 @@ describe('Steam Routes (/api/v1/settings/steam)', () => {
         expect(res.json().message).toBe('spawn exploded');
       },
     );
+  });
+
+  describe('unset Steam paths (AC-7, AC-8, AC-10, AC-12)', () => {
+    beforeEach(() => {
+      vi.spyOn(steamPathService, 'validateSteamCmdPath').mockResolvedValue({ valid: true });
+      vi.spyOn(steamPathService, 'validateStoragePath').mockResolvedValue({ valid: true });
+      setRow({
+        steamCmdPath: STEAMCMD,
+        steamWorkshopPath: '/srv/dayz/workshop',
+        steamMetaPath: '/srv/dayz/steamapps',
+        authMode: 'account',
+        steamUsername: 'admin_user',
+        steamPasswordEncrypted: 'iv:tag:pw',
+        sessionStatus: 'AUTHENTICATED',
+      });
+    });
+
+    it.each([
+      ['/session/clear', 'clearSessionTokens'],
+      ['/session/login', 'spawnAuthenticatedLogin'],
+      ['/diagnostics', 'runDiagnostics'],
+    ] as const)(
+      'refuses POST %s with 409 INVALID_STEAMCMD_PATH while SteamCMD is unset (AC-8)',
+      async (url, runnerMethod) => {
+        setRow({ steamCmdPath: null });
+        const runnerSpy = vi.spyOn(steamRunnerService, runnerMethod);
+
+        const res = await send('POST', url);
+
+        expect(res.statusCode).toBe(409);
+        expect(res.json()).toMatchObject({
+          errorCode: 'INVALID_STEAMCMD_PATH',
+          message: 'The SteamCMD path is not configured.',
+        });
+        expect(res.json().fieldErrors).toBeUndefined();
+        expect(runnerSpy).not.toHaveBeenCalled();
+        expect(readRow().sessionStatus).toBe('AUTHENTICATED');
+      },
+    );
+
+    it.each(['steamCmdPath', 'steamWorkshopPath', 'steamMetaPath'] as const)(
+      'clears %s when PATCH sends null and GET then returns null (AC-7)',
+      async field => {
+        const res = await send('PATCH', '', { [field]: null });
+
+        expect(res.statusCode).toBe(200);
+        expect(res.json()[field]).toBeNull();
+        expect(readRow()[field]).toBeNull();
+        expect((await send('GET', '')).json()[field]).toBeNull();
+      },
+    );
+
+    it.each(['steamCmdPath', 'steamWorkshopPath', 'steamMetaPath'] as const)(
+      'refuses an empty string for %s with 400 and a field error, keeping the path (AC-7)',
+      async field => {
+        const before = readRow()[field];
+
+        const res = await send('PATCH', '', { [field]: '' });
+
+        expect(res.statusCode).toBe(400);
+        expect(res.json().errorCode).toBe('VALIDATION_FAILED');
+        expect(Object.keys(res.json().fieldErrors)).toEqual([field]);
+        expect(readRow()[field]).toBe(before);
+      },
+    );
+
+    it('saves another setting while all paths are unset and keeps them unset (AC-5)', async () => {
+      setRow({ steamCmdPath: null, steamWorkshopPath: null, steamMetaPath: null });
+
+      const res = await send('PATCH', '', { branch: 'experimental', workshopAppId: 221101 });
+
+      expect(res.statusCode).toBe(200);
+      expect(res.json()).toMatchObject({
+        branch: 'experimental',
+        steamCmdPath: null,
+        steamWorkshopPath: null,
+        steamMetaPath: null,
+      });
+    });
+
+    it('accepts the old payload with three non-empty paths (AC-12)', async () => {
+      setRow({ steamCmdPath: null, steamWorkshopPath: null, steamMetaPath: null });
+      const payload = {
+        steamCmdPath: path.join(os.tmpdir(), 'other', 'steamcmd.exe'),
+        steamWorkshopPath: path.join(os.tmpdir(), 'other', 'workshop'),
+        steamMetaPath: path.join(os.tmpdir(), 'other', 'steamapps'),
+      };
+
+      const res = await send('PATCH', '', payload);
+
+      expect(res.statusCode).toBe(200);
+      expect(res.json()).toMatchObject(payload);
+      expect(readRow()).toMatchObject(payload);
+    });
+
+    it('answers diagnostics with 200 and reports an unset working folder as not configured (AC-10)', async () => {
+      setRow({ steamMetaPath: null, authMode: 'anonymous' });
+      // An invalid binary stops the probe before any process starts; the folder checks still run.
+      vi.spyOn(steamPathService, 'validateSteamCmdPath').mockResolvedValue({ valid: false });
+      const diskSpace = vi.spyOn(steamPathService, 'getAvailableDiskSpace');
+
+      const res = await send('POST', '/diagnostics');
+
+      expect(res.statusCode).toBe(200);
+      expect(res.json()).toMatchObject({ metaPathWritable: false, metaFreeBytes: null });
+      expect(
+        (res.json().logs as string[]).some(l => l.endsWith('Meta path check: NOT CONFIGURED')),
+      ).toBe(true);
+      expect(diskSpace).not.toHaveBeenCalledWith(null);
+      expect(diskSpace).not.toHaveBeenCalledWith('');
+    });
   });
 });

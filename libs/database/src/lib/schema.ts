@@ -99,9 +99,9 @@ export type NewServer = typeof servers.$inferInsert;
 
 export const steamSettings = sqliteTable('steam_settings', {
   id: text('id').primaryKey(),
-  steamCmdPath: text('steam_cmd_path').notNull(),
-  steamWorkshopPath: text('steam_workshop_path').notNull(),
-  steamMetaPath: text('steam_meta_path').notNull(),
+  steamCmdPath: text('steam_cmd_path'),
+  steamWorkshopPath: text('steam_workshop_path'),
+  steamMetaPath: text('steam_meta_path'),
   authMode: text('auth_mode', { enum: ['anonymous', 'account'] })
     .notNull()
     .default('anonymous'),

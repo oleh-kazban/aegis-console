@@ -157,7 +157,8 @@ export class SteamPathService {
   /**
    * Queries available free disk space on the partition containing the target directory.
    */
-  public async getAvailableDiskSpace(targetPath: string): Promise<number | undefined> {
+  public async getAvailableDiskSpace(targetPath: string | null): Promise<number | undefined> {
+    if (!targetPath) return undefined;
     const probeDir = await nearestExisting(path.resolve(targetPath));
 
     try {
@@ -177,7 +178,7 @@ export class SteamPathService {
    * Queries volume capacity (total and free bytes) on the partition containing the target directory.
    */
   public async getVolumeCapacity(
-    targetPath: string,
+    targetPath: string | null,
   ): Promise<{ totalBytes: number; freeBytes: number } | null> {
     if (!targetPath) return null;
     const probeDir = await nearestExisting(path.resolve(targetPath));

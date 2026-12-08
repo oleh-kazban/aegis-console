@@ -44,11 +44,11 @@ const localeColumn = (sqlite: Database.Database) =>
   );
 
 describe('Database Migrations — 0015_user_locale (R-LNG-1)', () => {
-  it('is registered last, with a name', () => {
-    const migration = migrations.find(m => m.id === MIGRATION_0015_ID);
+  it('is registered after 0014, with a name', () => {
+    const index = migrations.findIndex(m => m.id === MIGRATION_0015_ID);
 
-    expect(migration?.name).toBeTruthy();
-    expect(migrations[migrations.length - 1]?.id).toBe(MIGRATION_0015_ID);
+    expect(migrations[index]?.name).toBeTruthy();
+    expect(migrations[index - 1]?.id).toBe('0014_user_email_unique');
   });
 
   it('adds a nullable text locale column to users', () => {

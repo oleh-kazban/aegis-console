@@ -99,6 +99,16 @@ export function resolveSteamWebApiKeyPayload(
   return trimmed ? trimmed : undefined;
 }
 
+/** A path is sent only when the admin changed it; an emptied field clears it with `null`. */
+export function resolvePathPayload(
+  value: string,
+  stored: string | null,
+): string | null | undefined {
+  const trimmed = value.trim();
+  if (trimmed === (stored ?? '')) return undefined;
+  return trimmed || null;
+}
+
 export interface SteamFormValues extends Record<string, unknown> {
   authMode: 'anonymous' | 'account';
   steamUsername: string;
@@ -123,9 +133,9 @@ export function toSteamFormValues(settings: SteamSettingsDto): SteamFormValues {
     steamUsername: settings.steamUsername || '',
     steamPassword: '',
     isChangingPassword: false,
-    steamCmdPath: settings.steamCmdPath,
-    steamWorkshopPath: settings.steamWorkshopPath,
-    steamMetaPath: settings.steamMetaPath,
+    steamCmdPath: settings.steamCmdPath ?? '',
+    steamWorkshopPath: settings.steamWorkshopPath ?? '',
+    steamMetaPath: settings.steamMetaPath ?? '',
     gameServerAppId: settings.gameServerAppId,
     workshopAppId: settings.workshopAppId,
     useCustomBranch: settings.branch !== 'public' || settings.hasBranchPassword,
@@ -158,11 +168,17 @@ export function buildSteamSettingsDto(
     values.clearApiKeyOnSave,
     values.steamWebApiKey,
   );
+  const steamCmdPath = resolvePathPayload(values.steamCmdPath, settings.steamCmdPath);
+  const steamWorkshopPath = resolvePathPayload(
+    values.steamWorkshopPath,
+    settings.steamWorkshopPath,
+  );
+  const steamMetaPath = resolvePathPayload(values.steamMetaPath, settings.steamMetaPath);
   return {
     authMode: values.authMode,
-    steamCmdPath: values.steamCmdPath.trim(),
-    steamWorkshopPath: values.steamWorkshopPath.trim(),
-    steamMetaPath: values.steamMetaPath.trim(),
+    ...(steamCmdPath !== undefined && { steamCmdPath }),
+    ...(steamWorkshopPath !== undefined && { steamWorkshopPath }),
+    ...(steamMetaPath !== undefined && { steamMetaPath }),
     gameServerAppId: values.gameServerAppId,
     workshopAppId: values.workshopAppId,
     branch: values.useCustomBranch ? values.branch.trim() || 'public' : 'public',

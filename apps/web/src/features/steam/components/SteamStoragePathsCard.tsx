@@ -1,7 +1,8 @@
+import { type ReactNode, useId } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import type { SteamSettingsDto } from '@aegis/api-contracts';
-import { Card, Input, ProgressBar } from '@aegis/ui';
+import { Card, Input, ProgressBar, Tag } from '@aegis/ui';
 
 import type { SteamSettingsFormState } from '../hooks/useSteamSettingsForm';
 import { resolveStorageVariant } from '../steam-settings.utils';
@@ -41,6 +42,47 @@ function WorkshopCapacityBar({ storage }: { storage?: { totalBytes: number; free
   );
 }
 
+type PathKey = 'steamCmdPath' | 'steamWorkshopPath' | 'steamMetaPath';
+
+interface PathFieldProps {
+  field: PathKey;
+  i18nKey: 'steamCmd' | 'workshop' | 'meta';
+  settings: SteamSettingsDto;
+  form: SteamSettingsFormState;
+  children?: ReactNode;
+}
+
+/** One path input; the "Not configured" tag follows the saved value, not the typed one. */
+function PathField({ field, i18nKey, settings, form, children }: PathFieldProps) {
+  const { t } = useTranslation();
+  const tagId = useId();
+  const notConfigured = settings[field] === null;
+
+  return (
+    <div className="space-y-1">
+      <Input
+        label={t(`steam.paths.${i18nKey}Label`)}
+        placeholder={t(`steam.paths.${i18nKey}Placeholder`)}
+        value={form.values[field]}
+        error={form.fieldErrors[field]}
+        aria-describedby={notConfigured ? tagId : undefined}
+        onChange={e => {
+          form.setField(field, e.target.value);
+        }}
+      />
+      <div className="flex flex-wrap items-center gap-2">
+        {notConfigured && (
+          <Tag variant="subtle" color="default" id={tagId}>
+            {t('steam.paths.notConfigured')}
+          </Tag>
+        )}
+        <p className="text-xs text-[var(--color-text-muted)]">{t(`steam.paths.${i18nKey}Hint`)}</p>
+      </div>
+      {children}
+    </div>
+  );
+}
+
 interface SteamStoragePathsCardProps {
   settings: SteamSettingsDto;
   form: SteamSettingsFormState;
@@ -48,50 +90,15 @@ interface SteamStoragePathsCardProps {
 
 export function SteamStoragePathsCard({ settings, form }: SteamStoragePathsCardProps) {
   const { t } = useTranslation();
-  const { values, fieldErrors, setField } = form;
 
   return (
     <Card title={t('steam.paths.title')} subtitle={t('steam.paths.subtitle')}>
       <div className="space-y-4 pt-2">
-        <div className="space-y-1">
-          <Input
-            label={t('steam.paths.steamCmdLabel')}
-            placeholder={t('steam.paths.steamCmdPlaceholder')}
-            value={values.steamCmdPath}
-            error={fieldErrors.steamCmdPath}
-            onChange={e => {
-              setField('steamCmdPath', e.target.value);
-            }}
-          />
-          <p className="text-xs text-[var(--color-text-muted)]">{t('steam.paths.steamCmdHint')}</p>
-        </div>
-
-        <div className="space-y-1">
-          <Input
-            label={t('steam.paths.workshopLabel')}
-            placeholder={t('steam.paths.workshopPlaceholder')}
-            value={values.steamWorkshopPath}
-            error={fieldErrors.steamWorkshopPath}
-            onChange={e => {
-              setField('steamWorkshopPath', e.target.value);
-            }}
-          />
-          <p className="text-xs text-[var(--color-text-muted)]">{t('steam.paths.workshopHint')}</p>
+        <PathField field="steamCmdPath" i18nKey="steamCmd" settings={settings} form={form} />
+        <PathField field="steamWorkshopPath" i18nKey="workshop" settings={settings} form={form}>
           <WorkshopCapacityBar storage={settings.storageStats?.workshop} />
-        </div>
-
-        <div className="space-y-1">
-          <Input
-            label={t('steam.paths.metaLabel')}
-            placeholder={t('steam.paths.metaPlaceholder')}
-            value={values.steamMetaPath}
-            error={fieldErrors.steamMetaPath}
-            onChange={e => {
-              setField('steamMetaPath', e.target.value);
-            }}
-          />
-          <p className="text-xs text-[var(--color-text-muted)]">{t('steam.paths.metaHint')}</p>
-        </div>
+        </PathField>
+        <PathField field="steamMetaPath" i18nKey="meta" settings={settings} form={form} />
       </div>
     </Card>
   );

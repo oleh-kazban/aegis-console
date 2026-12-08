@@ -19,6 +19,8 @@ export const steamUkUA = {
       'Збережені квитки сеансу дають змогу оновлювати моди автоматично, без інтерактивних запитів',
     clear: 'Очистити сеанс',
     authenticate: 'Автентифікувати',
+    steamCmdNotConfigured:
+      'Щоб очистити сеанс, увійти або запустити діагностику, вкажіть шлях до SteamCMD нижче.',
   },
   auth: {
     title: 'Автентифікація Steam і сховище облікових даних',
@@ -56,6 +58,7 @@ export const steamUkUA = {
     help: 'Необов’язковий ключ, який використовується лише на сервері для пошуку в Steam Workshop за ключовими словами. Створіть ключ на <site>steamcommunity.com/dev/apikey<icon/></site>.',
   },
   paths: {
+    notConfigured: 'Не налаштовано',
     title: 'Шляхи файлової системи та сховища Workshop',
     subtitle: 'Локальні теки для програми SteamCMD, завантажень Workshop і метаданих сеансу',
     steamCmdLabel: 'Шлях до SteamCMD',
@@ -107,6 +110,9 @@ export const steamUkUA = {
     workshopStorage: 'Сховище Workshop',
     metaStorage: 'Сховище метаданих',
     metaDescription: 'Маніфести VDF і токени сеансу',
+    notConfigured: 'Не налаштовано',
+    notConfiguredMain: 'Теку не вказано',
+    notConfiguredHint: 'Вкажіть цю теку в картці шляхів сховища та збережіть.',
     writable: 'Доступне для запису',
     locked: 'Заблоковано',
     unknown: 'Невідомо',

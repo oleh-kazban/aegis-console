@@ -35,9 +35,9 @@ export type StorageStats = z.infer<typeof storageStatsSchema>;
 
 export const steamSettingsSchema = z.object({
   id: z.string(),
-  steamCmdPath: safePathSchema,
-  steamWorkshopPath: safePathSchema,
-  steamMetaPath: safePathSchema,
+  steamCmdPath: safePathSchema.nullable(),
+  steamWorkshopPath: safePathSchema.nullable(),
+  steamMetaPath: safePathSchema.nullable(),
   authMode: steamAuthModeSchema,
   steamUsername: z.string().nullable().optional(),
   hasPassword: z.boolean(),
@@ -79,9 +79,9 @@ const steamSecretSchema = (label: string) =>
     });
 
 export const updateSteamSettingsSchema = z.object({
-  steamCmdPath: safePathSchema.optional(),
-  steamWorkshopPath: safePathSchema.optional(),
-  steamMetaPath: safePathSchema.optional(),
+  steamCmdPath: safePathSchema.nullable().optional(),
+  steamWorkshopPath: safePathSchema.nullable().optional(),
+  steamMetaPath: safePathSchema.nullable().optional(),
   authMode: steamAuthModeSchema.optional(),
   steamUsername: z
     .string()

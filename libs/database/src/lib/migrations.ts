@@ -8,10 +8,13 @@ import {
 } from '@aegis/api-contracts';
 
 import { decryptVaultSecret, encryptVaultSecret, resolveVaultKey, verifyVaultKey } from './crypto';
+import { migrateSteamSettingsNullablePaths } from './steam-settings-paths';
 import { ensureUserEmailIndex } from './user-email-index';
 
 export interface MigrationOptions {
   vaultKeyDir?: string;
+  /** Set by `runMigrations` when no migration was applied before; callers leave it out. */
+  freshDatabase?: boolean;
 }
 
 export interface DsmMigration {
@@ -500,6 +503,12 @@ export const migrations: DsmMigration[] = [
       }
     },
   },
+  {
+    id: '0016_steam_settings_nullable_paths',
+    name: 'Allow unset Steam paths and clear the guessed defaults',
+    up: (sqlite, options) =>
+      migrateSteamSettingsNullablePaths(sqlite, { fresh: options?.freshDatabase }),
+  },
 ];
 
 export function runMigrations(sqlite: Database.Database, options?: MigrationOptions): void {
@@ -516,10 +525,11 @@ export function runMigrations(sqlite: Database.Database, options?: MigrationOpti
   const executeMigrations = sqlite.transaction(() => {
     const appliedRows = sqlite.prepare('SELECT id FROM _dsm_migrations').all() as { id: string }[];
     const appliedIds = new Set(appliedRows.map(r => r.id));
+    const runOptions = { ...options, freshDatabase: appliedIds.size === 0 };
 
     for (const migration of migrations) {
       if (!appliedIds.has(migration.id)) {
-        migration.up(sqlite, options);
+        migration.up(sqlite, runOptions);
         sqlite
           .prepare('INSERT INTO _dsm_migrations (id, name, applied_at) VALUES (?, ?, ?)')
           .run(migration.id, migration.name, Date.now());

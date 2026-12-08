@@ -13,6 +13,8 @@ interface SteamSessionBannerProps {
   isClearingSession: boolean;
   onLoginSession: () => void;
   isLoggingIn: boolean;
+  /** Set while SteamCMD is not configured: the session actions are inert and described by it. */
+  disabledReasonId?: string;
 }
 
 export function SteamSessionBanner({
@@ -21,8 +23,10 @@ export function SteamSessionBanner({
   isClearingSession,
   onLoginSession,
   isLoggingIn,
+  disabledReasonId,
 }: SteamSessionBannerProps) {
   const { t } = useTranslation();
+  const inert = disabledReasonId !== undefined;
   return (
     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] shadow-[var(--shadow-card)]">
       <div className="flex items-center gap-3">
@@ -46,7 +50,9 @@ export function SteamSessionBanner({
             <Button
               variant="secondary"
               leftIcon={Trash2}
-              onClick={onClearSession}
+              aria-disabled={inert || undefined}
+              aria-describedby={disabledReasonId}
+              onClick={inert ? undefined : onClearSession}
               isLoading={isClearingSession}
             >
               {t('steam.session.clear')}
@@ -55,7 +61,9 @@ export function SteamSessionBanner({
             <Button
               variant="primary"
               leftIcon={Fingerprint}
-              onClick={onLoginSession}
+              aria-disabled={inert || undefined}
+              aria-describedby={disabledReasonId}
+              onClick={inert ? undefined : onLoginSession}
               isLoading={isLoggingIn}
             >
               {t('steam.session.authenticate')}

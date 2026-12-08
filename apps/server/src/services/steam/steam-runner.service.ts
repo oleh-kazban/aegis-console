@@ -1,7 +1,5 @@
 import type { ChildProcess } from 'node:child_process';
 import crypto from 'node:crypto';
-import fs from 'node:fs';
-import path from 'node:path';
 
 import {
   isSafeSteamUsername,
@@ -19,9 +17,14 @@ import { decryptVaultSecret, type SteamSettings } from '@aegis/database';
 
 import { type SseHub, sseHub } from '../realtime/sse-hub';
 
-import { pathExists } from './steam-fs';
 import { type SteamPathService, steamPathService } from './steam-path.service';
 import { clearSteamSessionFiles, getSteamSessionDirs, hasSteamSession } from './steam-session-dir';
+import {
+  checkStorageFolder,
+  requireSteamCmdPath,
+  resolveSteamCmdBinary,
+  steamCmdWorkingDir,
+} from './steamcmd-paths';
 import {
   killSteamCmd,
   runSteamCmdSignIn,
@@ -51,12 +54,6 @@ const UNUSABLE_PASSWORD_REASON = 'The stored Steam password could not be decrypt
 const UNSAFE_USERNAME_REASON =
   'The stored Steam username is not valid. Enter the username again and save the settings';
 
-function formatFreeGb(freeBytes: number | null): string {
-  return freeBytes === null
-    ? 'free space unknown'
-    : `${(freeBytes / 1024 ** 3).toFixed(2)} GB free`;
-}
-
 export class SteamRunnerService {
   private activeChallenges = new Map<string, ActiveChallenge>();
   private activeDiagnosticProcess: ChildProcess | null = null;
@@ -67,22 +64,7 @@ export class SteamRunnerService {
     private pathService: SteamPathService = steamPathService,
   ) {}
 
-  public async resolveBinaryPath(configuredPath: string): Promise<string> {
-    const resolved = path.resolve(configuredPath);
-    try {
-      if ((await fs.promises.stat(resolved)).isDirectory()) {
-        const winExe = path.join(resolved, 'steamcmd.exe');
-        if (await pathExists(winExe)) return winExe;
-        const shExe = path.join(resolved, 'steamcmd.sh');
-        if (await pathExists(shExe)) return shExe;
-      }
-    } catch (err) {
-      // an absent path resolves to itself; any other failure is real
-      const code = (err as NodeJS.ErrnoException).code;
-      if (code !== 'ENOENT' && code !== 'ENOTDIR') throw err;
-    }
-    return resolved;
-  }
+  public readonly resolveBinaryPath = resolveSteamCmdBinary;
 
   public isBusy(): boolean {
     return (
@@ -93,38 +75,18 @@ export class SteamRunnerService {
   }
 
   private async validateAllPaths(settings: SteamSettings, logs: string[]) {
-    const cmdVal = await this.pathService.validateSteamCmdPath(settings.steamCmdPath);
+    const cmdVal = await this.pathService.validateSteamCmdPath(settings.steamCmdPath ?? '');
     const steamCmdValid = cmdVal.valid;
     logs.push(
       `[${new Date().toISOString()}] SteamCMD binary check: ${steamCmdValid ? 'VALID' : 'INVALID'} (${settings.steamCmdPath})`,
     );
 
-    const workshopVal = await this.pathService.validateStoragePath(settings.steamWorkshopPath);
-    const workshopWritable = workshopVal.valid;
-    const workshopFreeBytes =
-      workshopVal.freeBytes ??
-      (await this.pathService.getAvailableDiskSpace(settings.steamWorkshopPath)) ??
-      null;
-    logs.push(
-      `[${new Date().toISOString()}] Workshop path check: ${workshopWritable ? 'WRITABLE' : 'UNWRITABLE'} (${formatFreeGb(workshopFreeBytes)})`,
-    );
-
-    const metaVal = await this.pathService.validateStoragePath(settings.steamMetaPath);
-    const metaWritable = metaVal.valid;
-    const metaFreeBytes =
-      metaVal.freeBytes ??
-      (await this.pathService.getAvailableDiskSpace(settings.steamMetaPath)) ??
-      null;
-    logs.push(
-      `[${new Date().toISOString()}] Meta path check: ${metaWritable ? 'WRITABLE' : 'UNWRITABLE'} (${formatFreeGb(metaFreeBytes)})`,
-    );
-
+    const check = (value: string | null, label: string) =>
+      checkStorageFolder(this.pathService, value, label, logs);
     return {
       steamCmdValid,
-      workshopWritable,
-      workshopFreeBytes,
-      metaWritable,
-      metaFreeBytes,
+      workshop: await check(settings.steamWorkshopPath, 'Workshop path'),
+      meta: await check(settings.steamMetaPath, 'Meta path'),
     };
   }
 
@@ -225,6 +187,19 @@ export class SteamRunnerService {
     this.isRunningOperation = false;
   }
 
+  /** Marks the runner busy in the same tick as the check, so two requests cannot both pass it. */
+  private acquireOperation(message: string): void {
+    if (this.isBusy()) {
+      throw Object.assign(new Error(message), { errorCode: 'TASK_CONCURRENCY_CONFLICT' });
+    }
+    this.isRunningOperation = true;
+  }
+
+  private readonly failRun = (err: unknown): never => {
+    this.releaseOperation();
+    throw err;
+  };
+
   private spawnSignIn(
     driverOptions: Omit<StartSignInOptions, 'onStatusChange'>,
     challengeId: string,
@@ -289,13 +264,8 @@ export class SteamRunnerService {
     vaultKey?: Buffer,
     onStatusChange?: (status: SteamSessionStatusType) => void,
   ): Promise<SteamDiagnosticsResultDto> {
-    if (this.isBusy()) {
-      const error = new Error('Another Steam task or diagnostic run is currently in progress.');
-      (error as unknown as { errorCode: string }).errorCode = 'TASK_CONCURRENCY_CONFLICT';
-      throw error;
-    }
-
-    this.isRunningOperation = true;
+    requireSteamCmdPath(settings.steamCmdPath);
+    this.acquireOperation('Another Steam task or diagnostic run is currently in progress.');
     const logs: string[] = [];
     const timestamp = new Date().toISOString();
     logs.push(`[${timestamp}] Starting SteamCMD diagnostics probe`);
@@ -306,17 +276,17 @@ export class SteamRunnerService {
       return {
         success: false,
         steamCmdValid: false,
-        workshopPathWritable: pathStats.workshopWritable,
-        workshopFreeBytes: pathStats.workshopFreeBytes,
-        metaPathWritable: pathStats.metaWritable,
-        metaFreeBytes: pathStats.metaFreeBytes,
+        workshopPathWritable: pathStats.workshop.writable,
+        workshopFreeBytes: pathStats.workshop.freeBytes,
+        metaPathWritable: pathStats.meta.writable,
+        metaFreeBytes: pathStats.meta.freeBytes,
         connectionSuccess: false,
         logs,
         timestamp,
       };
     }
 
-    const binaryPath = await this.resolveBinaryPath(settings.steamCmdPath);
+    const binaryPath = await this.resolveBinaryPath(settings.steamCmdPath).catch(this.failRun);
     let connectionSuccess = false;
     let latencyMs: number | undefined;
     let steamCmdVersion: string | undefined;
@@ -341,7 +311,7 @@ export class SteamRunnerService {
       if (refused) {
         throw new Error(refused);
       }
-      const cwd = (await pathExists(settings.steamMetaPath)) ? settings.steamMetaPath : undefined;
+      const cwd = await steamCmdWorkingDir(settings.steamMetaPath, binaryPath);
       const execResult = await this.executeChildProbe({
         binaryPath,
         args,
@@ -381,16 +351,13 @@ export class SteamRunnerService {
 
     return {
       success:
-        pathStats.steamCmdValid &&
-        pathStats.workshopWritable &&
-        pathStats.metaWritable &&
-        connectionSuccess,
+        pathStats.steamCmdValid && pathStats.workshop.ok && pathStats.meta.ok && connectionSuccess,
       steamCmdValid: pathStats.steamCmdValid,
       steamCmdVersion,
-      workshopPathWritable: pathStats.workshopWritable,
-      workshopFreeBytes: pathStats.workshopFreeBytes,
-      metaPathWritable: pathStats.metaWritable,
-      metaFreeBytes: pathStats.metaFreeBytes,
+      workshopPathWritable: pathStats.workshop.writable,
+      workshopFreeBytes: pathStats.workshop.freeBytes,
+      metaPathWritable: pathStats.meta.writable,
+      metaFreeBytes: pathStats.meta.freeBytes,
       connectionSuccess,
       latencyMs,
       logs,
@@ -406,17 +373,11 @@ export class SteamRunnerService {
     vaultKey: Buffer,
     onStatusChange?: (status: SteamSessionStatusType) => void,
   ): Promise<void> {
-    if (this.isBusy()) {
-      const error = new Error('Another Steam task is currently active.');
-      (error as unknown as { errorCode: string }).errorCode = 'TASK_CONCURRENCY_CONFLICT';
-      throw error;
-    }
-
-    this.isRunningOperation = true;
+    this.acquireOperation('Another Steam task is currently active.');
     if (this.rejectUnsafeUsername(settings, onStatusChange)) {
       return;
     }
-    const binaryPath = await this.resolveBinaryPath(settings.steamCmdPath);
+    const binaryPath = await this.resolveBinaryPath(settings.steamCmdPath).catch(this.failRun);
     const hasSession = await hasSteamSession(
       await getSteamSessionDirs(binaryPath),
       settings.steamUsername ?? '',
@@ -436,7 +397,7 @@ export class SteamRunnerService {
     const { run, challengeId } = this.startSignIn({
       binaryPath,
       args,
-      cwd: (await pathExists(settings.steamMetaPath)) ? settings.steamMetaPath : undefined,
+      cwd: await steamCmdWorkingDir(settings.steamMetaPath, binaryPath),
       logs: [],
       getPassword: hasSession ? undefined : this.passwordGetter(settings, vaultKey),
       accountSignIn: true,
@@ -550,7 +511,7 @@ export class SteamRunnerService {
   }
 
   public async clearSessionTokens(
-    steamCmdPath: string,
+    steamCmdPath: string | null,
   ): Promise<{ success: boolean; clearedCount: number }> {
     const dirs = await getSteamSessionDirs(await this.resolveBinaryPath(steamCmdPath));
     try {

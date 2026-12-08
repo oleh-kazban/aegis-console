@@ -122,6 +122,27 @@ describe('Steam Contracts (libs/api-contracts)', () => {
       expect(parsed.steamCmdPath).toBe('/usr/games/steamcmd');
     });
 
+    it('accepts all three paths as null (unset) (AC-1)', () => {
+      const parsed = steamSettingsSchema.parse({
+        ...validSettings,
+        steamCmdPath: null,
+        steamWorkshopPath: null,
+        steamMetaPath: null,
+      });
+      expect(parsed.steamCmdPath).toBeNull();
+      expect(parsed.steamWorkshopPath).toBeNull();
+      expect(parsed.steamMetaPath).toBeNull();
+    });
+
+    it.each(['steamCmdPath', 'steamWorkshopPath', 'steamMetaPath'] as const)(
+      'still requires %s to be present in the response',
+      field => {
+        const withoutField: Record<string, unknown> = { ...validSettings };
+        delete withoutField[field];
+        expect(steamSettingsSchema.safeParse(withoutField).success).toBe(false);
+      },
+    );
+
     it('rejects paths with directory traversal sequences (GUARD-01)', () => {
       expect(() =>
         steamSettingsSchema.parse({
@@ -229,6 +250,31 @@ describe('Steam Contracts (libs/api-contracts)', () => {
           steamWorkshopPath: 'C:\\valid\\..\\traversal\\workshop',
         }),
       ).toThrow();
+    });
+
+    it.each(['steamCmdPath', 'steamWorkshopPath', 'steamMetaPath'] as const)(
+      'accepts null for %s to clear it (AC-7)',
+      field => {
+        expect(updateSteamSettingsSchema.parse({ [field]: null })).toEqual({ [field]: null });
+      },
+    );
+
+    it.each(['steamCmdPath', 'steamWorkshopPath', 'steamMetaPath'] as const)(
+      'refuses an empty string for %s and reports the field (AC-7)',
+      field => {
+        const result = updateSteamSettingsSchema.safeParse({ [field]: '' });
+        expect(result.success).toBe(false);
+        expect(result.error?.issues[0]?.path).toEqual([field]);
+      },
+    );
+
+    it('keeps the old payload shape with three non-empty paths (AC-12)', () => {
+      const dto = {
+        steamCmdPath: '/opt/steamcmd/steamcmd.sh',
+        steamWorkshopPath: 'D:\\DayZ\\workshop',
+        steamMetaPath: '/srv/steamapps',
+      };
+      expect(updateSteamSettingsSchema.parse(dto)).toEqual(dto);
     });
 
     it('rejects invalid App ID in partial updates', () => {

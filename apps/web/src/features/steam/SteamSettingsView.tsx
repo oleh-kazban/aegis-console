@@ -57,6 +57,10 @@ export function SteamSettingsView() {
         result={actions.diagResult}
         isLoading={actions.isRunningDiagnostics}
         onClose={actions.closeDiag}
+        notConfigured={{
+          workshop: settings?.steamWorkshopPath === null,
+          meta: settings?.steamMetaPath === null,
+        }}
       />
     </PageContainer>
   );

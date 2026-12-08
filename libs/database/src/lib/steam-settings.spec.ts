@@ -8,7 +8,7 @@ import { runMigrations } from './migrations';
 import { steamSettings } from './schema';
 
 describe('Steam Settings Persistence & Migration 0004 (libs/database)', () => {
-  it('initializes steam_settings table with default singleton row during database boot', () => {
+  it('initializes the singleton row at boot with unset paths and the other defaults (AC-1)', () => {
     const instance = initDatabase({ dbPath: ':memory:' });
     try {
       const records = instance.db.select().from(steamSettings).all();
@@ -23,9 +23,9 @@ describe('Steam Settings Persistence & Migration 0004 (libs/database)', () => {
       expect(defaultRow.sessionStatus).toBe('UNAUTHENTICATED');
       expect(defaultRow.steamPasswordEncrypted).toBeNull();
       expect(defaultRow.branchPasswordEncrypted).toBeNull();
-      expect(defaultRow.steamCmdPath).toBeDefined();
-      expect(defaultRow.steamWorkshopPath).toBeDefined();
-      expect(defaultRow.steamMetaPath).toBeDefined();
+      expect(defaultRow.steamCmdPath).toBeNull();
+      expect(defaultRow.steamWorkshopPath).toBeNull();
+      expect(defaultRow.steamMetaPath).toBeNull();
     } finally {
       instance.close();
     }

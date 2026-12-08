@@ -4,7 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { apiClient } from '@aegis/api-client';
+import { apiClient, ApiError } from '@aegis/api-client';
 import type { SteamDiagnosticsResultDto } from '@aegis/api-contracts';
 import { showToast } from '@aegis/ui';
 
@@ -209,5 +209,29 @@ describe('useSteamSessionActions', () => {
         undefined,
       ),
     );
+  });
+
+  describe('a stale page sends an action while SteamCMD is unset (AC-9)', () => {
+    const refusal = () =>
+      new ApiError('The SteamCMD path is not configured.', 409, {
+        statusCode: 409,
+        error: 'Conflict',
+        errorCode: 'INVALID_STEAMCMD_PATH',
+        message: 'The SteamCMD path is not configured.',
+      });
+
+    it.each([
+      ['clear', 'clearSession', 'handleClearSession'],
+      ['login', 'loginSession', 'handleLoginSession'],
+      ['diagnostics', 'runDiagnostics', 'handleRunDiagnostics'],
+    ] as const)('raises a red toast for the 409 refusal of %s', async (_n, endpoint, handler) => {
+      vi.mocked(apiClient.steam[endpoint]).mockRejectedValueOnce(refusal());
+      const { result } = setup();
+
+      act(() => result.current[handler]());
+
+      await waitFor(() => expect(showToast.error).toHaveBeenCalledTimes(1));
+      expect(showToast.success).not.toHaveBeenCalled();
+    });
   });
 });

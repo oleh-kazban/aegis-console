@@ -19,6 +19,8 @@ export const steamEnUS = {
       'Cached session tickets enable automated headless mod updates without interactive prompts',
     clear: 'Clear Session',
     authenticate: 'Authenticate Session',
+    steamCmdNotConfigured:
+      'Set the SteamCMD path below to clear the session, sign in or run diagnostics.',
   },
   auth: {
     title: 'Steam Authentication & Credential Vault',
@@ -46,7 +48,7 @@ export const steamEnUS = {
     title: 'Steam Web API Key (Workshop Search)',
     stored: 'API Key Stored & Encrypted',
     willClear: 'Will Clear on Save',
-    notConfigured: 'Not Configured',
+    notConfigured: 'Not configured',
     change: 'Change Key',
     clear: 'Clear Key',
     clearPending: 'Stored Steam Web API key will be removed when you save changes.',
@@ -56,6 +58,7 @@ export const steamEnUS = {
     help: 'Optional key used strictly server-side to query Steam Workshop keyword search. Generate a key at <site>steamcommunity.com/dev/apikey<icon/></site>.',
   },
   paths: {
+    notConfigured: 'Not configured',
     title: 'Filesystem & Workshop Storage Paths',
     subtitle:
       'Local filesystem directories for the SteamCMD binary, workshop downloads, and session metadata',
@@ -110,6 +113,9 @@ export const steamEnUS = {
     workshopStorage: 'Workshop Storage',
     metaStorage: 'Metadata Storage',
     metaDescription: 'VDF manifests & session tokens',
+    notConfigured: 'Not configured',
+    notConfiguredMain: 'No folder set',
+    notConfiguredHint: 'Set this folder in the storage paths card and save.',
     writable: 'Writable',
     locked: 'Locked',
     unknown: 'Unknown',

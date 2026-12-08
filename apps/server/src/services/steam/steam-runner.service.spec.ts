@@ -10,7 +10,7 @@ import { encryptVaultSecret, type SteamSettings } from '@aegis/database';
 
 import type { SseHub } from '../realtime/sse-hub';
 
-import type { SteamPathService } from './steam-path.service';
+import { SteamPathService } from './steam-path.service';
 import { SteamRunnerService } from './steam-runner.service';
 
 interface MockChildProcess extends EventEmitter {
@@ -374,7 +374,8 @@ describe('SteamRunnerService (apps/server/src/services/steam)', () => {
   describe('Challenge Response & Stdin Pipeline (GUARD-02)', () => {
     const fakeSettings: SteamSettings = {
       id: 'default',
-      steamCmdPath: 'steamcmd',
+      // Absolute on every host: a relative path is refused as unset (AC-8).
+      steamCmdPath: path.join(os.tmpdir(), 'steamcmd', 'steamcmd.exe'),
       steamWorkshopPath: os.tmpdir(),
       steamMetaPath: os.tmpdir(),
       authMode: 'account',
@@ -1473,6 +1474,251 @@ describe('SteamRunnerService (apps/server/src/services/steam)', () => {
         expect(failed).toHaveLength(1);
         expect(JSON.stringify(vi.mocked(mockHub.broadcast).mock.calls)).not.toContain(PASSWORD);
         expect(JSON.stringify(failed)).toContain('***');
+      });
+    });
+
+    describe('unset Steam paths (AC-8, AC-10, AC-11)', () => {
+      let aegisCwd: string;
+      let paths: {
+        validateSteamCmdPath: ReturnType<typeof vi.fn>;
+        validateStoragePath: ReturnType<typeof vi.fn>;
+        getAvailableDiskSpace: ReturnType<typeof vi.fn>;
+        validateLexicalPath: ReturnType<typeof vi.fn>;
+      };
+      let pathsRunner: SteamRunnerService;
+      const spawnCwd = () => (mockSpawn.mock.calls[0]?.[2] as { cwd?: string }).cwd;
+
+      beforeEach(() => {
+        // The Aegis working directory, with a SteamCMD and a session next to it.
+        // process.chdir is not allowed in worker threads; path.resolve reads process.cwd().
+        aegisCwd = fs.mkdtempSync(path.join(os.tmpdir(), 'dsm-aegis-cwd-'));
+        for (const file of ['steamcmd.exe', 'steamcmd.sh', 'ssfn1']) {
+          fs.writeFileSync(path.join(aegisCwd, file), 'x');
+        }
+        fs.mkdirSync(path.join(aegisCwd, 'config'));
+        fs.writeFileSync(path.join(aegisCwd, 'config', 'config.vdf'), 'vdf');
+        fs.mkdirSync(path.join(aegisCwd, 'Steam', 'config'), { recursive: true });
+        fs.writeFileSync(path.join(aegisCwd, 'Steam', 'ssfn2'), 'x');
+        fs.writeFileSync(path.join(aegisCwd, 'Steam', 'config', 'config.vdf'), 'vdf');
+        vi.spyOn(process, 'cwd').mockReturnValue(aegisCwd);
+
+        paths = {
+          validateSteamCmdPath: vi.fn().mockResolvedValue({ valid: true }),
+          validateStoragePath: vi.fn().mockResolvedValue({ valid: true, freeBytes: 5 }),
+          getAvailableDiskSpace: vi.fn().mockResolvedValue(999),
+          validateLexicalPath: vi.fn().mockReturnValue({ valid: true }),
+        };
+        pathsRunner = new SteamRunnerService(mockHub, paths as unknown as SteamPathService);
+      });
+
+      afterEach(() => {
+        vi.mocked(process.cwd).mockRestore();
+        fs.rmSync(aegisCwd, { recursive: true, force: true });
+      });
+
+      const sessionFilesRemain = () => {
+        expect(fs.existsSync(path.join(aegisCwd, 'ssfn1'))).toBe(true);
+        expect(fs.existsSync(path.join(aegisCwd, 'config', 'config.vdf'))).toBe(true);
+        expect(fs.existsSync(path.join(aegisCwd, 'Steam', 'ssfn2'))).toBe(true);
+        expect(fs.existsSync(path.join(aegisCwd, 'Steam', 'config', 'config.vdf'))).toBe(true);
+      };
+
+      it.each([
+        ['win32', 'unset', null],
+        ['win32', 'empty', ''],
+        ['win32', 'relative', 'steamcmd.exe'],
+        ['linux', 'unset', null],
+        ['linux', 'empty', ''],
+        ['linux', 'relative', 'steamcmd.sh'],
+      ] as const)(
+        'on %s refuses to clear the session for an %s SteamCMD path and deletes nothing in the working directory',
+        async (platform, _name, value) => {
+          Object.defineProperty(process, 'platform', { value: platform });
+
+          await expect(runner.clearSessionTokens(value)).rejects.toMatchObject({
+            statusCode: 409,
+            errorCode: 'INVALID_STEAMCMD_PATH',
+          });
+          sessionFilesRemain();
+        },
+      );
+
+      it.each([
+        ['unset', null],
+        ['empty', ''],
+      ] as const)(
+        'refuses to resolve an %s SteamCMD path to the working directory',
+        async (_n, v) => {
+          await expect(runner.resolveBinaryPath(v)).rejects.toMatchObject({
+            errorCode: 'INVALID_STEAMCMD_PATH',
+          });
+        },
+      );
+
+      it('starts no login process for an unset SteamCMD path', async () => {
+        await expect(
+          runner.spawnAuthenticatedLogin({ ...baseSettings(), steamCmdPath: null }, vaultKey),
+        ).rejects.toMatchObject({ errorCode: 'INVALID_STEAMCMD_PATH' });
+        expect(mockSpawn).not.toHaveBeenCalled();
+        sessionFilesRemain();
+      });
+
+      it('starts no diagnostics process for an unset SteamCMD path', async () => {
+        await expect(
+          runner.runDiagnostics({ ...baseSettings(), steamCmdPath: null }, vaultKey),
+        ).rejects.toMatchObject({ errorCode: 'INVALID_STEAMCMD_PATH' });
+        expect(mockSpawn).not.toHaveBeenCalled();
+      });
+
+      it('reports an uninspectable SteamCMD binary as invalid without throwing or staying busy (CR-1)', async () => {
+        const binary = baseSettings().steamCmdPath;
+        const realStat = fs.promises.stat.bind(fs.promises);
+        vi.spyOn(fs.promises, 'stat').mockImplementation(async (target, options) => {
+          if (target === binary) {
+            throw Object.assign(new Error('EACCES: permission denied'), { code: 'EACCES' });
+          }
+          return realStat(target, options);
+        });
+        const realRunner = new SteamRunnerService(mockHub, new SteamPathService());
+
+        const result = await realRunner.runDiagnostics(baseSettings(), vaultKey);
+
+        expect(result.steamCmdValid).toBe(false);
+        expect(result.success).toBe(false);
+        expect(mockSpawn).not.toHaveBeenCalled();
+        expect(realRunner.isBusy()).toBe(false);
+        vi.mocked(fs.promises.stat).mockRestore();
+      });
+
+      it.each([
+        ['diagnostics', 'unset', null],
+        ['diagnostics', 'relative', 'steamcmd.exe'],
+        ['login', 'unset', null],
+        ['login', 'relative', 'steamcmd.exe'],
+      ] as const)(
+        'releases the busy flag after refusing %s for an %s SteamCMD path',
+        async (operation, _name, steamCmdPath) => {
+          const start = (settings: SteamSettings) =>
+            operation === 'diagnostics'
+              ? runner.runDiagnostics(settings, vaultKey)
+              : runner.spawnAuthenticatedLogin(settings, vaultKey);
+
+          await expect(start({ ...baseSettings(), steamCmdPath })).rejects.toMatchObject({
+            errorCode: 'INVALID_STEAMCMD_PATH',
+          });
+          expect(runner.isBusy()).toBe(false);
+
+          const next = start(baseSettings());
+          await spawned();
+          mockProc.emit('close', 0);
+          await expect(next).resolves.not.toThrow();
+        },
+      );
+
+      it.each([
+        ['Meta', { steamMetaPath: null }],
+        ['Workshop', { steamWorkshopPath: null }],
+        ['Meta', { steamMetaPath: '' }],
+      ] as const)(
+        'reports an unset %s folder as not configured and still succeeds',
+        async (label, unset) => {
+          const diag = pathsRunner.runDiagnostics({ ...baseSettings(), ...unset }, vaultKey);
+          await spawned();
+          out('Logged in OK\n');
+          mockProc.emit('close', 0);
+          const result = await diag;
+
+          const key = label === 'Meta' ? 'meta' : 'workshop';
+          expect(result[`${key}PathWritable`]).toBe(false);
+          expect(result[`${key}FreeBytes`]).toBeNull();
+          expect(result.logs.some(l => l.endsWith(`${label} path check: NOT CONFIGURED`))).toBe(
+            true,
+          );
+          expect(result.success).toBe(true);
+          expect(paths.validateStoragePath).not.toHaveBeenCalledWith(null);
+          expect(paths.validateStoragePath).not.toHaveBeenCalledWith('');
+          expect(paths.getAvailableDiskSpace).not.toHaveBeenCalled();
+        },
+      );
+
+      it('never reports the free space of the working directory for an unset folder', async () => {
+        const diag = pathsRunner.runDiagnostics(
+          { ...baseSettings(), steamWorkshopPath: null, steamMetaPath: null },
+          vaultKey,
+        );
+        await spawned();
+        out('Logged in OK\n');
+        mockProc.emit('close', 0);
+        const result = await diag;
+
+        expect([result.workshopFreeBytes, result.metaFreeBytes]).toEqual([null, null]);
+        expect(paths.getAvailableDiskSpace).not.toHaveBeenCalled();
+        expect(paths.validateStoragePath).not.toHaveBeenCalled();
+      });
+
+      it('fails diagnostics when a configured folder is not writable', async () => {
+        paths.validateStoragePath.mockResolvedValue({ valid: false, freeBytes: 5 });
+        const diag = pathsRunner.runDiagnostics(
+          { ...baseSettings(), steamWorkshopPath: null, steamMetaPath: os.tmpdir() },
+          vaultKey,
+        );
+        await spawned();
+        out('Logged in OK\n');
+        mockProc.emit('close', 0);
+        const result = await diag;
+
+        expect(result.connectionSuccess).toBe(true);
+        expect(result.metaPathWritable).toBe(false);
+        expect(result.success).toBe(false);
+      });
+
+      it.each([
+        ['unset', null],
+        ['missing', 'missing'],
+      ] as const)(
+        'starts diagnostics in the binary folder when the working folder is %s (AC-11)',
+        async (_n, meta) => {
+          const steamMetaPath = meta && path.join(binaryDir, 'no-such-meta');
+          const diag = runner.runDiagnostics({ ...baseSettings(), steamMetaPath }, vaultKey);
+          await spawned();
+
+          expect(spawnCwd()).toBe(binaryDir);
+
+          mockProc.emit('close', 0);
+          await diag;
+        },
+      );
+
+      it('starts the login in the binary folder when the working folder is unset (AC-11)', async () => {
+        const login = runner.spawnAuthenticatedLogin(
+          { ...baseSettings(), steamMetaPath: null },
+          vaultKey,
+        );
+        await spawned();
+
+        expect(spawnCwd()).toBe(binaryDir);
+        expect(spawnCwd()).not.toBe(aegisCwd);
+
+        mockProc.emit('close', 0);
+        await login;
+      });
+
+      it('starts the login in the working folder when it exists (AC-11)', async () => {
+        const meta = fs.mkdtempSync(path.join(os.tmpdir(), 'dsm-steam-meta-'));
+        try {
+          const login = runner.spawnAuthenticatedLogin(
+            { ...baseSettings(), steamMetaPath: meta },
+            vaultKey,
+          );
+          await spawned();
+
+          expect(spawnCwd()).toBe(meta);
+
+          mockProc.emit('close', 0);
+          await login;
+        } finally {
+          fs.rmSync(meta, { recursive: true, force: true });
+        }
       });
     });
 

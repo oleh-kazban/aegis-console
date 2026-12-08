@@ -21,9 +21,10 @@ function setup(overrides: Partial<React.ComponentProps<typeof SteamWebApiKeyVaul
 }
 
 describe('SteamWebApiKeyVaultSection', () => {
-  it('shows an empty input and Not Configured when no key is stored', () => {
+  it('shows an empty input and Not configured when no key is stored', () => {
     setup();
-    expect(screen.getByText('Not Configured')).toBeInTheDocument();
+    expect(screen.getByText('Not configured')).toBeInTheDocument();
+    expect(screen.queryByText('Not Configured')).not.toBeInTheDocument();
     expect(screen.getByLabelText('Steam Web API Key')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Keep Existing Key' })).not.toBeInTheDocument();
   });
