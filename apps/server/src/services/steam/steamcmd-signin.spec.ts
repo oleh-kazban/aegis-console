@@ -1,7 +1,10 @@
+import type { ChildProcess } from 'node:child_process';
 import { EventEmitter } from 'node:events';
+import os from 'node:os';
+import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { runSteamCmdSignIn } from './steamcmd-signin';
+import { killSteamCmd, runSteamCmdSignIn } from './steamcmd-signin';
 
 interface FakeChild extends EventEmitter {
   stdin: EventEmitter & { write: ReturnType<typeof vi.fn>; writable: boolean };
@@ -39,7 +42,9 @@ describe('runSteamCmdSignIn (apps/server/src/services/steam/steamcmd-signin)', (
   let onChallenge: ReturnType<typeof vi.fn>;
   let onFailure: ReturnType<typeof vi.fn>;
 
-  function start(extra: { getPassword?: () => string | null; accountSignIn?: boolean } = {}) {
+  function start(
+    extra: { getPassword?: () => string | null; accountSignIn?: boolean; binaryPath?: string } = {},
+  ) {
     return runSteamCmdSignIn({
       binaryPath: 'steamcmd',
       args: ['+login', 'operator', '+quit'],
@@ -86,6 +91,263 @@ describe('runSteamCmdSignIn (apps/server/src/services/steam/steamcmd-signin)', (
         expect.objectContaining({ cwd: 'work-dir' }),
       );
       expect(child).toBe(fake);
+    });
+  });
+
+  describe('process group on non-Windows', () => {
+    it('spawns SteamCMD in its own process group and signals the whole group on timeout', async () => {
+      const originalPlatform = process.platform;
+      Object.defineProperty(process, 'platform', { value: 'linux' });
+      const killSpy = vi.spyOn(process, 'kill').mockImplementation(() => true);
+      Object.assign(fake, { pid: 4321 });
+      try {
+        start();
+        await vi.advanceTimersByTimeAsync(30_000);
+
+        expect(mockSpawn).toHaveBeenCalledWith(
+          'steamcmd',
+          ['+login', 'operator', '+quit'],
+          expect.objectContaining({ detached: true }),
+        );
+        expect(killSpy).toHaveBeenCalledWith(-4321, 'SIGTERM');
+      } finally {
+        killSpy.mockRestore();
+        Object.defineProperty(process, 'platform', { value: originalPlatform });
+      }
+    });
+  });
+
+  describe('process group kill by platform (AC-3)', () => {
+    const originalPlatform = process.platform;
+    let killSpy: ReturnType<typeof vi.spyOn>;
+
+    const setPlatform = (value: NodeJS.Platform) =>
+      Object.defineProperty(process, 'platform', { value });
+
+    beforeEach(() => {
+      killSpy = vi.spyOn(process, 'kill').mockImplementation(() => true);
+      Object.assign(fake, { pid: 4321 });
+    });
+
+    afterEach(() => {
+      killSpy.mockRestore();
+      setPlatform(originalPlatform);
+    });
+
+    it('signals the whole group on a sign-in failure on non-Windows', () => {
+      setPlatform('linux');
+      start();
+
+      out('ERROR (Invalid Password)\n');
+
+      expect(killSpy).toHaveBeenCalledWith(-4321, 'SIGTERM');
+      expect(fake.kill).not.toHaveBeenCalled();
+      expect(onFailure).toHaveBeenCalledWith('STEAM_PASSWORD_REJECTED', undefined);
+    });
+
+    it('signals the whole group when the timer expires after success on non-Windows', async () => {
+      setPlatform('darwin');
+      start();
+      out('Logged in OK\n');
+
+      await vi.advanceTimersByTimeAsync(30_000);
+
+      expect(killSpy).toHaveBeenCalledWith(-4321, 'SIGTERM');
+      expect(fake.kill).not.toHaveBeenCalled();
+    });
+
+    it('still reports the failure when the group is already gone on non-Windows', async () => {
+      setPlatform('linux');
+      killSpy.mockImplementation(() => {
+        throw Object.assign(new Error('kill ESRCH'), { code: 'ESRCH' });
+      });
+      start();
+
+      await vi.advanceTimersByTimeAsync(30_000);
+
+      expect(onFailure).toHaveBeenCalledWith('STEAM_LOGIN_FAILED', NOT_FINISHED);
+    });
+
+    it('falls back to the child when it has no pid on non-Windows', async () => {
+      setPlatform('linux');
+      Object.assign(fake, { pid: undefined });
+      start();
+
+      await vi.advanceTimersByTimeAsync(30_000);
+
+      expect(killSpy).not.toHaveBeenCalled();
+      expect(fake.kill).toHaveBeenCalledWith('SIGTERM');
+    });
+
+    it('spawns without a process group and kills the child itself on Windows', async () => {
+      setPlatform('win32');
+      start();
+
+      await vi.advanceTimersByTimeAsync(30_000);
+
+      expect(mockSpawn).toHaveBeenCalledWith(
+        'steamcmd',
+        ['+login', 'operator', '+quit'],
+        expect.objectContaining({ detached: false, windowsHide: true }),
+      );
+      expect(fake.kill).toHaveBeenCalledWith('SIGTERM');
+      expect(killSpy).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('SteamCMD home folder (AC-6)', () => {
+    const originalPlatform = process.platform;
+    const BINARY = path.join(os.tmpdir(), 'steamcmd', 'steamcmd.sh');
+    const spawnOptions = () => mockSpawn.mock.calls[0]?.[2] as { env?: NodeJS.ProcessEnv };
+
+    afterEach(() => {
+      vi.unstubAllEnvs();
+      Object.defineProperty(process, 'platform', { value: originalPlatform });
+    });
+
+    it('runs SteamCMD with HOME set to the binary folder on linux and keeps the rest of the environment', () => {
+      Object.defineProperty(process, 'platform', { value: 'linux' });
+      vi.stubEnv('AEGIS_TEST_KEPT', 'kept');
+
+      start({ binaryPath: BINARY });
+
+      expect(spawnOptions().env?.HOME).toBe(path.dirname(BINARY));
+      expect(spawnOptions().env?.AEGIS_TEST_KEPT).toBe('kept');
+    });
+
+    it.each(['darwin', 'win32'] as const)(
+      'passes the environment with HOME unchanged on %s',
+      platform => {
+        Object.defineProperty(process, 'platform', { value: platform });
+        vi.stubEnv('HOME', 'operator-home');
+        vi.stubEnv('AEGIS_TEST_KEPT', 'kept');
+
+        start({ binaryPath: BINARY });
+
+        expect(spawnOptions().env?.HOME).toBe('operator-home');
+        expect(spawnOptions().env?.AEGIS_TEST_KEPT).toBe('kept');
+      },
+    );
+  });
+
+  describe('Aegis secrets kept out of the SteamCMD environment (AC-7)', () => {
+    const originalPlatform = process.platform;
+    const spawnEnv = () => (mockSpawn.mock.calls[0]?.[2] as { env?: NodeJS.ProcessEnv }).env;
+
+    beforeEach(() => {
+      vi.stubEnv('STEAM_VAULT_KEY', 'fake-steam-vault-key');
+      vi.stubEnv('DSM_VAULT_KEY', 'fake-dsm-vault-key');
+      vi.stubEnv('SESSION_SECRET', 'fake-session-secret');
+      vi.stubEnv('DSM_ADMIN_PASSWORD', 'fake-admin-password');
+      vi.stubEnv('AEGIS_TEST_KEPT', 'kept');
+    });
+
+    afterEach(() => {
+      vi.unstubAllEnvs();
+      Object.defineProperty(process, 'platform', { value: originalPlatform });
+    });
+
+    it.each(['linux', 'win32', 'darwin'] as const)(
+      'removes every Aegis secret from the child environment on %s',
+      platform => {
+        Object.defineProperty(process, 'platform', { value: platform });
+
+        start();
+
+        expect(spawnEnv()).not.toHaveProperty('STEAM_VAULT_KEY');
+        expect(spawnEnv()).not.toHaveProperty('DSM_VAULT_KEY');
+        expect(spawnEnv()).not.toHaveProperty('SESSION_SECRET');
+        expect(spawnEnv()).not.toHaveProperty('DSM_ADMIN_PASSWORD');
+      },
+    );
+
+    it.each(['linux', 'win32', 'darwin'] as const)(
+      'keeps the other variables in the child environment on %s',
+      platform => {
+        Object.defineProperty(process, 'platform', { value: platform });
+
+        start();
+
+        expect(spawnEnv()?.AEGIS_TEST_KEPT).toBe('kept');
+      },
+    );
+
+    it.each(['linux', 'win32'] as const)(
+      'removes lower-case and mixed-case secrets from the child environment on %s',
+      platform => {
+        Object.defineProperty(process, 'platform', { value: platform });
+        const serverEnv = process.env;
+        // A plain object keeps names case-sensitive on any host, as on Linux.
+        process.env = {
+          ...serverEnv,
+          steam_vault_key: 'fake-lower-vault-key',
+          Session_Secret: 'fake-mixed-session-secret',
+        };
+        try {
+          start();
+        } finally {
+          process.env = serverEnv;
+        }
+
+        expect(spawnEnv()).not.toHaveProperty('steam_vault_key');
+        expect(spawnEnv()).not.toHaveProperty('Session_Secret');
+      },
+    );
+
+    it.each(['linux', 'win32'] as const)(
+      'keeps a mixed-case non-secret variable with its name and value on %s',
+      platform => {
+        Object.defineProperty(process, 'platform', { value: platform });
+        vi.stubEnv('Aegis_Test_Kept', 'mixed-kept');
+
+        start();
+
+        expect(spawnEnv()?.Aegis_Test_Kept).toBe('mixed-kept');
+      },
+    );
+
+    it('leaves the secrets in the server environment', () => {
+      start();
+
+      expect(process.env.STEAM_VAULT_KEY).toBe('fake-steam-vault-key');
+      expect(process.env.DSM_VAULT_KEY).toBe('fake-dsm-vault-key');
+      expect(process.env.SESSION_SECRET).toBe('fake-session-secret');
+      expect(process.env.DSM_ADMIN_PASSWORD).toBe('fake-admin-password');
+    });
+  });
+
+  describe('killSteamCmd (AC-3)', () => {
+    const originalPlatform = process.platform;
+    let killSpy: ReturnType<typeof vi.spyOn>;
+
+    beforeEach(() => {
+      killSpy = vi.spyOn(process, 'kill').mockImplementation(() => true);
+      Object.assign(fake, { pid: 77 });
+    });
+
+    afterEach(() => {
+      killSpy.mockRestore();
+      Object.defineProperty(process, 'platform', { value: originalPlatform });
+    });
+
+    it('signals the negative pid on non-Windows', () => {
+      Object.defineProperty(process, 'platform', { value: 'linux' });
+
+      killSteamCmd(fake as unknown as ChildProcess);
+
+      expect(killSpy).toHaveBeenCalledWith(-77, 'SIGTERM');
+      expect(fake.kill).not.toHaveBeenCalled();
+    });
+
+    it('signals the child on Windows and swallows an error from an exited child', () => {
+      Object.defineProperty(process, 'platform', { value: 'win32' });
+      fake.kill.mockImplementation(() => {
+        throw new Error('already exited');
+      });
+
+      expect(() => killSteamCmd(fake as unknown as ChildProcess)).not.toThrow();
+      expect(fake.kill).toHaveBeenCalledWith('SIGTERM');
+      expect(killSpy).not.toHaveBeenCalled();
     });
   });
 

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { apiErrorCodeSchema } from './error.contract';
 import {
+  isSafeSteamUsername,
   STEAM_APP_IDS,
   STEAM_GUARD_TIMEOUT_SECONDS,
   STEAM_SIGNIN_FAILURE_CODES,
@@ -80,6 +81,15 @@ describe('Steam Contracts (libs/api-contracts)', () => {
       expect(parsed.hasPassword).toBe(false);
       expect(parsed.storageStats).toBeUndefined();
     });
+
+    it.each(['+quit', 'na\u0000me', 'name\n'])(
+      'still parses a stored username that the update contract now refuses (%j) (AC-4)',
+      steamUsername => {
+        expect(steamSettingsSchema.parse({ ...validSettings, steamUsername }).steamUsername).toBe(
+          steamUsername,
+        );
+      },
+    );
 
     it('validates steamSettingsSchema with optional storageStats (REQ-13)', () => {
       const withStats = {
@@ -236,6 +246,126 @@ describe('Steam Contracts (libs/api-contracts)', () => {
       expect(updateSteamSettingsSchema.parse({ steamWebApiKey: null }).steamWebApiKey).toBeNull();
       expect(() => updateSteamSettingsSchema.parse({ steamWebApiKey: 'A'.repeat(129) })).toThrow();
     });
+  });
+
+  describe('steamUsername content', () => {
+    it('refuses a steamUsername that starts with + and reports the field', () => {
+      const result = updateSteamSettingsSchema.safeParse({ steamUsername: '+quit' });
+
+      expect(result.success).toBe(false);
+      expect(result.error?.issues[0]?.path).toEqual(['steamUsername']);
+    });
+  });
+
+  describe('steamUsername rules (AC-1)', () => {
+    const fieldIssue = (steamUsername: unknown) => {
+      const result = updateSteamSettingsSchema.safeParse({ steamUsername });
+      return result.success ? undefined : result.error.issues[0];
+    };
+
+    it.each(['+quit', '+', '+login', '+@sSteamCmdForcePlatformType'])(
+      'refuses a steamUsername starting with a plus sign (%j)',
+      steamUsername => {
+        expect(fieldIssue(steamUsername)?.path).toEqual(['steamUsername']);
+        expect(fieldIssue(steamUsername)?.message).toBe(
+          'The username cannot start with a plus sign.',
+        );
+      },
+    );
+
+    it.each([
+      'name\u0000',
+      'na\u0000me',
+      'name\n',
+      'na\nme',
+      'na\rme',
+      'na\tme',
+      '\u001fname',
+      'name\u007f',
+      'na\u0085me',
+      'na\u2028me',
+      'na\u2029me',
+    ])('refuses a steamUsername with a control character or line break (%j)', steamUsername => {
+      expect(fieldIssue(steamUsername)?.path).toEqual(['steamUsername']);
+      expect(fieldIssue(steamUsername)?.message).toBe(
+        'The username cannot contain a line break or a control character.',
+      );
+    });
+
+    it.each([
+      'dayz_operator',
+      'Operator.42',
+      'a+b',
+      'name-with-dash',
+      ' spaced',
+      '\u00dcn\u00efcode',
+    ])('accepts an ordinary steamUsername (%j)', steamUsername => {
+      expect(updateSteamSettingsSchema.parse({ steamUsername }).steamUsername).toBe(steamUsername);
+    });
+
+    it('accepts a null and an omitted steamUsername', () => {
+      expect(updateSteamSettingsSchema.parse({ steamUsername: null }).steamUsername).toBeNull();
+      expect(updateSteamSettingsSchema.parse({}).steamUsername).toBeUndefined();
+    });
+  });
+
+  describe('isSafeSteamUsername', () => {
+    it('is true for an ordinary or empty username', () => {
+      expect(isSafeSteamUsername('dayz_operator')).toBe(true);
+      expect(isSafeSteamUsername('a+b')).toBe(true);
+      expect(isSafeSteamUsername('\u00dcn\u00efcode')).toBe(true);
+      expect(isSafeSteamUsername('')).toBe(true);
+    });
+
+    it.each([
+      '+quit',
+      'na\u0000me',
+      'name\n',
+      'na\rme',
+      'name\u007f',
+      'na\u0085me',
+      'na\u2028me',
+      'na\u2029me',
+    ])('is false for %j', username => {
+      expect(isSafeSteamUsername(username)).toBe(false);
+    });
+  });
+
+  describe.each([
+    ['steamPassword', 'The password'],
+    ['branchPassword', 'The branch password'],
+  ] as const)('%s length and content (AC-2)', (field, label) => {
+    const issueFor = (value: string) => {
+      const result = updateSteamSettingsSchema.safeParse({ [field]: value });
+      return result.success ? undefined : result.error.issues[0];
+    };
+
+    it('accepts exactly 128 characters', () => {
+      const value = 'p'.repeat(128);
+      expect(updateSteamSettingsSchema.parse({ [field]: value })[field]).toBe(value);
+    });
+
+    it('refuses 129 characters with a field error', () => {
+      expect(issueFor('p'.repeat(129))?.path).toEqual([field]);
+      expect(issueFor('p'.repeat(129))?.message).toBe(`${label} can be at most 128 characters.`);
+    });
+
+    it.each(['pass\nword', 'pass\rword', 'password\r\n'])(
+      'refuses a line break (%j) with a field error',
+      value => {
+        expect(issueFor(value)?.path).toEqual([field]);
+        expect(issueFor(value)?.message).toBe(`${label} cannot contain a line break.`);
+      },
+    );
+
+    it.each(['pass\u0000word', '\u0000'])('refuses a NUL (%j) with a field error', value => {
+      expect(issueFor(value)?.path).toEqual([field]);
+      expect(issueFor(value)?.message).toBe(`${label} cannot contain a NUL character.`);
+    });
+  });
+
+  it('still accepts a null branchPassword', () => {
+    expect(updateSteamSettingsSchema.parse({ branchPassword: null }).branchPassword).toBeNull();
   });
 
   describe('steamPassword line breaks (AC-4)', () => {

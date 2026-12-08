@@ -53,18 +53,47 @@ export const steamSettingsSchema = z.object({
 });
 export type SteamSettingsDto = z.infer<typeof steamSettingsSchema>;
 
+/** Every control character (C0, DEL, C1 such as NEL) and the Unicode line and paragraph separators. */
+const CONTROL_CHAR_REGEX = /[\p{Cc}\u2028\u2029]/u;
+const STEAM_SECRET_MAX_LENGTH = 128;
+
+/** SteamCMD reads every argument that starts with '+' as a command, so such a username would run as one. */
+const startsWithCommand = (username: string) => username.startsWith('+');
+const hasControlChar = (value: string) => CONTROL_CHAR_REGEX.test(value);
+
+/** True when the username is safe to pass to SteamCMD as the `+login` argument. */
+export function isSafeSteamUsername(username: string): boolean {
+  return !startsWithCommand(username) && !hasControlChar(username);
+}
+
+/** SteamCMD reads a secret as one stdin line: a line break would split it and a NUL would cut it. */
+const steamSecretSchema = (label: string) =>
+  z
+    .string()
+    .max(STEAM_SECRET_MAX_LENGTH, `${label} can be at most ${STEAM_SECRET_MAX_LENGTH} characters.`)
+    .refine(value => !/[\r\n]/.test(value), {
+      message: `${label} cannot contain a line break.`,
+    })
+    .refine(value => !value.includes('\0'), {
+      message: `${label} cannot contain a NUL character.`,
+    });
+
 export const updateSteamSettingsSchema = z.object({
   steamCmdPath: safePathSchema.optional(),
   steamWorkshopPath: safePathSchema.optional(),
   steamMetaPath: safePathSchema.optional(),
   authMode: steamAuthModeSchema.optional(),
-  steamUsername: z.string().nullable().optional(),
-  steamPassword: z
+  steamUsername: z
     .string()
-    .refine(value => !/[\r\n]/.test(value), {
-      message: 'The password cannot contain a line break.',
+    .refine(value => !startsWithCommand(value), {
+      message: 'The username cannot start with a plus sign.',
     })
+    .refine(value => !hasControlChar(value), {
+      message: 'The username cannot contain a line break or a control character.',
+    })
+    .nullable()
     .optional(),
+  steamPassword: steamSecretSchema('The password').optional(),
   gameServerAppId: z
     .number()
     .int()
@@ -75,7 +104,7 @@ export const updateSteamSettingsSchema = z.object({
     .string()
     .regex(/^[a-zA-Z0-9._-]+$/, 'Branch name contains invalid characters')
     .optional(),
-  branchPassword: z.string().nullable().optional(),
+  branchPassword: steamSecretSchema('The branch password').nullable().optional(),
   steamWebApiKey: z.string().max(128).nullable().optional(),
 });
 export type UpdateSteamSettingsDto = z.infer<typeof updateSteamSettingsSchema>;

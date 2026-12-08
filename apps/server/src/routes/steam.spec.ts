@@ -418,6 +418,58 @@ describe('Steam Routes (/api/v1/settings/steam)', () => {
       },
     );
 
+    it.each([
+      ['steamUsername', '+quit'],
+      ['steamUsername', 'na\u0000me'],
+      ['steamUsername', 'name\n'],
+      ['steamPassword', 'p'.repeat(129)],
+      ['steamPassword', 'pass\u0000word'],
+      ['branchPassword', 'b'.repeat(129)],
+      ['branchPassword', 'branch\nsecret'],
+    ])(
+      'refuses %s %j with 400 VALIDATION_FAILED and a field error, changing nothing (AC-1, AC-2)',
+      async (field, value) => {
+        vi.spyOn(steamPathService, 'validateSteamCmdPath').mockReturnValue({ valid: true });
+        vi.spyOn(steamPathService, 'validateStoragePath').mockReturnValue({ valid: true });
+        const rowBefore = dbInstance.db
+          .select()
+          .from(steamSettings)
+          .where(eq(steamSettings.id, 'default'))
+          .get();
+
+        const res = await app.inject({
+          method: 'PATCH',
+          url: '/api/v1/settings/steam',
+          headers: { authorization: `Bearer ${adminToken}` },
+          payload: { [field]: value },
+        });
+
+        expect(res.statusCode).toBe(400);
+        const body = res.json();
+        expect(body.errorCode).toBe('VALIDATION_FAILED');
+        expect(Object.keys(body.fieldErrors)).toEqual([field]);
+        expect(
+          dbInstance.db.select().from(steamSettings).where(eq(steamSettings.id, 'default')).get(),
+        ).toEqual(rowBefore);
+      },
+    );
+
+    it('accepts an ordinary username and a 128-character password (AC-1, AC-2)', async () => {
+      vi.spyOn(steamPathService, 'validateSteamCmdPath').mockReturnValue({ valid: true });
+      vi.spyOn(steamPathService, 'validateStoragePath').mockReturnValue({ valid: true });
+
+      const res = await app.inject({
+        method: 'PATCH',
+        url: '/api/v1/settings/steam',
+        headers: { authorization: `Bearer ${adminToken}` },
+        payload: { steamUsername: 'dayz_operator', steamPassword: 'p'.repeat(128) },
+      });
+
+      expect(res.statusCode).toBe(200);
+      expect(res.json().steamUsername).toBe('dayz_operator');
+      expect(res.json().hasPassword).toBe(true);
+    });
+
     it('encrypts steamWebApiKey at rest, preserves when omitted, and clears when null or empty string', async () => {
       const saveRes = await app.inject({
         method: 'PATCH',

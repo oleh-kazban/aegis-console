@@ -53,6 +53,8 @@ vi.mock('node:child_process', async importOriginal => {
   };
 });
 
+const HOST_PLATFORM = process.platform;
+
 describe('SteamRunnerService (apps/server/src/services/steam)', () => {
   let mockHub: SseHub;
   let runner: SteamRunnerService;
@@ -81,6 +83,15 @@ describe('SteamRunnerService (apps/server/src/services/steam)', () => {
     } as unknown as SteamPathService;
 
     runner = new SteamRunnerService(mockHub, mockPathService);
+  });
+
+  // The binary-folder session rule is the Windows one; Linux cases pin 'linux' in their own blocks.
+  beforeEach(() => {
+    Object.defineProperty(process, 'platform', { value: 'win32' });
+  });
+
+  afterEach(() => {
+    Object.defineProperty(process, 'platform', { value: HOST_PLATFORM });
   });
 
   describe('Session Token Purge (REQ-04)', () => {
@@ -742,6 +753,310 @@ describe('SteamRunnerService (apps/server/src/services/steam)', () => {
     afterEach(() => {
       vi.useRealTimers();
       fs.rmSync(binaryDir, { recursive: true, force: true });
+    });
+
+    describe('stored username that SteamCMD would read as a command (AC-5)', () => {
+      const UNSAFE_USERNAME =
+        'The stored Steam username is not valid. Enter the username again and save the settings';
+      const UNSAFE_USERNAMES = ['+quit', 'na\u0000me', 'name\n', 'na\rme', 'na\u001fme'];
+      const withUsername = (steamUsername: string): SteamSettings => ({
+        ...baseSettings(),
+        steamUsername,
+      });
+
+      it.each(UNSAFE_USERNAMES)(
+        'refuses an interactive login before spawning and reports STEAM_LOGIN_FAILED (%j)',
+        async steamUsername => {
+          const statusChange = vi.fn();
+
+          await expect(
+            runner.spawnAuthenticatedLogin(withUsername(steamUsername), vaultKey, statusChange),
+          ).resolves.toBeUndefined();
+
+          expect(mockSpawn).not.toHaveBeenCalled();
+          expect(write).not.toHaveBeenCalled();
+          expect(statusChange).toHaveBeenCalledWith('UNAUTHENTICATED');
+          expect(broadcasts('steam.auth.failed')).toEqual([
+            { code: 'STEAM_LOGIN_FAILED', reason: UNSAFE_USERNAME },
+          ]);
+          expect(runner.isBusy()).toBe(false);
+        },
+      );
+
+      it.each(UNSAFE_USERNAMES)(
+        'refuses an account diagnostics probe before spawning and logs the reason (%j)',
+        async steamUsername => {
+          const diag = runner.runDiagnostics(withUsername(steamUsername), vaultKey);
+          // a run that wrongly starts SteamCMD would otherwise wait for this close
+          mockProc.emit('close', 1);
+          const result = await diag;
+
+          expect(mockSpawn).not.toHaveBeenCalled();
+          expect(result.connectionSuccess).toBe(false);
+          expect(result.success).toBe(false);
+          expect(result.logs.some(l => l.includes(UNSAFE_USERNAME))).toBe(true);
+          expect(broadcasts('steam.auth.failed')).toEqual([
+            { code: 'STEAM_LOGIN_FAILED', reason: UNSAFE_USERNAME },
+          ]);
+          expect(runner.isBusy()).toBe(false);
+        },
+      );
+
+      it('refuses the unsafe username even when a session exists, before the password check', async () => {
+        writeVdf(vdfWithAccount('+quit'));
+
+        const diag = runner.runDiagnostics(
+          { ...withUsername('+quit'), steamPasswordEncrypted: null },
+          vaultKey,
+        );
+        mockProc.emit('close', 1);
+        const result = await diag;
+
+        expect(mockSpawn).not.toHaveBeenCalled();
+        expect(result.logs.some(l => l.includes(UNSAFE_USERNAME))).toBe(true);
+      });
+
+      it('runs an anonymous probe with a stored unsafe username and never passes it to SteamCMD', async () => {
+        const diag = runner.runDiagnostics({ ...anonymous(), steamUsername: '+quit' }, vaultKey);
+        await spawned();
+
+        expect(spawnedArgs()).toEqual([
+          '+@ShutdownOnFailedCommand',
+          '1',
+          '+login',
+          'anonymous',
+          '+quit',
+        ]);
+
+        mockProc.emit('close', 0);
+        const result = await diag;
+        expect(broadcasts('steam.auth.failed')).toHaveLength(0);
+        expect(result.connectionSuccess).toBe(true);
+      });
+
+      it('still starts an interactive login for an ordinary username', async () => {
+        const login = runner.spawnAuthenticatedLogin(withUsername('a+b_operator'), vaultKey);
+        await spawned();
+
+        expect(spawnedArgs()).toEqual(['+login', 'a+b_operator', '+quit']);
+
+        mockProc.emit('close', 0);
+        await login;
+      });
+
+      it('does not give the unsafe-username reason when no username is stored', async () => {
+        const login = runner.spawnAuthenticatedLogin(
+          { ...baseSettings(), steamUsername: null },
+          vaultKey,
+        );
+        await spawned();
+        mockProc.emit('close', 0);
+        await login;
+
+        expect(broadcasts('steam.auth.failed')).not.toContainEqual(
+          expect.objectContaining({ reason: UNSAFE_USERNAME }),
+        );
+      });
+    });
+
+    describe('SteamCMD home folder on linux (AC-6)', () => {
+      const originalPlatform = process.platform;
+      let home: string;
+
+      const writeVdfIn = (target: string, content: string) => {
+        fs.mkdirSync(path.join(target, 'config'), { recursive: true });
+        fs.writeFileSync(path.join(target, 'config', 'config.vdf'), content);
+      };
+
+      beforeEach(() => {
+        Object.defineProperty(process, 'platform', { value: 'linux' });
+        home = fs.mkdtempSync(path.join(os.tmpdir(), 'dsm-steam-home-'));
+        vi.spyOn(os, 'homedir').mockReturnValue(home);
+      });
+
+      afterEach(() => {
+        Object.defineProperty(process, 'platform', { value: originalPlatform });
+        vi.mocked(os.homedir).mockRestore();
+        fs.rmSync(home, { recursive: true, force: true });
+      });
+
+      it('starts the diagnostics probe with HOME set to the binary folder', async () => {
+        const diag = runner.runDiagnostics(baseSettings(), vaultKey);
+        await spawned();
+
+        const options = mockSpawn.mock.calls[0]?.[2] as { env?: NodeJS.ProcessEnv };
+        expect(options.env?.HOME).toBe(binaryDir);
+
+        mockProc.emit('close', 0);
+        await diag;
+      });
+
+      it('starts the interactive login with HOME set to the binary folder', async () => {
+        const login = runner.spawnAuthenticatedLogin(baseSettings(), vaultKey);
+        await spawned();
+
+        const options = mockSpawn.mock.calls[0]?.[2] as { env?: NodeJS.ProcessEnv };
+        expect(options.env?.HOME).toBe(binaryDir);
+
+        mockProc.emit('close', 0);
+        await login;
+      });
+
+      it('finds a session in <binary folder>/Steam/config/config.vdf and writes no password', async () => {
+        writeVdfIn(path.join(binaryDir, 'Steam'), vdfWithAccount('dayz_operator'));
+
+        const diag = runner.runDiagnostics(baseSettings(), vaultKey);
+        await spawned();
+        mockProc.emit('close', 0);
+        const result = await diag;
+
+        expect(write).not.toHaveBeenCalled();
+        expect(result.logs.some(l => l.includes('Saved session found: yes'))).toBe(true);
+      });
+
+      it('finds a session from an ssfn file in <binary folder>/Steam', async () => {
+        fs.mkdirSync(path.join(binaryDir, 'Steam'));
+        fs.writeFileSync(path.join(binaryDir, 'Steam', 'ssfn1234567890'), 'x');
+
+        const diag = runner.runDiagnostics(baseSettings(), vaultKey);
+        await spawned();
+        mockProc.emit('close', 0);
+        const result = await diag;
+
+        expect(result.logs.some(l => l.includes('Saved session found: yes'))).toBe(true);
+      });
+
+      it('ignores a session in the user home Steam folder and in the binary folder itself', async () => {
+        writeVdfIn(path.join(home, 'Steam'), vdfWithAccount('dayz_operator'));
+        writeVdf(vdfWithAccount('dayz_operator'));
+
+        const diag = runner.runDiagnostics(baseSettings(), vaultKey);
+        await spawned();
+        mockProc.emit('close', 0);
+        const result = await diag;
+
+        expect(write).toHaveBeenCalledWith(`${PASSWORD}\n`);
+        expect(result.logs.some(l => l.includes('Saved session found: no'))).toBe(true);
+      });
+
+      it('clears only the session files in <binary folder>/Steam and leaves the user home untouched', async () => {
+        const steamDir = path.join(binaryDir, 'Steam');
+        writeVdfIn(steamDir, 'vdf');
+        fs.writeFileSync(path.join(steamDir, 'config', 'config.vdf.bak'), 'bak');
+        fs.writeFileSync(path.join(steamDir, 'ssfn111'), 'x');
+        fs.writeFileSync(path.join(steamDir, 'keep.txt'), 'keep');
+        fs.writeFileSync(path.join(binaryDir, 'ssfn222'), 'x');
+        writeVdfIn(path.join(home, 'Steam'), 'decoy');
+        fs.writeFileSync(path.join(home, 'Steam', 'ssfn333'), 'x');
+
+        const result = await runner.clearSessionTokens(path.join(binaryDir, 'steamcmd.exe'));
+
+        expect(result).toEqual({ success: true, clearedCount: 3 });
+        expect(fs.existsSync(path.join(steamDir, 'config', 'config.vdf'))).toBe(false);
+        expect(fs.existsSync(path.join(steamDir, 'config', 'config.vdf.bak'))).toBe(false);
+        expect(fs.existsSync(path.join(steamDir, 'ssfn111'))).toBe(false);
+        expect(fs.existsSync(path.join(steamDir, 'keep.txt'))).toBe(true);
+        expect(fs.existsSync(path.join(binaryDir, 'ssfn222'))).toBe(true);
+        expect(fs.readFileSync(path.join(home, 'Steam', 'config', 'config.vdf'), 'utf8')).toBe(
+          'decoy',
+        );
+        expect(fs.existsSync(path.join(home, 'Steam', 'ssfn333'))).toBe(true);
+      });
+    });
+
+    describe('process group on non-Windows (AC-3)', () => {
+      const originalPlatform = process.platform;
+      let killSpy: ReturnType<typeof vi.spyOn>;
+
+      const setPlatform = (value: NodeJS.Platform) =>
+        Object.defineProperty(process, 'platform', { value });
+      const challengeIdOf = () =>
+        (broadcasts('steam.auth.challenge')[0] as { challengeId: string }).challengeId;
+
+      beforeEach(() => {
+        killSpy = vi.spyOn(process, 'kill').mockImplementation(() => true);
+        Object.assign(mockProc, { pid: 5150 });
+      });
+
+      afterEach(() => {
+        killSpy.mockRestore();
+        setPlatform(originalPlatform);
+      });
+
+      it('spawns the diagnostics probe in its own process group', async () => {
+        setPlatform('linux');
+        const diag = runner.runDiagnostics(baseSettings(), vaultKey);
+        await spawned();
+
+        expect(mockSpawn.mock.calls[0]?.[2]).toEqual(expect.objectContaining({ detached: true }));
+
+        mockProc.emit('close', 0);
+        await diag;
+      });
+
+      it('signals the whole group when a challenge is aborted', async () => {
+        setPlatform('linux');
+        const login = runner.spawnAuthenticatedLogin(baseSettings(), vaultKey);
+        await spawned();
+        out('Enter your Steam Guard code: ');
+
+        runner.abortChallenge(challengeIdOf());
+
+        expect(killSpy).toHaveBeenCalledWith(-5150, 'SIGTERM');
+        expect(mockProc.kill).not.toHaveBeenCalled();
+
+        mockProc.emit('close', null);
+        await login;
+      });
+
+      it('signals the whole group when a challenge expires', async () => {
+        setPlatform('linux');
+        const login = runner.spawnAuthenticatedLogin(baseSettings(), vaultKey);
+        await spawned();
+        out('Enter your Steam Guard code: ');
+
+        await vi.advanceTimersByTimeAsync(90_000);
+
+        expect(killSpy).toHaveBeenCalledWith(-5150, 'SIGTERM');
+        expect(mockProc.kill).not.toHaveBeenCalled();
+
+        mockProc.emit('close', null);
+        await login;
+      });
+
+      it('does not throw when the group is already gone on abort', async () => {
+        setPlatform('linux');
+        killSpy.mockImplementation(() => {
+          throw Object.assign(new Error('kill ESRCH'), { code: 'ESRCH' });
+        });
+        const login = runner.spawnAuthenticatedLogin(baseSettings(), vaultKey);
+        await spawned();
+        out('Enter your Steam Guard code: ');
+        const challengeId = challengeIdOf();
+
+        expect(() => runner.abortChallenge(challengeId)).not.toThrow();
+        expect(broadcasts('steam.auth.challenge.expired')).toEqual([{ challengeId }]);
+
+        mockProc.emit('close', null);
+        await login;
+      });
+
+      it('kills the child itself, not a group, on Windows', async () => {
+        setPlatform('win32');
+        const login = runner.spawnAuthenticatedLogin(baseSettings(), vaultKey);
+        await spawned();
+        out('Enter your Steam Guard code: ');
+
+        expect(mockSpawn.mock.calls[0]?.[2]).toEqual(expect.objectContaining({ detached: false }));
+
+        runner.abortChallenge(challengeIdOf());
+
+        expect(mockProc.kill).toHaveBeenCalledWith('SIGTERM');
+        expect(killSpy).not.toHaveBeenCalled();
+
+        mockProc.emit('close', null);
+        await login;
+      });
     });
 
     describe('interactive login', () => {

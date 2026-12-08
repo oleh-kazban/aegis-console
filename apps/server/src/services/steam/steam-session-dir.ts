@@ -7,15 +7,19 @@ const CONFIG_FILES = ['config.vdf', 'config.vdf.bak'];
 
 /**
  * Folders where SteamCMD keeps `ssfn*` files and `config/config.vdf`.
- * The platform parameter exists so a verified Linux location can be added here.
- * shortcut: the folder of the binary on every platform, and none when the path is not a file; the Linux location is unverified.
+ * Linux: SteamCMD writes them to `$HOME/Steam`; every run gets HOME = the binary folder
+ * (`runSteamCmdSignIn`), so this is `<binary folder>/Steam` and the user's `~/Steam` is never touched.
+ * Windows: the folder of the binary. On both, none when the path is not a file.
+ * shortcut: macOS uses the Windows rule but is unverified; check where SteamCMD writes there before supporting it.
  */
 export async function getSteamSessionDirs(
   binaryPath: string,
-  _platform: NodeJS.Platform = process.platform,
+  platform: NodeJS.Platform = process.platform,
 ): Promise<string[]> {
   try {
-    return (await fs.promises.stat(binaryPath)).isFile() ? [path.dirname(binaryPath)] : [];
+    if (!(await fs.promises.stat(binaryPath)).isFile()) return [];
+    const binaryDir = path.dirname(binaryPath);
+    return [platform === 'linux' ? path.join(binaryDir, 'Steam') : binaryDir];
   } catch {
     // The binary path does not exist: there is no session folder.
     return [];

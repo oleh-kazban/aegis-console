@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 import {
+  isSafeSteamUsername,
   STEAM_AUTH_CHALLENGE_EVENT,
   STEAM_AUTH_CHALLENGE_EXPIRED_EVENT,
   STEAM_AUTH_FAILED_EVENT,
@@ -22,6 +23,7 @@ import { pathExists } from './steam-fs';
 import { type SteamPathService, steamPathService } from './steam-path.service';
 import { clearSteamSessionFiles, getSteamSessionDirs, hasSteamSession } from './steam-session-dir';
 import {
+  killSteamCmd,
   runSteamCmdSignIn,
   type SignInOptions,
   type SignInResult,
@@ -46,6 +48,8 @@ type StartSignInOptions = Pick<
 > & { onStatusChange?: (status: SteamSessionStatusType) => void };
 
 const UNUSABLE_PASSWORD_REASON = 'The stored Steam password could not be decrypted';
+const UNSAFE_USERNAME_REASON =
+  'The stored Steam username is not valid. Enter the username again and save the settings';
 
 function formatFreeGb(freeBytes: number | null): string {
   return freeBytes === null
@@ -152,6 +156,39 @@ export class SteamRunnerService {
     this.handleSignInFailure('STEAM_LOGIN_FAILED', UNUSABLE_PASSWORD_REASON, '', onStatusChange);
     this.releaseOperation();
     return true;
+  }
+
+  /** Refuses a username stored before the contract refused it, so it never reaches SteamCMD as a command. */
+  private rejectUnsafeUsername(
+    settings: SteamSettings,
+    onStatusChange?: (status: SteamSessionStatusType) => void,
+  ): boolean {
+    if (isSafeSteamUsername(settings.steamUsername ?? '')) {
+      return false;
+    }
+    this.handleSignInFailure('STEAM_LOGIN_FAILED', UNSAFE_USERNAME_REASON, '', onStatusChange);
+    this.releaseOperation();
+    return true;
+  }
+
+  /** Runs the pre-spawn refusals of an account probe; returns the reason when one refused. */
+  private refusedProbeReason(
+    settings: SteamSettings,
+    vaultKey: Buffer | undefined,
+    hasSession: boolean,
+    onStatusChange?: (status: SteamSessionStatusType) => void,
+  ): string | undefined {
+    if (this.rejectUnsafeUsername(settings, onStatusChange)) {
+      return UNSAFE_USERNAME_REASON;
+    }
+    if (
+      !hasSession &&
+      settings.steamPasswordEncrypted &&
+      this.rejectUnusablePassword(settings, vaultKey, onStatusChange)
+    ) {
+      return UNUSABLE_PASSWORD_REASON;
+    }
+    return undefined;
   }
 
   private buildProbeArgs(settings: SteamSettings, hasPassword: boolean): string[] {
@@ -298,13 +335,11 @@ export class SteamRunnerService {
 
     const startTime = Date.now();
     try {
-      if (
-        accountSignIn &&
-        !hasSession &&
-        settings.steamPasswordEncrypted &&
-        this.rejectUnusablePassword(settings, vaultKey, onStatusChange)
-      ) {
-        throw new Error(UNUSABLE_PASSWORD_REASON);
+      const refused = accountSignIn
+        ? this.refusedProbeReason(settings, vaultKey, hasSession, onStatusChange)
+        : undefined;
+      if (refused) {
+        throw new Error(refused);
       }
       const cwd = (await pathExists(settings.steamMetaPath)) ? settings.steamMetaPath : undefined;
       const execResult = await this.executeChildProbe({
@@ -378,6 +413,9 @@ export class SteamRunnerService {
     }
 
     this.isRunningOperation = true;
+    if (this.rejectUnsafeUsername(settings, onStatusChange)) {
+      return;
+    }
     const binaryPath = await this.resolveBinaryPath(settings.steamCmdPath);
     const hasSession = await hasSteamSession(
       await getSteamSessionDirs(binaryPath),
@@ -483,11 +521,7 @@ export class SteamRunnerService {
       throw err;
     }
 
-    try {
-      challenge.process.kill('SIGTERM');
-    } catch {
-      // The SteamCMD process already exited.
-    }
+    killSteamCmd(challenge.process);
 
     this.cleanupChallenge(challengeId);
     this.hub.broadcast(STEAM_AUTH_CHALLENGE_EXPIRED_EVENT, { challengeId });
@@ -499,11 +533,7 @@ export class SteamRunnerService {
   ): void {
     const challenge = this.activeChallenges.get(challengeId);
     if (challenge) {
-      try {
-        challenge.process.kill('SIGTERM');
-      } catch {
-        // The SteamCMD process already exited.
-      }
+      killSteamCmd(challenge.process);
       this.cleanupChallenge(challengeId);
       if (onStatusChange) onStatusChange('EXPIRED');
       this.hub.broadcast(STEAM_AUTH_STATUS_EVENT, { status: 'EXPIRED' });

@@ -1,4 +1,5 @@
 import { type ChildProcess, spawn } from 'node:child_process';
+import path from 'node:path';
 
 import {
   STEAM_GUARD_TIMEOUT_SECONDS,
@@ -61,9 +62,42 @@ function detectChallenge(text: string): SteamChallengeType | null {
   return null;
 }
 
+/** Aegis secrets that SteamCMD, a third-party binary, has no use for and must not inherit. */
+const AEGIS_SECRET_ENV_KEYS: ReadonlySet<string> = new Set([
+  'STEAM_VAULT_KEY',
+  'DSM_VAULT_KEY',
+  'SESSION_SECRET',
+  'DSM_ADMIN_PASSWORD',
+]);
+
+function steamCmdEnv(binaryPath: string): NodeJS.ProcessEnv {
+  const env = { ...process.env };
+  // Windows names ignore case, so `steam_vault_key` is the same secret; the copy keeps its casing.
+  for (const key of Object.keys(env)) {
+    if (AEGIS_SECRET_ENV_KEYS.has(key.toUpperCase())) delete env[key];
+  }
+  // On Linux SteamCMD keeps its session in $HOME/Steam; its own HOME keeps the user's ~/Steam untouched.
+  if (process.platform === 'linux') env.HOME = path.dirname(binaryPath);
+  return env;
+}
+
+/** Sends SIGTERM to SteamCMD: the whole process group outside Windows, the child itself on Windows. */
+export function killSteamCmd(child: ChildProcess): void {
+  try {
+    if (process.platform !== 'win32' && child.pid) {
+      process.kill(-child.pid, 'SIGTERM');
+    } else {
+      child.kill('SIGTERM');
+    }
+  } catch {
+    // The process or its group is already gone (ESRCH).
+  }
+}
+
 /**
- * Starts SteamCMD. Over a pipe SteamCMD prints no password prompt until it has read input,
- * so the password is written once right after spawn when the caller gives `getPassword`.
+ * Starts SteamCMD. Over a pipe on Windows SteamCMD prints no password prompt until it has read input
+ * (on Linux it prints `password:` first), so the password is written once right after spawn when
+ * the caller gives `getPassword`. Both platforms read it from standard input.
  */
 export function runSteamCmdSignIn(options: SignInOptions): SignInRun {
   const { binaryPath, args, cwd, getPassword, logs, onSuccess, onChallenge, onFailure } = options;
@@ -71,6 +105,9 @@ export function runSteamCmdSignIn(options: SignInOptions): SignInRun {
     windowsHide: true,
     stdio: ['pipe', 'pipe', 'pipe'],
     cwd,
+    // steamcmd.sh runs the real binary as a child; its own group lets killSteamCmd stop both.
+    detached: process.platform !== 'win32',
+    env: steamCmdEnv(binaryPath),
   });
   // A write to an exited process fails here; the exit itself is reported by 'close'.
   child.stdin?.on('error', () => undefined);
@@ -88,13 +125,7 @@ export function runSteamCmdSignIn(options: SignInOptions): SignInRun {
   let failureReason: string | undefined;
   let overallTimer: NodeJS.Timeout | undefined;
 
-  const killQuietly = () => {
-    try {
-      child.kill('SIGTERM');
-    } catch {
-      // The process is already gone.
-    }
-  };
+  const killQuietly = () => killSteamCmd(child);
 
   const fail = (code: SteamSignInFailureCode, reason?: string) => {
     if (failure) return;

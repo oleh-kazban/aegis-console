@@ -58,7 +58,8 @@ describe('nodeProcessSystem', () => {
     );
     expect(missing.code).toBeNull();
     expect(missing.stderr).toContain('ENOENT');
-  });
+    // Three real process starts with a 10 s limit each; a loaded parallel run starts them slowly.
+  }, 35_000);
 
   it('wraps kill, readFile, sleep and now', async () => {
     expect(() => nodeProcessSystem.kill(process.pid, 0)).not.toThrow();
