@@ -114,6 +114,7 @@ export function Modal({
       onCancel={handleCancel}
       onClose={handleNativeClose}
       onClick={handleClick}
+      // eslint-disable-next-line aegis/no-arbitrary-value -- viewport-bound height, no token form
       className={`m-auto max-h-[calc(100dvh-2rem)] w-full flex-col rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] p-0 text-[var(--color-text-main)] shadow-[var(--shadow-card)] backdrop:bg-scrim backdrop:backdrop-blur-xs open:flex ${SIZE_CLASSES[size]} ${className}`.trim()}
     >
       <div className="flex shrink-0 items-start justify-between gap-4 p-6 pb-0">

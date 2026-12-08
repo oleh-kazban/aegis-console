@@ -210,7 +210,7 @@ export function ServerConfigCard({ serverId, serverName, isServerRunning }: Serv
                 language="bohemia-cfg"
                 diagnostics={diagnostics}
                 readOnly={!isEditing || pendingAction !== null}
-                containerClassName="h-[28rem]"
+                containerClassName="h-112"
                 ariaLabel={t('serverSettings.config.editorLabel')}
               />
             </Suspense>

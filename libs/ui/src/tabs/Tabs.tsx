@@ -146,9 +146,11 @@ export function TabTrigger({
 
 function getTabListBaseStyles(variant: 'segmented' | 'underline', bordered: boolean): string {
   if (variant === 'segmented') {
+    // eslint-disable-next-line aegis/no-arbitrary-value -- scrollbar-width has no Tailwind utility
     return 'inline-flex max-w-full overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden items-center gap-1 p-1 rounded-xl bg-[var(--color-surface-subtle)] border border-[var(--color-border)] shadow-xs';
   }
   const borderClass = bordered ? 'border-b border-[var(--color-border)]' : '';
+  // eslint-disable-next-line aegis/no-arbitrary-value -- scrollbar-width has no Tailwind utility
   return `flex overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden items-center gap-6 -mb-px ${borderClass}`.trim();
 }
 

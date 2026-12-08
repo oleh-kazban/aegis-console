@@ -2,6 +2,10 @@ import { useEffect, useState } from 'react';
 
 import { apiClient } from '@aegis/api-client';
 import {
+  STEAM_AUTH_CHALLENGE_EVENT,
+  STEAM_AUTH_CHALLENGE_EXPIRED_EVENT,
+  STEAM_AUTH_FAILED_EVENT,
+  STEAM_AUTH_STATUS_EVENT,
   type SteamAuthFailedEventDto,
   steamAuthFailedEventSchema,
   type SteamChallengeEventDto,
@@ -43,7 +47,7 @@ export function useSteamAuthChallenge() {
       }
       eventSource = new EventSource(`${REALTIME_SSE_PATH}?ticket=${encodeURIComponent(ticket)}`);
 
-      eventSource.addEventListener('steam.auth.challenge', (e: MessageEvent) => {
+      eventSource.addEventListener(STEAM_AUTH_CHALLENGE_EVENT, (e: MessageEvent) => {
         try {
           const payload: SteamChallengeEventDto = JSON.parse(e.data);
           setActiveChallenge(payload);
@@ -58,7 +62,7 @@ export function useSteamAuthChallenge() {
         }
       });
 
-      eventSource.addEventListener('steam.auth.challenge.expired', (e: MessageEvent) => {
+      eventSource.addEventListener(STEAM_AUTH_CHALLENGE_EXPIRED_EVENT, (e: MessageEvent) => {
         try {
           const payload = JSON.parse(e.data);
           setActiveChallenge(prev => (prev?.challengeId === payload.challengeId ? null : prev));
@@ -67,7 +71,7 @@ export function useSteamAuthChallenge() {
         }
       });
 
-      eventSource.addEventListener('steam.auth.status', (e: MessageEvent) => {
+      eventSource.addEventListener(STEAM_AUTH_STATUS_EVENT, (e: MessageEvent) => {
         try {
           const payload = JSON.parse(e.data);
           if (payload.status === 'AUTHENTICATED') {
@@ -83,7 +87,7 @@ export function useSteamAuthChallenge() {
         }
       });
 
-      eventSource.addEventListener('steam.auth.failed', (e: MessageEvent) => {
+      eventSource.addEventListener(STEAM_AUTH_FAILED_EVENT, (e: MessageEvent) => {
         try {
           const parsed = steamAuthFailedEventSchema.safeParse(JSON.parse(e.data));
           if (!parsed.success) {

@@ -24,7 +24,7 @@ describe('PageContainer', () => {
     { maxWidth: '5xl' as PageContainerMaxWidth, expectedClass: 'max-w-5xl' },
     { maxWidth: '7xl' as PageContainerMaxWidth, expectedClass: 'max-w-7xl' },
     { maxWidth: 'full' as PageContainerMaxWidth, expectedClass: 'w-full' },
-    { maxWidth: 'wide' as PageContainerMaxWidth, expectedClass: 'max-w-[1440px]' },
+    { maxWidth: 'wide' as PageContainerMaxWidth, expectedClass: 'max-w-360' },
     {
       maxWidth: 'unrecognized' as unknown as PageContainerMaxWidth,
       expectedClass: 'w-full',

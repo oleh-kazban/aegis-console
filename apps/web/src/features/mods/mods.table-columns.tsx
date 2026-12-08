@@ -188,13 +188,13 @@ export const MOD_COLUMN_REGISTRY: Record<ModColumnId, ModColumnDefinition> = {
             href={mod.workshopUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex items-center gap-1 whitespace-nowrap text-[11px] font-mono text-[var(--color-primary)] hover:underline"
+            className="inline-flex items-center gap-1 whitespace-nowrap text-caption font-mono text-[var(--color-primary)] hover:underline"
           >
             {i18n.t('mods.table.workshopLink', { id: mod.workshopId })}
             <ExternalLink className="w-3 h-3 shrink-0" />
           </a>
         ) : (
-          <span className="text-[11px] text-[var(--color-text-muted)]">
+          <span className="text-caption text-[var(--color-text-muted)]">
             {i18n.t('mods.table.localMod')}
           </span>
         )}

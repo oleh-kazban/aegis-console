@@ -12,6 +12,7 @@ export default mergeConfig(
     root: projectDir,
     resolve: {
       alias: {
+        '@aegis/api-client': libEntry('api-client'),
         '@aegis/api-contracts': libEntry('api-contracts'),
         '@aegis/database': libEntry('database'),
         '@aegis/dayz-config': libEntry('dayz-config'),

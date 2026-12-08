@@ -157,6 +157,6 @@ describe('Notice', () => {
   it('lets long unbroken text (e.g. a file path) wrap inside the notice', () => {
     const path = 'servers/dayz/profiles/'.repeat(12) + 'DayZServer_x64.exe';
     render(<Notice title="Failed">{path}</Notice>);
-    expect(screen.getByText(path).parentElement).toHaveClass('[overflow-wrap:anywhere]');
+    expect(screen.getByText(path).parentElement).toHaveClass('wrap-anywhere');
   });
 });

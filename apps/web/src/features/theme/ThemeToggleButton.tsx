@@ -22,7 +22,7 @@ export function ThemeToggleButton({ className = '' }: ThemeToggleButtonProps) {
       className={`p-2 rounded-lg text-[var(--color-text-secondary)] hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text-main)] transition-colors cursor-pointer ${className}`}
       onClick={toggleTheme}
     >
-      {isDark ? <Sun className="w-[19px] h-[19px]" /> : <Moon className="w-[19px] h-[19px]" />}
+      {isDark ? <Sun className="w-4.75 h-4.75" /> : <Moon className="w-4.75 h-4.75" />}
     </button>
   );
 }

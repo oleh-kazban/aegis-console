@@ -15,7 +15,7 @@ export function Footer({ className = '', version = APP_VERSION }: FooterProps) {
       <div className="flex items-center gap-3">
         <FlavorText />
       </div>
-      <div className="font-mono text-[11px] text-[var(--color-text-muted)] tracking-wider">
+      <div className="font-mono text-caption text-[var(--color-text-muted)] tracking-wider">
         {version}
       </div>
     </footer>

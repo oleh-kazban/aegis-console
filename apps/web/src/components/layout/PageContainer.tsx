@@ -14,7 +14,7 @@ export interface PageContainerProps extends ComponentPropsWithoutRef<'main'> {
 const maxWidthClassMap: Record<PageContainerMaxWidth, string> = {
   '5xl': 'max-w-5xl',
   '7xl': 'max-w-7xl',
-  wide: 'max-w-[1440px]',
+  wide: 'max-w-360',
   full: 'w-full',
 };
 

@@ -152,7 +152,7 @@ export function ConfigRevisionsPanel({
                 modified={currentContent}
                 language="bohemia-cfg"
                 layout={layout}
-                containerClassName="h-[20rem]"
+                containerClassName="h-80"
                 ariaLabel={t('serverSettings.config.revisions.diffLabel')}
               />
             </Suspense>

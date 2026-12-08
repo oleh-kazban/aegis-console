@@ -29,6 +29,7 @@ export function Card<T extends CardContainerTag = 'div'>({
     <Component
       ref={ref}
       id={id}
+      // eslint-disable-next-line aegis/no-arbitrary-value -- transition property list, no token form
       className={`rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-card shadow-[var(--shadow-card)] transition-[color,background-color,border-color,box-shadow] duration-200 ${className}`}
     >
       {/* Header */}

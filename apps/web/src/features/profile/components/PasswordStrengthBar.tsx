@@ -93,6 +93,7 @@ export function PasswordStrengthBar({ password = '', className = '' }: PasswordS
             }`}
           >
             {item.valid ? (
+              // eslint-disable-next-line aegis/no-arbitrary-value -- icon stroke weight, no token form
               <Check className="w-3.5 h-3.5 text-[var(--color-success)] shrink-0 stroke-[2.5]" />
             ) : (
               <span className="w-3.5 h-3.5 flex items-center justify-center shrink-0">

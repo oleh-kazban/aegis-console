@@ -4,6 +4,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 import {
+  STEAM_AUTH_CHALLENGE_EVENT,
+  STEAM_AUTH_CHALLENGE_EXPIRED_EVENT,
+  STEAM_AUTH_FAILED_EVENT,
+  STEAM_AUTH_STATUS_EVENT,
   STEAM_GUARD_TIMEOUT_SECONDS,
   type SteamAuthFailedEventDto,
   type SteamChallengeType,
@@ -193,7 +197,7 @@ export class SteamRunnerService {
       ...driverOptions,
       onSuccess: () => {
         onStatusChange?.('AUTHENTICATED');
-        this.hub.broadcast('steam.auth.status', { status: 'AUTHENTICATED' });
+        this.hub.broadcast(STEAM_AUTH_STATUS_EVENT, { status: 'AUTHENTICATED' });
         this.cleanupChallenge(challengeId);
       },
       onChallenge: type => {
@@ -217,9 +221,9 @@ export class SteamRunnerService {
     onStatusChange?: (status: SteamSessionStatusType) => void,
   ): void {
     onStatusChange?.('UNAUTHENTICATED');
-    this.hub.broadcast('steam.auth.status', { status: 'UNAUTHENTICATED' });
+    this.hub.broadcast(STEAM_AUTH_STATUS_EVENT, { status: 'UNAUTHENTICATED' });
     const event: SteamAuthFailedEventDto = reason ? { code, reason } : { code };
-    this.hub.broadcast('steam.auth.failed', event);
+    this.hub.broadcast(STEAM_AUTH_FAILED_EVENT, event);
     this.cleanupChallenge(challengeId);
   }
 
@@ -441,9 +445,9 @@ export class SteamRunnerService {
     });
 
     if (onStatusChange) onStatusChange('CHALLENGE_REQUIRED');
-    this.hub.broadcast('steam.auth.status', { status: 'CHALLENGE_REQUIRED' });
+    this.hub.broadcast(STEAM_AUTH_STATUS_EVENT, { status: 'CHALLENGE_REQUIRED' });
 
-    this.hub.broadcast('steam.auth.challenge', {
+    this.hub.broadcast(STEAM_AUTH_CHALLENGE_EVENT, {
       challengeId,
       type,
       timeoutSeconds,
@@ -486,7 +490,7 @@ export class SteamRunnerService {
     }
 
     this.cleanupChallenge(challengeId);
-    this.hub.broadcast('steam.auth.challenge.expired', { challengeId });
+    this.hub.broadcast(STEAM_AUTH_CHALLENGE_EXPIRED_EVENT, { challengeId });
   }
 
   private expireChallenge(
@@ -502,8 +506,8 @@ export class SteamRunnerService {
       }
       this.cleanupChallenge(challengeId);
       if (onStatusChange) onStatusChange('EXPIRED');
-      this.hub.broadcast('steam.auth.status', { status: 'EXPIRED' });
-      this.hub.broadcast('steam.auth.challenge.expired', { challengeId });
+      this.hub.broadcast(STEAM_AUTH_STATUS_EVENT, { status: 'EXPIRED' });
+      this.hub.broadcast(STEAM_AUTH_CHALLENGE_EXPIRED_EVENT, { challengeId });
     }
   }
 

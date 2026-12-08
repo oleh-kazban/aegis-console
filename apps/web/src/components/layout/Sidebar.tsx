@@ -121,7 +121,7 @@ function SidebarContent({
                     className={linkBaseClasses}
                     onClick={onNavigate}
                   >
-                    <Icon className="w-[17px] h-[17px] shrink-0" />
+                    <Icon className="w-4.25 h-4.25 shrink-0" />
                     <span className="truncate">{t(item.label)}</span>
                   </Link>
                 );
@@ -228,7 +228,8 @@ export function Sidebar() {
             aria-label={t('shell.sidebar.mobileNavigation')}
             data-testid="mobile-sidebar-drawer"
             data-scroll-lock
-            className="fixed inset-y-0 left-0 z-50 w-[260px] max-w-[85vw] bg-[var(--color-sidebar)] border-r border-[var(--color-border)] shadow-2xl lg:hidden flex flex-col p-4 select-none overflow-y-auto"
+            // eslint-disable-next-line aegis/no-arbitrary-value -- drawer width capped by the viewport, no token form
+            className="fixed inset-y-0 left-0 z-50 w-65 max-w-[85vw] bg-[var(--color-sidebar)] border-r border-[var(--color-border)] shadow-2xl lg:hidden flex flex-col p-4 select-none overflow-y-auto"
           >
             {/* Header with Logo and Close Button */}
             <div className="flex items-center justify-between px-1 py-1 mb-5">
@@ -238,11 +239,12 @@ export function Sidebar() {
                 aria-label={t('shell.sidebar.homeLink')}
                 className="flex items-center gap-2.5 cursor-pointer select-none"
               >
-                <Logo className="w-[30px] h-[31px] shrink-0" animateOnHover />
+                <Logo className="w-7.5 h-7.75 shrink-0" animateOnHover />
                 <div className="flex flex-col leading-none">
                   <span className="font-semibold text-logo tracking-tight text-[var(--color-text-main)]">
                     AEGIS
                   </span>
+                  {/* eslint-disable-next-line aegis/no-arbitrary-value -- logo subtitle letter spacing, no token */}
                   <span className="text-logo-sub font-semibold tracking-[0.25em] text-[var(--color-text-muted)] mt-0.5">
                     {t('shell.sidebar.logoSubtitle')}
                   </span>
@@ -275,18 +277,19 @@ export function Sidebar() {
       <aside
         id="app-sidebar"
         aria-label={t('shell.sidebar.primaryNavigation')}
-        className="hidden lg:flex w-[228px] min-w-[228px] max-w-[228px] flex-col border-r border-[var(--color-border)] bg-[var(--color-sidebar)] h-screen sticky top-0 shrink-0 p-4 transition-colors duration-300 z-30 select-none overflow-y-auto"
+        className="hidden lg:flex w-57 min-w-57 max-w-57 flex-col border-r border-[var(--color-border)] bg-[var(--color-sidebar)] h-screen sticky top-0 shrink-0 p-4 transition-colors duration-300 z-30 select-none overflow-y-auto"
       >
         <Link
           to="/dashboard"
           aria-label={t('shell.sidebar.homeLink')}
           className="flex items-center gap-2.5 px-1 py-1 mb-5 cursor-pointer select-none"
         >
-          <Logo className="w-[30px] h-[31px] shrink-0" animateOnHover />
+          <Logo className="w-7.5 h-7.75 shrink-0" animateOnHover />
           <div className="flex flex-col leading-none">
             <span className="font-semibold text-logo tracking-tight text-[var(--color-text-main)]">
               AEGIS
             </span>
+            {/* eslint-disable-next-line aegis/no-arbitrary-value -- logo subtitle letter spacing, no token */}
             <span className="text-logo-sub font-semibold tracking-[0.25em] text-[var(--color-text-muted)] mt-0.5">
               {t('shell.sidebar.logoSubtitle')}
             </span>

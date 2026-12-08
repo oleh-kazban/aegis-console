@@ -73,7 +73,7 @@ export function ServerSelector() {
         className="w-full flex items-center justify-between p-2.5 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-subtle)] hover:border-[var(--color-primary-border)] hover:bg-[var(--color-surface-hover)] transition-colors text-left focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)]"
       >
         <div className="flex items-center gap-2.5 min-w-0">
-          <ServerIcon className="w-[18px] h-[18px] text-[var(--color-primary)] shrink-0" />
+          <ServerIcon className="w-4.5 h-4.5 text-[var(--color-primary)] shrink-0" />
           <div className="flex flex-col min-w-0">
             {isLoading && !activeServer ? (
               <div className="h-3.5 w-24 bg-[var(--color-border)] rounded animate-pulse my-0.5" />
@@ -85,7 +85,7 @@ export function ServerSelector() {
             {activeBadge && (
               <span
                 title={activeExit?.description}
-                className={`text-[10px] ${activeBadge.textClass} truncate flex items-center gap-1`}
+                className={`text-micro ${activeBadge.textClass} truncate flex items-center gap-1`}
               >
                 <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${activeBadge.dotClass}`} />
                 <span className="truncate">
@@ -161,7 +161,7 @@ export function ServerSelector() {
                       <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${badge.dotClass}`} />
                       <div className="flex flex-col min-w-0">
                         <span className="truncate">{server.name}</span>
-                        <span className="text-[10px] text-[var(--color-text-muted)]">
+                        <span className="text-micro text-[var(--color-text-muted)]">
                           {t('shell.serverSelector.port', { port: server.gamePort })}
                         </span>
                       </div>

@@ -54,7 +54,7 @@ function ThemePaletteGrid<T extends GenericThemeOption>({
               </span>
               {isSelected && (
                 <div className="w-5 h-5 rounded-full bg-[var(--color-primary)] text-[var(--color-primary-fg,#ffffff)] flex items-center justify-center shrink-0">
-                  <Check className="w-3 h-3 stroke-[3]" />
+                  <Check className="w-3 h-3 stroke-3" />
                 </div>
               )}
             </div>
@@ -68,7 +68,7 @@ function ThemePaletteGrid<T extends GenericThemeOption>({
               style={{ backgroundColor: theme.previewColors.background }}
             >
               <div
-                className="w-1/3 h-full flex items-center justify-center text-[10px] font-mono font-bold"
+                className="w-1/3 h-full flex items-center justify-center text-micro font-mono font-bold"
                 style={{
                   backgroundColor: theme.previewColors.surface,
                   color: theme.previewColors.text,

@@ -2,6 +2,7 @@ import { eq } from 'drizzle-orm';
 
 import {
   type ApiErrorCode,
+  STEAM_AUTH_STATUS_EVENT,
   type SteamDiagnosticsResultDto,
   type SteamSettingsDto,
   steamSettingsSchema,
@@ -267,7 +268,7 @@ export class SteamSettingsService {
     }
 
     this.storeSessionStatus('UNAUTHENTICATED');
-    this.deps.hub.broadcast('steam.auth.status', { status: 'UNAUTHENTICATED' });
+    this.deps.hub.broadcast(STEAM_AUTH_STATUS_EVENT, { status: 'UNAUTHENTICATED' });
 
     return {
       success: true,
@@ -344,7 +345,7 @@ export class SteamSettingsService {
 
       if (result.connectionSuccess && current.authMode === 'account') {
         this.storeSessionStatus('AUTHENTICATED');
-        this.deps.hub.broadcast('steam.auth.status', { status: 'AUTHENTICATED' });
+        this.deps.hub.broadcast(STEAM_AUTH_STATUS_EVENT, { status: 'AUTHENTICATED' });
       }
 
       return result;

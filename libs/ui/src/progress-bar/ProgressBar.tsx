@@ -98,6 +98,7 @@ export function ProgressBar({
         ) : (
           <div
             style={{ width: `${percentage}%` }}
+            // eslint-disable-next-line aegis/no-arbitrary-value -- transition property list, no token form
             className={`h-full rounded-full transition-[width,background-color] duration-300 ease-out ${barColorClass} ${barClassName}`}
           />
         )}

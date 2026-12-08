@@ -113,18 +113,20 @@ export function SetupForm() {
   const disabled = mutation.isPending;
 
   return (
-    <div className="flex-1 p-5 sm:p-8 lg:p-10 xl:p-[48px_72px] flex flex-col justify-center bg-[var(--color-surface)]">
+    <div className="flex-1 p-5 sm:p-8 lg:p-10 xl:py-12 xl:px-18 flex flex-col justify-center bg-[var(--color-surface)]">
       <div className="space-y-6">
         <div className="space-y-2">
-          <span className="text-[10px] font-semibold tracking-wider text-[var(--color-text-muted)] uppercase">
+          <span className="text-micro font-semibold tracking-wider text-[var(--color-text-muted)] uppercase">
             {t('auth.setup.eyebrow')}
           </span>
           <h2
             id="setup-heading"
+            // eslint-disable-next-line aegis/no-arbitrary-value -- 28 px heading, no equal token (D3)
             className="text-2xl sm:text-[28px] font-normal text-[var(--color-text-main)] tracking-tight"
           >
             {t('auth.setup.title')}
           </h2>
+          {/* eslint-disable-next-line aegis/no-arbitrary-value -- line height, no token */}
           <p className="text-xs text-[var(--color-text-muted)] leading-[1.6]">
             {t('auth.setup.subtitle')}
           </p>
@@ -142,7 +144,7 @@ export function SetupForm() {
           {alertMessage && (
             <div
               role="alert"
-              className="p-3 text-xs rounded-lg border border-[var(--color-status-danger-border)] bg-[var(--color-status-danger-light)] text-[var(--color-status-danger)] font-medium [overflow-wrap:anywhere]"
+              className="p-3 text-xs rounded-lg border border-[var(--color-status-danger-border)] bg-[var(--color-status-danger-light)] text-[var(--color-status-danger)] font-medium wrap-anywhere"
             >
               {alertMessage}
             </div>
@@ -169,7 +171,7 @@ export function SetupForm() {
                 setUsername(e.target.value);
               }}
             />
-            <p id="setup-username-hint" className="text-[11px] text-[var(--color-text-muted)]">
+            <p id="setup-username-hint" className="text-caption text-[var(--color-text-muted)]">
               {t('auth.setup.usernameHint', { min: USERNAME_MIN_LENGTH, max: USERNAME_MAX_LENGTH })}
             </p>
           </div>
@@ -188,7 +190,7 @@ export function SetupForm() {
                 setPassword(e.target.value);
               }}
             />
-            <p id="setup-password-hint" className="text-[11px] text-[var(--color-text-muted)]">
+            <p id="setup-password-hint" className="text-caption text-[var(--color-text-muted)]">
               {t('auth.setup.passwordHint', { min: PASSWORD_MIN_LENGTH, max: PASSWORD_MAX_LENGTH })}
             </p>
           </div>
@@ -223,7 +225,8 @@ export function SetupForm() {
         </form>
 
         <div className="pt-4 border-t border-[var(--color-border-subtle)]">
-          <p className="text-[11px] text-[var(--color-text-muted)] leading-[1.65]">
+          {/* eslint-disable-next-line aegis/no-arbitrary-value -- line height, no token */}
+          <p className="text-caption text-[var(--color-text-muted)] leading-[1.65]">
             {t('auth.setup.expiredHint')}
           </p>
         </div>

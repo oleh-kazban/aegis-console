@@ -126,14 +126,14 @@ function ExportPresetDialog({
             checked={includeDisabled}
             onChange={e => setIncludeDisabled(e.target.checked)}
           />
-          <p className="text-[11px] text-[var(--color-text-muted)] pl-6">
+          <p className="text-caption text-[var(--color-text-muted)] pl-6">
             {t('mods.export.includeDisabledHint')}
           </p>
         </div>
 
         <div className="grid grid-cols-3 gap-2 text-center text-xs">
           <div className="p-2 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-subtle)]">
-            <span className="text-[var(--color-text-muted)] block text-[11px]">
+            <span className="text-[var(--color-text-muted)] block text-caption">
               {t('mods.export.total')}
             </span>
             <span className="font-semibold text-[var(--color-text-main)]">
@@ -141,13 +141,13 @@ function ExportPresetDialog({
             </span>
           </div>
           <div className="p-2 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-subtle)]">
-            <span className="text-[var(--color-text-muted)] block text-[11px]">
+            <span className="text-[var(--color-text-muted)] block text-caption">
               {t('mods.targets.clientServer')}
             </span>
             <span className="font-semibold text-[var(--color-text-main)]">{clientMods.length}</span>
           </div>
           <div className="p-2 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-subtle)]">
-            <span className="text-[var(--color-text-muted)] block text-[11px]">
+            <span className="text-[var(--color-text-muted)] block text-caption">
               {t('mods.targets.serverOnlyTag')}
             </span>
             <span className="font-semibold text-[var(--color-text-main)]">
@@ -183,7 +183,7 @@ function ExportPresetDialog({
                       <span className="font-medium text-[var(--color-text-main)] truncate">
                         {mod.name}
                       </span>
-                      <span className="text-[11px] text-[var(--color-text-muted)]">
+                      <span className="text-caption text-[var(--color-text-muted)]">
                         {mod.enabled
                           ? t('mods.itemMeta', meta)
                           : t('mods.export.itemMetaDisabled', meta)}

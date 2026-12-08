@@ -42,7 +42,7 @@ function StrategyOption({
       />
       <div className="text-left text-xs font-medium text-[var(--color-text-main)]">
         {title}
-        <span className="text-[11px] font-normal leading-normal text-[var(--color-text-muted)] block mt-0.5">
+        <span className="text-caption font-normal leading-normal text-[var(--color-text-muted)] block mt-0.5">
           {description}
         </span>
       </div>

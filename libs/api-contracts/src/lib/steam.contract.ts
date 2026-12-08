@@ -94,6 +94,15 @@ export const STEAM_STORAGE_WARNING_FREE_BYTES = 20 * GIB;
 export const steamChallengeTypeSchema = z.enum(STEAM_CHALLENGE_TYPES);
 export type SteamChallengeType = z.infer<typeof steamChallengeTypeSchema>;
 
+/** SSE `steam.auth.status`: the Steam session status changed; payload `{ status }`. */
+export const STEAM_AUTH_STATUS_EVENT = 'steam.auth.status';
+/** SSE `steam.auth.challenge`: Steam Guard asks for a code or a mobile confirmation. */
+export const STEAM_AUTH_CHALLENGE_EVENT = 'steam.auth.challenge';
+/** SSE `steam.auth.challenge.expired`: the open challenge timed out; payload `{ challengeId }`. */
+export const STEAM_AUTH_CHALLENGE_EXPIRED_EVENT = 'steam.auth.challenge.expired';
+/** SSE `steam.auth.failed`: the Steam sign-in failed. */
+export const STEAM_AUTH_FAILED_EVENT = 'steam.auth.failed';
+
 export const steamChallengeEventSchema = z.object({
   challengeId: z.string().uuid(),
   type: steamChallengeTypeSchema,

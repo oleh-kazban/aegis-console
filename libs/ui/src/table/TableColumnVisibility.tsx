@@ -104,6 +104,7 @@ function ColumnItemRow({
   return (
     <div
       {...itemProps}
+      // eslint-disable-next-line aegis/no-arbitrary-value -- transition property list, no token form
       className={`flex items-center justify-between px-2 py-1.5 rounded-lg hover:bg-[var(--color-surface-subtle)]/70 transition-[opacity,background-color] group ${dropIndicatorClass} ${draggingClass}`}
     >
       <div className="flex items-center gap-2 min-w-0 flex-1">

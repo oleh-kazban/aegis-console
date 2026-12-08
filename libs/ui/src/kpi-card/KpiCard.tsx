@@ -158,6 +158,7 @@ export function KpiCard({
       aria-busy={isLoading || undefined}
       aria-label={ariaLabel}
       aria-labelledby={ariaLabelledBy}
+      // eslint-disable-next-line aegis/no-arbitrary-value -- transition property list, no token form
       className={`p-4 flex flex-col justify-between min-h-kpi rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] shadow-[var(--shadow-card)] transition-[color,background-color,border-color,box-shadow] ${className}`.trim()}
     >
       {isLoading ? (

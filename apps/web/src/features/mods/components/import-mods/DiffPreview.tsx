@@ -39,19 +39,19 @@ export function DiffPreview({
 
       <div className="grid grid-cols-3 gap-2 text-center text-xs">
         <div className="p-2 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-subtle)]">
-          <span className="text-[var(--color-text-muted)] block text-[11px]">
+          <span className="text-[var(--color-text-muted)] block text-caption">
             {t('mods.import.diff.toAdd')}
           </span>
           <span className="font-semibold text-[var(--color-status-success)]">{newCount}</span>
         </div>
         <div className="p-2 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-subtle)]">
-          <span className="text-[var(--color-text-muted)] block text-[11px]">
+          <span className="text-[var(--color-text-muted)] block text-caption">
             {t('mods.import.diff.installed')}
           </span>
           <span className="font-semibold text-[var(--color-text-main)]">{installedCount}</span>
         </div>
         <div className="p-2 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-subtle)]">
-          <span className="text-[var(--color-text-muted)] block text-[11px]">
+          <span className="text-[var(--color-text-muted)] block text-caption">
             {isReplace ? t('mods.import.diff.toRemove') : t('mods.import.diff.skipped')}
           </span>
           <span
@@ -63,7 +63,7 @@ export function DiffPreview({
       </div>
 
       {duplicateCount > 0 && (
-        <p className="text-[11px] text-[var(--color-text-muted)]">
+        <p className="text-caption text-[var(--color-text-muted)]">
           {t('mods.import.diff.duplicates', { count: duplicateCount })}
         </p>
       )}
@@ -78,7 +78,7 @@ export function DiffPreview({
               <span className="font-medium text-[var(--color-text-main)] truncate">
                 {item.name}
               </span>
-              <span className="text-[11px] text-[var(--color-text-muted)]">
+              <span className="text-caption text-[var(--color-text-muted)]">
                 {t('mods.itemMeta', {
                   id: item.workshopId,
                   target: getTargetLabel(item.loadTarget).label,

@@ -38,7 +38,7 @@ export function ResolvedWorkshopItemList({
                 <div className="text-xs font-semibold text-[var(--color-text-main)] truncate">
                   {item.name}
                 </div>
-                <div className="flex flex-wrap items-center gap-2 mt-0.5 text-[11px] text-[var(--color-text-muted)] font-mono">
+                <div className="flex flex-wrap items-center gap-2 mt-0.5 text-caption text-[var(--color-text-muted)] font-mono">
                   <span>{t('mods.addMod.itemId', { id: item.workshopId })}</span>
                   <span>•</span>
                   <span>{item.suggestedFolderName}</span>

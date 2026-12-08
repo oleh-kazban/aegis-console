@@ -159,7 +159,7 @@ function PathDiagnostics({
         />
 
         {status.target === 'installPath' && status.executablePath && (
-          <span className="text-[11px] font-mono text-[var(--color-text-secondary)] break-all">
+          <span className="text-caption font-mono text-[var(--color-text-secondary)] break-all">
             {t('serverSettings.storage.executable', { path: status.executablePath })}
           </span>
         )}

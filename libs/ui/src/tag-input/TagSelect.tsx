@@ -69,7 +69,7 @@ function TagSelectOptionItem({
               : 'border-[var(--color-border)] bg-[var(--color-surface)]'
           }`}
         >
-          {isSelected && <Check className="w-2.5 h-2.5 stroke-[3]" />}
+          {isSelected && <Check className="w-2.5 h-2.5 stroke-3" />}
         </div>
         {option.icon && <span className="shrink-0 text-current">{option.icon}</span>}
         <div className="min-w-0 flex-1">

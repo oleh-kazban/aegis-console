@@ -36,6 +36,7 @@ function NotificationHeader({ unreadCount, onMarkAllAsRead }: NotificationHeader
           onClick={onMarkAllAsRead}
           className="flex items-center gap-1.5 text-caption font-medium text-[var(--color-text-muted)] hover:text-[var(--color-primary)] transition-colors focus-visible:focus-ring rounded cursor-pointer"
         >
+          {/* eslint-disable-next-line aegis/no-arbitrary-value -- icon stroke weight, no token form */}
           <Check className="w-3 h-3 stroke-[2.5]" aria-hidden="true" />
           <span>{messages.notificationMenu.markAllRead}</span>
         </button>
@@ -190,6 +191,7 @@ export function NotificationMenu({
             transformOrigin,
             maxWidth: popupPosition ? `${popupPosition.maxWidth}px` : undefined,
           }}
+          // eslint-disable-next-line aegis/no-arbitrary-value -- viewport-bound width, no token form
           className={`w-[min(24rem,100vw-1rem)] overflow-hidden! select-none flex flex-col focus-visible:focus-ring ${popupClassName}`.trim()}
         >
           {/* Header */}

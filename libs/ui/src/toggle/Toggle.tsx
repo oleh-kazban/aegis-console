@@ -123,7 +123,7 @@ export function Toggle({
         {/* Visual Toggle Track */}
         <span
           aria-hidden="true"
-          className={`relative inline-flex shrink-0 rounded-full transition-colors duration-200 ease-in-out peer-focus-visible:focus-ring w-8 h-[18px] p-0.5 ${
+          className={`relative inline-flex shrink-0 rounded-full transition-colors duration-200 ease-in-out peer-focus-visible:focus-ring w-8 h-4.5 p-0.5 ${
             disabled ? 'cursor-not-allowed' : 'cursor-pointer'
           } ${trackBgClass}`}
         >

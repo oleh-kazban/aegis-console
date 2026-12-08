@@ -140,6 +140,7 @@ export function ErrorPage({
     <div className="space-y-5">
       <div className="space-y-2">
         <p
+          // eslint-disable-next-line aegis/no-arbitrary-value -- eyebrow letter spacing, no token
           className={`flex items-center gap-1.5 text-xs font-semibold uppercase tracking-[0.12em] ${tone === 'danger' ? 'text-[var(--color-danger)]' : 'text-[var(--color-primary)]'}`}
         >
           <Icon className="size-3.5" aria-hidden="true" />
@@ -176,6 +177,7 @@ export function ErrorPage({
   const content = (
     <section
       aria-labelledby="error-page-title"
+      // eslint-disable-next-line aegis/no-arbitrary-value -- in-page error height, no token
       className={`flex h-full items-center py-8 ${variant === 'screen' ? 'min-h-dvh' : 'min-h-[50vh]'}`}
     >
       <div className="w-full max-w-xl">{body}</div>

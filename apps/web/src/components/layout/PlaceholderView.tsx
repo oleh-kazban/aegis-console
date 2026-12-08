@@ -16,7 +16,7 @@ export function PlaceholderView({ title, description, badge }: PlaceholderViewPr
   const { t } = useTranslation();
   return (
     <PageContainer>
-      <div className="flex flex-col items-center justify-center min-h-[420px] rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] p-8 text-center space-y-4">
+      <div className="flex flex-col items-center justify-center min-h-105 rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] p-8 text-center space-y-4">
         <div className="p-3.5 rounded-xl bg-[var(--color-surface-subtle)] border border-[var(--color-border)] text-[var(--color-primary)]">
           <Construction className="w-8 h-8" />
         </div>
@@ -25,7 +25,7 @@ export function PlaceholderView({ title, description, badge }: PlaceholderViewPr
             <h1 className="text-xl font-semibold text-[var(--color-text-main)] tracking-tight">
               {title}
             </h1>
-            <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-[var(--color-primary-light)] text-[var(--color-primary)] uppercase tracking-wider">
+            <span className="px-2 py-0.5 rounded text-micro font-semibold bg-[var(--color-primary-light)] text-[var(--color-primary)] uppercase tracking-wider">
               {badge ?? t('shell.placeholder.badge')}
             </span>
           </div>

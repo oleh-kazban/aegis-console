@@ -70,7 +70,7 @@ export function Notice({
       )}
 
       {/* Long unbroken text (paths, URLs in API messages) wraps instead of overflowing. */}
-      <div className="flex-1 min-w-0 space-y-1 [overflow-wrap:anywhere]">
+      <div className="flex-1 min-w-0 space-y-1 wrap-anywhere">
         {title && (
           <TitleTag
             id={titleId}

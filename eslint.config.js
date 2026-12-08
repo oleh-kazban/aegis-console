@@ -14,6 +14,100 @@ import tseslint from 'typescript-eslint';
 
 const reactPlugin = fixupPluginRules(react);
 
+// R-GRD-1: a Tailwind class whose value is arbitrary (`text-[11px]`, `[mask-type:alpha]`) must
+// use a token, or a CSS variable (`[var(--...)]`). Variant selectors (`data-[state=open]:`) are
+// not values; only the last segment of a class is checked. An opacity modifier (`/[0.5]`) counts too.
+const ARBITRARY_UTILITY = /^!?-?([a-z][\w-]*-)?\[([^\]]+)\]!?$/;
+const ARBITRARY_MODIFIER = /^\[([^\]]+)\]!?$/;
+// A bracket with no utility prefix is a class only as an arbitrary property (`[prop:value]`);
+// otherwise it is a CSS attribute selector (`[role="tab"]`) or log text (`[LocalStorage]`).
+const ARBITRARY_PROPERTY = /^-{0,2}[a-z][\w-]*:/;
+
+/** `var(--x)`, also with a type hint (`length:var(--x)`). */
+const isCssVariable = value => value.replace(/^[a-z-]+:(?=var\(--)/, '').startsWith('var(--');
+
+/** True when the class has an arbitrary value or modifier that is not a CSS variable. */
+function isArbitraryValue(className) {
+  const [utility, modifier = ''] = classSegments(classSegments(className, ':').at(-1), '/');
+  const arbitraryModifier = ARBITRARY_MODIFIER.exec(modifier);
+  if (arbitraryModifier && !isCssVariable(arbitraryModifier[1])) return true;
+  const match = ARBITRARY_UTILITY.exec(utility);
+  if (!match || isCssVariable(match[2])) return false;
+  return Boolean(match[1]) || ARBITRARY_PROPERTY.test(match[2]);
+}
+
+/** Splits `a:b-[x:y]:c` on the separators that sit outside brackets. */
+function classSegments(className, separator) {
+  const segments = [];
+  let depth = 0;
+  let start = 0;
+  for (let i = 0; i < className.length; i++) {
+    const char = className[i];
+    if (char === '[') depth++;
+    else if (char === ']') depth--;
+    else if (char === separator && depth === 0) {
+      segments.push(className.slice(start, i));
+      start = i + 1;
+    }
+  }
+  segments.push(className.slice(start));
+  return segments;
+}
+
+const noArbitraryValue = {
+  meta: {
+    type: 'problem',
+    messages: {
+      arbitrary:
+        'Tailwind arbitrary value "{{className}}": use a token or a [var(--...)] value, or add an eslint-disable-next-line comment with the reason.',
+    },
+    schema: [],
+  },
+  create(context) {
+    const check = (node, text) => {
+      for (const className of text.split(/\s+/)) {
+        if (isArbitraryValue(className)) {
+          context.report({ node, messageId: 'arbitrary', data: { className } });
+        }
+      }
+    };
+    return {
+      Literal(node) {
+        if (typeof node.value === 'string') check(node, node.value);
+      },
+      TemplateElement(node) {
+        check(node, node.value.cooked ?? node.value.raw);
+      },
+    };
+  },
+};
+
+const aegisPlugin = { rules: { 'no-arbitrary-value': noArbitraryValue } };
+
+// R-GRD-3: `className` is the only class prop.
+const NO_CUSTOM_CLASS_NAME = [
+  {
+    selector: "JSXAttribute[name.name='customClassName']",
+    message: 'Use className, not customClassName.',
+  },
+  {
+    selector: "TSPropertySignature[key.name='customClassName']",
+    message: 'Use className, not customClassName.',
+  },
+];
+
+// R-GRD-4: a kit component takes its data-testid from the caller, with no fixed fallback either.
+const FIXED_STRING = ':matches(Literal, TemplateLiteral[expressions.length=0])';
+const TEST_ID_VALUE = "JSXAttribute[name.name='data-testid'] > JSXExpressionContainer";
+const NO_FIXED_TEST_ID = [
+  "JSXAttribute[name.name='data-testid'] > Literal",
+  `${TEST_ID_VALUE} > ${FIXED_STRING}`,
+  `${TEST_ID_VALUE} > :matches(LogicalExpression, ConditionalExpression) > ${FIXED_STRING}`,
+].map(selector => ({
+  selector,
+  message: 'A kit component must not set a fixed data-testid; pass the caller data-testid through.',
+}));
+
 export default tseslint.config(
   {
     linterOptions: {
@@ -163,10 +257,37 @@ export default tseslint.config(
     },
   },
   {
+    files: ['apps/web/**/*.{ts,tsx}', 'libs/ui/**/*.{ts,tsx}'],
+    plugins: { aegis: aegisPlugin },
+    rules: {
+      'aegis/no-arbitrary-value': 'error',
+      'no-restricted-syntax': ['error', ...NO_CUSTOM_CLASS_NAME],
+    },
+  },
+  {
+    files: ['libs/ui/**/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-syntax': ['error', ...NO_CUSTOM_CLASS_NAME, ...NO_FIXED_TEST_ID],
+    },
+  },
+  {
     // R-NNA-1: tests, fixtures and stories may use `!`; production code may not.
     files: ['**/*.{spec,test}.{ts,tsx}', '**/__fixtures__/**', '**/*.stories.tsx'],
     rules: {
       '@typescript-eslint/no-non-null-assertion': 'off',
+    },
+  },
+  {
+    // R-GRD-1, R-GRD-4: tests and stories may use arbitrary values and fixed test ids.
+    files: [
+      '**/*.{spec,test}.{ts,tsx}',
+      '**/__fixtures__/**',
+      '**/*.stories.tsx',
+      '**/.storybook/**',
+    ],
+    rules: {
+      'aegis/no-arbitrary-value': 'off',
+      'no-restricted-syntax': ['error', ...NO_CUSTOM_CLASS_NAME],
     },
   },
   {

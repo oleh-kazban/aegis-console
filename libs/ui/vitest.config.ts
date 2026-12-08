@@ -18,6 +18,9 @@ export default mergeConfig(
       },
     },
     test: {
+      // guardrails.lint.spec.ts loads ESLint (and the Nx native module): in a worker thread next to
+      // the other files the process segfaults, so the kit runs in child processes.
+      pool: 'forks',
       environment: 'jsdom',
       // Vitest blanks css modules by default; the token tests read the css files as text (?raw).
       css: { include: [/\.css\?raw$/] },

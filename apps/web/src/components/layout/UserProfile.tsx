@@ -42,14 +42,14 @@ export function UserProfile() {
         title={t('shell.userProfile.viewProfile')}
         className="flex items-center gap-2.5 min-w-0 hover:opacity-85 transition-opacity"
       >
-        <div className="w-[30px] h-[30px] rounded-full bg-[var(--color-primary-light)] text-[var(--color-primary)] flex items-center justify-center text-xs font-semibold shrink-0 uppercase">
+        <div className="w-7.5 h-7.5 rounded-full bg-[var(--color-primary-light)] text-[var(--color-primary)] flex items-center justify-center text-xs font-semibold shrink-0 uppercase">
           {initials}
         </div>
         <div className="flex flex-col min-w-0 text-left">
           <span className="text-xs font-semibold text-[var(--color-text-main)] truncate">
             {displayName}
           </span>
-          <span className="text-[10px] text-[var(--color-text-muted)] truncate">{displayRole}</span>
+          <span className="text-micro text-[var(--color-text-muted)] truncate">{displayRole}</span>
         </div>
       </Link>
       <button

@@ -39,6 +39,7 @@ export function FlavorText({
         className={`${styles.fadeIn} flex flex-col text-left gap-1 select-none ${className}`}
       >
         <h1
+          // eslint-disable-next-line aegis/no-arbitrary-value -- line height, no token
           className={`text-2xl sm:text-3xl lg:text-4xl font-semibold text-white tracking-tight leading-[1.2] ${titleClassName}`}
         >
           {current.title}
@@ -63,7 +64,7 @@ export function FlavorText({
         {current.title}
       </span>
       <span
-        className={`text-[11px] text-[var(--color-text-muted)] leading-tight ${subtitleClassName}`}
+        className={`text-caption text-[var(--color-text-muted)] leading-tight ${subtitleClassName}`}
       >
         {current.subTitle}
       </span>

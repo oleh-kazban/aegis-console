@@ -255,7 +255,7 @@ export function Header() {
 
   return (
     <>
-      <header className="h-16 lg:h-[76px] bg-[var(--color-surface)] border-b border-[var(--color-border)] px-4 sm:px-6 lg:px-8 flex items-center justify-between sticky top-0 z-20 shrink-0">
+      <header className="h-16 lg:h-19 bg-[var(--color-surface)] border-b border-[var(--color-border)] px-4 sm:px-6 lg:px-8 flex items-center justify-between sticky top-0 z-20 shrink-0">
         {/* Breadcrumbs + Mobile Menu Trigger */}
         <div className="flex items-center gap-2.5 min-w-0">
           {/* Sidebar toggle button (mobile / future desktop collapse hook) */}
@@ -310,7 +310,7 @@ export function Header() {
             emptyDescription={t('shell.header.notificationsEmptyDescription')}
             alignment="end"
             className="border-0 bg-transparent shadow-none text-[var(--color-text-secondary)] hover:text-[var(--color-text-main)]"
-            triggerIcon={<Bell className="w-[19px] h-[19px] overflow-visible" aria-hidden="true" />}
+            triggerIcon={<Bell className="w-4.75 h-4.75 overflow-visible" aria-hidden="true" />}
           />
 
           {/* Appliance Administration Gear */}
@@ -325,7 +325,7 @@ export function Header() {
                 : 'text-[var(--color-text-secondary)] hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text-main)]'
             }`}
           >
-            <Settings className="w-[19px] h-[19px]" />
+            <Settings className="w-4.75 h-4.75" />
           </Link>
 
           <ThemeToggleButton />
@@ -337,7 +337,7 @@ export function Header() {
             onClick={() => toggleFaqModal()}
             className="p-2 rounded-lg text-[var(--color-text-secondary)] hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text-main)] transition-colors cursor-pointer"
           >
-            <HelpCircle className="w-[19px] h-[19px]" />
+            <HelpCircle className="w-4.75 h-4.75" />
           </button>
         </div>
       </header>

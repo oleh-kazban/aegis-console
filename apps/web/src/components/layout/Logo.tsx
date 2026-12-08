@@ -8,7 +8,7 @@ export interface LogoProps extends ComponentPropsWithoutRef<'svg'> {
 }
 
 export function Logo({
-  className = 'w-[30px] h-[31px]',
+  className = 'w-7.5 h-7.75',
   mainColor = 'var(--color-text-main, #1a2a46)',
   secondaryColor = 'var(--color-text-secondary, #273962)',
   isLoading = false,

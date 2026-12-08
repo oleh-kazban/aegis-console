@@ -44,7 +44,7 @@ function FaqModalDialog() {
       initialFocusRef={searchInputRef}
       onClose={closeModal}
       footer={
-        <span className="mr-auto text-[11px] text-[var(--color-text-muted)]">
+        <span className="mr-auto text-caption text-[var(--color-text-muted)]">
           <Trans
             i18nKey="faq.shortcut"
             components={{
@@ -93,7 +93,7 @@ function FaqModalDialog() {
         </div>
 
         {/* Modal Body / Markdown Content View */}
-        <div className="min-h-[300px]">
+        <div className="min-h-75">
           {isLoading && (
             <div className="flex flex-col items-center justify-center py-24 gap-3 text-[var(--color-text-muted)]">
               <Loader decorative size="lg" className="text-[var(--color-primary)]" />

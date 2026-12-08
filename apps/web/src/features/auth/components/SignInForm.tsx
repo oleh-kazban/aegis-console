@@ -53,16 +53,18 @@ export function SignInForm() {
   };
 
   return (
-    <div className="flex-1 p-5 sm:p-8 lg:p-10 xl:p-[48px_72px] flex flex-col justify-center bg-[var(--color-surface)]">
+    <div className="flex-1 p-5 sm:p-8 lg:p-10 xl:py-12 xl:px-18 flex flex-col justify-center bg-[var(--color-surface)]">
       <div className="space-y-6">
         {/* Heading */}
         <div className="space-y-2">
-          <span className="text-[10px] font-semibold tracking-wider text-[var(--color-text-muted)] uppercase">
+          <span className="text-micro font-semibold tracking-wider text-[var(--color-text-muted)] uppercase">
             {t('auth.signIn.eyebrow')}
           </span>
+          {/* eslint-disable-next-line aegis/no-arbitrary-value -- 28 px heading, no equal token (D3) */}
           <h2 className="text-2xl sm:text-[28px] font-normal text-[var(--color-text-main)] tracking-tight">
             {t('auth.signIn.title')}
           </h2>
+          {/* eslint-disable-next-line aegis/no-arbitrary-value -- line height, no token */}
           <p className="text-xs text-[var(--color-text-muted)] leading-[1.6]">
             {t('auth.signIn.subtitle')}
           </p>
@@ -121,13 +123,15 @@ export function SignInForm() {
 
         {/* Assistance Footer */}
         <div className="pt-4 border-t border-[var(--color-border-subtle)] space-y-1">
-          <span className="text-[11px] font-medium text-[var(--color-text-secondary)] block">
+          <span className="text-caption font-medium text-[var(--color-text-secondary)] block">
             {t('auth.signIn.troubleTitle')}
           </span>
-          <p className="text-[11px] text-[var(--color-text-muted)] leading-[1.65]">
+          {/* eslint-disable-next-line aegis/no-arbitrary-value -- line height, no token */}
+          <p className="text-caption text-[var(--color-text-muted)] leading-[1.65]">
             {t('auth.signIn.troubleText')}
           </p>
-          <p className="text-[11px] text-[var(--color-text-muted)] leading-[1.65]">
+          {/* eslint-disable-next-line aegis/no-arbitrary-value -- line height, no token */}
+          <p className="text-caption text-[var(--color-text-muted)] leading-[1.65]">
             {t('auth.signIn.firstStart')}
           </p>
         </div>
