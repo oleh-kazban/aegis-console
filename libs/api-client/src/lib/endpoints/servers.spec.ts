@@ -198,12 +198,14 @@ describe('Servers Endpoint', () => {
     });
 
     it('throws ValidationError when the response has no warnings list', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => undefined);
       respond(detail);
 
       await expect(servers.create(createDto)).rejects.toBeInstanceOf(ValidationError);
     });
 
     it('throws ValidationError for an unknown warning code', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => undefined);
       respond({ ...detail, warnings: [{ code: 'OTHER', message: 'x' }] });
 
       await expect(servers.create(createDto)).rejects.toBeInstanceOf(ValidationError);
@@ -306,6 +308,7 @@ describe('Servers Endpoint', () => {
     });
 
     it('rejects a malformed preview payload', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => undefined);
       vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
         new Response(JSON.stringify({ serverId: validUuid, platform: 'darwin' }), {
           status: 200,
@@ -428,6 +431,7 @@ describe('Servers Endpoint', () => {
     });
 
     it('throws ValidationError when response payload violates validateServerPathsResponseSchema', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => undefined);
       const invalidPayload = {
         ...buildValidationResponse(),
         serverId: 'not-a-uuid',

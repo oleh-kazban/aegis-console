@@ -98,6 +98,8 @@ describe('HttpClient', () => {
       }),
     );
 
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+
     const client = new HttpClient();
     await expect(client.get('/invalid', dummySchema)).rejects.toThrow(ValidationError);
   });
@@ -661,6 +663,7 @@ describe('HttpClient time limit, network failures and unexpected bodies', () => 
 
   it('still throws ValidationError for valid JSON of the wrong shape', async () => {
     vi.spyOn(globalThis, 'fetch').mockResolvedValue(jsonResponse({ ok: 'yes' }));
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const client = new HttpClient();
 
     await expect(client.get('/shape', okSchema)).rejects.toBeInstanceOf(ValidationError);

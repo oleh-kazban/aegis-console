@@ -221,6 +221,7 @@ describe('Mods Endpoint (libs/api-client)', () => {
   });
 
   it('throws ValidationError when server returns payload violating Zod contract', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
     mockJsonFetch({ mods: 'not-an-array' });
     await expect(mods.list(SERVER_ID)).rejects.toThrow(ValidationError);
   });

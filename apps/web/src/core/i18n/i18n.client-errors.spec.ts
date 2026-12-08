@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { ApiError } from '@aegis/api-client';
+import { ApiError, ValidationError } from '@aegis/api-client';
 
 import { restoreEnglish, switchToUkrainianTestBundle } from './__fixtures__/uk-test-bundle';
 import { resolveApiErrorMessage } from './index';
@@ -51,6 +51,20 @@ describe('resolveApiErrorMessage in the active language', () => {
     ).toEqual({ title: 'uk-unexp-title', description: 'uk-u' });
   });
 
+  it('returns the unexpected-response text for a response that fails its schema', async () => {
+    await switchToUkrainianTestBundle({
+      clientErrors: { UNEXPECTED_RESPONSE: { title: 'uk-unexp-title', description: 'uk-u' } },
+    });
+
+    expect(
+      resolveApiErrorMessage(
+        new ValidationError('Response schema validation failed', []),
+        'fallback-title',
+        'fallback-desc',
+      ),
+    ).toEqual({ title: 'uk-unexp-title', description: 'uk-u' });
+  });
+
   it('uses the dictionary defaults for an unknown error with no fallback', async () => {
     await switchToUkrainianTestBundle({
       shell: { errors: { operationFailed: 'uk-failed', unexpected: 'uk-unexpected' } },
@@ -60,6 +74,15 @@ describe('resolveApiErrorMessage in the active language', () => {
       title: 'uk-failed',
       description: 'uk-unexpected',
     });
+  });
+
+  it('gives a schema failure the same English text as an unreadable body in en-US', () => {
+    const unreadable = resolveApiErrorMessage(
+      new ApiError('x', 200, undefined, 'unexpected-response'),
+    );
+
+    expect(resolveApiErrorMessage(new ValidationError('bad', []))).toEqual(unreadable);
+    expect(unreadable.title).toBe('Unexpected response');
   });
 
   it('keeps the English defaults in en-US', () => {

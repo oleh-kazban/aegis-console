@@ -22,7 +22,7 @@ describe('BattlEyeConfigService', () => {
 
   const baseServer = (overrides: Partial<BattlEyeConfigSource> = {}): BattlEyeConfigSource => ({
     id: 'a1b2c3d4-e5f6-4a1b-8c2d-3e4f5a6b7c8d',
-    name: 'Outlive Chernarus #1',
+    name: 'Aegis Chernarus #1',
     status: 'stopped',
     installPath: installDir,
     profilePath: 'profiles',

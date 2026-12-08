@@ -309,6 +309,8 @@ export class HttpClient {
     const result = schema.safeParse(body);
 
     if (!result.success) {
+      // The toast shows a generic message; support reads the issues here.
+      console.error(`Response schema validation failed for ${endpoint}:`, result.error.issues);
       throw new ValidationError('Response schema validation failed', result.error.issues);
     }
 

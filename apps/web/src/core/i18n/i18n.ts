@@ -2,7 +2,7 @@ import { initReactI18next } from 'react-i18next';
 
 import i18n from 'i18next';
 
-import { ApiError, isConnectionProblem } from '@aegis/api-client';
+import { ApiError, isConnectionProblem, ValidationError } from '@aegis/api-client';
 import type {
   ApiErrorCode,
   ApiErrorParams,
@@ -131,7 +131,10 @@ export function resolveApiErrorMessage(
     return clientError('CONNECTION_LOST');
   }
 
-  if (error instanceof ApiError && error.kind === 'unexpected-response') {
+  if (
+    (error instanceof ApiError && error.kind === 'unexpected-response') ||
+    error instanceof ValidationError
+  ) {
     return clientError('UNEXPECTED_RESPONSE');
   }
 

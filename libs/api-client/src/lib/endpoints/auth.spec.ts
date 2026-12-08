@@ -85,6 +85,7 @@ describe('Auth Endpoint', () => {
   });
 
   it('refresh rejects a response without the rotated refresh token (AC-4)', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
     vi.spyOn(globalThis, 'fetch').mockImplementation(() =>
       Promise.resolve(
         new Response(JSON.stringify({ accessToken: 'new-access-token', expiresIn: 900 }), {

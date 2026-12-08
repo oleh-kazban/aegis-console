@@ -143,6 +143,7 @@ describe('Server Config Endpoint', () => {
     });
 
     it('throws ValidationError when the response violates the contract', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => undefined);
       mockFetch({ ...loadResponse, contentHash: 'not-a-sha' });
 
       await expect(endpoint.getServerDzConfig(SERVER_ID)).rejects.toBeInstanceOf(ValidationError);
@@ -193,6 +194,7 @@ describe('Server Config Endpoint', () => {
     });
 
     it('throws ValidationError when the response violates the contract', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => undefined);
       mockFetch({ ...loadResponse, contentHash: 'not-a-sha' });
 
       await expect(endpoint.syncServerDzConfig(SERVER_ID)).rejects.toBeInstanceOf(ValidationError);
@@ -342,6 +344,7 @@ describe('Server Config Endpoint', () => {
     });
 
     it('throws ValidationError when the release response is malformed', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => undefined);
       mockFetch({ released: 'yes' });
 
       await expect(
@@ -374,6 +377,7 @@ describe('Server Config Endpoint', () => {
     });
 
     it('throws ValidationError when a revision detail has no content', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => undefined);
       mockFetch(revision);
 
       await expect(endpoint.getConfigRevision(SERVER_ID, REVISION_ID)).rejects.toBeInstanceOf(
