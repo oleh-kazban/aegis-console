@@ -461,6 +461,31 @@ describe('SteamRunnerService (apps/server/src/services/steam)', () => {
       await loginPromise;
     });
 
+    it('abortChallenge leaves CHALLENGE_REQUIRED: stores and broadcasts UNAUTHENTICATED', async () => {
+      const onStatusChange = vi.fn();
+      const loginPromise = runner.spawnAuthenticatedLogin(
+        fakeSettings,
+        Buffer.alloc(32),
+        onStatusChange,
+      );
+      await spawned();
+      mockProc.stdout.emit('data', Buffer.from('Enter your Steam Guard code: '));
+
+      const challengeCall = vi
+        .mocked(mockHub.broadcast)
+        .mock.calls.find(call => call[0] === 'steam.auth.challenge');
+      const challengeId = (challengeCall![1] as { challengeId: string }).challengeId;
+
+      runner.abortChallenge(challengeId);
+      mockProc.emit('close', 0);
+      await loginPromise;
+
+      expect(onStatusChange).toHaveBeenLastCalledWith('UNAUTHENTICATED');
+      expect(mockHub.broadcast).toHaveBeenCalledWith('steam.auth.status', {
+        status: 'UNAUTHENTICATED',
+      });
+    });
+
     it('throws CHALLENGE_NOT_FOUND_OR_EXPIRED when aborting unknown challengeId', () => {
       expect(() => runner.abortChallenge('unknown-challenge-uuid')).toThrow(
         'Challenge session not found or has expired.',

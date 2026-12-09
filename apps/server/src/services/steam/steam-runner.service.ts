@@ -43,6 +43,7 @@ export interface ActiveChallenge {
   timeoutTimer: NodeJS.Timeout;
   createdAt: number;
   timeoutSeconds: number;
+  onStatusChange?: (status: SteamSessionStatusType) => void;
 }
 
 type StartSignInOptions = Pick<
@@ -441,6 +442,7 @@ export class SteamRunnerService {
       timeoutTimer,
       createdAt,
       timeoutSeconds,
+      onStatusChange,
     });
 
     if (onStatusChange) onStatusChange('CHALLENGE_REQUIRED');
@@ -485,6 +487,8 @@ export class SteamRunnerService {
     killSteamCmd(challenge.process);
 
     this.cleanupChallenge(challengeId);
+    challenge.onStatusChange?.('UNAUTHENTICATED');
+    this.hub.broadcast(STEAM_AUTH_STATUS_EVENT, { status: 'UNAUTHENTICATED' });
     this.hub.broadcast(STEAM_AUTH_CHALLENGE_EXPIRED_EVENT, { challengeId });
   }
 
