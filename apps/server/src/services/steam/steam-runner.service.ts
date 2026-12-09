@@ -3,21 +3,25 @@ import crypto from 'node:crypto';
 
 import {
   isSafeSteamUsername,
-  STEAM_AUTH_CHALLENGE_EVENT,
-  STEAM_AUTH_CHALLENGE_EXPIRED_EVENT,
   STEAM_AUTH_FAILED_EVENT,
   STEAM_AUTH_STATUS_EVENT,
-  STEAM_GUARD_TIMEOUT_SECONDS,
   type SteamAuthFailedEventDto,
-  type SteamChallengeType,
   type SteamDiagnosticsResultDto,
   type SteamSignInFailureCode,
 } from '@aegis/api-contracts';
-import { decryptVaultSecret, type SteamSettings } from '@aegis/database';
+import type { SteamSettings } from '@aegis/database';
 
 import { type SseHub, sseHub } from '../realtime/sse-hub';
 
+import { SteamChallengeRegistry, type SteamSessionStatusType } from './steam-challenge';
+import { passwordGetter } from './steam-password';
 import { type SteamPathService, steamPathService } from './steam-path.service';
+import {
+  buildProbeArgs,
+  describeFailure,
+  isProbeConnected,
+  parseSteamCmdVersion,
+} from './steam-probe';
 import { clearSteamSessionFiles, getSteamSessionDirs, hasSteamSession } from './steam-session-dir';
 import {
   checkStorageFolder,
@@ -26,25 +30,13 @@ import {
   steamCmdWorkingDir,
 } from './steamcmd-paths';
 import {
-  killSteamCmd,
   runSteamCmdSignIn,
   type SignInOptions,
   type SignInResult,
   type SignInRun,
 } from './steamcmd-signin';
 
-export type SteamSessionStatusType =
-  'UNAUTHENTICATED' | 'AUTHENTICATED' | 'CHALLENGE_REQUIRED' | 'EXPIRED';
-
-export interface ActiveChallenge {
-  challengeId: string;
-  type: SteamChallengeType;
-  process: ChildProcess;
-  timeoutTimer: NodeJS.Timeout;
-  createdAt: number;
-  timeoutSeconds: number;
-  onStatusChange?: (status: SteamSessionStatusType) => void;
-}
+export type { ActiveChallenge, SteamSessionStatusType } from './steam-challenge';
 
 type StartSignInOptions = Pick<
   SignInOptions,
@@ -56,22 +48,22 @@ const UNSAFE_USERNAME_REASON =
   'The stored Steam username is not valid. Enter the username again and save the settings';
 
 export class SteamRunnerService {
-  private activeChallenges = new Map<string, ActiveChallenge>();
+  private readonly challenges: SteamChallengeRegistry;
   private activeDiagnosticProcess: ChildProcess | null = null;
   private isRunningOperation = false;
 
   constructor(
     private hub: SseHub = sseHub,
     private pathService: SteamPathService = steamPathService,
-  ) {}
+  ) {
+    this.challenges = new SteamChallengeRegistry(hub);
+  }
 
   public readonly resolveBinaryPath = resolveSteamCmdBinary;
 
   public isBusy(): boolean {
     return (
-      this.isRunningOperation ||
-      this.activeChallenges.size > 0 ||
-      this.activeDiagnosticProcess !== null
+      this.isRunningOperation || this.challenges.size > 0 || this.activeDiagnosticProcess !== null
     );
   }
 
@@ -91,21 +83,7 @@ export class SteamRunnerService {
     };
   }
 
-  private passwordGetter(settings: SteamSettings, vaultKey?: Buffer): () => string | null {
-    return () => {
-      if (!settings.steamPasswordEncrypted || !vaultKey) {
-        return null;
-      }
-      try {
-        const password = decryptVaultSecret(settings.steamPasswordEncrypted, vaultKey);
-        // A line break would put the rest of the password on standard input as a second line.
-        return /[\r\n]/.test(password) ? null : password;
-      } catch {
-        // No password is passed on; the vault error text is not logged because it can contain key material.
-        return null;
-      }
-    };
-  }
+  private readonly passwordGetter = passwordGetter;
 
   /** Refuses an account sign-in that must send a stored password that cannot be sent. */
   private rejectUnusablePassword(
@@ -154,18 +132,7 @@ export class SteamRunnerService {
     return undefined;
   }
 
-  private buildProbeArgs(settings: SteamSettings, hasPassword: boolean): string[] {
-    const args: string[] = ['+@ShutdownOnFailedCommand', '1'];
-    if (!hasPassword) {
-      args.push('+@NoPromptForPassword', '1');
-    }
-    if (settings.authMode !== 'account' || !settings.steamUsername) {
-      args.push('+login', 'anonymous', '+quit');
-    } else {
-      args.push('+login', settings.steamUsername, '+quit');
-    }
-    return args;
-  }
+  private readonly buildProbeArgs = buildProbeArgs;
 
   private startSignIn(options: StartSignInOptions): { run: SignInRun; challengeId: string } {
     const { onStatusChange, ...driverOptions } = options;
@@ -211,11 +178,11 @@ export class SteamRunnerService {
       onSuccess: () => {
         onStatusChange?.('AUTHENTICATED');
         this.hub.broadcast(STEAM_AUTH_STATUS_EVENT, { status: 'AUTHENTICATED' });
-        this.cleanupChallenge(challengeId);
+        this.challenges.cleanup(challengeId);
       },
       onChallenge: type => {
         run.extendTimeout();
-        this.handleChallengeDetected(challengeId, type, run.child, onStatusChange);
+        this.challenges.detected(challengeId, type, run.child, onStatusChange);
       },
       onFailure: (code, reason) => {
         // An anonymous probe reports only in its result logs.
@@ -237,7 +204,7 @@ export class SteamRunnerService {
     this.hub.broadcast(STEAM_AUTH_STATUS_EVENT, { status: 'UNAUTHENTICATED' });
     const event: SteamAuthFailedEventDto = reason ? { code, reason } : { code };
     this.hub.broadcast(STEAM_AUTH_FAILED_EVENT, event);
-    this.cleanupChallenge(challengeId);
+    this.challenges.cleanup(challengeId);
   }
 
   private async executeChildProbe(options: StartSignInOptions): Promise<SignInResult> {
@@ -246,15 +213,8 @@ export class SteamRunnerService {
     try {
       return await run.done;
     } finally {
-      this.cleanupChallenge(challengeId);
+      this.challenges.cleanup(challengeId);
     }
-  }
-
-  private describeFailure(result: SignInResult): string {
-    if (result.failure === 'STEAM_LOGIN_FAILED') {
-      return `Sign-in failed: STEAM_LOGIN_FAILED (${result.reason ?? ''})`;
-    }
-    return `Sign-in failed: ${result.failure}`;
   }
 
   /**
@@ -329,21 +289,11 @@ export class SteamRunnerService {
         `[${new Date().toISOString()}] SteamCMD exited with code ${execResult.code} (${latencyMs}ms)`,
       );
 
-      const versionMatch =
-        execResult.output.match(/Steam Console Client \(c\) Valve Corporation - build (\d+)/i) ||
-        execResult.output.match(/SteamCMD version\s+([^\r\n]+)/i);
-      if (versionMatch) {
-        steamCmdVersion = versionMatch[1];
-      }
+      steamCmdVersion = parseSteamCmdVersion(execResult.output) ?? steamCmdVersion;
 
       if (execResult.failure) {
-        logs.push(`[${new Date().toISOString()}] ${this.describeFailure(execResult)}`);
-      } else if (
-        execResult.output.includes('Waiting for user info...OK') ||
-        execResult.output.includes('Logged in OK') ||
-        execResult.output.includes('Connecting anonymously to Steam Public...OK') ||
-        execResult.code === 0
-      ) {
+        logs.push(`[${new Date().toISOString()}] ${describeFailure(execResult)}`);
+      } else if (isProbeConnected(execResult)) {
         connectionSuccess = true;
       }
     } catch (err) {
@@ -406,7 +356,7 @@ export class SteamRunnerService {
     });
 
     void run.done.then(
-      () => this.cleanupChallenge(challengeId),
+      () => this.challenges.cleanup(challengeId),
       () => {
         this.handleSignInFailure(
           'STEAM_LOGIN_FAILED',
@@ -418,100 +368,12 @@ export class SteamRunnerService {
     );
   }
 
-  private handleChallengeDetected(
-    challengeId: string,
-    type: SteamChallengeType,
-    process: ChildProcess,
-    onStatusChange?: (status: SteamSessionStatusType) => void,
-  ): void {
-    if (this.activeChallenges.has(challengeId)) {
-      return;
-    }
-
-    const timeoutSeconds = STEAM_GUARD_TIMEOUT_SECONDS;
-    const createdAt = Date.now();
-
-    const timeoutTimer = setTimeout(() => {
-      this.expireChallenge(challengeId, onStatusChange);
-    }, timeoutSeconds * 1000);
-
-    this.activeChallenges.set(challengeId, {
-      challengeId,
-      type,
-      process,
-      timeoutTimer,
-      createdAt,
-      timeoutSeconds,
-      onStatusChange,
-    });
-
-    if (onStatusChange) onStatusChange('CHALLENGE_REQUIRED');
-    this.hub.broadcast(STEAM_AUTH_STATUS_EVENT, { status: 'CHALLENGE_REQUIRED' });
-
-    this.hub.broadcast(STEAM_AUTH_CHALLENGE_EVENT, {
-      challengeId,
-      type,
-      timeoutSeconds,
-      createdAt: new Date(createdAt).toISOString(),
-    });
-  }
-
   public submitChallengeOtp(challengeId: string, code: string): void {
-    const challenge = this.activeChallenges.get(challengeId);
-
-    if (!challenge) {
-      const err = new Error('Challenge session not found or has expired.');
-      (err as unknown as { errorCode: string }).errorCode = 'CHALLENGE_NOT_FOUND_OR_EXPIRED';
-      throw err;
-    }
-
-    const { process } = challenge;
-    if (process.killed || !process.stdin || process.stdin.destroyed || !process.stdin.writable) {
-      this.cleanupChallenge(challengeId);
-      const err = new Error('SteamCMD process has already exited or stdin is unwritable.');
-      (err as unknown as { errorCode: string }).errorCode = 'CHALLENGE_PROCESS_INVALID';
-      throw err;
-    }
-
-    process.stdin.write(`${code.trim()}\n`);
+    this.challenges.submitOtp(challengeId, code);
   }
 
   public abortChallenge(challengeId: string): void {
-    const challenge = this.activeChallenges.get(challengeId);
-    if (!challenge) {
-      const err = new Error('Challenge session not found or has expired.');
-      (err as unknown as { errorCode: string }).errorCode = 'CHALLENGE_NOT_FOUND_OR_EXPIRED';
-      throw err;
-    }
-
-    killSteamCmd(challenge.process);
-
-    this.cleanupChallenge(challengeId);
-    challenge.onStatusChange?.('UNAUTHENTICATED');
-    this.hub.broadcast(STEAM_AUTH_STATUS_EVENT, { status: 'UNAUTHENTICATED' });
-    this.hub.broadcast(STEAM_AUTH_CHALLENGE_EXPIRED_EVENT, { challengeId });
-  }
-
-  private expireChallenge(
-    challengeId: string,
-    onStatusChange?: (status: SteamSessionStatusType) => void,
-  ): void {
-    const challenge = this.activeChallenges.get(challengeId);
-    if (challenge) {
-      killSteamCmd(challenge.process);
-      this.cleanupChallenge(challengeId);
-      if (onStatusChange) onStatusChange('EXPIRED');
-      this.hub.broadcast(STEAM_AUTH_STATUS_EVENT, { status: 'EXPIRED' });
-      this.hub.broadcast(STEAM_AUTH_CHALLENGE_EXPIRED_EVENT, { challengeId });
-    }
-  }
-
-  private cleanupChallenge(challengeId: string): void {
-    const challenge = this.activeChallenges.get(challengeId);
-    if (challenge) {
-      clearTimeout(challenge.timeoutTimer);
-      this.activeChallenges.delete(challengeId);
-    }
+    this.challenges.abort(challengeId);
   }
 
   public async clearSessionTokens(
