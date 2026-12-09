@@ -19,7 +19,21 @@ const INVALID_PASSWORD_REGEX = /Invalid Password/i;
 const ERROR_LINE_REGEX = /(?:ERROR|FAILED) \(([^)\r\n]*)\)/;
 const GUARD_CODE_REJECTED_REGEX = /That Steam Guard code was invalid\.|Two-factor code mismatch/i;
 const FAILURE_TAIL_LENGTH = 400;
-const REASON_MAX_LENGTH = 200;
+// Only these texts leave the driver as a reason: a bracket text is untrusted and can echo a secret.
+const KNOWN_REASONS: ReadonlyMap<string, string> = new Map(
+  [
+    'Rate Limit Exceeded',
+    'Account Disabled',
+    'Account Logon Denied',
+    'Invalid Login Auth Code',
+    'Expired Login Auth Code',
+    'Service Unavailable',
+    'Timeout',
+    'No Connection',
+    'No cached credentials and @NoPromptForPassword is set',
+  ].map(reason => [reason.toLowerCase(), reason]),
+);
+const UNKNOWN_REASON = 'SteamCMD reported a sign-in error';
 const DEFAULT_TIMEOUT_MS = 30_000;
 const CHALLENGE_TIMEOUT_MS = STEAM_GUARD_TIMEOUT_SECONDS * 1000;
 const NOT_FINISHED_REASON =
@@ -57,8 +71,8 @@ export interface SignInRun {
   extendTimeout: () => void;
 }
 
-function redact(text: string, secret: string): string {
-  return secret ? text.split(secret).join('***') : text;
+function redact(text: string, secrets: readonly string[]): string {
+  return secrets.reduce((acc, secret) => acc.split(secret).join('***'), text);
 }
 
 function detectChallenge(text: string): SteamChallengeType | null {
@@ -126,7 +140,8 @@ export function runSteamCmdSignIn(options: SignInOptions): SignInRun {
   // A write to an exited process fails here; the exit itself is reported by 'close'.
   child.stdin?.on('error', () => undefined);
 
-  let secret = '';
+  // The password and every Steam Guard code written to standard input.
+  const secrets: string[] = [];
   let failureTail = '';
   let logTail = '';
   let stdoutAcc = '';
@@ -152,8 +167,8 @@ export function runSteamCmdSignIn(options: SignInOptions): SignInRun {
 
   // Output after the write is logged once the process ends, so a password split over chunks is redacted whole.
   const flushAfterWrite = () => {
-    if (afterWriteOut) logs.push(`[STDOUT] ${redact(afterWriteOut, secret).trimEnd()}`);
-    if (afterWriteErr) logs.push(`[STDERR] ${redact(afterWriteErr, secret).trimEnd()}`);
+    if (afterWriteOut) logs.push(`[STDOUT] ${redact(afterWriteOut, secrets).trimEnd()}`);
+    if (afterWriteErr) logs.push(`[STDERR] ${redact(afterWriteErr, secrets).trimEnd()}`);
     afterWriteOut = '';
     afterWriteErr = '';
   };
@@ -173,8 +188,23 @@ export function runSteamCmdSignIn(options: SignInOptions): SignInRun {
 
   const password = getPassword?.();
   if (password && child.stdin?.writable) {
-    secret = password;
+    secrets.push(password);
     child.stdin.write(`${password}\n`);
+  }
+  const stdin = child.stdin;
+  if (stdin) {
+    // The challenge service writes the Steam Guard code straight to stdin; learn it here to redact it.
+    const write = stdin.write as (...args: unknown[]) => boolean;
+    const observed = function (this: typeof stdin, chunk: unknown, ...rest: unknown[]) {
+      const code = String(chunk).trim();
+      if (code && !secrets.includes(code)) secrets.push(code);
+      return write.call(this, chunk, ...rest);
+    };
+    // Keeps the properties of a spied write, so callers that inspect it still see the original.
+    stdin.write = Object.defineProperties(
+      observed,
+      Object.getOwnPropertyDescriptors(write),
+    ) as typeof stdin.write;
   }
 
   // Runs on raw text so a failure line cut between two chunks is found; only the reason leaves, redacted.
@@ -190,7 +220,7 @@ export function runSteamCmdSignIn(options: SignInOptions): SignInRun {
     }
     const reason = ERROR_LINE_REGEX.exec(text)?.[1];
     if (reason === undefined) return false;
-    fail('STEAM_LOGIN_FAILED', redact(reason, secret).trim().slice(0, REASON_MAX_LENGTH));
+    fail('STEAM_LOGIN_FAILED', KNOWN_REASONS.get(reason.trim().toLowerCase()) ?? UNKNOWN_REASON);
     return true;
   };
 
@@ -214,7 +244,7 @@ export function runSteamCmdSignIn(options: SignInOptions): SignInRun {
   const handleStdout = (chunk: Buffer | string) => {
     const text = chunk.toString();
     stdoutAcc += text;
-    if (secret) {
+    if (secrets.length) {
       afterWriteOut += text;
     } else {
       logs.push(`[STDOUT] ${text.trimEnd()}`);
@@ -236,7 +266,7 @@ export function runSteamCmdSignIn(options: SignInOptions): SignInRun {
   child.stderr?.on('data', (chunk: Buffer | string) => {
     const text = chunk.toString();
     stderrAcc += text;
-    if (secret) {
+    if (secrets.length) {
       afterWriteErr += text;
     } else {
       logs.push(`[STDERR] ${text.trimEnd()}`);
@@ -266,7 +296,7 @@ export function runSteamCmdSignIn(options: SignInOptions): SignInRun {
       flushAfterWrite();
       resolve({
         code,
-        output: redact(`${stdoutAcc}\n${stderrAcc}`, secret),
+        output: redact(`${stdoutAcc}\n${stderrAcc}`, secrets),
         failure,
         reason: failureReason,
       });

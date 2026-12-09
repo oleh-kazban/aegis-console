@@ -679,7 +679,11 @@ describe('runSteamCmdSignIn (apps/server/src/services/steam/steamcmd-signin)', (
         log(`[2026-12-08 23:24:02] ERROR (bad ${PASSWORD} value)\n`);
         await poll();
 
-        expect(onFailure).toHaveBeenCalledWith('STEAM_LOGIN_FAILED', 'bad *** value');
+        expect(onFailure).toHaveBeenCalledWith(
+          'STEAM_LOGIN_FAILED',
+          'SteamCMD reported a sign-in error',
+        );
+        expect(JSON.stringify(onFailure.mock.calls)).not.toContain(PASSWORD);
       });
 
       it('reports once when the log and then stdout show the failure', async () => {
@@ -1038,12 +1042,13 @@ describe('runSteamCmdSignIn (apps/server/src/services/steam/steamcmd-signin)', (
       expect(reason).not.toContain('operator');
     });
 
-    it('redacts the password in the reason', () => {
+    it('keeps the password out of the reason', () => {
       start();
       out(`ERROR (bad ${PASSWORD} value)\n`);
 
       const reason = onFailure.mock.calls[0]?.[1] as string;
-      expect(reason).toBe('bad *** value');
+      expect(reason).toBe('SteamCMD reported a sign-in error');
+      expect(reason).not.toContain(PASSWORD);
     });
 
     it('detects an ERROR line split across two chunks and reports the whole reason', () => {

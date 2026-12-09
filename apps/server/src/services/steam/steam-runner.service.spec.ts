@@ -1559,7 +1559,7 @@ describe('SteamRunnerService (apps/server/src/services/steam)', () => {
         const failed = broadcasts('steam.auth.failed');
         expect(failed).toHaveLength(1);
         expect(JSON.stringify(vi.mocked(mockHub.broadcast).mock.calls)).not.toContain(PASSWORD);
-        expect(JSON.stringify(failed)).toContain('***');
+        expect(JSON.stringify(failed)).toContain('SteamCMD reported a sign-in error');
       });
     });
 
