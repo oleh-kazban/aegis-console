@@ -13,7 +13,7 @@ import {
 
 export function ServerSelector() {
   const { t } = useTranslation();
-  const { servers, activeServer, setActiveServerId, isLoading } = useActiveServer();
+  const { servers, activeServer, setActiveServerId, isLoading, error } = useActiveServer();
 
   const [isOpen, setIsOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
@@ -54,6 +54,7 @@ export function ServerSelector() {
     s.name.toLowerCase().includes(searchQuery.toLowerCase()),
   );
 
+  const emptyLabelKey = error ? 'shell.serverSelector.loadFailed' : 'shell.serverSelector.noServer';
   const activeBadge = activeServer ? getServerStatusPresentation(activeServer.status) : null;
   // Live via the shared SSE subscription (DSM-00173), which updates the server list cache.
   const activeExit = activeServer
@@ -79,7 +80,7 @@ export function ServerSelector() {
               <div className="h-3.5 w-24 bg-[var(--color-border)] rounded animate-pulse my-0.5" />
             ) : (
               <span className="text-xs font-semibold text-[var(--color-text-main)] truncate">
-                {activeServer ? activeServer.name : t('shell.serverSelector.noServer')}
+                {activeServer ? activeServer.name : t(emptyLabelKey)}
               </span>
             )}
             {activeBadge && (

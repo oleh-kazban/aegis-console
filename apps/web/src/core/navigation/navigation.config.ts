@@ -119,6 +119,8 @@ export interface NavigationItemConfig {
   label: RouteLabelKey;
   icon: LucideIcon;
   featureFlag?: keyof ModuleFlags;
+  /** Inert while no server is active, because the page works on one server. */
+  requiresServer?: boolean;
 }
 
 export type NavigationSectionId = keyof TranslationCatalog['shell']['navSections'];
@@ -153,17 +155,20 @@ export const SERVER_NAVIGATION_SECTIONS: NavigationSectionConfig[] = [
         to: '/players',
         label: ROUTE_BREADCRUMBS['/players'],
         icon: Users,
+        requiresServer: true,
       },
       {
         to: '/mods',
         label: ROUTE_BREADCRUMBS['/mods'],
         icon: Box,
         featureFlag: 'modsManager',
+        requiresServer: true,
       },
       {
         to: '/maintenance',
         label: ROUTE_BREADCRUMBS['/maintenance'],
         icon: Wrench,
+        requiresServer: true,
       },
     ],
   },
@@ -174,6 +179,7 @@ export const SERVER_NAVIGATION_SECTIONS: NavigationSectionConfig[] = [
         to: '/logs/rpt',
         label: ROUTE_BREADCRUMBS['/logs/rpt'],
         icon: Terminal,
+        requiresServer: true,
       },
     ],
   },
@@ -185,11 +191,13 @@ export const SERVER_NAVIGATION_SECTIONS: NavigationSectionConfig[] = [
         to: '/world/map',
         label: ROUTE_BREADCRUMBS['/world/map'],
         icon: MapIcon,
+        requiresServer: true,
       },
       {
         to: '/world/loot',
         label: ROUTE_BREADCRUMBS['/world/loot'],
         icon: Flame,
+        requiresServer: true,
       },
     ],
   },
@@ -201,6 +209,7 @@ export const SERVER_NAVIGATION_SECTIONS: NavigationSectionConfig[] = [
         label: ROUTE_BREADCRUMBS['/economy/types'],
         icon: FileCode2,
         featureFlag: 'economyWorkbench',
+        requiresServer: true,
       },
       {
         to: '/settings/server',
@@ -212,6 +221,7 @@ export const SERVER_NAVIGATION_SECTIONS: NavigationSectionConfig[] = [
         label: ROUTE_BREADCRUMBS['/settings/discord'],
         icon: Bell,
         featureFlag: 'discordNotifications',
+        requiresServer: true,
       },
     ],
   },

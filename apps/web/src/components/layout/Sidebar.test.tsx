@@ -192,6 +192,25 @@ describe('Sidebar', () => {
       );
     });
 
+    it('shows server pages as disabled non-links with one shared reason when no server is registered', () => {
+      mockUseActiveServer.mockReturnValue({
+        activeServer: null,
+        servers: [],
+        activeServerId: null,
+        isLoading: false,
+        error: null,
+        setActiveServerId: vi.fn(),
+      });
+      renderSidebar();
+
+      expect(screen.queryByRole('link', { name: /players/i })).not.toBeInTheDocument();
+      const reason = screen.getByText('Register a server to use these pages');
+      const players = screen.getByText('Players').closest('[aria-disabled="true"]');
+      expect(players).not.toBeNull();
+      expect(players).toHaveAttribute('aria-describedby', reason.id);
+      expect(screen.getByRole('link', { name: /server settings/i })).toBeInTheDocument();
+    });
+
     it('prunes world navigation links when worldMap feature flag is disabled', () => {
       renderSidebar({ worldMap: false });
 
@@ -211,6 +230,150 @@ describe('Sidebar', () => {
       expect(screen.queryByRole('link', { name: /types workbench/i })).not.toBeInTheDocument();
       expect(screen.queryByRole('link', { name: /discord webhooks/i })).not.toBeInTheDocument();
       expect(screen.getByRole('link', { name: /server settings/i })).toBeInTheDocument();
+    });
+  });
+
+  describe('Server pages without an active server', () => {
+    const NO_SERVER_REASON = 'Register a server to use these pages';
+    const LOAD_FAILED_REASON = 'Servers could not be loaded, so these pages are unavailable';
+    const DISABLED_LABELS = [
+      'Players',
+      'Mods',
+      'Maintenance',
+      'Server logs',
+      'Tactical map',
+      'Loot heatmap',
+      'Types workbench',
+      'Discord webhooks',
+    ];
+
+    function mockServerState(state: {
+      activeServer?: typeof mockActiveServer | null;
+      isLoading?: boolean;
+      error?: Error | null;
+    }) {
+      const activeServer = state.activeServer ?? null;
+      mockUseActiveServer.mockReturnValue({
+        activeServer,
+        servers: activeServer ? [activeServer] : [],
+        activeServerId: activeServer?.id ?? null,
+        isLoading: state.isLoading ?? false,
+        error: state.error ?? null,
+        setActiveServerId: vi.fn(),
+      });
+    }
+
+    function expectEveryServerItemIsALink() {
+      for (const label of DISABLED_LABELS) {
+        expect(screen.getByRole('link', { name: new RegExp(`^${label}$`, 'i') })).toBeVisible();
+      }
+      expect(document.querySelector('[aria-disabled="true"]')).toBeNull();
+      expect(screen.queryByText(NO_SERVER_REASON)).not.toBeInTheDocument();
+      expect(screen.queryByText(LOAD_FAILED_REASON)).not.toBeInTheDocument();
+    }
+
+    it('disables all eight server pages and points them at one shared reason', () => {
+      mockServerState({});
+      renderSidebar();
+
+      const reasons = screen.getAllByText(NO_SERVER_REASON);
+      expect(reasons).toHaveLength(1);
+      for (const label of DISABLED_LABELS) {
+        expect(screen.queryByRole('link', { name: new RegExp(`^${label}$`, 'i') })).toBeNull();
+        const item = screen.getByText(label).closest('[aria-disabled="true"]');
+        expect(item).not.toBeNull();
+        expect(item).toHaveAttribute('aria-describedby', reasons[0].id);
+        expect(item?.tagName).not.toBe('A');
+      }
+      expect(reasons[0].id).not.toBe('');
+      expect(document.querySelectorAll('[aria-disabled="true"]')).toHaveLength(8);
+    });
+
+    it('keeps Server settings, Dashboard and System telemetry as links with no server', () => {
+      mockServerState({});
+      renderSidebar();
+
+      expect(screen.getByRole('link', { name: /server settings/i })).toHaveAttribute(
+        'href',
+        '/settings/server',
+      );
+      expect(screen.getByRole('link', { name: /^dashboard$/i })).toHaveAttribute(
+        'href',
+        '/dashboard',
+      );
+      expect(screen.getByRole('link', { name: /system telemetry/i })).toHaveAttribute(
+        'href',
+        '/system',
+      );
+    });
+
+    it('says the servers could not be loaded when the list failed and there is no server', () => {
+      mockServerState({ error: new Error('network down') });
+      renderSidebar();
+
+      expect(screen.getAllByText(LOAD_FAILED_REASON)).toHaveLength(1);
+      expect(screen.queryByText(NO_SERVER_REASON)).not.toBeInTheDocument();
+      const players = screen.getByText('Players').closest('[aria-disabled="true"]');
+      expect(players).toHaveAttribute('aria-describedby', screen.getByText(LOAD_FAILED_REASON).id);
+      expect(screen.queryByRole('link', { name: /^players$/i })).toBeNull();
+    });
+
+    it('keeps every item a link while the servers are loading', () => {
+      mockServerState({ isLoading: true });
+      renderSidebar();
+
+      expectEveryServerItemIsALink();
+    });
+
+    it('keeps every item a link when an active server exists', () => {
+      mockServerState({ activeServer: mockActiveServer });
+      renderSidebar();
+
+      expectEveryServerItemIsALink();
+    });
+
+    it('keeps every item a link when an active server exists but a refetch failed', () => {
+      mockServerState({ activeServer: mockActiveServer, error: new Error('refetch failed') });
+      renderSidebar();
+
+      expectEveryServerItemIsALink();
+    });
+
+    it('keeps appliance settings usable with no server and shows no reason line', () => {
+      mockServerState({});
+      mockUseNavigationContext.mockReturnValue({
+        scope: 'appliance',
+        isAppliance: true,
+        sections: APPLIANCE_NAVIGATION_SECTIONS,
+        searchPolicy: 'clear-all',
+      });
+      renderSidebar();
+
+      expect(screen.getByRole('link', { name: /appliance settings/i })).toHaveAttribute(
+        'href',
+        '/settings/app',
+      );
+      expect(document.querySelector('[aria-disabled="true"]')).toBeNull();
+      expect(screen.queryByText(NO_SERVER_REASON)).not.toBeInTheDocument();
+    });
+
+    it('keeps the profile usable with no server and shows no reason line', () => {
+      mockServerState({});
+      mockUseNavigationContext.mockReturnValue({
+        scope: 'user',
+        isAppliance: false,
+        isUser: true,
+        sections: USER_NAVIGATION_SECTIONS,
+        searchPolicy: 'clear-all',
+      });
+      renderSidebar();
+
+      expect(screen.getByRole('link', { name: /operator profile/i })).toHaveAttribute(
+        'href',
+        '/profile',
+      );
+      expect(document.querySelector('[aria-disabled="true"]')).toBeNull();
+      expect(screen.queryByText(NO_SERVER_REASON)).not.toBeInTheDocument();
     });
   });
 

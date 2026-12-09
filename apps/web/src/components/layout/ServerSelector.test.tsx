@@ -297,4 +297,19 @@ describe('ServerSelector', () => {
     render(<ServerSelector />);
     expect(screen.getByText('No server registered')).toBeInTheDocument();
   });
+
+  it('renders "Could not load servers" instead of "No server registered" when the list failed to load', () => {
+    vi.mocked(useActiveServer).mockReturnValue({
+      servers: [],
+      activeServer: null,
+      activeServerId: null,
+      setActiveServerId: setActiveServerIdMock,
+      isLoading: false,
+      error: new Error('network down'),
+    });
+
+    render(<ServerSelector />);
+    expect(screen.getByText('Could not load servers')).toBeInTheDocument();
+    expect(screen.queryByText('No server registered')).not.toBeInTheDocument();
+  });
 });

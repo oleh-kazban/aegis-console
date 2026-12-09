@@ -40,6 +40,8 @@ export const shellUkUA = {
     serverConsole: 'Консоль сервера',
     guideTitle: 'Посібник з експлуатації',
     guideText: 'Панель керування та діагностична телеметрія виділених серверів DayZ.',
+    noServerReason: 'Зареєструйте сервер, щоб користуватися цими сторінками',
+    loadFailedReason: 'Не вдалося завантажити сервери, тому ці сторінки недоступні',
     mobileNavigation: 'Мобільна навігація',
     primaryNavigation: 'Основна навігація',
     homeLink: 'Панель керування консолі Aegis',
@@ -68,6 +70,7 @@ export const shellUkUA = {
   serverSelector: {
     select: 'Вибрати сервер DayZ',
     noServer: 'Серверів немає',
+    loadFailed: 'Не вдалося завантажити сервери',
     status: 'Стан: {{status}}.',
     statusWithExit: 'Стан: {{status}}. {{exit}}.',
     instances: 'Екземпляри серверів',

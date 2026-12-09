@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useId } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { Link, useLocation } from '@tanstack/react-router';
@@ -29,6 +29,7 @@ interface SidebarSectionItem {
   to: string;
   label: RouteLabelKey;
   icon: LucideIcon;
+  requiresServer?: boolean;
 }
 
 interface SidebarSection {
@@ -40,6 +41,9 @@ interface SidebarContentProps {
   scope: NavigationScope;
   activeServer: { id: string; name: string } | null;
   visibleSections: SidebarSection[];
+  /** Dictionary key of the reason the server pages are inert, or null when they work. */
+  serverPagesBlockedReason:
+    'shell.sidebar.noServerReason' | 'shell.sidebar.loadFailedReason' | null;
   linkBaseClasses: string;
   linkActiveClasses: string;
   linkInactiveClasses: string;
@@ -50,12 +54,14 @@ function SidebarContent({
   scope,
   activeServer,
   visibleSections,
+  serverPagesBlockedReason,
   linkBaseClasses,
   linkActiveClasses,
   linkInactiveClasses,
   onNavigate,
 }: SidebarContentProps) {
   const { t } = useTranslation();
+  const reasonId = useId();
   const isServer = scope === 'server';
 
   const resolveItemSearch = () => {
@@ -111,6 +117,19 @@ function SidebarContent({
               </div>
               {section.items.map(item => {
                 const Icon = item.icon;
+                if (serverPagesBlockedReason && item.requiresServer) {
+                  return (
+                    <div
+                      key={item.to}
+                      aria-disabled="true"
+                      aria-describedby={reasonId}
+                      className={`${linkBaseClasses} text-[var(--color-text-muted)] opacity-50 cursor-not-allowed`}
+                    >
+                      <Icon className="w-4.25 h-4.25 shrink-0" />
+                      <span className="truncate">{t(item.label)}</span>
+                    </div>
+                  );
+                }
                 return (
                   <Link
                     key={item.to}
@@ -128,6 +147,11 @@ function SidebarContent({
               })}
             </nav>
           ))}
+          {serverPagesBlockedReason && (
+            <p id={reasonId} className="px-3 text-micro text-[var(--color-text-muted)]">
+              {t(serverPagesBlockedReason)}
+            </p>
+          )}
         </div>
       </div>
 
@@ -155,7 +179,7 @@ export function Sidebar() {
   const { t } = useTranslation();
   const { isEnabled } = useFeatureFlags();
   const { isMobileSidebarOpen, closeMobileSidebar } = useLayoutStore();
-  const { activeServer } = useActiveServer();
+  const { activeServer, isLoading, error } = useActiveServer();
   const { scope, sections } = useNavigationContext();
 
   const location = useLocation();
@@ -188,6 +212,13 @@ export function Sidebar() {
     'text-[var(--color-text-secondary)] hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text-main)]';
   const linkBaseClasses =
     'flex items-center gap-3 px-3 py-2 rounded-lg text-xs transition-colors focus-visible:focus-ring';
+
+  let serverPagesBlockedReason: SidebarContentProps['serverPagesBlockedReason'] = null;
+  if (scope === 'server' && !activeServer && !isLoading) {
+    serverPagesBlockedReason = error
+      ? 'shell.sidebar.loadFailedReason'
+      : 'shell.sidebar.noServerReason';
+  }
 
   const visibleSections = sections
     .map(section => {
@@ -264,6 +295,7 @@ export function Sidebar() {
               scope={scope}
               activeServer={activeServer}
               visibleSections={visibleSections}
+              serverPagesBlockedReason={serverPagesBlockedReason}
               linkBaseClasses={linkBaseClasses}
               linkActiveClasses={linkActiveClasses}
               linkInactiveClasses={linkInactiveClasses}
@@ -300,6 +332,7 @@ export function Sidebar() {
           scope={scope}
           activeServer={activeServer}
           visibleSections={visibleSections}
+          serverPagesBlockedReason={serverPagesBlockedReason}
           linkBaseClasses={linkBaseClasses}
           linkActiveClasses={linkActiveClasses}
           linkInactiveClasses={linkInactiveClasses}

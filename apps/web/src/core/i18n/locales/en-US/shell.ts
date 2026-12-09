@@ -40,6 +40,8 @@ export const shellEnUS = {
     serverConsole: 'Server Console',
     guideTitle: 'Operations Guide',
     guideText: 'DayZ dedicated server control plane & diagnostic telemetry.',
+    noServerReason: 'Register a server to use these pages',
+    loadFailedReason: 'Servers could not be loaded, so these pages are unavailable',
     mobileNavigation: 'Mobile Navigation',
     primaryNavigation: 'Primary Navigation',
     homeLink: 'Aegis Console Dashboard',
@@ -67,6 +69,7 @@ export const shellEnUS = {
   serverSelector: {
     select: 'Select DayZ server instance',
     noServer: 'No server registered',
+    loadFailed: 'Could not load servers',
     status: 'Status: {{status}}.',
     statusWithExit: 'Status: {{status}}. {{exit}}.',
     instances: 'Server instances',

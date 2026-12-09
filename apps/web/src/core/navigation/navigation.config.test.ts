@@ -159,4 +159,21 @@ describe('Navigation & Breadcrumb Manifest (ARCH-01 Zero Drift)', () => {
       }
     }
   });
+
+  it('marks exactly the eight server pages as requiring a server', () => {
+    const required = SERVER_NAVIGATION_SECTIONS.flatMap(section => section.items)
+      .filter(item => item.requiresServer)
+      .map(item => item.to);
+
+    expect(required).toEqual([
+      '/players',
+      '/mods',
+      '/maintenance',
+      '/logs/rpt',
+      '/world/map',
+      '/world/loot',
+      '/economy/types',
+      '/settings/discord',
+    ]);
+  });
 });
