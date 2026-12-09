@@ -107,8 +107,9 @@ describe('aborting a pending Steam Guard challenge', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
-    Object.defineProperty(process, 'platform', { value: 'win32' });
+    // better-sqlite3 picks its native binary from process.platform on first load, so open the DB first.
     db = initDatabase({ dbPath: ':memory:' });
+    Object.defineProperty(process, 'platform', { value: 'win32' });
     hub = { broadcast: vi.fn(), subscribe: vi.fn(), sendTo: vi.fn(), destroy: vi.fn() } as never;
     proc = createProc();
     mockSpawn.mockReturnValue(proc);
