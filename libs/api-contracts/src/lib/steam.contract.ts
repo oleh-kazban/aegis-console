@@ -78,10 +78,13 @@ const steamSecretSchema = (label: string) =>
       message: `${label} cannot contain a NUL character.`,
     });
 
+/** Stored and spawned paths are trimmed, so the file started is the file checked. */
+const trimmedPathSchema = z.string().trim().pipe(safePathSchema);
+
 export const updateSteamSettingsSchema = z.object({
-  steamCmdPath: safePathSchema.nullable().optional(),
-  steamWorkshopPath: safePathSchema.nullable().optional(),
-  steamMetaPath: safePathSchema.nullable().optional(),
+  steamCmdPath: trimmedPathSchema.nullable().optional(),
+  steamWorkshopPath: trimmedPathSchema.nullable().optional(),
+  steamMetaPath: trimmedPathSchema.nullable().optional(),
   authMode: steamAuthModeSchema.optional(),
   steamUsername: z
     .string()

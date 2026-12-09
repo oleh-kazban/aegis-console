@@ -18,10 +18,11 @@ export interface StorageFolderCheck {
  * the Aegis working directory, where session files would be deleted and SteamCMD started.
  */
 export function requireSteamCmdPath(value: string | null): string {
-  if (!value || !value.trim() || !path.isAbsolute(value)) {
+  const trimmed = value?.trim();
+  if (!trimmed || !path.isAbsolute(trimmed)) {
     throw new ServiceError(409, 'INVALID_STEAMCMD_PATH', 'The SteamCMD path is not configured.');
   }
-  return value;
+  return trimmed;
 }
 
 /** The configured SteamCMD binary; a folder resolves to the steamcmd.exe or steamcmd.sh inside it. */
@@ -47,7 +48,8 @@ export async function steamCmdWorkingDir(
   metaPath: string | null,
   binaryPath: string,
 ): Promise<string> {
-  return metaPath && (await pathExists(metaPath)) ? metaPath : path.dirname(binaryPath);
+  const meta = metaPath?.trim();
+  return meta && (await pathExists(meta)) ? meta : path.dirname(binaryPath);
 }
 
 function formatFreeGb(freeBytes: number | null): string {
