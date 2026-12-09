@@ -10,13 +10,28 @@ Running a DayZ server usually means juggling batch scripts, editing large config
 
 > **Status: early development.** Aegis is not ready for production use. Part of the console is built, part is a placeholder page, and part is planned. This README says which is which.
 
-![Design preview of the dashboard](docs/screenshots/dashboard-overview.jpg)
+![The Mods page in the dark Namalsk Night theme, with the mod list and load order](docs/screenshots/overview-mods.jpg)
 
-![Design preview of the Types workbench](docs/screenshots/types-workbench.jpg)
+|                                                                                                                 |                                                                                                        |
+| :-------------------------------------------------------------------------------------------------------------- | :----------------------------------------------------------------------------------------------------- |
+| ![The Maintenance page with a running server and its lifecycle controls](docs/screenshots/server-lifecycle.jpg) | ![The serverDZ.cfg editor with a live check error on maxPlayers](docs/screenshots/serverdz-editor.jpg) |
+| Start, stop, restart and force-stop the server, with live status.                                               | Edit `serverDZ.cfg` with checks while you type.                                                        |
+| ![The engine launch parameters and the compiled launch command](docs/screenshots/launch-command.jpg)            | ![The SteamCMD diagnostics dialog with the check results](docs/screenshots/steam-diagnostics.jpg)      |
+| Set engine launch parameters and preview the exact command.                                                     | Run a SteamCMD diagnostics check.                                                                      |
+| ![The profile page with the theme picker showing 12 themes](docs/screenshots/themes.jpg)                        | ![The sign-in page](docs/screenshots/sign-in.jpg)                                                      |
+| 12 themes, six light and six dark, picked per operator in the profile.                                          | Sign in with a password.                                                                               |
 
-![Design preview of the sign-in page](docs/screenshots/sign-in.jpg)
+The layout adapts to a phone: the Mods page, the server lifecycle and the `serverDZ.cfg` editor.
 
-_These images are design previews of where the console is going. The current console does not show all of it yet, see below._
+<table>
+  <tr>
+    <td><img src="docs/screenshots/mobile-mods.jpg" alt="The Mods page at phone width" width="250"></td>
+    <td><img src="docs/screenshots/mobile-lifecycle.jpg" alt="The server lifecycle page at phone width with a running server" width="250"></td>
+    <td><img src="docs/screenshots/mobile-editor.jpg" alt="The serverDZ.cfg editor at phone width" width="250"></td>
+  </tr>
+</table>
+
+The screenshots come from the running console with demo data. Some sidebar entries are placeholder pages, see [What is not built yet](#what-is-not-built-yet).
 
 ---
 
