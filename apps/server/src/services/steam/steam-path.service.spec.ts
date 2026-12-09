@@ -27,11 +27,19 @@ describe('SteamPathService (apps/server/src/services/steam)', () => {
   });
 
   describe('validateLexicalPath (GUARD-01)', () => {
-    it('accepts valid absolute paths', () => {
-      const validWin = 'C:\\steamcmd\\steamcmd.exe';
-      const validPosix = '/usr/games/steamcmd';
-      expect(service.validateLexicalPath(validWin).valid).toBe(true);
-      expect(service.validateLexicalPath(validPosix).valid).toBe(true);
+    // Default host is Windows so every `C:\` case tests its named rule; POSIX cases override it.
+    beforeEach(() => {
+      vi.spyOn(process, 'platform', 'get').mockReturnValue('win32');
+    });
+
+    it('accepts a drive path on a Windows host', () => {
+      vi.spyOn(process, 'platform', 'get').mockReturnValue('win32');
+      expect(service.validateLexicalPath('C:\\steamcmd\\steamcmd.exe').valid).toBe(true);
+    });
+
+    it('accepts a POSIX absolute path on a Linux host', () => {
+      vi.spyOn(process, 'platform', 'get').mockReturnValue('linux');
+      expect(service.validateLexicalPath('/usr/games/steamcmd').valid).toBe(true);
     });
 
     it('rejects empty or non-string paths', () => {
@@ -66,8 +74,9 @@ describe('SteamPathService (apps/server/src/services/steam)', () => {
     });
 
     it('accepts ".." inside a folder name', () => {
-      expect(service.validateLexicalPath('/var/dayz/my..mods').valid).toBe(true);
       expect(service.validateLexicalPath('C:\\steamcmd\\a..b').valid).toBe(true);
+      vi.spyOn(process, 'platform', 'get').mockReturnValue('linux');
+      expect(service.validateLexicalPath('/var/dayz/my..mods').valid).toBe(true);
     });
 
     it('rejects invalid filesystem characters [<>"|?*]', () => {
@@ -202,29 +211,20 @@ describe('SteamPathService (apps/server/src/services/steam)', () => {
     });
 
     it('checks execution permissions on non-windows platforms and fails when X_OK is missing', async () => {
-      const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'dsm-perm-cmd-'));
-      const binFile = path.join(tempDir, 'steamcmd');
-      fs.writeFileSync(binFile, 'mock-binary');
+      // A POSIX path on a faked Linux host; the filesystem is stubbed so it holds on any runner.
+      vi.spyOn(process, 'platform', 'get').mockReturnValue('linux');
+      vi.spyOn(fsp, 'stat').mockResolvedValue({ isDirectory: () => false } as fs.Stats);
+      // Only the execute check fails; an existence probe through access still works.
+      vi.spyOn(fsp, 'access').mockImplementation((_target, mode) =>
+        mode === fs.constants.X_OK
+          ? Promise.reject(fsError('EACCES', 'permission denied'))
+          : Promise.resolve(),
+      );
 
-      const originalPlatform = process.platform;
-      try {
-        Object.defineProperty(process, 'platform', { value: 'linux' });
-        const realAccess = fsp.access.bind(fsp);
-        // Only the execute check fails; an existence probe through access still works.
-        vi.spyOn(fsp, 'access').mockImplementation((target, mode) =>
-          mode === fs.constants.X_OK
-            ? Promise.reject(fsError('EACCES', 'permission denied'))
-            : realAccess(target, mode),
-        );
-
-        const res = await service.validateSteamCmdPath(binFile);
-        expect(res.valid).toBe(false);
-        expect(res.errorCode).toBe('INVALID_STEAMCMD_PATH');
-        expect(res.message).toContain('lacks execution permissions');
-      } finally {
-        Object.defineProperty(process, 'platform', { value: originalPlatform });
-        fs.rmSync(tempDir, { recursive: true, force: true });
-      }
+      const res = await service.validateSteamCmdPath('/opt/steamcmd/steamcmd.sh');
+      expect(res.valid).toBe(false);
+      expect(res.errorCode).toBe('INVALID_STEAMCMD_PATH');
+      expect(res.message).toContain('lacks execution permissions');
     });
 
     it('returns INVALID_STEAMCMD_PATH when the path cannot be inspected', async () => {

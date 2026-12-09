@@ -8,7 +8,15 @@ import {
   STEAM_STORAGE_MIN_FREE_BYTES,
 } from '@aegis/api-contracts';
 
+import { isHostAbsolutePath } from '../server/server-path-safety';
+
 import { nearestExisting, pathExists } from './steam-fs';
+
+const HOST_NAMES: Partial<Record<NodeJS.Platform, string>> = {
+  win32: 'Windows',
+  darwin: 'macOS',
+  linux: 'Linux',
+};
 
 export interface PathValidationResult {
   valid: boolean;
@@ -34,9 +42,11 @@ export class SteamPathService {
     if (violation) {
       return { valid: false, message: `${PATH_VIOLATION_MESSAGES[violation]}.` };
     }
-    const isAbsolute = path.win32.isAbsolute(trimmed) || path.posix.isAbsolute(trimmed);
-    if (!isAbsolute) {
-      return { valid: false, message: 'Path must be an absolute filesystem path.' };
+    // Read the platform per call: a Windows-style path on Linux would resolve under the working directory.
+    const platform = process.platform;
+    if (!isHostAbsolutePath(trimmed, platform)) {
+      const host = HOST_NAMES[platform] ?? 'Linux';
+      return { valid: false, message: `Path must be an absolute path for this host (${host}).` };
     }
     return { valid: true };
   }
@@ -54,7 +64,7 @@ export class SteamPathService {
       };
     }
 
-    const resolved = path.resolve(cmdPath);
+    const resolved = path.resolve(cmdPath.trim());
     if (!(await pathExists(resolved))) {
       return {
         valid: false,
@@ -113,7 +123,7 @@ export class SteamPathService {
       };
     }
 
-    const resolved = path.resolve(targetPath);
+    const resolved = path.resolve(targetPath.trim());
 
     // If path does not exist, find nearest existing ancestor to test write/capacity
     const probeDir = await nearestExisting(resolved);
@@ -158,7 +168,7 @@ export class SteamPathService {
    * Queries available free disk space on the partition containing the target directory.
    */
   public async getAvailableDiskSpace(targetPath: string | null): Promise<number | undefined> {
-    if (!targetPath) return undefined;
+    if (!targetPath || !isHostAbsolutePath(targetPath, process.platform)) return undefined;
     const probeDir = await nearestExisting(path.resolve(targetPath));
 
     try {
@@ -180,7 +190,7 @@ export class SteamPathService {
   public async getVolumeCapacity(
     targetPath: string | null,
   ): Promise<{ totalBytes: number; freeBytes: number } | null> {
-    if (!targetPath) return null;
+    if (!targetPath || !isHostAbsolutePath(targetPath, process.platform)) return null;
     const probeDir = await nearestExisting(path.resolve(targetPath));
 
     try {
