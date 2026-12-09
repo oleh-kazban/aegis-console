@@ -631,6 +631,21 @@ describe('Steam Contracts (libs/api-contracts)', () => {
       expect(parsed.metaFreeBytes).toBeNull();
     });
 
+    it.each([true, false, null])('accepts connectionSuccess %s', connectionSuccess => {
+      const parsed = steamDiagnosticsResultSchema.parse({
+        success: false,
+        steamCmdValid: true,
+        workshopPathWritable: true,
+        workshopFreeBytes: null,
+        metaPathWritable: true,
+        metaFreeBytes: null,
+        connectionSuccess,
+        logs: [],
+        timestamp: '2026-11-09T18:00:00.200Z',
+      });
+      expect(parsed.connectionSuccess).toBe(connectionSuccess);
+    });
+
     it('keeps the storage thresholds ordered and the Steam Guard timeout at 90 seconds', () => {
       expect(STEAM_STORAGE_MIN_FREE_BYTES).toBeLessThan(STEAM_STORAGE_DANGER_FREE_BYTES);
       expect(STEAM_STORAGE_DANGER_FREE_BYTES).toBeLessThan(STEAM_STORAGE_WARNING_FREE_BYTES);

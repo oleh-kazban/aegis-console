@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next';
 
-import { CheckCircle2, Terminal, XCircle } from 'lucide-react';
+import { CheckCircle2, MinusCircle, Terminal, XCircle } from 'lucide-react';
 
 import {
   STEAM_STORAGE_WARNING_FREE_BYTES,
@@ -31,6 +31,19 @@ function describeWorkshopSpace(freeBytes: number | null): string {
     : i18n.t('steam.diagnostics.spaceHealthy');
 }
 
+function ValidityIcon({ isValid }: { isValid: boolean | null }) {
+  if (isValid === null) return <MinusCircle className="w-4 h-4 text-[var(--color-text-muted)]" />;
+  if (isValid) return <CheckCircle2 className="w-4 h-4 text-[var(--color-success)]" />;
+  return <XCircle className="w-4 h-4 text-[var(--color-danger)]" />;
+}
+
+function describeNetwork(connectionSuccess: boolean | null): string {
+  if (connectionSuccess === null) return i18n.t('steam.diagnostics.networkNotChecked');
+  return connectionSuccess
+    ? i18n.t('steam.diagnostics.networkOk')
+    : i18n.t('steam.diagnostics.networkFailed');
+}
+
 function DiagnosticMetricCard({
   title,
   isValid,
@@ -38,7 +51,8 @@ function DiagnosticMetricCard({
   subText,
 }: {
   title: string;
-  isValid: boolean;
+  /** null = not checked: neutral icon. */
+  isValid: boolean | null;
   mainText: string;
   subText?: string;
 }) {
@@ -46,11 +60,7 @@ function DiagnosticMetricCard({
     <div className="p-3 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] space-y-1">
       <div className="flex items-center justify-between">
         <span className="text-xs font-semibold text-[var(--color-text-muted)]">{title}</span>
-        {isValid ? (
-          <CheckCircle2 className="w-4 h-4 text-[var(--color-success)]" />
-        ) : (
-          <XCircle className="w-4 h-4 text-[var(--color-danger)]" />
-        )}
+        <ValidityIcon isValid={isValid} />
       </div>
       <p className="text-sm font-medium text-[var(--color-text-main)]">{mainText}</p>
       {subText && <p className="text-xs text-[var(--color-text-muted)] font-mono">{subText}</p>}
@@ -186,11 +196,7 @@ function SteamDiagnosticsDialog({
               <DiagnosticMetricCard
                 title={t('steam.diagnostics.network')}
                 isValid={result.connectionSuccess}
-                mainText={
-                  result.connectionSuccess
-                    ? t('steam.diagnostics.networkOk')
-                    : t('steam.diagnostics.networkFailed')
-                }
+                mainText={describeNetwork(result.connectionSuccess)}
                 subText={
                   result.latencyMs !== undefined
                     ? t('steam.diagnostics.latency', { ms: result.latencyMs })

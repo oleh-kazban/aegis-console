@@ -818,7 +818,7 @@ describe('SteamRunnerService (apps/server/src/services/steam)', () => {
           const result = await diag;
 
           expect(mockSpawn).not.toHaveBeenCalled();
-          expect(result.connectionSuccess).toBe(false);
+          expect(result.connectionSuccess).toBeNull();
           expect(result.success).toBe(false);
           expect(result.logs.some(l => l.includes(UNSAFE_USERNAME))).toBe(true);
           expect(broadcasts('steam.auth.failed')).toEqual([
@@ -1671,6 +1671,7 @@ describe('SteamRunnerService (apps/server/src/services/steam)', () => {
 
         expect(result.steamCmdValid).toBe(false);
         expect(result.success).toBe(false);
+        expect(result.connectionSuccess).toBeNull();
         expect(mockSpawn).not.toHaveBeenCalled();
         expect(realRunner.isBusy()).toBe(false);
         vi.mocked(fs.promises.stat).mockRestore();
@@ -1929,12 +1930,24 @@ describe('SteamRunnerService (apps/server/src/services/steam)', () => {
 
           expect(mockSpawn).not.toHaveBeenCalled();
           expect(write).not.toHaveBeenCalled();
-          expect(result.connectionSuccess).toBe(false);
+          expect(result.connectionSuccess).toBeNull();
           expect(result.success).toBe(false);
           expect(result.logs.some(l => l.includes(UNDECRYPTABLE))).toBe(true);
           expect(runner.isBusy()).toBe(false);
         },
       );
+
+      it('reports connectionSuccess null when the process cannot be started', async () => {
+        mockSpawn.mockImplementationOnce(() => {
+          throw new Error('spawn boom');
+        });
+
+        const result = await runner.runDiagnostics(baseSettings(), vaultKey);
+
+        expect(result.connectionSuccess).toBeNull();
+        expect(result.success).toBe(false);
+        expect(runner.isBusy()).toBe(false);
+      });
 
       it('expires an unanswered probe challenge as EXPIRED, never as a sign-in failure (CR-8)', async () => {
         const statusChange = vi.fn();

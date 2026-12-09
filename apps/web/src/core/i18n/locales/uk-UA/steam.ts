@@ -106,6 +106,7 @@ export const steamUkUA = {
     network: 'Мережа Valve CM',
     networkOk: 'З’єднано з Valve Public',
     networkFailed: 'Помилка з’єднання',
+    networkNotChecked: 'Не перевірено',
     latency: 'Затримка: {{ms}} мс',
     workshopStorage: 'Сховище Workshop',
     metaStorage: 'Сховище метаданих',

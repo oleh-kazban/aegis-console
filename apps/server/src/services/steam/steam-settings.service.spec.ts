@@ -87,8 +87,8 @@ describe('SteamSettingsService', () => {
     return service;
   };
 
-  const diagnosticsResult = (connectionSuccess: boolean) => ({
-    success: connectionSuccess,
+  const diagnosticsResult = (connectionSuccess: boolean | null) => ({
+    success: connectionSuccess === true,
     steamCmdValid: true,
     steamCmdVersion: '1',
     workshopPathWritable: true,
@@ -970,6 +970,7 @@ describe('SteamSettingsService', () => {
 
     it.each([
       ['a failed probe in account mode', 'account', false],
+      ['a probe that was not checked in account mode', 'account', null],
       ['a successful probe in anonymous mode', 'anonymous', true],
     ] as const)('leaves the status and sends no event after %s', async (_name, authMode, ok) => {
       const service = await setRow({ authMode, sessionStatus: 'UNAUTHENTICATED' });

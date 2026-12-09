@@ -175,7 +175,7 @@ export const steamDiagnosticsResultSchema = z.object({
   workshopFreeBytes: z.number().nullable(),
   metaPathWritable: z.boolean(),
   metaFreeBytes: z.number().nullable(),
-  connectionSuccess: z.boolean(),
+  connectionSuccess: z.boolean().nullable(),
   latencyMs: z.number().optional(),
   logs: z.array(z.string()),
   timestamp: z.string().datetime(),

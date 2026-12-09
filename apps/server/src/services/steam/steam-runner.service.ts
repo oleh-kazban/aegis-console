@@ -241,14 +241,14 @@ export class SteamRunnerService {
         workshopFreeBytes: pathStats.workshop.freeBytes,
         metaPathWritable: pathStats.meta.writable,
         metaFreeBytes: pathStats.meta.freeBytes,
-        connectionSuccess: false,
+        connectionSuccess: null,
         logs,
         timestamp,
       };
     }
 
     const binaryPath = await this.resolveBinaryPath(settings.steamCmdPath).catch(this.failRun);
-    let connectionSuccess = false;
+    let connectionSuccess: boolean | null = null;
     let latencyMs: number | undefined;
     let steamCmdVersion: string | undefined;
 
@@ -291,10 +291,9 @@ export class SteamRunnerService {
 
       steamCmdVersion = parseSteamCmdVersion(execResult.output) ?? steamCmdVersion;
 
+      connectionSuccess = !execResult.failure && isProbeConnected(execResult);
       if (execResult.failure) {
         logs.push(`[${new Date().toISOString()}] ${describeFailure(execResult)}`);
-      } else if (isProbeConnected(execResult)) {
-        connectionSuccess = true;
       }
     } catch (err) {
       logs.push(`[${new Date().toISOString()}] Diagnostics error: ${(err as Error).message}`);
@@ -302,7 +301,10 @@ export class SteamRunnerService {
 
     return {
       success:
-        pathStats.steamCmdValid && pathStats.workshop.ok && pathStats.meta.ok && connectionSuccess,
+        pathStats.steamCmdValid &&
+        pathStats.workshop.ok &&
+        pathStats.meta.ok &&
+        connectionSuccess === true,
       steamCmdValid: pathStats.steamCmdValid,
       steamCmdVersion,
       workshopPathWritable: pathStats.workshop.writable,

@@ -109,6 +109,7 @@ export const steamEnUS = {
     network: 'Valve CM Network',
     networkOk: 'Connected to Valve Public',
     networkFailed: 'Connection Failed',
+    networkNotChecked: 'Not checked',
     latency: 'Latency: {{ms}} ms',
     workshopStorage: 'Workshop Storage',
     metaStorage: 'Metadata Storage',
