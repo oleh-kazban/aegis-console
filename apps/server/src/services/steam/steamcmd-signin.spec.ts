@@ -1,5 +1,6 @@
 import type { ChildProcess } from 'node:child_process';
 import { EventEmitter } from 'node:events';
+import { appendFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -419,6 +420,382 @@ describe('runSteamCmdSignIn (apps/server/src/services/steam/steamcmd-signin)', (
       start();
       out('Waiting for confirmation in your Steam Mobile App...');
       expect(onChallenge).toHaveBeenCalledWith('MOBILE_PUSH');
+    });
+  });
+
+  describe('Steam Guard prompt written only to console_log.txt on Windows', () => {
+    const originalPlatform = process.platform;
+    let dir: string;
+
+    beforeEach(() => {
+      vi.useRealTimers();
+      Object.defineProperty(process, 'platform', { value: 'win32' });
+      dir = mkdtempSync(path.join(os.tmpdir(), 'aegis-steamcmd-'));
+      mkdirSync(path.join(dir, 'logs'));
+      // The log is appended across runs; an older run's text is already there at spawn.
+      writeFileSync(
+        path.join(dir, 'logs', 'console_log.txt'),
+        '[2026-12-08 23:00:00] Steam Console Client (c) Valve Corporation - version 1794537082\n',
+      );
+    });
+
+    afterEach(() => {
+      fake.emit('close', null);
+      Object.defineProperty(process, 'platform', { value: originalPlatform });
+      rmSync(dir, { recursive: true, force: true });
+    });
+
+    it('raises the OTP_CODE challenge within 2 seconds of the prompt appearing in the log', async () => {
+      start({ binaryPath: path.join(dir, 'steamcmd.exe') });
+      out(
+        "Steam Console Client (c) Valve Corporation - version 1794537082\r\n-- type 'quit' to exit --\r\n",
+      );
+
+      appendFileSync(
+        path.join(dir, 'logs', 'console_log.txt'),
+        "[2026-12-08 23:24:01] Logging in user 'operator' [U:1:0] to Steam Public...\n" +
+          '[2026-12-08 23:24:02] This computer has not been authenticated for your account using Steam Guard.\n' +
+          '[2026-12-08 23:24:02] Please check your email for the message from Steam, and enter the Steam Guard\n' +
+          '[2026-12-08 23:24:02]  code from that message.\n' +
+          '[2026-12-08 23:24:02] Steam Guard code:',
+      );
+
+      await vi.waitFor(() => expect(onChallenge).toHaveBeenCalledWith('OTP_CODE'), {
+        timeout: 2_000,
+        interval: 50,
+      });
+      expect(onFailure).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('detection from SteamCMD console_log.txt (AC-1, AC-3 to AC-5)', () => {
+    const originalPlatform = process.platform;
+    const OLD_RUN =
+      '[2026-12-08 23:00:00] Steam Guard code:\n[2026-12-08 23:00:01] ERROR (Invalid Password)\n';
+    let dir: string;
+    let logFile: string;
+
+    const startInDir = (extra: { getPassword?: () => string | null } = {}) =>
+      start({ binaryPath: path.join(dir, 'steamcmd.exe'), ...extra });
+    const log = (text: string) => appendFileSync(logFile, text);
+    const poll = () => vi.advanceTimersByTimeAsync(200);
+
+    beforeEach(() => {
+      Object.defineProperty(process, 'platform', { value: 'win32' });
+      dir = mkdtempSync(path.join(os.tmpdir(), 'aegis-steamcmd-'));
+      logFile = path.join(dir, 'logs', 'console_log.txt');
+      mkdirSync(path.join(dir, 'logs'));
+      writeFileSync(logFile, OLD_RUN);
+    });
+
+    afterEach(() => {
+      fake.emit('close', null);
+      Object.defineProperty(process, 'platform', { value: originalPlatform });
+      rmSync(dir, { recursive: true, force: true });
+    });
+
+    describe('challenge', () => {
+      it('raises OTP_CODE for "Steam Guard code:" seen only in the log, and extendTimeout then keeps it alive past 30 s', async () => {
+        const { extendTimeout } = startInDir();
+        log('[2026-12-08 23:24:02] Steam Guard code:');
+        await poll();
+        expect(onChallenge).toHaveBeenCalledWith('OTP_CODE');
+        extendTimeout();
+
+        await vi.advanceTimersByTimeAsync(60_000);
+
+        expect(onFailure).not.toHaveBeenCalled();
+        expect(fake.kill).not.toHaveBeenCalled();
+      });
+
+      it('raises OTP_CODE for the mobile authenticator prompt "Two-factor code:" in the log', async () => {
+        startInDir();
+        log(
+          '[2026-12-08 23:24:02] Enter the current code from your Steam Guard Mobile Authenticator app\n' +
+            '[2026-12-08 23:24:02] Two-factor code:',
+        );
+        await poll();
+
+        expect(onChallenge).toHaveBeenCalledTimes(1);
+        expect(onChallenge).toHaveBeenCalledWith('OTP_CODE');
+      });
+
+      it('raises OTP_CODE for "Two-factor code:" on stdout', () => {
+        startInDir();
+        out('Two-factor code:');
+
+        expect(onChallenge).toHaveBeenCalledWith('OTP_CODE');
+      });
+
+      it('finds a prompt cut between two log reads', async () => {
+        startInDir();
+        log('[2026-12-08 23:24:02] Steam Guard co');
+        await poll();
+        expect(onChallenge).not.toHaveBeenCalled();
+
+        log('de:');
+        await poll();
+
+        expect(onChallenge).toHaveBeenCalledTimes(1);
+        expect(onChallenge).toHaveBeenCalledWith('OTP_CODE');
+      });
+
+      it('fires once when stdout shows the prompt first and the log shows it later', async () => {
+        startInDir();
+        out('Steam Guard code:');
+        log('[2026-12-08 23:24:02] Steam Guard code:');
+        await poll();
+
+        expect(onChallenge).toHaveBeenCalledTimes(1);
+      });
+
+      it('fires once when the log shows the prompt first and stdout shows it at exit', async () => {
+        startInDir();
+        log('[2026-12-08 23:24:02] Steam Guard code:');
+        await poll();
+        out('Steam Guard code:');
+
+        expect(onChallenge).toHaveBeenCalledTimes(1);
+      });
+    });
+
+    describe('success', () => {
+      it('signs in on "Logging in user ... to Steam Public..." followed by "OK" on its own log line', async () => {
+        startInDir();
+        log(
+          "[2026-12-08 23:24:01] Logging in user 'operator' [U:1:0] to Steam Public...\n" +
+            '[2026-12-08 23:24:03] OK\n',
+        );
+        await poll();
+
+        expect(onSuccess).toHaveBeenCalledTimes(1);
+        expect(onFailure).not.toHaveBeenCalled();
+      });
+
+      it('signs in on "Waiting for user info..." followed by "OK" on its own log line', async () => {
+        startInDir();
+        log('[2026-12-08 23:24:03] Waiting for user info...\n[2026-12-08 23:24:03] OK\n');
+        await poll();
+
+        expect(onSuccess).toHaveBeenCalledTimes(1);
+      });
+
+      it('does not sign in on "Logging in user ..." before its OK arrives', async () => {
+        startInDir();
+        log("[2026-12-08 23:24:01] Logging in user 'operator' [U:1:0] to Steam Public...");
+        await poll();
+
+        expect(onSuccess).not.toHaveBeenCalled();
+      });
+
+      it('signs in when the OK line arrives in a later log read', async () => {
+        startInDir();
+        log("[2026-12-08 23:24:01] Logging in user 'operator' [U:1:0] to Steam Public...");
+        await poll();
+        log('\n[2026-12-08 23:24:03] OK\n');
+        await poll();
+
+        expect(onSuccess).toHaveBeenCalledTimes(1);
+      });
+
+      it('signs in once when the log and then stdout show the success', async () => {
+        startInDir();
+        log('[2026-12-08 23:24:03] Waiting for user info...\n[2026-12-08 23:24:03] OK\n');
+        await poll();
+        out('Waiting for user info...OK\n');
+        fake.emit('close', 0);
+
+        expect(onSuccess).toHaveBeenCalledTimes(1);
+        expect(onFailure).not.toHaveBeenCalled();
+      });
+
+      it('signs in once when stdout and then the log show the success', async () => {
+        startInDir();
+        out('Logged in OK\n');
+        log('[2026-12-08 23:24:03] Waiting for user info...\n[2026-12-08 23:24:03] OK\n');
+        await poll();
+
+        expect(onSuccess).toHaveBeenCalledTimes(1);
+      });
+    });
+
+    describe('failure', () => {
+      it('reports STEAM_PASSWORD_REJECTED and kills on "ERROR (Invalid Password)" in the log', async () => {
+        startInDir();
+        log('[2026-12-08 23:24:02] ERROR (Invalid Password)\n');
+        await poll();
+
+        expect(fake.kill).toHaveBeenCalledWith('SIGTERM');
+        expect(onFailure).toHaveBeenCalledTimes(1);
+        expect(onFailure).toHaveBeenCalledWith('STEAM_PASSWORD_REJECTED', undefined);
+      });
+
+      it('reports STEAM_LOGIN_FAILED with the bracket text on a "FAILED (...)" log line', async () => {
+        startInDir();
+        log(
+          '[2026-12-08 23:24:02] FAILED (No cached credentials and @NoPromptForPassword is set)\n',
+        );
+        await poll();
+
+        expect(fake.kill).toHaveBeenCalledWith('SIGTERM');
+        expect(onFailure).toHaveBeenCalledWith(
+          'STEAM_LOGIN_FAILED',
+          'No cached credentials and @NoPromptForPassword is set',
+        );
+      });
+
+      it('reports STEAM_LOGIN_FAILED on a "FAILED (...)" line on stdout', () => {
+        startInDir();
+        out('FAILED (Rate Limit Exceeded)\n');
+
+        expect(onFailure).toHaveBeenCalledWith('STEAM_LOGIN_FAILED', 'Rate Limit Exceeded');
+      });
+
+      it.each(['That Steam Guard code was invalid.', 'Two-factor code mismatch'])(
+        'ends the sign-in after a challenge with STEAM_LOGIN_FAILED and the reason "%s"',
+        async line => {
+          startInDir();
+          log('[2026-12-08 23:24:02] Steam Guard code:');
+          await poll();
+          log(`\n[2026-12-08 23:24:30] ${line}\n`);
+          await poll();
+
+          expect(onChallenge).toHaveBeenCalledTimes(1);
+          expect(fake.kill).toHaveBeenCalledWith('SIGTERM');
+          expect(onFailure).toHaveBeenCalledTimes(1);
+          expect(onFailure).toHaveBeenCalledWith('STEAM_LOGIN_FAILED', line);
+        },
+      );
+
+      it('reports a rejected code on stdout too', () => {
+        startInDir();
+        out('Two-factor code mismatch\n');
+
+        expect(onFailure).toHaveBeenCalledWith('STEAM_LOGIN_FAILED', 'Two-factor code mismatch');
+      });
+
+      it('masks the password in a failure reason read from the log', async () => {
+        startInDir();
+        log(`[2026-12-08 23:24:02] ERROR (bad ${PASSWORD} value)\n`);
+        await poll();
+
+        expect(onFailure).toHaveBeenCalledWith('STEAM_LOGIN_FAILED', 'bad *** value');
+      });
+
+      it('reports once when the log and then stdout show the failure', async () => {
+        const { done } = startInDir();
+        log('[2026-12-08 23:24:02] ERROR (Rate Limit Exceeded)\n');
+        await poll();
+        out('ERROR (Rate Limit Exceeded)\n');
+        fake.emit('close', null);
+        await done;
+
+        expect(onFailure).toHaveBeenCalledTimes(1);
+        expect(fake.kill).toHaveBeenCalledTimes(1);
+      });
+
+      it('reports once when stdout and then the log show the failure', async () => {
+        startInDir();
+        out('ERROR (Invalid Password)\n');
+        log('[2026-12-08 23:24:02] ERROR (Invalid Password)\n');
+        await poll();
+
+        expect(onFailure).toHaveBeenCalledTimes(1);
+      });
+
+      it('ignores a failure line in the log after success', async () => {
+        startInDir();
+        out('Logged in OK\n');
+        log('[2026-12-08 23:24:09] ERROR (Failed to shut down)\n');
+        await poll();
+
+        expect(onFailure).not.toHaveBeenCalled();
+        expect(fake.kill).not.toHaveBeenCalled();
+      });
+    });
+
+    describe('log reading', () => {
+      it('replays nothing written to the log by earlier runs', async () => {
+        startInDir();
+        await vi.advanceTimersByTimeAsync(2_000);
+
+        expect(onChallenge).not.toHaveBeenCalled();
+        expect(onFailure).not.toHaveBeenCalled();
+        expect(onSuccess).not.toHaveBeenCalled();
+      });
+
+      it('keeps log text out of the run logs and the result output', async () => {
+        const { done } = startInDir();
+        log(`[2026-12-08 23:24:02] Log-only line with ${PASSWORD}\n`);
+        await poll();
+        fake.emit('close', 0);
+
+        const result = await done;
+        expect(logs.join('\n')).not.toContain('Log-only line');
+        expect(logs.join('\n')).not.toContain(PASSWORD);
+        expect(result.output).not.toContain('Log-only line');
+      });
+
+      it('falls back to stdout when the log file does not exist', () => {
+        rmSync(path.join(dir, 'logs'), { recursive: true, force: true });
+        startInDir();
+        out('Steam Guard code:');
+
+        expect(onChallenge).toHaveBeenCalledWith('OTP_CODE');
+      });
+
+      it('reads a log file that appears after the start', async () => {
+        rmSync(path.join(dir, 'logs'), { recursive: true, force: true });
+        startInDir();
+        await poll();
+        mkdirSync(path.join(dir, 'logs'));
+        writeFileSync(logFile, '[2026-12-08 23:24:02] Steam Guard code:');
+        await poll();
+
+        expect(onChallenge).toHaveBeenCalledWith('OTP_CODE');
+      });
+
+      it('stops reading the log and leaves no timer once the process closed', async () => {
+        startInDir();
+        fake.emit('close', 0);
+        expect(vi.getTimerCount()).toBe(0);
+
+        log('[2026-12-08 23:24:02] Steam Guard code:');
+        await vi.advanceTimersByTimeAsync(2_000);
+
+        expect(onChallenge).not.toHaveBeenCalled();
+      });
+
+      it('stops reading the log and leaves no timer after a process error', async () => {
+        const { done } = startInDir();
+        const rejection = expect(done).rejects.toThrow('spawn EACCES');
+        fake.emit('error', new Error('spawn EACCES'));
+        await rejection;
+        expect(vi.getTimerCount()).toBe(0);
+
+        log('[2026-12-08 23:24:02] Steam Guard code:');
+        await vi.advanceTimersByTimeAsync(2_000);
+
+        expect(onChallenge).not.toHaveBeenCalled();
+      });
+
+      it('reads <binary dir>/Steam/logs/console_log.txt on linux', async () => {
+        Object.defineProperty(process, 'platform', { value: 'linux' });
+        const killSpy = vi.spyOn(process, 'kill').mockImplementation(() => true);
+        const linuxLog = path.join(dir, 'Steam', 'logs', 'console_log.txt');
+        mkdirSync(path.dirname(linuxLog), { recursive: true });
+        writeFileSync(linuxLog, OLD_RUN);
+        try {
+          startInDir();
+          appendFileSync(linuxLog, '[2026-12-08 23:24:02] Steam Guard code:');
+          await poll();
+
+          expect(onChallenge).toHaveBeenCalledTimes(1);
+          expect(onChallenge).toHaveBeenCalledWith('OTP_CODE');
+        } finally {
+          killSpy.mockRestore();
+        }
+      });
     });
   });
 

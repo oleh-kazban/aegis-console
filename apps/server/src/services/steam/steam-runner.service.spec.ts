@@ -1390,6 +1390,67 @@ describe('SteamRunnerService (apps/server/src/services/steam)', () => {
         await login;
       });
 
+      describe('Steam Guard prompt written only to console_log.txt', () => {
+        const logFile = () => path.join(binaryDir, 'logs', 'console_log.txt');
+        const log = (text: string) => fs.appendFileSync(logFile(), text);
+
+        beforeEach(() => {
+          fs.mkdirSync(path.join(binaryDir, 'logs'));
+          fs.writeFileSync(logFile(), '[2026-12-08 23:00:00] older run\n');
+        });
+
+        it('sets CHALLENGE_REQUIRED and keeps SteamCMD running past 30 s for the 90 s challenge (AC-1)', async () => {
+          const statusChange = vi.fn();
+          const login = runner.spawnAuthenticatedLogin(baseSettings(), vaultKey, statusChange);
+          await spawned();
+          out(
+            "Steam Console Client (c) Valve Corporation - version 1794537082\r\n-- type 'quit' to exit --\r\n",
+          );
+
+          log('[2026-12-08 23:24:02] Steam Guard code:');
+          await vi.advanceTimersByTimeAsync(200);
+
+          expect(statusChange).toHaveBeenCalledWith('CHALLENGE_REQUIRED');
+          expect(broadcasts('steam.auth.challenge')).toEqual([
+            expect.objectContaining({ type: 'OTP_CODE', timeoutSeconds: 90 }),
+          ]);
+
+          await vi.advanceTimersByTimeAsync(60_000);
+          expect(mockProc.kill).not.toHaveBeenCalled();
+          expect(broadcasts('steam.auth.failed')).toHaveLength(0);
+
+          mockProc.emit('close', null);
+          await login;
+        });
+
+        it('writes the submitted code to stdin and becomes AUTHENTICATED on the OK in the log (AC-2)', async () => {
+          const statusChange = vi.fn();
+          const login = runner.spawnAuthenticatedLogin(baseSettings(), vaultKey, statusChange);
+          await spawned();
+          log('[2026-12-08 23:24:02] Steam Guard code:');
+          await vi.advanceTimersByTimeAsync(200);
+          const challengeId = (broadcasts('steam.auth.challenge')[0] as { challengeId: string })
+            .challengeId;
+
+          runner.submitChallengeOtp(challengeId, '9X7K2');
+          log(
+            "\n[2026-12-08 23:24:20] Logging in user 'dayz_operator' [U:1:0] to Steam Public...\n" +
+              '[2026-12-08 23:24:21] OK\n',
+          );
+          await vi.advanceTimersByTimeAsync(200);
+
+          expect(write).toHaveBeenLastCalledWith('9X7K2\n');
+          expect(statusChange).toHaveBeenLastCalledWith('AUTHENTICATED');
+          expect(mockHub.broadcast).toHaveBeenCalledWith('steam.auth.status', {
+            status: 'AUTHENTICATED',
+          });
+          expect(broadcasts('steam.auth.failed')).toHaveLength(0);
+
+          mockProc.emit('close', 0);
+          await login;
+        });
+      });
+
       it('reports STEAM_LOGIN_FAILED with a fixed reason when SteamCMD cannot be started (CR-4)', async () => {
         const statusChange = vi.fn();
         const login = runner.spawnAuthenticatedLogin(baseSettings(), vaultKey, statusChange);

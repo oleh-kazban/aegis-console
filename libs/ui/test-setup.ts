@@ -48,3 +48,8 @@ Object.defineProperty(window, 'matchMedia', {
     dispatchEvent: vi.fn(),
   })),
 });
+
+// jsdom has no layout for Range. CodeMirror's hover timer (300 ms after a pointer move) and its
+// measure pass call these, and can fire after the test that moved the pointer has ended.
+Range.prototype.getClientRects = () => [] as unknown as DOMRectList;
+Range.prototype.getBoundingClientRect = () => new DOMRect();

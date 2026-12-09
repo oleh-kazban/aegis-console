@@ -7,12 +7,17 @@ import {
   type SteamSignInFailureCode,
 } from '@aegis/api-contracts';
 
-const OTP_PROMPT_REGEX = /(?:Enter your Steam Guard code|Steam Guard code):/i;
+import { startSteamCmdLogTail } from './steamcmd-log-tail';
+
+const OTP_PROMPT_REGEX = /(?:Enter your Steam Guard code|Steam Guard code|Two-factor code):/i;
 const MOBILE_PUSH_REGEX =
   /(?:Waiting for confirmation in your Steam Mobile App|Steam Mobile Confirmation)/i;
-const SUCCESS_LOGIN_REGEX = /(?:Logged in OK|Waiting for user info\.\.\.OK)/i;
+// In SteamCMD's log file `OK` is on its own `[YYYY-MM-DD HH:MM:SS] ` line; on stdout it follows the dots.
+const SUCCESS_LOGIN_REGEX =
+  /Logged in OK|(?:Waiting for user info|Logging in user .* to Steam .*?)\.\.\.\s*(?:\[[\d :-]+\] ?)?OK/i;
 const INVALID_PASSWORD_REGEX = /Invalid Password/i;
-const ERROR_LINE_REGEX = /ERROR \(([^)\r\n]*)\)/;
+const ERROR_LINE_REGEX = /(?:ERROR|FAILED) \(([^)\r\n]*)\)/;
+const GUARD_CODE_REJECTED_REGEX = /That Steam Guard code was invalid\.|Two-factor code mismatch/i;
 const FAILURE_TAIL_LENGTH = 400;
 const REASON_MAX_LENGTH = 200;
 const DEFAULT_TIMEOUT_MS = 30_000;
@@ -101,19 +106,29 @@ export function killSteamCmd(child: ChildProcess): void {
  */
 export function runSteamCmdSignIn(options: SignInOptions): SignInRun {
   const { binaryPath, args, cwd, getPassword, logs, onSuccess, onChallenge, onFailure } = options;
-  const child = spawn(binaryPath, args, {
-    windowsHide: true,
-    stdio: ['pipe', 'pipe', 'pipe'],
-    cwd,
-    // steamcmd.sh runs the real binary as a child; its own group lets killSteamCmd stop both.
-    detached: process.platform !== 'win32',
-    env: steamCmdEnv(binaryPath),
-  });
+  // Started before spawn so the start offset is the log size before this run writes anything.
+  const logSink: { onText?: (text: string) => void } = {};
+  const stopLogTail = startSteamCmdLogTail(binaryPath, text => logSink.onText?.(text));
+  let child: ChildProcess;
+  try {
+    child = spawn(binaryPath, args, {
+      windowsHide: true,
+      stdio: ['pipe', 'pipe', 'pipe'],
+      cwd,
+      // steamcmd.sh runs the real binary as a child; its own group lets killSteamCmd stop both.
+      detached: process.platform !== 'win32',
+      env: steamCmdEnv(binaryPath),
+    });
+  } catch (error) {
+    stopLogTail();
+    throw error;
+  }
   // A write to an exited process fails here; the exit itself is reported by 'close'.
   child.stdin?.on('error', () => undefined);
 
   let secret = '';
   let failureTail = '';
+  let logTail = '';
   let stdoutAcc = '';
   let stderrAcc = '';
   let afterWriteOut = '';
@@ -168,10 +183,32 @@ export function runSteamCmdSignIn(options: SignInOptions): SignInRun {
       fail('STEAM_PASSWORD_REJECTED');
       return true;
     }
+    const rejectedCode = GUARD_CODE_REJECTED_REGEX.exec(text)?.[0];
+    if (rejectedCode) {
+      fail('STEAM_LOGIN_FAILED', rejectedCode);
+      return true;
+    }
     const reason = ERROR_LINE_REGEX.exec(text)?.[1];
     if (reason === undefined) return false;
     fail('STEAM_LOGIN_FAILED', redact(reason, secret).trim().slice(0, REASON_MAX_LENGTH));
     return true;
+  };
+
+  // Stdout and the log file show the same lines; the flags make each event fire once, on the first source.
+  const detect = (scan: string) => {
+    if (failure) return;
+    if (!succeeded && handleFailureText(scan)) return;
+
+    if (!succeeded && SUCCESS_LOGIN_REGEX.test(scan)) {
+      succeeded = true;
+      onSuccess();
+    }
+
+    const challengeType = detectChallenge(scan);
+    if (challengeType && !challenged) {
+      challenged = true;
+      onChallenge(challengeType);
+    }
   };
 
   const handleStdout = (chunk: Buffer | string) => {
@@ -182,24 +219,17 @@ export function runSteamCmdSignIn(options: SignInOptions): SignInRun {
     } else {
       logs.push(`[STDOUT] ${text.trimEnd()}`);
     }
-    if (failure) return;
+    // The end of the earlier text joins the new chunk, so a line cut between two chunks is found.
+    const scan = failureTail + text;
+    failureTail = scan.slice(-FAILURE_TAIL_LENGTH);
+    detect(scan);
+  };
 
-    if (!succeeded) {
-      const scan = failureTail + text;
-      if (handleFailureText(scan)) return;
-      failureTail = scan.slice(-FAILURE_TAIL_LENGTH);
-    }
-
-    if (!succeeded && SUCCESS_LOGIN_REGEX.test(text)) {
-      succeeded = true;
-      onSuccess();
-    }
-
-    const challengeType = detectChallenge(text);
-    if (challengeType && !challenged) {
-      challenged = true;
-      onChallenge(challengeType);
-    }
+  // Log text is only scanned, never logged: stdout carries the same lines when the process ends.
+  logSink.onText = text => {
+    const scan = logTail + text;
+    logTail = scan.slice(-FAILURE_TAIL_LENGTH);
+    detect(scan);
   };
 
   child.stdout?.on('data', handleStdout);
@@ -216,6 +246,7 @@ export function runSteamCmdSignIn(options: SignInOptions): SignInRun {
   const done = new Promise<SignInResult>((resolve, reject) => {
     const stop = () => {
       clearTimeout(overallTimer);
+      stopLogTail();
       flushAfterWrite();
     };
     child.on('error', error => {
@@ -225,6 +256,7 @@ export function runSteamCmdSignIn(options: SignInOptions): SignInRun {
     child.on('close', code => {
       closed = true;
       clearTimeout(overallTimer);
+      stopLogTail();
       if (options.accountSignIn && !succeeded && !challenged) {
         fail(
           'STEAM_LOGIN_FAILED',
