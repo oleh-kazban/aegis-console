@@ -142,6 +142,8 @@ export const steamEnUS = {
     waiting: 'Waiting for Steam Mobile App confirmation...',
     pushHint: 'Open the Steam app on your smartphone and tap “Approve” to complete authentication.',
     cancelLogin: 'Cancel Login',
+    noticeAction: 'Enter code',
+    noticeActionPush: 'View',
   },
   toasts: {
     otpTitle: 'Steam Guard Verification',
@@ -150,6 +152,9 @@ export const steamEnUS = {
     pushTitle: 'Steam Guard Confirmation',
     pushDescription:
       'Steam Guard confirmation required. Open your Steam Mobile App and approve the sign-in prompt.',
+    challengeExpiredTitle: 'Steam Guard Request Expired',
+    challengeExpiredDescription:
+      'The Steam Guard code request ended without a code. Start the sign-in again if you still need it.',
     submitFailed: 'Failed to Submit 2FA Code',
     cancelFailed: 'Failed to Cancel Challenge',
     clearFailed: 'Failed to Clear Session Tokens',

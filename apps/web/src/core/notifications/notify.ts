@@ -34,6 +34,10 @@ export function notifyInfo(title: string, description?: string, duration?: numbe
   return showToast.info(title, description, duration);
 }
 
+export function notifyError(title: string, description?: string, duration?: number): string {
+  return showToast.error(title, description, duration);
+}
+
 export function notifyApiError(
   error: unknown,
   fallbackTitle = i18n.t('shell.errors.operationFailed'),

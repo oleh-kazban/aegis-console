@@ -6,6 +6,8 @@ import { Outlet, useLocation, useMatches } from '@tanstack/react-router';
 import { isServerRoute, RealtimeProvider, UnsavedChangesProvider } from '@aegis/web/core';
 
 import { useDocumentTitle } from '../../core/navigation/useDocumentTitle';
+// Direct path: the features/steam barrel would create an import cycle (pnpm check:cycles).
+import { SteamGuardProvider } from '../../features/steam/hooks/SteamGuardProvider';
 
 import { AppShell } from './AppShell';
 import { RootLoader } from './RootFallback';
@@ -33,7 +35,9 @@ export function AuthedLayout({ children }: { children?: ReactNode }) {
       <UnsavedChangesProvider>
         {/* A page passed as children (not-found) sets its own title. */}
         {children ? null : <RouteDocumentTitle />}
-        <AppShell>{children ?? <Outlet />}</AppShell>
+        <SteamGuardProvider>
+          <AppShell>{children ?? <Outlet />}</AppShell>
+        </SteamGuardProvider>
       </UnsavedChangesProvider>
     </RealtimeProvider>
   );

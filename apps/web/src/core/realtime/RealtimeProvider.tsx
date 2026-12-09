@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useState } from 'react';
+import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 
 import { useQueryClient } from '@tanstack/react-query';
 
@@ -6,6 +6,10 @@ import {
   SERVER_RESTART_FAILED_EVENT,
   SERVER_STATUS_CHANGED_EVENT,
   SERVER_STOP_FAILED_EVENT,
+  STEAM_AUTH_CHALLENGE_EVENT,
+  STEAM_AUTH_CHALLENGE_EXPIRED_EVENT,
+  STEAM_AUTH_FAILED_EVENT,
+  STEAM_AUTH_STATUS_EVENT,
 } from '@aegis/api-contracts';
 
 import { applyRealtimeStateChange } from './connection-restored';
@@ -15,10 +19,23 @@ import {
   RealtimeConnection,
   type RealtimeState,
 } from './realtime-connection';
+import {
+  type RealtimeEventListener,
+  RealtimeEventsContext,
+  type RealtimeSubscribe,
+} from './realtime-events.context';
 import { applyServerRestartFailed } from './server-restart-failed.realtime';
 import { applyServerStatusChanged } from './server-status.realtime';
 import { applyServerStopFailed } from './server-stop-failed.realtime';
 import { requestSseTicket } from './sse-ticket';
+
+/** Events delivered only to `useRealtimeEvent` listeners (features own the handling). */
+const LISTENER_ONLY_EVENTS = [
+  STEAM_AUTH_CHALLENGE_EVENT,
+  STEAM_AUTH_CHALLENGE_EXPIRED_EVENT,
+  STEAM_AUTH_STATUS_EVENT,
+  STEAM_AUTH_FAILED_EVENT,
+];
 
 export interface RealtimeProviderProps {
   children: ReactNode;
@@ -34,6 +51,15 @@ export interface RealtimeProviderProps {
 export function RealtimeProvider({ children, createEventSource }: RealtimeProviderProps) {
   const queryClient = useQueryClient();
   const [state, setState] = useState<RealtimeState>('closed');
+  const listeners = useRef(new Map<string, Set<RealtimeEventListener>>());
+  const subscribe = useCallback<RealtimeSubscribe>((event, listener) => {
+    const set = listeners.current.get(event) ?? new Set<RealtimeEventListener>();
+    set.add(listener);
+    listeners.current.set(event, set);
+    return () => {
+      set.delete(listener);
+    };
+  }, []);
 
   useEffect(() => {
     let previous: RealtimeState = 'closed';
@@ -44,8 +70,11 @@ export function RealtimeProvider({ children, createEventSource }: RealtimeProvid
     };
     const connection = new RealtimeConnection({
       getTicket: requestSseTicket,
-      events: Object.keys(handlers),
-      onEvent: (event, data) => handlers[event]?.(data),
+      events: [...Object.keys(handlers), ...LISTENER_ONLY_EVENTS],
+      onEvent: (event, data) => {
+        handlers[event]?.(data);
+        listeners.current.get(event)?.forEach(listener => listener(data));
+      },
       onStateChange: next => {
         applyRealtimeStateChange({ previous, next, queryClient });
         previous = next;
@@ -57,5 +86,9 @@ export function RealtimeProvider({ children, createEventSource }: RealtimeProvid
     return () => connection.stop();
   }, [queryClient, createEventSource]);
 
-  return <RealtimeStateContext.Provider value={state}>{children}</RealtimeStateContext.Provider>;
+  return (
+    <RealtimeStateContext.Provider value={state}>
+      <RealtimeEventsContext.Provider value={subscribe}>{children}</RealtimeEventsContext.Provider>
+    </RealtimeStateContext.Provider>
+  );
 }

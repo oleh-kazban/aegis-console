@@ -1,6 +1,7 @@
 export * from './connection-restored';
 export * from './realtime.context';
 export * from './realtime-connection';
+export * from './realtime-events.context';
 export * from './RealtimeProvider';
 export * from './server-restart-failed.realtime';
 export * from './server-status.realtime';

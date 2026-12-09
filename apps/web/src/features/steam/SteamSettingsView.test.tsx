@@ -1,6 +1,6 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClient } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { apiClient, ApiError } from '@aegis/api-client';
 import type { SteamDiagnosticsResultDto, SteamSettingsDto } from '@aegis/api-contracts';
@@ -8,6 +8,13 @@ import { showToast } from '@aegis/ui';
 
 import { useNotificationStore } from '../../core/notifications/notification.store';
 
+import { SteamGuardNotice } from './components/SteamGuardNotice';
+import {
+  type Bus,
+  challenge,
+  createBus,
+  guardWrapper,
+} from './hooks/__fixtures__/steam-guard-harness';
 import { SteamSettingsView } from './SteamSettingsView';
 
 const mockDefaultSettings: SteamSettingsDto = {
@@ -61,11 +68,14 @@ vi.mock('@aegis/api-client', async importOriginal => {
   };
 });
 
+let bus: Bus = createBus();
+
 function renderSteamView(client: QueryClient) {
+  const Wrapper = guardWrapper(bus, client);
   return render(
-    <QueryClientProvider client={client}>
+    <Wrapper>
       <SteamSettingsView />
-    </QueryClientProvider>,
+    </Wrapper>,
   );
 }
 
@@ -80,6 +90,7 @@ describe('SteamSettingsView (REQ-01, REQ-02, REQ-03, REQ-04, REQ-07)', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    bus = createBus();
     vi.spyOn(showToast, 'success').mockReturnValue('toast-success-id');
     vi.spyOn(showToast, 'error').mockReturnValue('toast-error-id');
     vi.spyOn(showToast, 'info').mockReturnValue('toast-info-id');
@@ -845,31 +856,7 @@ describe('SteamSettingsView (REQ-01, REQ-02, REQ-03, REQ-04, REQ-07)', () => {
   });
 });
 
-class MockEventSource {
-  public static readonly instances: MockEventSource[] = [];
-  public close = vi.fn();
-  private listeners = new Map<string, ((e: MessageEvent) => void)[]>();
-
-  constructor(public url: string) {
-    MockEventSource.instances.push(this);
-  }
-
-  public addEventListener(event: string, cb: (e: MessageEvent) => void) {
-    const existing = this.listeners.get(event) ?? [];
-    existing.push(cb);
-    this.listeners.set(event, existing);
-  }
-
-  public emit(event: string, data: unknown) {
-    const msgEvent = { data: JSON.stringify(data) } as MessageEvent;
-    for (const cb of this.listeners.get(event) ?? []) {
-      cb(msgEvent);
-    }
-  }
-}
-
-describe('SteamSettingsView sign-in failures and working folder (AC-11)', () => {
-  const originalEventSource = globalThis.EventSource;
+describe('SteamSettingsView sign-in failures and working folder (AC-7, AC-8)', () => {
   let queryClient: QueryClient;
 
   const renderView = () => renderSteamView(queryClient);
@@ -879,22 +866,15 @@ describe('SteamSettingsView sign-in failures and working folder (AC-11)', () => 
     await waitFor(() => {
       expect(screen.getByRole('button', { name: 'Authenticate Session' })).toBeInTheDocument();
     });
-    await waitFor(() => expect(MockEventSource.instances).toHaveLength(1));
-    return MockEventSource.instances[0];
+    return bus;
   }
 
   beforeEach(() => {
     vi.clearAllMocks();
-    MockEventSource.instances.length = 0;
-    globalThis.EventSource = MockEventSource as unknown as typeof EventSource;
+    bus = createBus();
     vi.spyOn(showToast, 'success').mockReturnValue('toast-success-id');
     vi.spyOn(showToast, 'error').mockReturnValue('toast-error-id');
     vi.spyOn(showToast, 'info').mockReturnValue('toast-info-id');
-    vi.spyOn(apiClient.client, 'getToken').mockReturnValue('jwt');
-    vi.spyOn(apiClient.realtime, 'createTicket').mockResolvedValue({
-      ticket: 'ticket-1',
-      expiresAt: new Date(Date.now() + 30_000).toISOString(),
-    });
 
     queryClient = new QueryClient({
       defaultOptions: { queries: { retry: false, gcTime: 0 } },
@@ -913,8 +893,51 @@ describe('SteamSettingsView sign-in failures and working folder (AC-11)', () => 
     });
   });
 
-  afterEach(() => {
-    globalThis.EventSource = originalEventSource;
+  it('opens no EventSource and requests no stream ticket when it mounts (AC-8)', async () => {
+    const ctor = vi.fn();
+    vi.stubGlobal('EventSource', ctor);
+    vi.spyOn(apiClient.realtime, 'createTicket');
+
+    await renderWithStream();
+
+    expect(ctor).not.toHaveBeenCalled();
+    expect(apiClient.realtime.createTicket).not.toHaveBeenCalled();
+    vi.unstubAllGlobals();
+  });
+
+  it('opens one dialog and shows one notice when a challenge arrives on this page (AC-7)', async () => {
+    await renderWithStream();
+
+    bus.emit('steam.auth.challenge', challenge());
+
+    expect(await screen.findAllByRole('dialog')).toHaveLength(1);
+  });
+
+  it('shows the shared notice once alongside the dialog on this page (AC-7)', async () => {
+    const Wrapper = guardWrapper(bus, queryClient);
+    render(
+      <Wrapper>
+        <SteamGuardNotice />
+        <SteamSettingsView />
+      </Wrapper>,
+    );
+    await screen.findByRole('button', { name: 'Authenticate Session' });
+
+    bus.emit('steam.auth.challenge', challenge());
+
+    expect(screen.getAllByRole('dialog')).toHaveLength(1);
+    expect(screen.getAllByText('Steam Guard Verification')).toHaveLength(1);
+  });
+
+  it('does not reopen the dialog after the operator aborts it (AC-7)', async () => {
+    vi.mocked(apiClient.steam.abortChallenge).mockResolvedValue({ success: true, message: 'x' });
+    await renderWithStream();
+    bus.emit('steam.auth.challenge', challenge());
+    fireEvent.click(await screen.findByRole('button', { name: 'Cancel' }));
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+
+    expect(apiClient.steam.abortChallenge).toHaveBeenCalledTimes(1);
   });
 
   it('labels the meta path as the SteamCMD working folder and says session files are not kept there (R-WEB-2)', async () => {

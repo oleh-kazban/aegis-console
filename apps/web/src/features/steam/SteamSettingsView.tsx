@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { useQuery } from '@tanstack/react-query';
@@ -7,15 +8,21 @@ import type { SteamSettingsDto } from '@aegis/api-contracts';
 import { PageContainer } from '@aegis/web/components';
 
 import { SteamDiagnosticsModal } from './components/SteamDiagnosticsModal';
-import { SteamGuardChallengeModal } from './components/SteamGuardChallengeModal';
 import { SteamSettingsForm } from './components/SteamSettingsForm';
 import { resolveAuthFailureMessage, useSteamAuthChallenge } from './hooks/useSteamAuthChallenge';
 import { useSteamSessionActions } from './hooks/useSteamSessionActions';
 
 export function SteamSettingsView() {
   const { t } = useTranslation();
-  const { activeChallenge, authFailure, clearAuthFailure, respondToChallenge, abortChallenge } =
-    useSteamAuthChallenge();
+  const { activeChallenge, authFailure, clearAuthFailure, openDialog } = useSteamAuthChallenge();
+
+  // The shared dialog opens over this page on a challenge (elsewhere only via the notice).
+  const challengeId = activeChallenge?.challengeId;
+  useEffect(() => {
+    if (challengeId !== undefined) openDialog();
+    // openDialog changes with every challenge; depending on it would reopen the dialog after an abort.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [challengeId]);
 
   const actions = useSteamSessionActions({ clearAuthFailure });
 
@@ -43,13 +50,6 @@ export function SteamSettingsView() {
           {t('steam.page.loading')}
         </div>
       )}
-
-      {/* Reactive Steam Guard 2FA Modal */}
-      <SteamGuardChallengeModal
-        challenge={activeChallenge}
-        onSubmitOtp={respondToChallenge}
-        onAbort={abortChallenge}
-      />
 
       {/* Steam Diagnostics Modal */}
       <SteamDiagnosticsModal

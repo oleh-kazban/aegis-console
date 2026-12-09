@@ -1,3 +1,5 @@
+import type { ReactNode } from 'react';
+
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -15,6 +17,7 @@ import { serverQueryKeys } from '../server/server.queries';
 
 import { useRealtimeState } from './realtime.context';
 import type { EventSourceLike } from './realtime-connection';
+import { useRealtimeEvent } from './realtime-events.context';
 import { RealtimeProvider } from './RealtimeProvider';
 
 const ID = '22222222-2222-4222-8222-222222222222';
@@ -185,6 +188,108 @@ describe('RealtimeProvider', () => {
       act(() => sources[0].onopen?.(new Event('open')));
 
       expect(success).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('event listeners (steam.auth.*)', () => {
+    const STEAM_EVENTS = [
+      'steam.auth.challenge',
+      'steam.auth.challenge.expired',
+      'steam.auth.status',
+      'steam.auth.failed',
+    ];
+
+    function Listener({ event, onData }: { event: string; onData: (data: unknown) => void }) {
+      useRealtimeEvent(event, onData);
+      return null;
+    }
+
+    const client = new QueryClient();
+    const tree = (children: ReactNode) => (
+      <QueryClientProvider client={client}>
+        <RealtimeProvider createEventSource={createEventSource}>{children}</RealtimeProvider>
+      </QueryClientProvider>
+    );
+    const renderWith = (children: ReactNode) => render(tree(children));
+
+    const message = (type: string, data: unknown) =>
+      new MessageEvent(type, { data: JSON.stringify(data) });
+
+    it('subscribes the one connection to every steam.auth event', async () => {
+      renderWith(null);
+      await waitFor(() => expect(sources).toHaveLength(1));
+
+      for (const event of STEAM_EVENTS) {
+        expect(sources[0].listeners.has(event)).toBe(true);
+      }
+    });
+
+    it('delivers the parsed payload to listeners of that event only, on a single connection', async () => {
+      const onChallenge = vi.fn();
+      const onStatus = vi.fn();
+      renderWith(
+        <>
+          <Listener event="steam.auth.challenge" onData={onChallenge} />
+          <Listener event="steam.auth.status" onData={onStatus} />
+        </>,
+      );
+      await waitFor(() => expect(sources).toHaveLength(1));
+
+      act(() =>
+        sources[0].listeners.get('steam.auth.challenge')?.(
+          message('steam.auth.challenge', { challengeId: 'c1' }),
+        ),
+      );
+
+      expect(onChallenge).toHaveBeenCalledTimes(1);
+      expect(onChallenge).toHaveBeenCalledWith({ challengeId: 'c1' });
+      expect(onStatus).not.toHaveBeenCalled();
+      expect(sources).toHaveLength(1);
+    });
+
+    it('delivers one event to every listener of it', async () => {
+      const a = vi.fn();
+      const b = vi.fn();
+      renderWith(
+        <>
+          <Listener event="steam.auth.failed" onData={a} />
+          <Listener event="steam.auth.failed" onData={b} />
+        </>,
+      );
+      await waitFor(() => expect(sources).toHaveLength(1));
+
+      act(() =>
+        sources[0].listeners.get('steam.auth.failed')?.(
+          message('steam.auth.failed', { code: 'X' }),
+        ),
+      );
+
+      expect(a).toHaveBeenCalledTimes(1);
+      expect(b).toHaveBeenCalledTimes(1);
+    });
+
+    it('stops delivering after the listener unmounts and keeps the connection open', async () => {
+      const onData = vi.fn();
+      const view = renderWith(<Listener event="steam.auth.status" onData={onData} />);
+      await waitFor(() => expect(sources).toHaveLength(1));
+
+      view.rerender(tree(null));
+      act(() =>
+        sources[0].listeners.get('steam.auth.status')?.(
+          message('steam.auth.status', { status: 'AUTHENTICATED' }),
+        ),
+      );
+
+      expect(onData).not.toHaveBeenCalled();
+      expect(sources).toHaveLength(1);
+      expect(sources[0].closed).toBe(false);
+    });
+
+    it('does not break the cache handlers for server events when a listener exists', async () => {
+      renderWith(<Listener event="steam.auth.status" onData={vi.fn()} />);
+      await waitFor(() => expect(sources).toHaveLength(1));
+
+      expect(sources[0].listeners.has('server.status.changed')).toBe(true);
     });
   });
 
