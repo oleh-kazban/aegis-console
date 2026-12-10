@@ -10,42 +10,120 @@ Running a DayZ server usually means juggling batch scripts, editing large config
 
 > **Status: early development.** Aegis is not ready for production use. Part of the console is built, part is a placeholder page, and part is planned. This README says which is which.
 
-![The Mods page in the dark Namalsk Night theme, with the mod list and load order](docs/screenshots/overview-mods.jpg)
+## What works today
 
-|                                                                                                                 |                                                                                                        |
-| :-------------------------------------------------------------------------------------------------------------- | :----------------------------------------------------------------------------------------------------- |
-| ![The Maintenance page with a running server and its lifecycle controls](docs/screenshots/server-lifecycle.jpg) | ![The serverDZ.cfg editor with a live check error on maxPlayers](docs/screenshots/serverdz-editor.jpg) |
-| Start, stop, restart and force-stop the server, with live status.                                               | Edit `serverDZ.cfg` with checks while you type.                                                        |
-| ![The engine launch parameters and the compiled launch command](docs/screenshots/launch-command.jpg)            | ![The SteamCMD diagnostics dialog with the check results](docs/screenshots/steam-diagnostics.jpg)      |
-| Set engine launch parameters and preview the exact command.                                                     | Run a SteamCMD diagnostics check.                                                                      |
-| ![The profile page with the theme picker showing 12 themes](docs/screenshots/themes.jpg)                        | ![The sign-in page](docs/screenshots/sign-in.jpg)                                                      |
-| 12 themes, six light and six dark, picked per operator in the profile.                                          | Sign in with a password.                                                                               |
+The screenshots come from the running console with demo data, in the default light theme, Namalsk Day. Some sidebar entries are placeholder pages, see [What is not built yet](#what-is-not-built-yet).
 
-The layout adapts to a phone: the Mods page, the server lifecycle and the `serverDZ.cfg` editor.
+### Sign-in and sessions
+
+Password sign-in with short-lived tokens, a profile page and password change.
+
+![The sign-in page](docs/screenshots/sign-in.jpg)
+
+Your profile lists your active sessions, and you can revoke any of them.
+
+![The profile page with password change and the list of active sessions](docs/screenshots/sessions.jpg)
+
+### Servers
+
+Register a server, set its ports and BattlEye RCON, check its paths on disk, and pick the active server.
+
+![The Server Settings page with general information, network settings and file paths](docs/screenshots/server-settings.jpg)
+
+### Server lifecycle and safe shutdown
+
+Start, stop, restart and force-stop the server from the browser, with live status. A stop asks the game to shut down through BattlEye RCON (`#shutdown`) so it can save its world, and only kills the process if it does not exit in time. You can also schedule a delayed stop or restart. If Aegis restarts, a running game server keeps running and Aegis finds it again.
+
+![The Maintenance page with a running server and its lifecycle controls](docs/screenshots/server-lifecycle.jpg)
+
+### `serverDZ.cfg` editor
+
+Syntax and value checks while you type, a lock so two operators do not edit at once, atomic saves with a backup, and a history of revisions you can restore.
+
+![The serverDZ.cfg editor with a live check error on maxPlayers](docs/screenshots/serverdz-editor.jpg)
+
+### Launch command
+
+A preview of the exact command that starts your server, built from your options and mod list. There is no free-text argument field, so a typo cannot add an unsafe argument.
+
+![The engine launch parameters and the compiled launch command](docs/screenshots/launch-command.jpg)
+
+### Mods
+
+Add Workshop and local mods, set their load order, search and look up Workshop items and collections, check for updates, and import or export a launcher preset.
+
+![The Mods page with the mod list, load order, sync status and launch flags](docs/screenshots/mods.jpg)
+
+### Steam
+
+Store SteamCMD settings and credentials (encrypted), sign in with Steam Guard, and run a diagnostics check.
+
+![The SteamCMD diagnostics dialog with the check results](docs/screenshots/steam-diagnostics.jpg)
+
+### In-app help
+
+An operator cheatsheet and the release history, available on every page.
+
+![The help window with the operator cheatsheet](docs/screenshots/help.jpg)
+
+### Languages
+
+English and Ukrainian. Each operator picks a language in their profile; until then the console follows the browser language.
+
+![The Maintenance page in Ukrainian](docs/screenshots/ukrainian.jpg)
+
+## Themes
+
+Aegis supports multiple themes, and each operator picks one in their profile. The defaults are Namalsk Day (light) and Namalsk Night (dark). Here is the same page in both:
 
 <table>
   <tr>
-    <td><img src="docs/screenshots/mobile-mods.jpg" alt="The Mods page at phone width" width="250"></td>
-    <td><img src="docs/screenshots/mobile-lifecycle.jpg" alt="The server lifecycle page at phone width with a running server" width="250"></td>
-    <td><img src="docs/screenshots/mobile-editor.jpg" alt="The serverDZ.cfg editor at phone width" width="250"></td>
+    <th width="50%">Namalsk Day</th>
+    <th width="50%">Namalsk Night</th>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/mods.jpg" alt="The Mods page in the light Namalsk Day theme"></td>
+    <td><img src="docs/screenshots/mods-dark.jpg" alt="The Mods page in the dark Namalsk Night theme"></td>
   </tr>
 </table>
 
-The screenshots come from the running console with demo data. Some sidebar entries are placeholder pages, see [What is not built yet](#what-is-not-built-yet).
+There are 12 official themes, six light and six dark:
 
----
+| Light                 | Dark                    |
+| :-------------------- | :---------------------- |
+| Namalsk Day (default) | Namalsk Night (default) |
+| Frostline Day         | Sakhal Night            |
+| Chernarus Overcast    | Tisy Bunker             |
+| Livonia Clearing      | Nadbor Pine             |
+| Badlands Sun          | Badlands Dusk           |
+| Krasno Dawn           | Signal Flare            |
 
-## What works today
+## Responsive layout
 
-- **Sign-in and sessions.** Password sign-in with short-lived tokens, a profile page, password change, and a list of your active sessions that you can revoke.
-- **Servers.** Register a server, check its paths on disk, and pick the active server. Start, stop, restart and force-stop from the browser, with live status.
-- **Safe shutdown.** A stop asks the game to shut down through BattlEye RCON (`#shutdown`) so it can save its world, and only kills the process if it does not exit in time. You can also schedule a delayed stop or restart. If Aegis restarts, a running game server keeps running and Aegis finds it again.
-- **`serverDZ.cfg` editor.** Syntax and value checks while you type, a lock so two operators do not edit at once, atomic saves with a backup, and a history of revisions you can restore.
-- **Launch command.** A preview of the exact command that starts your server, built from your options and mod list. There is no free-text argument field, so a typo cannot add an unsafe argument.
-- **Mods.** Add Workshop and local mods, set their load order, search and look up Workshop items and collections, check for updates, and import or export a launcher preset.
-- **Steam.** Store SteamCMD settings and credentials (encrypted), sign in with Steam Guard, and run a diagnostics check.
-- **Interface.** 12 themes (six light, six dark), responsive layout, live updates through server-sent events, and an in-app help modal.
-- **Languages.** English and Ukrainian. Each operator picks a language in their profile; until then the console follows the browser language.
+The console adapts to the width of the window. Here is the Mods page at four sizes.
+
+### Wide (1920 px)
+
+![The Mods page on a wide screen, with the sidebar and all columns visible](docs/screenshots/size-wide.jpg)
+
+### Narrow (1024 px)
+
+![The Mods page in a narrow window, with the sidebar and wrapped toolbar buttons](docs/screenshots/size-narrow.jpg)
+
+### Tablet (768 px) and mobile (390 px)
+
+Below 1024 px the sidebar moves into a menu.
+
+<table>
+  <tr>
+    <th>Tablet</th>
+    <th>Mobile</th>
+  </tr>
+  <tr>
+    <td valign="top"><img src="docs/screenshots/size-tablet.jpg" alt="The Mods page at tablet width" width="520"></td>
+    <td valign="top"><img src="docs/screenshots/size-mobile.jpg" alt="The Mods page at phone width" width="264"></td>
+  </tr>
+</table>
 
 ## What is not built yet
 
