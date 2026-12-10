@@ -67,7 +67,7 @@ export type ServerExitReason = z.infer<typeof serverExitReasonSchema>;
 /** The running DayZ process, when DSM tracks one. */
 export const serverRuntimeSchema = z.object({
   pid: z.number().int().positive(),
-  startedAt: z.string().datetime(),
+  startedAt: z.iso.datetime(),
 });
 export type ServerRuntimeDto = z.infer<typeof serverRuntimeSchema>;
 
@@ -75,14 +75,14 @@ export const serverLastExitSchema = z.object({
   reason: serverExitReasonSchema,
   exitCode: z.number().int().nullable(),
   signal: z.string().nullable(),
-  at: z.string().datetime(),
+  at: z.iso.datetime(),
 });
 export type ServerLastExitDto = z.infer<typeof serverLastExitSchema>;
 
 /** A graceful stop scheduled for later (DSM-00167); the server keeps running until `executeAt`. */
 export const serverPendingStopSchema = z.object({
-  executeAt: z.string().datetime(),
-  requestedAt: z.string().datetime(),
+  executeAt: z.iso.datetime(),
+  requestedAt: z.iso.datetime(),
 });
 export type ServerPendingStopDto = z.infer<typeof serverPendingStopSchema>;
 
@@ -153,7 +153,7 @@ export type StopServerRequestDto = z.input<typeof stopServerRequestSchema>;
 export const restartServerRequestSchema = stopServerRequestSchema;
 
 export const serverSummarySchema = z.object({
-  id: z.string().uuid(),
+  id: z.uuid(),
   name: z.string().min(1).max(64),
   description: z.string().nullable().optional(),
   status: serverStatusSchema,
@@ -163,8 +163,8 @@ export const serverSummarySchema = z.object({
   isDefault: z.boolean(),
   /** Why the process last ended (DSM-00164: shown in the shell after an unexpected exit). */
   lastExit: serverLastExitSchema.nullable(),
-  createdAt: z.string().datetime(),
-  updatedAt: z.string().datetime(),
+  createdAt: z.iso.datetime(),
+  updatedAt: z.iso.datetime(),
 });
 export type ServerSummaryDto = z.infer<typeof serverSummarySchema>;
 
@@ -218,7 +218,7 @@ export const rconPasswordSchema = z
   );
 
 export const serverIdParamSchema = z.object({
-  id: z.string().uuid('Invalid server ID format. Must be a valid UUID.'),
+  id: z.uuid('Invalid server ID format. Must be a valid UUID.'),
 });
 export type ServerIdParamDto = z.infer<typeof serverIdParamSchema>;
 
@@ -261,7 +261,7 @@ export type CreateServerResponseDto = z.infer<typeof createServerResponseSchema>
 /** SSE `server.status.changed` payload, broadcast on every lifecycle transition. */
 export const SERVER_STATUS_CHANGED_EVENT = 'server.status.changed';
 export const serverStatusChangedEventSchema = z.object({
-  serverId: z.string().uuid(),
+  serverId: z.uuid(),
   status: serverStatusSchema,
   lastExit: serverLastExitSchema.nullable(),
   /** Also broadcast when a delayed stop is scheduled or cancelled (DSM-00167). */
@@ -273,7 +273,7 @@ export type ServerStatusChangedEventDto = z.infer<typeof serverStatusChangedEven
 /** SSE `server.stop.failed`: a delayed stop came due but could not run (DSM-00167). */
 export const SERVER_STOP_FAILED_EVENT = 'server.stop.failed';
 export const serverStopFailedEventSchema = z.object({
-  serverId: z.string().uuid(),
+  serverId: z.uuid(),
   errorCode: z.string(),
   message: z.string(),
 });
@@ -472,10 +472,10 @@ export const discoveredMissionSchema = z.object({
 export type DiscoveredMissionDto = z.infer<typeof discoveredMissionSchema>;
 
 export const validateServerPathsResponseSchema = z.object({
-  serverId: z.string().uuid(),
+  serverId: z.uuid(),
   valid: z.boolean(),
   platform: z.string().min(1),
-  checkedAt: z.string().datetime(),
+  checkedAt: z.iso.datetime(),
   writesProbeFile: z.literal(true),
   paths: z.object({
     installPath: serverFsPathStatusSchema,

@@ -117,7 +117,7 @@ export const configContentHashSchema = z
   .string()
   .regex(/^[a-f0-9]{64}$/, 'Content hash must be a lowercase SHA-256 hex digest');
 
-export const configSessionTokenSchema = z.string().uuid('Session token must be a valid UUID');
+export const configSessionTokenSchema = z.uuid('Session token must be a valid UUID');
 
 export const serverDzProjectionSchema = z.object({
   missionTemplate: z.string().min(1).nullable(),
@@ -129,19 +129,19 @@ export type ServerDzProjectionDto = z.infer<typeof serverDzProjectionSchema>;
 export const configLockResponseSchema = z.object({
   holderUserId: z.string().min(1),
   holderName: z.string().min(1),
-  acquiredAt: z.string().datetime(),
-  expiresAt: z.string().datetime(),
+  acquiredAt: z.iso.datetime(),
+  expiresAt: z.iso.datetime(),
   heldByYou: z.boolean(),
 });
 export type ConfigLockResponseDto = z.infer<typeof configLockResponseSchema>;
 
 export const configRevisionSummarySchema = z.object({
-  id: z.string().uuid(),
+  id: z.uuid(),
   source: configRevisionSourceSchema,
   authorUserId: z.string().min(1).nullable(),
   authorName: z.string().min(1).nullable(),
   contentHash: configContentHashSchema,
-  createdAt: z.string().datetime(),
+  createdAt: z.iso.datetime(),
 });
 export type ConfigRevisionSummaryDto = z.infer<typeof configRevisionSummarySchema>;
 
@@ -154,8 +154,8 @@ export const configRevisionDetailSchema = configRevisionSummarySchema.extend({
 export type ConfigRevisionDetailDto = z.infer<typeof configRevisionDetailSchema>;
 
 export const configRevisionParamSchema = z.object({
-  id: z.string().uuid('Invalid server ID format. Must be a valid UUID.'),
-  revisionId: z.string().uuid('Invalid revision ID format. Must be a valid UUID.'),
+  id: z.uuid('Invalid server ID format. Must be a valid UUID.'),
+  revisionId: z.uuid('Invalid revision ID format. Must be a valid UUID.'),
 });
 export type ConfigRevisionParamDto = z.infer<typeof configRevisionParamSchema>;
 
@@ -241,8 +241,8 @@ export const syncServerDzConfigRequestSchema = z.object({
 export type SyncServerDzConfigRequestDto = z.infer<typeof syncServerDzConfigRequestSchema>;
 
 export const syncBattlEyeConfigResponseSchema = z.object({
-  serverId: z.string().uuid(),
-  syncedAt: z.string().datetime(),
+  serverId: z.uuid(),
+  syncedAt: z.iso.datetime(),
   battleyeCfgPath: z.string().min(1),
   battleyeCfgWritten: z.boolean(),
   staleActiveFilesRemoved: z.array(z.string()),

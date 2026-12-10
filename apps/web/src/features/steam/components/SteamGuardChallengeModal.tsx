@@ -55,7 +55,7 @@ function SteamGuardChallengeDialog({
     setOtpCode(raw);
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.SubmitEvent) => {
     e.preventDefault();
     if (otpCode.length !== 5 || submitting || submittingRef.current) return;
 

@@ -11,19 +11,19 @@ export const userProfileSchema = z.object({
   id: z.string().min(1),
   username: z.string().min(1),
   displayName: z.string().nullable().optional(),
-  email: z.string().email().nullable().optional(),
+  email: z.email().nullable().optional(),
   role: userRoleSchema,
   timezone: z.string().min(1).default('UTC'),
   timeFormat: z.enum(['12h', '24h']).default('24h'),
   locale: localeSchema.nullable().optional(),
-  createdAt: z.string().datetime(),
-  lastLoginAt: z.string().datetime().nullable().optional(),
+  createdAt: z.iso.datetime(),
+  lastLoginAt: z.iso.datetime().nullable().optional(),
 });
 export type UserProfileDto = z.infer<typeof userProfileSchema>;
 
 export const updateProfileSchema = z.object({
   displayName: z.string().max(50).nullable().optional(),
-  email: z.string().email().nullable().optional().or(z.literal('')),
+  email: z.email().nullable().optional().or(z.literal('')),
   timezone: z.string().min(1).max(64).optional(),
   timeFormat: z.enum(['12h', '24h']).optional(),
   locale: localeSchema.nullable().optional(),

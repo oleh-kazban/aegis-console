@@ -1,4 +1,4 @@
-import { type CSSProperties, type FormEvent, useEffect, useId, useState } from 'react';
+import { type CSSProperties, type InvalidEvent, useEffect, useId, useState } from 'react';
 import { type ClassNames, DayPicker } from 'react-day-picker';
 
 import { Calendar, ChevronLeft, ChevronRight, X } from 'lucide-react';
@@ -135,7 +135,7 @@ export function DatePicker({
     triggerRef.current?.focus();
   };
 
-  const handleFormInvalid = (event: FormEvent<HTMLInputElement>) => {
+  const handleFormInvalid = (event: InvalidEvent<HTMLInputElement>) => {
     event.preventDefault();
     setFormValidation({
       value: value ?? '',

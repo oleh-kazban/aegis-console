@@ -10,6 +10,6 @@ export const SSE_TICKET_TTL_MS = 30_000;
  */
 export const realtimeTicketResponseSchema = z.object({
   ticket: z.string().min(32),
-  expiresAt: z.string().datetime(),
+  expiresAt: z.iso.datetime(),
 });
 export type RealtimeTicketDto = z.infer<typeof realtimeTicketResponseSchema>;

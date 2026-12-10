@@ -5,9 +5,9 @@ export const sessionDtoSchema = z.object({
   userAgent: z.string().nullable().optional(),
   ipAddress: z.string().nullable().optional(),
   deviceSummary: z.string(),
-  lastActiveAt: z.string().datetime(),
-  createdAt: z.string().datetime(),
-  expiresAt: z.string().datetime(),
+  lastActiveAt: z.iso.datetime(),
+  createdAt: z.iso.datetime(),
+  expiresAt: z.iso.datetime(),
   isCurrent: z.boolean(),
 });
 export type SessionDto = z.infer<typeof sessionDtoSchema>;

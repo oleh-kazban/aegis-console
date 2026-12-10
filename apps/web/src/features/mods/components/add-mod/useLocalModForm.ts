@@ -83,7 +83,7 @@ export function useLocalModForm({
     fieldErrors,
     registerForm,
     isPending: addLocalMutation.isPending,
-    handleSubmit: (e: React.FormEvent) => handleSubmit(e, submitValidForm),
+    handleSubmit: (e: React.SubmitEvent) => handleSubmit(e, submitValidForm),
     confirmDiscard,
   };
 }

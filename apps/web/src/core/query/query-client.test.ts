@@ -24,7 +24,7 @@ describe('createQueryClient', () => {
     const error = new Error('boom');
 
     await client
-      .fetchQuery({ queryKey: ['bad'], queryFn: () => Promise.reject(error), retry: false })
+      .query({ queryKey: ['bad'], queryFn: () => Promise.reject(error), retry: false })
       .catch(() => undefined);
 
     expect(handler.onQueryError).toHaveBeenCalledTimes(1);
@@ -37,7 +37,7 @@ describe('createQueryClient', () => {
     const handler = fakeHandler();
     const client = createQueryClient(handler);
 
-    await client.fetchQuery({ queryKey: ['ok'], queryFn: () => Promise.resolve(1) });
+    await client.query({ queryKey: ['ok'], queryFn: () => Promise.resolve(1) });
 
     expect(handler.onRequestSucceeded).toHaveBeenCalledTimes(1);
     expect(handler.onQueryError).not.toHaveBeenCalled();

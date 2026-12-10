@@ -1,4 +1,4 @@
-import type { FormEvent, ReactNode } from 'react';
+import type { ReactNode, SubmitEvent } from 'react';
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react';
@@ -20,7 +20,7 @@ vi.mock('@aegis/api-client', async importOriginal => {
 });
 
 const SERVER_ID = '11111111-1111-4111-a111-111111111111';
-const submit = { preventDefault: vi.fn() } as unknown as FormEvent;
+const submit = { preventDefault: vi.fn() } as unknown as SubmitEvent;
 
 describe('useLocalModForm', () => {
   const onClose = vi.fn();

@@ -15,7 +15,7 @@ export const LOG_LINE_MAX_LENGTH = 16 * 1024;
 export const serverLogFileSchema = z.object({
   name: z.string().min(1),
   size: z.number().int().nonnegative(),
-  modifiedAt: z.string().datetime(),
+  modifiedAt: z.iso.datetime(),
 });
 export type ServerLogFileDto = z.infer<typeof serverLogFileSchema>;
 

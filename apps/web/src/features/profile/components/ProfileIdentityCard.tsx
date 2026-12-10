@@ -19,7 +19,7 @@ import {
 
 import { useUpdateProfileMutation } from '../api/profile.mutations';
 
-const emailSchema = z.string().email();
+const emailSchema = z.email();
 
 // Each language is named in its own language, never translated.
 const LANGUAGE_OPTIONS: SelectOption<AppLocale>[] = [

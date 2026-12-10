@@ -140,12 +140,12 @@ export type LaunchModContextDto = z.infer<typeof launchModContextSchema>;
 /** A serverDZ.cfg edit lock that blocks starting the server (DSM-00124 / DSM-00169). */
 export const launchEditLockSchema = z.object({
   holderName: z.string().min(1),
-  acquiredAt: z.string().datetime(),
+  acquiredAt: z.iso.datetime(),
 });
 export type LaunchEditLockDto = z.infer<typeof launchEditLockSchema>;
 
 export const launchCommandPreviewSchema = z.object({
-  serverId: z.string().uuid(),
+  serverId: z.uuid(),
   platform: launchPlatformSchema,
   mods: launchModContextSchema,
   command: launchCommandSchema,

@@ -61,29 +61,29 @@ export const modFolderNameSchema = z
   );
 
 export const modIdParamSchema = z.object({
-  id: z.string().uuid('Invalid server ID format. Must be a valid UUID.'),
-  modId: z.string().uuid('Invalid mod ID format. Must be a valid UUID.'),
+  id: z.uuid('Invalid server ID format. Must be a valid UUID.'),
+  modId: z.uuid('Invalid mod ID format. Must be a valid UUID.'),
 });
 export type ModIdParamDto = z.infer<typeof modIdParamSchema>;
 
 export const serverModSchema = z.object({
-  id: z.string().uuid(),
-  serverId: z.string().uuid(),
+  id: z.uuid(),
+  serverId: z.uuid(),
   sourceType: modSourceTypeSchema,
   loadTarget: modLoadTargetSchema,
   workshopId: z.string().nullable(),
-  workshopUrl: z.string().url().nullable(),
+  workshopUrl: z.url().nullable(),
   folderName: z.string(),
   name: z.string().min(1).max(200),
   sizeBytes: z.number().int().nonnegative().nullable(),
-  remoteUpdatedAt: z.string().datetime().nullable(),
-  syncedWorkshopUpdatedAt: z.string().datetime().nullable(),
-  lastSyncedAt: z.string().datetime().nullable(),
+  remoteUpdatedAt: z.iso.datetime().nullable(),
+  syncedWorkshopUpdatedAt: z.iso.datetime().nullable(),
+  lastSyncedAt: z.iso.datetime().nullable(),
   syncStatus: modSyncStatusSchema,
   enabled: z.boolean(),
   loadOrder: z.number().int().nonnegative(),
-  createdAt: z.string().datetime(),
-  updatedAt: z.string().datetime(),
+  createdAt: z.iso.datetime(),
+  updatedAt: z.iso.datetime(),
 });
 export type ServerModDto = z.infer<typeof serverModSchema>;
 
@@ -113,7 +113,7 @@ export const addWorkshopModSchema = z.object({
   loadTarget: modLoadTargetSchema.default(MOD_LOAD_TARGET.CLIENT_SERVER),
   enabled: z.boolean().default(true),
   sizeBytes: z.number().int().nonnegative().nullable().optional(),
-  remoteUpdatedAt: z.string().datetime().nullable().optional(),
+  remoteUpdatedAt: z.iso.datetime().nullable().optional(),
   markAsInstalled: z.boolean().optional().default(false),
 });
 
@@ -171,7 +171,7 @@ export const updateServerModSchema = z
 export type UpdateServerModDto = z.infer<typeof updateServerModSchema>;
 
 export const reorderServerModsSchema = z.object({
-  modIds: z.array(z.string().uuid()),
+  modIds: z.array(z.uuid()),
 });
 export type ReorderServerModsDto = z.infer<typeof reorderServerModsSchema>;
 
@@ -187,7 +187,7 @@ export const workshopResolvedItemSchema = z.object({
   shortDescription: z.string().nullable(),
   previewUrl: z.string().nullable(),
   sizeBytes: z.number().int().nonnegative().nullable(),
-  remoteUpdatedAt: z.string().datetime().nullable(),
+  remoteUpdatedAt: z.iso.datetime().nullable(),
   subscriptions: z.number().int().nonnegative().nullable().optional(),
   tags: z.array(z.string()).optional(),
 });

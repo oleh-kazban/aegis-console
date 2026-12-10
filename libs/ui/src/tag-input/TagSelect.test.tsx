@@ -272,7 +272,7 @@ describe('TagSelect', () => {
 
   it('submits selected values as form data with multiple values under the name', () => {
     let submittedEntries: [string, FormDataEntryValue][] = [];
-    const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
+    const handleSubmit = (e: React.SubmitEvent<HTMLFormElement>) => {
       e.preventDefault();
       const formData = new FormData(e.currentTarget);
       submittedEntries = Array.from(formData.entries());

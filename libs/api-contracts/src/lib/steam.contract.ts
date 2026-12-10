@@ -48,8 +48,8 @@ export const steamSettingsSchema = z.object({
   hasSteamWebApiKey: z.boolean(),
   sessionStatus: steamSessionStatusSchema,
   storageStats: storageStatsSchema.optional(),
-  createdAt: z.string().datetime(),
-  updatedAt: z.string().datetime(),
+  createdAt: z.iso.datetime(),
+  updatedAt: z.iso.datetime(),
 });
 export type SteamSettingsDto = z.infer<typeof steamSettingsSchema>;
 
@@ -136,10 +136,10 @@ export const STEAM_AUTH_CHALLENGE_EXPIRED_EVENT = 'steam.auth.challenge.expired'
 export const STEAM_AUTH_FAILED_EVENT = 'steam.auth.failed';
 
 export const steamChallengeEventSchema = z.object({
-  challengeId: z.string().uuid(),
+  challengeId: z.uuid(),
   type: steamChallengeTypeSchema,
   timeoutSeconds: z.number().default(STEAM_GUARD_TIMEOUT_SECONDS),
-  createdAt: z.string().datetime(),
+  createdAt: z.iso.datetime(),
 });
 export type SteamChallengeEventDto = z.infer<typeof steamChallengeEventSchema>;
 
@@ -157,13 +157,13 @@ export const steamAuthFailedEventSchema = z.object({
 export type SteamAuthFailedEventDto = z.infer<typeof steamAuthFailedEventSchema>;
 
 export const steamChallengeResponseSchema = z.object({
-  challengeId: z.string().uuid(),
+  challengeId: z.uuid(),
   code: z.string().regex(/^[A-Z0-9]{5}$/, 'Must be 5 uppercase alphanumeric characters'),
 });
 export type SteamChallengeResponseDto = z.infer<typeof steamChallengeResponseSchema>;
 
 export const steamChallengeAbortSchema = z.object({
-  challengeId: z.string().uuid(),
+  challengeId: z.uuid(),
 });
 export type SteamChallengeAbortDto = z.infer<typeof steamChallengeAbortSchema>;
 
@@ -178,6 +178,6 @@ export const steamDiagnosticsResultSchema = z.object({
   connectionSuccess: z.boolean().nullable(),
   latencyMs: z.number().optional(),
   logs: z.array(z.string()),
-  timestamp: z.string().datetime(),
+  timestamp: z.iso.datetime(),
 });
 export type SteamDiagnosticsResultDto = z.infer<typeof steamDiagnosticsResultSchema>;

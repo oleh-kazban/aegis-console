@@ -91,7 +91,7 @@ export function useUrlLookup({
     if (inputError) setInputError(undefined);
   };
 
-  const handleLookup = (e: React.FormEvent) => {
+  const handleLookup = (e: React.SubmitEvent) => {
     e.preventDefault();
     if (lookupMutation.isPending || lookupInFlightRef.current) return;
     const trimmed = input.trim();

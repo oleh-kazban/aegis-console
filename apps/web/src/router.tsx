@@ -64,7 +64,7 @@ export interface RootSearch {
 }
 
 export const rootSearchSchema = z.object({
-  serverId: z.string().uuid().optional(),
+  serverId: z.uuid().optional(),
 });
 
 // 1. Root route with context contract
@@ -120,7 +120,7 @@ export interface AuthedSearch {
 }
 
 const authedSearchSchema = z.object({
-  serverId: z.string().uuid().optional(),
+  serverId: z.uuid().optional(),
 });
 
 // 4. Authenticated Layout Route: hosts persistent AppShell and guards child routes

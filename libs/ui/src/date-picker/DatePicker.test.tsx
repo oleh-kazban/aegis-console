@@ -133,7 +133,7 @@ describe('DatePicker', () => {
 
   it('submits form with date value from hidden input without button name interference', () => {
     let submittedData: Record<string, string> = {};
-    const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
+    const handleSubmit = (e: React.SubmitEvent<HTMLFormElement>) => {
       e.preventDefault();
       const formData = new FormData(e.currentTarget);
       submittedData = Object.fromEntries(formData.entries()) as Record<string, string>;

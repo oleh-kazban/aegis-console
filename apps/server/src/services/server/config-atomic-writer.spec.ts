@@ -228,7 +228,7 @@ describe('config-atomic-writer', () => {
         fileName: '../evil.cfg',
         backupRootDir,
       }),
-    ).toThrowError(ConfigStorageError);
+    ).toThrow(ConfigStorageError);
 
     expect(() =>
       backupFileToStore({
@@ -237,7 +237,7 @@ describe('config-atomic-writer', () => {
         fileName: 'serverDZ.cfg',
         backupRootDir,
       }),
-    ).toThrowError(expect.objectContaining({ errorCode: 'CONFIG_BACKUP_FAILED' }));
+    ).toThrow(expect.objectContaining({ errorCode: 'CONFIG_BACKUP_FAILED' }));
 
     // Directory cannot masquerade as config file
     const dirTarget = path.join(targetDir, 'dir-as-file');
@@ -250,7 +250,7 @@ describe('config-atomic-writer', () => {
         fileName: 'serverDZ.cfg',
         backupRootDir,
       }),
-    ).toThrowError(expect.objectContaining({ errorCode: 'CONFIG_PATH_INVALID' }));
+    ).toThrow(expect.objectContaining({ errorCode: 'CONFIG_PATH_INVALID' }));
 
     // Symlink target rejection (real junction on disk + explicit lstat symbolic link check)
     const linkTarget = path.join(targetDir, 'link-dir');
@@ -263,7 +263,7 @@ describe('config-atomic-writer', () => {
         fileName: 'serverDZ.cfg',
         backupRootDir,
       }),
-    ).toThrowError(expect.objectContaining({ errorCode: 'CONFIG_PATH_INVALID' }));
+    ).toThrow(expect.objectContaining({ errorCode: 'CONFIG_PATH_INVALID' }));
 
     // Missing target in backupFileToStore and backupAndRemoveFile returns null cleanly
     const nonexistent = path.join(targetDir, 'missing.cfg');
@@ -299,7 +299,7 @@ describe('config-atomic-writer', () => {
         fileName: 'serverDZ.cfg',
         backupRootDir: fileAsBackupRoot,
       }),
-    ).toThrowError(expect.objectContaining({ errorCode: 'CONFIG_BACKUP_FAILED' }));
+    ).toThrow(expect.objectContaining({ errorCode: 'CONFIG_BACKUP_FAILED' }));
 
     // Backup root realpath resolution failure
     const missingRootReal = vi.spyOn(fs, 'realpathSync').mockImplementationOnce(() => {
@@ -312,7 +312,7 @@ describe('config-atomic-writer', () => {
         fileName: 'serverDZ.cfg',
         backupRootDir,
       }),
-    ).toThrowError(expect.objectContaining({ errorCode: 'CONFIG_BACKUP_FAILED' }));
+    ).toThrow(expect.objectContaining({ errorCode: 'CONFIG_BACKUP_FAILED' }));
     missingRootReal.mockRestore();
 
     // Server backup subdirectory is a junction symlink pointing outside backup root
@@ -331,7 +331,7 @@ describe('config-atomic-writer', () => {
         fileName: 'serverDZ.cfg',
         backupRootDir,
       }),
-    ).toThrowError(expect.objectContaining({ errorCode: 'CONFIG_BACKUP_FAILED' }));
+    ).toThrow(expect.objectContaining({ errorCode: 'CONFIG_BACKUP_FAILED' }));
     fs.rmSync(serverBackupSymlink, { recursive: true, force: true });
 
     // Server backup dir resolves outside canonical backupRootReal (containment guard)
@@ -350,7 +350,7 @@ describe('config-atomic-writer', () => {
         fileName: 'serverDZ.cfg',
         backupRootDir,
       }),
-    ).toThrowError(expect.objectContaining({ errorCode: 'CONFIG_BACKUP_FAILED' }));
+    ).toThrow(expect.objectContaining({ errorCode: 'CONFIG_BACKUP_FAILED' }));
     vi.restoreAllMocks();
 
     // Unexpected non-ConfigStorageError while reading target triggers CONFIG_BACKUP_FAILED
@@ -364,7 +364,7 @@ describe('config-atomic-writer', () => {
         fileName: 'serverDZ.cfg',
         backupRootDir,
       }),
-    ).toThrowError(expect.objectContaining({ errorCode: 'CONFIG_BACKUP_FAILED' }));
+    ).toThrow(expect.objectContaining({ errorCode: 'CONFIG_BACKUP_FAILED' }));
   });
 
   it('handles backupAndRemoveFile success, unlink error, and cleans up temp file on atomic write failure', () => {
@@ -381,7 +381,7 @@ describe('config-atomic-writer', () => {
         fileName: 'BEServer_x64_active_old.cfg',
         backupRootDir,
       }),
-    ).toThrowError(expect.objectContaining({ errorCode: 'CONFIG_WRITE_FAILED' }));
+    ).toThrow(expect.objectContaining({ errorCode: 'CONFIG_WRITE_FAILED' }));
 
     vi.restoreAllMocks();
     const removedBackup = backupAndRemoveFile({
@@ -409,7 +409,7 @@ describe('config-atomic-writer', () => {
         fileName: 'serverDZ.cfg',
         backupRootDir,
       }),
-    ).toThrowError(expect.objectContaining({ errorCode: 'CONFIG_WRITE_FAILED' }));
+    ).toThrow(expect.objectContaining({ errorCode: 'CONFIG_WRITE_FAILED' }));
     expect(fs.readFileSync(targetPath, 'utf8')).toBe('original');
     expect(fs.readdirSync(targetDir)).toEqual(['serverDZ.cfg']);
 
@@ -438,7 +438,7 @@ describe('config-atomic-writer', () => {
         fileName: 'serverDZ.cfg',
         backupRootDir,
       }),
-    ).toThrowError(expect.objectContaining({ errorCode: 'CONFIG_PATH_INVALID' }));
+    ).toThrow(expect.objectContaining({ errorCode: 'CONFIG_PATH_INVALID' }));
   });
 
   it('never reads the working directory or DSM_BACKUP_DIR for the backup root', () => {
@@ -476,7 +476,7 @@ describe('config-atomic-writer', () => {
         fileName: 'BEServer_x64_active_x.cfg',
         backupRootDir,
       }),
-    ).toThrowError(
+    ).toThrow(
       expect.objectContaining({
         errorCode: 'CONFIG_BACKUP_FAILED',
         message: expect.stringContaining('Unknown filesystem backup error'),
@@ -493,7 +493,7 @@ describe('config-atomic-writer', () => {
         fileName: 'BEServer_x64_active_x.cfg',
         backupRootDir,
       }),
-    ).toThrowError(expect.objectContaining({ message: expect.stringContaining('EIO read') }));
+    ).toThrow(expect.objectContaining({ message: expect.stringContaining('EIO read') }));
 
     vi.spyOn(fs, 'renameSync').mockImplementationOnce(() => {
       throw 'raw-rename-failure';
@@ -506,7 +506,7 @@ describe('config-atomic-writer', () => {
         fileName: 'x.cfg',
         backupRootDir,
       }),
-    ).toThrowError(
+    ).toThrow(
       expect.objectContaining({ message: expect.stringContaining('Unknown atomic write error') }),
     );
     expect(fs.readFileSync(targetPath, 'utf8')).toBe('stale');
@@ -521,7 +521,7 @@ describe('config-atomic-writer', () => {
         fileName: 'BEServer_x64_active_x.cfg',
         backupRootDir,
       }),
-    ).toThrowError(
+    ).toThrow(
       expect.objectContaining({
         errorCode: 'CONFIG_WRITE_FAILED',
         message: expect.stringContaining('Unknown unlink failure'),

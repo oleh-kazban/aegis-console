@@ -1,7 +1,7 @@
 import {
   type ChangeEvent,
   type DragEvent,
-  type FormEvent,
+  type InvalidEvent,
   type MouseEvent,
   useEffect,
   useId,
@@ -200,7 +200,7 @@ export function FileUploader({
     onChange?.(null);
   };
 
-  const handleRequiredInvalid = (e: FormEvent<HTMLInputElement>) => {
+  const handleRequiredInvalid = (e: InvalidEvent<HTMLInputElement>) => {
     e.preventDefault();
     zoneRef.current?.focus();
   };

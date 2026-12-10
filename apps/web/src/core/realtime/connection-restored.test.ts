@@ -50,7 +50,7 @@ describe('applyRealtimeStateChange', () => {
   it('does not refetch an errored query that nothing is watching', async () => {
     const { queryClient, apply } = setup();
     const badFn = vi.fn().mockRejectedValue(new Error('down'));
-    await queryClient.fetchQuery({ queryKey: ['inactive'], queryFn: badFn }).catch(() => undefined);
+    await queryClient.query({ queryKey: ['inactive'], queryFn: badFn }).catch(() => undefined);
 
     apply('reconnecting', 'open');
     await Promise.resolve();
