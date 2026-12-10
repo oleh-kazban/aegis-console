@@ -1,4 +1,3 @@
-import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { useQuery } from '@tanstack/react-query';
@@ -14,15 +13,7 @@ import { useSteamSessionActions } from './hooks/useSteamSessionActions';
 
 export function SteamSettingsView() {
   const { t } = useTranslation();
-  const { activeChallenge, authFailure, clearAuthFailure, openDialog } = useSteamAuthChallenge();
-
-  // The shared dialog opens over this page on a challenge (elsewhere only via the notice).
-  const challengeId = activeChallenge?.challengeId;
-  useEffect(() => {
-    if (challengeId !== undefined) openDialog();
-    // openDialog changes with every challenge; depending on it would reopen the dialog after an abort.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [challengeId]);
+  const { authFailure, clearAuthFailure } = useSteamAuthChallenge();
 
   const actions = useSteamSessionActions({ clearAuthFailure });
 

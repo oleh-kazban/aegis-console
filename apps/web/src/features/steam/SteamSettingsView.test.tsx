@@ -8,7 +8,6 @@ import { showToast } from '@aegis/ui';
 
 import { useNotificationStore } from '../../core/notifications/notification.store';
 
-import { SteamGuardNotice } from './components/SteamGuardNotice';
 import {
   type Bus,
   challenge,
@@ -905,28 +904,12 @@ describe('SteamSettingsView sign-in failures and working folder (AC-7, AC-8)', (
     vi.unstubAllGlobals();
   });
 
-  it('opens one dialog and shows one notice when a challenge arrives on this page (AC-7)', async () => {
+  it('opens one dialog when a challenge arrives on this page (AC-7)', async () => {
     await renderWithStream();
 
     bus.emit('steam.auth.challenge', challenge());
 
     expect(await screen.findAllByRole('dialog')).toHaveLength(1);
-  });
-
-  it('shows the shared notice once alongside the dialog on this page (AC-7)', async () => {
-    const Wrapper = guardWrapper(bus, queryClient);
-    render(
-      <Wrapper>
-        <SteamGuardNotice />
-        <SteamSettingsView />
-      </Wrapper>,
-    );
-    await screen.findByRole('button', { name: 'Authenticate Session' });
-
-    bus.emit('steam.auth.challenge', challenge());
-
-    expect(screen.getAllByRole('dialog')).toHaveLength(1);
-    expect(screen.getAllByText('Steam Guard Verification')).toHaveLength(1);
   });
 
   it('does not reopen the dialog after the operator aborts it (AC-7)', async () => {

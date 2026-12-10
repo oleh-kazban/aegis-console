@@ -54,7 +54,6 @@ describe('useSteamAuthChallenge on the shared stream', () => {
     const { result } = renderHook(() => useSteamAuthChallenge());
 
     expect(result.current.activeChallenge).toBeNull();
-    expect(result.current.isModalOpen).toBe(false);
     await expect(result.current.respondToChallenge('8K9B2')).resolves.toBeUndefined();
     await expect(result.current.abortChallenge()).resolves.toBeUndefined();
   });
@@ -71,16 +70,6 @@ describe('useSteamAuthChallenge on the shared stream', () => {
       expect(useNotificationStore.getState().notifications).toEqual([]);
     },
   );
-
-  it('does not open the dialog by itself, only openDialog does (D-8)', () => {
-    const { result } = setup();
-    bus.emit('steam.auth.challenge', challenge());
-    expect(result.current.isModalOpen).toBe(false);
-
-    act(() => result.current.openDialog());
-
-    expect(result.current.isModalOpen).toBe(true);
-  });
 
   it('ignores a challenge payload that fails the contract', () => {
     const { result } = setup();
@@ -114,12 +103,10 @@ describe('useSteamAuthChallenge on the shared stream', () => {
   it('closes the challenge and toasts green when the status event confirms the sign-in (AC-3)', () => {
     const { result } = setup();
     bus.emit('steam.auth.challenge', challenge());
-    act(() => result.current.openDialog());
 
     bus.emit('steam.auth.status', { status: 'AUTHENTICATED' });
 
     expect(result.current.activeChallenge).toBeNull();
-    expect(result.current.isModalOpen).toBe(false);
     expect(showToast.success).toHaveBeenCalledTimes(1);
   });
 
@@ -162,15 +149,13 @@ describe('useSteamAuthChallenge on the shared stream', () => {
   });
 
   describe('challenge expiry (AC-6)', () => {
-    it('clears the challenge and the dialog on a matching expired event', () => {
+    it('clears the challenge on a matching expired event', () => {
       const { result } = setup();
       bus.emit('steam.auth.challenge', challenge());
-      act(() => result.current.openDialog());
 
       bus.emit('steam.auth.challenge.expired', { challengeId: CH_1 });
 
       expect(result.current.activeChallenge).toBeNull();
-      expect(result.current.isModalOpen).toBe(false);
     });
 
     it('keeps a newer challenge when an older one expires', () => {

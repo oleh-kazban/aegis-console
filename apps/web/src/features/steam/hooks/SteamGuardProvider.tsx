@@ -36,20 +36,16 @@ function readField(data: unknown, key: string): unknown {
 
 /**
  * Owns the Steam Guard challenge for the whole signed-in shell: listens on the shared realtime
- * stream, raises the outcome toasts and renders the single code dialog.
+ * stream, raises the outcome toasts and renders the single code dialog, open on any page while a challenge waits.
  */
 export function SteamGuardProvider({ children }: { children: ReactNode }) {
   const invalidateSteamSettings = useInvalidateSteamSettings();
   const [activeChallenge, setActiveChallenge] = useState<SteamChallengeEventDto | null>(null);
   const [authFailure, setAuthFailure] = useState<SteamAuthFailedEventDto | null>(null);
-  const [dialogChallenge, setDialogChallenge] = useState<SteamChallengeEventDto | null>(null);
-  // Browser-side arrival time: the countdown must not depend on the server clock.
-  const receivedAt = useRef(0);
   const liveId = useRef<string | undefined>(undefined);
 
   const challengeId = activeChallenge?.challengeId;
   const timeoutSeconds = activeChallenge?.timeoutSeconds;
-  const dialogOpen = challengeId !== undefined && dialogChallenge?.challengeId === challengeId;
 
   const setChallenge = useCallback((next: SteamChallengeEventDto | null) => {
     liveId.current = next?.challengeId;
@@ -79,7 +75,7 @@ export function SteamGuardProvider({ children }: { children: ReactNode }) {
     return () => clearTimeout(timer);
   }, [challengeId, timeoutSeconds, expireChallenge]);
 
-  // The opener (notice button) unmounts with the challenge; keep focus off <body>.
+  // The dialog unmounts with the challenge; keep focus off <body>.
   const previousChallengeId = useRef<string | undefined>(undefined);
   useEffect(() => {
     const ended = previousChallengeId.current !== undefined && challengeId === undefined;
@@ -95,7 +91,6 @@ export function SteamGuardProvider({ children }: { children: ReactNode }) {
   useRealtimeEvent(STEAM_AUTH_CHALLENGE_EVENT, data => {
     const parsed = steamChallengeEventSchema.safeParse(data);
     if (!parsed.success) return;
-    receivedAt.current = Date.now();
     setChallenge(parsed.data);
   });
 
@@ -155,27 +150,16 @@ export function SteamGuardProvider({ children }: { children: ReactNode }) {
       activeChallenge,
       authFailure,
       clearAuthFailure: () => setAuthFailure(null),
-      isModalOpen: dialogOpen,
       respondToChallenge,
       abortChallenge,
-      openDialog: () => {
-        if (!activeChallenge) return;
-        // Remaining time, so the dialog ends together with the challenge (at least 1 s: the bar divides by it).
-        const elapsed = (Date.now() - receivedAt.current) / 1000;
-        const remaining = Math.max(1, Math.ceil(activeChallenge.timeoutSeconds - elapsed));
-        setDialogChallenge({
-          ...activeChallenge,
-          timeoutSeconds: Math.min(activeChallenge.timeoutSeconds, remaining),
-        });
-      },
     };
-  }, [activeChallenge, authFailure, dialogOpen, setChallenge]);
+  }, [activeChallenge, authFailure, setChallenge]);
 
   return (
     <SteamAuthChallengeContext.Provider value={value}>
       {children}
       <SteamGuardChallengeModal
-        challenge={dialogOpen ? dialogChallenge : null}
+        challenge={activeChallenge}
         onSubmitOtp={value.respondToChallenge}
         onAbort={value.abortChallenge}
       />

@@ -37,11 +37,10 @@ describe('useSteamAuthChallenge action failures and sign-in failure events', () 
   const openChallenge = () => {
     const hook = setup();
     bus.emit('steam.auth.challenge', challenge());
-    act(() => hook.result.current.openDialog());
     return hook;
   };
 
-  it('raises a red "Failed to Submit 2FA Code" toast, rethrows and keeps the dialog open when the code is rejected (AC-4)', async () => {
+  it('raises a red "Failed to Submit 2FA Code" toast, rethrows and keeps the challenge when the code is rejected (AC-4)', async () => {
     const error = serverError();
     vi.spyOn(apiClient.steam, 'respondChallenge').mockRejectedValue(error);
     const { result } = openChallenge();
@@ -54,7 +53,6 @@ describe('useSteamAuthChallenge action failures and sign-in failure events', () 
     expect(vi.mocked(showToast.error).mock.calls[0]?.[0]).toBe('Failed to Submit 2FA Code');
     expect(showToast.success).not.toHaveBeenCalled();
     expect(result.current.activeChallenge).not.toBeNull();
-    expect(result.current.isModalOpen).toBe(true);
   });
 
   it('raises a red "Failed to Cancel Challenge" toast without rethrowing when the abort fails (AC-5)', async () => {
@@ -127,13 +125,12 @@ describe('useSteamAuthChallenge action failures and sign-in failure events', () 
       expect(useNotificationStore.getState().notifications).toEqual([]);
     });
 
-    it('closes an open challenge and dialog when the sign-in fails', () => {
+    it('closes an open challenge when the sign-in fails', () => {
       const { result } = openChallenge();
 
       bus.emit('steam.auth.failed', { code: 'STEAM_LOGIN_FAILED', reason: 'Access Denied' });
 
       expect(result.current.activeChallenge).toBeNull();
-      expect(result.current.isModalOpen).toBe(false);
     });
 
     it('refreshes the settings query when the sign-in fails', () => {

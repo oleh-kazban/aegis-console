@@ -141,16 +141,8 @@ export const steamUkUA = {
     pushHint:
       'Відкрийте застосунок Steam на смартфоні й натисніть «Підтвердити», щоб завершити автентифікацію.',
     cancelLogin: 'Скасувати вхід',
-    noticeAction: 'Ввести код',
-    noticeActionPush: 'Переглянути',
   },
   toasts: {
-    otpTitle: 'Перевірка Steam Guard',
-    otpDescription:
-      'Потрібен код Steam Guard. Введіть код підтвердження, надісланий на пошту або в застосунок.',
-    pushTitle: 'Підтвердження Steam Guard',
-    pushDescription:
-      'Потрібне підтвердження Steam Guard. Відкрийте мобільний застосунок Steam і підтвердьте вхід.',
     challengeExpiredTitle: 'Запит Steam Guard завершився',
     challengeExpiredDescription:
       'Запит коду Steam Guard завершився без коду. Почніть вхід знову, якщо код усе ще потрібен.',

@@ -6,7 +6,6 @@ import { showToast } from '@aegis/ui';
 
 import { i18n } from '../../../core/i18n/i18n';
 import { useNotificationStore } from '../../../core/notifications/notification.store';
-import { SteamGuardNotice } from '../components/SteamGuardNotice';
 
 import {
   type Bus,
@@ -38,60 +37,21 @@ describe('SteamGuardProvider countdown and expiry feedback (revision 2)', () => 
     const Wrapper = guardWrapper(bus);
     return render(
       <Wrapper>
-        <SteamGuardNotice />
         <main />
       </Wrapper>,
     );
   };
 
-  const openDialog = () => fireEvent.click(screen.getByRole('button', { name: 'Enter code' }));
   const advance = (ms: number) => act(() => vi.advanceTimersByTime(ms));
 
-  describe('dialog countdown starts from the time left since arrival', () => {
-    it('shows the full timeoutSeconds when opened immediately', () => {
-      renderShell();
-      bus.emit('steam.auth.challenge', challenge({ timeoutSeconds: 90 }));
+  it('restarts the countdown for a challenge that replaces an older one', () => {
+    renderShell();
+    bus.emit('steam.auth.challenge', challenge({ timeoutSeconds: 90 }));
+    advance(20_000);
 
-      openDialog();
+    bus.emit('steam.auth.challenge', challenge({ challengeId: CH_2, timeoutSeconds: 90 }));
 
-      expect(screen.getByText('90s remaining')).toBeInTheDocument();
-    });
-
-    it.each([
-      ['timeoutSeconds minus the elapsed time when opened late', 90, 13_000, '77s remaining'],
-      ['a partial second rounded up', 90, 13_500, '77s remaining'],
-      ['no less than 1 second', 30, 31_500, '1s remaining'],
-    ])('shows %s', (_name, timeoutSeconds, elapsedMs, text) => {
-      renderShell();
-      bus.emit('steam.auth.challenge', challenge({ timeoutSeconds }));
-      advance(elapsedMs);
-
-      openDialog();
-
-      expect(screen.getByText(text)).toBeInTheDocument();
-    });
-
-    it('measures from the latest challenge, not an older one', () => {
-      renderShell();
-      bus.emit('steam.auth.challenge', challenge({ timeoutSeconds: 90 }));
-      advance(20_000);
-      bus.emit('steam.auth.challenge', challenge({ challengeId: CH_2, timeoutSeconds: 90 }));
-      advance(5_000);
-
-      openDialog();
-
-      expect(screen.getByText('85s remaining')).toBeInTheDocument();
-    });
-
-    it('still gives one dialog when opened twice', () => {
-      renderShell();
-      bus.emit('steam.auth.challenge', challenge());
-
-      openDialog();
-      openDialog();
-
-      expect(screen.getAllByRole('dialog')).toHaveLength(1);
-    });
+    expect(screen.getByText('90s remaining')).toBeInTheDocument();
   });
 
   describe('expiry of an unanswered challenge', () => {
@@ -115,7 +75,7 @@ describe('SteamGuardProvider countdown and expiry feedback (revision 2)', () => 
       bus.emit('steam.auth.challenge.expired', { challengeId: CH_1 });
 
       expectOneExpiredFeedback();
-      expect(screen.queryByRole('status')).not.toBeInTheDocument();
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     });
 
     it('raises it on an expired event with no id', () => {
@@ -125,7 +85,7 @@ describe('SteamGuardProvider countdown and expiry feedback (revision 2)', () => 
       bus.emit('steam.auth.challenge.expired', {});
 
       expectOneExpiredFeedback();
-      expect(screen.queryByRole('status')).not.toBeInTheDocument();
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     });
 
     it('raises it when the local timer ends the challenge', () => {
@@ -137,7 +97,7 @@ describe('SteamGuardProvider countdown and expiry feedback (revision 2)', () => 
       advance(1);
 
       expectOneExpiredFeedback();
-      expect(screen.queryByRole('status')).not.toBeInTheDocument();
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     });
 
     it('gives one toast when the event and the timer both fire', () => {
@@ -154,7 +114,6 @@ describe('SteamGuardProvider countdown and expiry feedback (revision 2)', () => 
     it('closes an open dialog with the same feedback', () => {
       renderShell();
       bus.emit('steam.auth.challenge', challenge());
-      openDialog();
 
       bus.emit('steam.auth.challenge.expired', { challengeId: CH_1 });
 
@@ -170,7 +129,7 @@ describe('SteamGuardProvider countdown and expiry feedback (revision 2)', () => 
 
       expect(showToast.error).not.toHaveBeenCalled();
       expect(useNotificationStore.getState().notifications).toEqual([]);
-      expect(screen.getByRole('status')).toBeInTheDocument();
+      expect(screen.getByRole('dialog')).toBeInTheDocument();
     });
 
     it('raises nothing when there is no challenge', () => {
@@ -188,7 +147,6 @@ describe('SteamGuardProvider countdown and expiry feedback (revision 2)', () => 
       });
       renderShell();
       bus.emit('steam.auth.challenge', challenge({ timeoutSeconds: 30 }));
-      openDialog();
       await act(async () => {
         fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
       });
