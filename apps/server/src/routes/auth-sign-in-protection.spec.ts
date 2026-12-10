@@ -176,24 +176,17 @@ describe('Sign-in protection (AC-1, AC-2, AC-3, AC-7..AC-10)', () => {
       expect(unknown.headers['retry-after']).toBe(known.headers['retry-after']);
     });
 
-    it('does not let failures of another spelling delay a real username', async () => {
+    it.each([
+      ['ALICE', 'alice'],
+      ['alice', 'ALICE'],
+    ])('shares the delay between %j and %j (TD-SRV-018)', async (failed, next) => {
       insertUser(dbInstance, { username: 'alice' });
-      await failTimes('ALICE', 5);
+      await failTimes(failed, 5);
 
-      const res = await login('alice', 'wrong-password');
+      const res = await login(next, 'wrong-password');
 
-      expect(res.statusCode).toBe(401);
-      expect(res.json().errorCode).toBe('AUTH_INVALID_CREDENTIALS');
-    });
-
-    it('does not let a delayed real username delay another spelling', async () => {
-      insertUser(dbInstance, { username: 'alice' });
-      await failTimes('alice', 5);
-
-      const res = await login('ALICE', 'wrong-password');
-
-      expect(res.statusCode).toBe(401);
-      expect(res.json().errorCode).toBe('AUTH_INVALID_CREDENTIALS');
+      expect(res.statusCode).toBe(429);
+      expect(res.json().errorCode).toBe('AUTH_TOO_MANY_ATTEMPTS');
     });
 
     it('counts the spellings of an unknown email as one login', async () => {
@@ -238,13 +231,13 @@ describe('Sign-in protection (AC-1, AC-2, AC-3, AC-7..AC-10)', () => {
       expect(res.json().user.username).toBe('admin');
     });
 
-    it('does not match a username in another case', async () => {
+    it('signs in with a username in another case (TD-SRV-018)', async () => {
       insertUser(dbInstance, { username: 'admin' });
 
       const res = await login('Admin', DEFAULT_TEST_PASSWORD);
 
-      expect(res.statusCode).toBe(401);
-      expect(res.json().errorCode).toBe('AUTH_INVALID_CREDENTIALS');
+      expect(res.statusCode).toBe(200);
+      expect(res.json().user.username).toBe('admin');
     });
 
     it('refuses an email held by two accounts as wrong credentials', async () => {

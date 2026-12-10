@@ -7,11 +7,11 @@ import {
   type SteamSignInFailureCode,
 } from '@aegis/api-contracts';
 
+import { spawnInConsole } from './steamcmd-console';
 import { startSteamCmdLogTail } from './steamcmd-log-tail';
 
 const OTP_PROMPT_REGEX = /(?:Enter your Steam Guard code|Steam Guard code|Two-factor code):/i;
-const MOBILE_PUSH_REGEX =
-  /(?:Waiting for confirmation in your Steam Mobile App|Steam Mobile Confirmation)/i;
+const MOBILE_PUSH_REGEX = /Please confirm the login in the Steam Mobile app/i;
 // In SteamCMD's log file `OK` is on its own `[YYYY-MM-DD HH:MM:SS] ` line; on stdout it follows the dots.
 const SUCCESS_LOGIN_REGEX =
   /Logged in OK|(?:Waiting for user info|Logging in user .* to Steam .*?)\.\.\.\s*(?:\[[\d :-]+\] ?)?OK/i;
@@ -34,7 +34,8 @@ const KNOWN_REASONS: ReadonlyMap<string, string> = new Map(
   ].map(reason => [reason.toLowerCase(), reason]),
 );
 const UNKNOWN_REASON = 'SteamCMD reported a sign-in error';
-const DEFAULT_TIMEOUT_MS = 30_000;
+// Room for a slow sign-in. A Steam Guard challenge restarts the clock with its own 90 s.
+const DEFAULT_TIMEOUT_MS = 90_000;
 const CHALLENGE_TIMEOUT_MS = STEAM_GUARD_TIMEOUT_SECONDS * 1000;
 const NOT_FINISHED_REASON =
   'SteamCMD did not finish signing in. If a saved session exists, clear it and sign in again.';
@@ -57,7 +58,7 @@ export interface SignInOptions {
   accountSignIn: boolean;
   /** Receives redacted output lines. Lines that follow the password are added when the process ends. */
   logs: string[];
-  /** Default 30 s; `extendTimeout` replaces it with 90 s. */
+  /** Default 90 s; `extendTimeout` restarts it with 90 s. */
   overallTimeoutMs?: number;
   onSuccess: () => void;
   onChallenge: (type: SteamChallengeType) => void;
@@ -114,9 +115,8 @@ export function killSteamCmd(child: ChildProcess): void {
 }
 
 /**
- * Starts SteamCMD. Over a pipe on Windows SteamCMD prints no password prompt until it has read input
- * (on Linux it prints `password:` first), so the password is written once right after spawn when
- * the caller gives `getPassword`. Both platforms read it from standard input.
+ * Starts SteamCMD: in a virtual console on Windows, over pipes elsewhere. When the caller gives
+ * `getPassword`, the password is written to standard input once, right after spawn.
  */
 export function runSteamCmdSignIn(options: SignInOptions): SignInRun {
   const { binaryPath, args, cwd, getPassword, logs, onSuccess, onChallenge, onFailure } = options;
@@ -125,7 +125,9 @@ export function runSteamCmdSignIn(options: SignInOptions): SignInRun {
   const stopLogTail = startSteamCmdLogTail(binaryPath, text => logSink.onText?.(text));
   let child: ChildProcess;
   try {
-    child = spawn(binaryPath, args, {
+    // Windows needs a console to see SteamCMD's output as it appears; Linux streams it over a pipe.
+    const start = process.platform === 'win32' ? spawnInConsole : spawn;
+    child = start(binaryPath, args, {
       windowsHide: true,
       stdio: ['pipe', 'pipe', 'pipe'],
       cwd,

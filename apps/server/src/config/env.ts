@@ -21,7 +21,7 @@ export const envSchema = z.object({
       .string()
       .min(32, 'SESSION_SECRET must be at least 32 characters')
       .refine(value => !FORMER_PUBLIC_SESSION_SECRETS.includes(value), {
-        message: 'SESSION_SECRET must not be a former public value',
+        error: 'SESSION_SECRET must not be a former public value',
       })
       .optional(),
   ),

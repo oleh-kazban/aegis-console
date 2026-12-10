@@ -1959,14 +1959,16 @@ describe('ServerSettingsView', () => {
 
       await waitFor(() => {
         expect(apiClient.servers.validatePaths).toHaveBeenCalledTimes(1);
-        expect(validateBtn).toBeDisabled();
+        expect(validateBtn).toHaveAttribute('aria-disabled', 'true');
         expect(validateBtn).toHaveAttribute('aria-busy', 'true');
       });
+      fireEvent.click(validateBtn);
+      expect(apiClient.servers.validatePaths).toHaveBeenCalledTimes(1);
 
       resolveValidation(buildValidationResult(mockActiveServerSummary.id));
 
       expect(await screen.findByText('Verified')).toBeInTheDocument();
-      expect(validateBtn).not.toBeDisabled();
+      expect(validateBtn).not.toHaveAttribute('aria-disabled');
     });
 
     it('clears stale validation diagnostics on activeServerId switch and ignores late success and error responses from prior server', async () => {

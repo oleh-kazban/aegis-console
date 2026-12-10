@@ -525,8 +525,10 @@ describe('KeywordConfirmation', () => {
       expect(input).toBeDisabled();
       expect(cancelBtn).toBeDisabled();
       expect(closeBtn).toBeDisabled();
-      expect(confirmBtn).toBeDisabled();
+      expect(confirmBtn).toHaveAttribute('aria-disabled', 'true');
       expect(confirmBtn).toHaveAttribute('aria-busy', 'true');
+      fireEvent.click(confirmBtn);
+      expect(handleConfirm).not.toHaveBeenCalled();
 
       // Native Escape / cancel event should be prevented
       const cancelEvent = new Event('cancel', { cancelable: true });

@@ -25,6 +25,7 @@
     "typecheck:contracts": "nx run api-contracts:typecheck",
     "lint": "eslint . --max-warnings 0 --no-warn-ignored",
     "lint:fix": "eslint . --max-warnings 0 --no-warn-ignored --fix",
+    "lint:types": "eslint -c eslint.types.config.js \"{apps,libs}/**/*.{ts,tsx}\" --max-warnings 0",
     "lint:web": "nx run web:lint",
     "lint:server": "nx run server:lint",
     "lint:ui": "nx run ui:lint",
@@ -141,5 +142,8 @@
     "react-hook-form": "7.93.0",
     "react-hot-toast": "2.6.1",
     "react-i18next": "18.0.3"
+  },
+  "optionalDependencies": {
+    "node-pty": "1.1.0"
   }
 }

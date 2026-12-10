@@ -32,7 +32,10 @@ interface ButtonBaseProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, 
    */
   destructive?: boolean;
 
-  /** Displays a loading spinner and disables user interaction */
+  /**
+   * Displays a loading spinner and ignores clicks. The button is `aria-disabled`, not `disabled`,
+   * so it keeps keyboard focus.
+   */
   isLoading?: boolean;
 
   /** Expands the button to 100% of the parent container's width */

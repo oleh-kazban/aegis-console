@@ -225,7 +225,65 @@ describe('Tabs', () => {
 
     const activeTab = screen.getAllByRole('tab')[0];
     expect(activeTab.className).toContain('border-b-2');
-    expect(activeTab.className).toContain('border-[var(--color-primary)]');
+    expect(activeTab.className).toContain('text-[var(--color-primary)]');
+  });
+
+  describe('sliding indicator (TD-UI-058)', () => {
+    // jsdom has no layout, so each tab reports a position from its index.
+    beforeEach(() => {
+      const index = (el: HTMLElement) =>
+        Array.from(el.parentElement?.querySelectorAll('[role="tab"]') ?? []).indexOf(el);
+      vi.spyOn(HTMLElement.prototype, 'offsetLeft', 'get').mockImplementation(function (
+        this: HTMLElement,
+      ) {
+        return index(this) * 100;
+      });
+      vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(80);
+      vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(36);
+    });
+    afterEach(() => {
+      vi.restoreAllMocks();
+    });
+
+    const indicators = () => document.querySelectorAll<HTMLElement>('[data-tab-indicator]');
+
+    it.each(['segmented', 'underline'] as const)(
+      'sits under the selected tab and moves with the selection (%s)',
+      async variant => {
+        const user = userEvent.setup();
+        render(<Tabs items={defaultItems} variant={variant} aria-label="t" />);
+
+        expect(indicators()).toHaveLength(1);
+        const indicator = indicators()[0];
+        expect(indicator).toHaveStyle({ left: '0px', width: '80px' });
+        expect(indicator).toHaveAttribute('aria-hidden', 'true');
+
+        await user.click(screen.getAllByRole('tab')[2]);
+
+        // The same element, so the browser can animate between the two positions.
+        expect(indicators()[0]).toBe(indicator);
+        expect(indicator).toHaveStyle({ left: '200px' });
+      },
+    );
+
+    it('follows a controlled value', () => {
+      const { rerender } = render(<Tabs items={defaultItems} value="tab1" aria-label="t" />);
+      rerender(<Tabs items={defaultItems} value="tab2" aria-label="t" />);
+
+      expect(indicators()[0]).toHaveStyle({ left: '100px' });
+    });
+
+    it('is a 2 px line at the bottom in the underline variant', () => {
+      render(<Tabs items={defaultItems} variant="underline" />);
+
+      expect(indicators()[0]).toHaveStyle({ height: '2px', top: '34px' });
+    });
+
+    it('is absent when no tab is selected', () => {
+      render(<Tabs items={defaultItems} value="" aria-label="t" />);
+
+      expect(indicators()).toHaveLength(0);
+    });
   });
 
   it('renders segmented tabs at the 36px control height (h-9)', () => {

@@ -48,7 +48,7 @@ export const changePasswordSchema = z
     }),
   )
   .refine(data => data.newPassword === data.confirmPassword, {
-    message: 'Passwords do not match',
+    error: 'Passwords do not match',
     path: ['confirmPassword'],
   });
 export type ChangePasswordDto = z.infer<typeof changePasswordSchema>;

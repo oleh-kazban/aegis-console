@@ -136,7 +136,9 @@ describe('Header', () => {
     expect(screen.getByRole('navigation', { name: 'Breadcrumb' })).toBeInTheDocument();
     expect(screen.getByText('Workspace')).toBeInTheDocument();
     expect(screen.getByText('Servers')).toBeInTheDocument();
-    const activeServerEl = screen.getByText('Chernarus Survival');
+    const activeServerEl = within(screen.getByRole('navigation', { name: 'Breadcrumb' })).getByText(
+      'Chernarus Survival',
+    );
     expect(activeServerEl).toBeInTheDocument();
     expect(activeServerEl).toHaveAttribute('aria-current', 'page');
 
@@ -159,7 +161,11 @@ describe('Header', () => {
       </ThemeProvider>,
     );
 
-    expect(screen.getByText('Chernarus Survival')).toBeInTheDocument();
+    expect(
+      within(screen.getByRole('navigation', { name: 'Breadcrumb' })).getByText(
+        'Chernarus Survival',
+      ),
+    ).toBeInTheDocument();
     const leaf = screen.getByText('Server settings');
     expect(leaf).toBeInTheDocument();
     expect(leaf).toHaveAttribute('aria-current', 'page');
@@ -522,6 +528,18 @@ describe('Header', () => {
   });
 
   describe('Appliance Administration & Dual-Scope Breadcrumbs', () => {
+    it('shows only the server name instead of the trail on a phone (TD-WEB-022)', () => {
+      renderHeader();
+
+      const trail = screen.getByRole('navigation', { name: 'Breadcrumb' });
+      const [phoneName] = screen
+        .getAllByText('Chernarus Survival')
+        .filter(el => !trail.contains(el));
+
+      expect(trail).toHaveClass('max-sm:hidden');
+      expect(phoneName).toHaveClass('sm:hidden', 'truncate');
+    });
+
     it('renders the Appliance Administration gear link pointing to /settings/steam', () => {
       renderHeader();
 

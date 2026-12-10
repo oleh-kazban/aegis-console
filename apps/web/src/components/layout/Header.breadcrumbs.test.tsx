@@ -124,7 +124,11 @@ describe('Header breadcrumbs', () => {
     it('dashboard: Workspace > Servers > server name', () => {
       renderHeader();
       expect(itemTexts()).toEqual(['Workspace', 'Servers', 'Chernarus Survival']);
-      expect(screen.getByText('Chernarus Survival')).toHaveAttribute('aria-current', 'page');
+      expect(
+        within(screen.getByRole('navigation', { name: 'Breadcrumb' })).getByText(
+          'Chernarus Survival',
+        ),
+      ).toHaveAttribute('aria-current', 'page');
     });
 
     it('server subpage: Workspace > Servers > server name > page', () => {

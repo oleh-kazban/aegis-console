@@ -126,7 +126,7 @@ describe('checkLogin', () => {
       });
     });
 
-    it.each(['ghost', 'Admin', 'admin@other.local'])(
+    it.each(['ghost', 'admins', 'admin@other.local'])(
       'returns invalid for the unknown login name %j',
       name => {
         insertUser(dbi, { username: 'admin', email: 'admin@dsm.local' });
@@ -378,27 +378,25 @@ describe('checkLogin', () => {
       expect(attempt(name)).toEqual({ kind: 'delayed', retryAfterSeconds: 2 });
     });
 
-    it('keeps a separate counter for each exact spelling of an unknown username', () => {
+    it('counts every case of an unknown username as one login (TD-SRV-018)', () => {
       failTimes('Ghost', 3);
-      failTimes(' ghost ', 3);
-      failTimes('GHOST', 3);
+      failTimes('GHOST', 2);
 
-      expect(attempt('ghost')).toEqual({ kind: 'invalid', reason: 'unknown_user' });
+      expect(attempt('ghost')).toMatchObject({ kind: 'delayed' });
     });
 
-    it('does not let failures of another spelling delay a real username', () => {
+    it('counts another case against the real account (TD-SRV-018)', () => {
       insertUser(dbi, { username: 'alice' });
       failTimes('ALICE', 5);
+
+      expect(attempt('alice', RIGHT)).toMatchObject({ kind: 'delayed' });
+    });
+
+    it('does not let a padded spelling delay a real username', () => {
+      insertUser(dbi, { username: 'alice' });
       failTimes(' alice', 5);
 
       expect(attempt('alice', RIGHT)).toMatchObject({ kind: 'ok' });
-    });
-
-    it('delays an unknown username only for the exact spelling', () => {
-      failTimes('Ghost', 5);
-
-      expect(attempt('Ghost')).toMatchObject({ kind: 'delayed' });
-      expect(attempt('ghost')).toEqual({ kind: 'invalid', reason: 'unknown_user' });
     });
 
     it('folds case and surrounding spaces of an unknown email into one counter', () => {
@@ -412,13 +410,6 @@ describe('checkLogin', () => {
       failTimes('ghost', 5);
 
       expect(attempt('phantom')).toEqual({ kind: 'invalid', reason: 'unknown_user' });
-    });
-
-    it('keeps the counter of a known account apart from a different-case unknown name', () => {
-      insertUser(dbi, { username: 'admin' });
-      failTimes('Admin', 5);
-
-      expect(attempt('admin', RIGHT)).toMatchObject({ kind: 'ok' });
     });
 
     it('keeps one table entry for repeated failures of one unknown name', () => {

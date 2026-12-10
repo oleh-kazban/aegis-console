@@ -1,4 +1,4 @@
-import { createRef } from 'react';
+import { createRef, type SubmitEvent } from 'react';
 
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -129,7 +129,7 @@ describe('Button', () => {
       render(<Button icon={Trash2} aria-label="Delete item" isLoading />);
       const button = screen.getByRole('button', { name: 'Delete item' });
 
-      expect(button).toBeDisabled();
+      expect(button).toHaveAttribute('aria-disabled', 'true');
       expect(button).toHaveAttribute('aria-busy', 'true');
       expect(button.querySelectorAll('svg.animate-spin')).toHaveLength(1);
     });
@@ -182,7 +182,7 @@ describe('Button', () => {
       );
       const button = screen.getByRole('button', { name: 'Blocked' });
 
-      expect(button).toBeDisabled();
+      expect(button.matches(':disabled, [aria-disabled="true"]')).toBe(true);
       await user.click(button);
       button.focus();
       await user.keyboard('{Enter}');
@@ -193,12 +193,69 @@ describe('Button', () => {
   });
 
   describe('loading state (R-BTN-4, R-BTN-7)', () => {
-    it('is disabled and aria-busy while loading', () => {
+    it('is aria-disabled and aria-busy while loading', () => {
       render(<Button isLoading>Save</Button>);
       const button = screen.getByRole('button', { name: 'Save' });
 
-      expect(button).toBeDisabled();
+      expect(button).toHaveAttribute('aria-disabled', 'true');
       expect(button).toHaveAttribute('aria-busy', 'true');
+    });
+
+    it.each([false, true])(
+      'keeps focus when loading starts (disabled too: %s) (TD-UI-002)',
+      async disabled => {
+        const user = userEvent.setup();
+        const { rerender } = render(<Button>Save</Button>);
+        const button = screen.getByRole('button', { name: 'Save' });
+        await user.tab();
+
+        rerender(
+          <Button isLoading disabled={disabled}>
+            Save
+          </Button>,
+        );
+
+        expect(button).toBeEnabled();
+        expect(button).toHaveFocus();
+      },
+    );
+
+    it('ignores clicks and keys while loading, also from a parent (TD-UI-002)', async () => {
+      const user = userEvent.setup();
+      const onClick = vi.fn();
+      const onParentClick = vi.fn();
+      render(
+        <div onClick={onParentClick}>
+          <Button isLoading onClick={onClick}>
+            Save
+          </Button>
+        </div>,
+      );
+
+      await user.click(screen.getByRole('button', { name: 'Save' }));
+      await user.keyboard('{Enter}');
+      await user.keyboard(' ');
+
+      expect(onClick).not.toHaveBeenCalled();
+      expect(onParentClick).not.toHaveBeenCalled();
+    });
+
+    it('does not submit its form while loading, by click or by Enter in a field (TD-UI-002)', async () => {
+      const user = userEvent.setup();
+      const onSubmit = vi.fn((event: SubmitEvent) => event.preventDefault());
+      render(
+        <form onSubmit={onSubmit}>
+          <input aria-label="Name" />
+          <Button type="submit" isLoading>
+            Save
+          </Button>
+        </form>,
+      );
+
+      await user.click(screen.getByRole('button', { name: 'Save' }));
+      await user.type(screen.getByLabelText('Name'), 'x{Enter}');
+
+      expect(onSubmit).not.toHaveBeenCalled();
     });
 
     it('has no aria-busy attribute at all when not loading', () => {
@@ -298,14 +355,18 @@ describe('Button', () => {
       expect(onClick).toHaveBeenCalledTimes(1);
     });
 
-    it('is natively disabled once loading, even with aria-disabled', () => {
+    it('ignores clicks once loading', async () => {
+      const user = userEvent.setup();
+      const onClick = vi.fn();
       render(
-        <Button aria-disabled="true" isLoading>
+        <Button aria-disabled="true" isLoading onClick={onClick}>
           Save
         </Button>,
       );
 
-      expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+      await user.click(screen.getByRole('button', { name: 'Save' }));
+
+      expect(onClick).not.toHaveBeenCalled();
     });
   });
 

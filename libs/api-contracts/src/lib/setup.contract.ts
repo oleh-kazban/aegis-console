@@ -10,7 +10,7 @@ export const setupRootRequestSchema = z
     confirmPassword: z.string().min(1, 'Password confirmation is required'),
   })
   .refine(data => data.password === data.confirmPassword, {
-    message: 'Passwords do not match',
+    error: 'Passwords do not match',
     path: ['confirmPassword'],
   });
 export type SetupRootRequestDto = z.infer<typeof setupRootRequestSchema>;

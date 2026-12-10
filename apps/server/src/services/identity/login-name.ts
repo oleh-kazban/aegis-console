@@ -1,4 +1,4 @@
-import { eq, sql } from 'drizzle-orm';
+import { sql } from 'drizzle-orm';
 
 import { type DsmDatabase, users } from '@aegis/database';
 
@@ -9,9 +9,10 @@ export function normalizeEmail(value: string): string {
 }
 
 /**
- * Input with `@` is an email (ignoring case and surrounding spaces); anything else is a username,
- * exactly as typed. An email held by two accounts matches none. `loginKey` names the login for
- * the counter of an unknown account.
+ * Input with `@` is an email (ignoring case and surrounding spaces); anything else is a username
+ * (ignoring case). An email held by two accounts matches none. A username held by two accounts in
+ * different cases matches only as typed. `loginKey` names the login for the counter of an unknown
+ * account.
  */
 export function findLoginAccount(
   db: DsmDatabase,
@@ -27,5 +28,14 @@ export function findLoginAccount(
       .all();
     return { user: rows.length === 1 ? rows[0] : undefined, loginKey };
   }
-  return { user: db.select().from(users).where(eq(users.username, input)).get(), loginKey: input };
+  const rows = db
+    .select()
+    .from(users)
+    .where(sql`${users.username} = ${input} COLLATE NOCASE`)
+    .all();
+  const exact = rows.find(row => row.username === input);
+  return {
+    user: exact ?? (rows.length === 1 ? rows[0] : undefined),
+    loginKey: input.toLowerCase(),
+  };
 }

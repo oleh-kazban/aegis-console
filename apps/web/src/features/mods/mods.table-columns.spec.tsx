@@ -177,6 +177,16 @@ describe('MOD_COLUMN_REGISTRY', () => {
     expect(MOD_COLUMN_REGISTRY.actions.sortKey).toBeUndefined();
   });
 
+  it('pins only the enabled and actions columns on narrow screens (TD-UI-054)', () => {
+    const pinned = Object.entries(MOD_COLUMN_REGISTRY)
+      .filter(([, def]) => def.cellClassName?.includes('max-md:sticky'))
+      .map(([id]) => id);
+
+    expect(pinned).toEqual(['enabled', 'actions']);
+    expect(MOD_COLUMN_REGISTRY.enabled.headClassName).toContain('max-md:sticky');
+    expect(MOD_COLUMN_REGISTRY.actions.headClassName).toContain('max-md:sticky');
+  });
+
   it('aligns the enabled column center and the actions column right', () => {
     expect(MOD_COLUMN_REGISTRY.enabled.align).toBe('center');
     expect(MOD_COLUMN_REGISTRY.actions.align).toBe('right');

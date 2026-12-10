@@ -42,6 +42,16 @@ describe('SignInForm', () => {
     expect(screen.getByRole('button', { name: /Sign in/i })).toBeInTheDocument();
   });
 
+  it('does not let a phone keyboard capitalize the username (TD-SRV-018)', () => {
+    render(
+      <AuthProvider>
+        <SignInForm />
+      </AuthProvider>,
+    );
+
+    expect(screen.getByLabelText(/Username or email/i)).toHaveAttribute('autocapitalize', 'none');
+  });
+
   it('validates required fields on submission attempt when empty', async () => {
     render(
       <AuthProvider>

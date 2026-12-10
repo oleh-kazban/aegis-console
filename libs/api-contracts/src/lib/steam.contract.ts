@@ -72,10 +72,10 @@ const steamSecretSchema = (label: string) =>
     .string()
     .max(STEAM_SECRET_MAX_LENGTH, `${label} can be at most ${STEAM_SECRET_MAX_LENGTH} characters.`)
     .refine(value => !/[\r\n]/.test(value), {
-      message: `${label} cannot contain a line break.`,
+      error: `${label} cannot contain a line break.`,
     })
     .refine(value => !value.includes('\0'), {
-      message: `${label} cannot contain a NUL character.`,
+      error: `${label} cannot contain a NUL character.`,
     });
 
 /** Stored and spawned paths are trimmed, so the file started is the file checked. */
@@ -89,10 +89,10 @@ export const updateSteamSettingsSchema = z.object({
   steamUsername: z
     .string()
     .refine(value => !startsWithCommand(value), {
-      message: 'The username cannot start with a plus sign.',
+      error: 'The username cannot start with a plus sign.',
     })
     .refine(value => !hasControlChar(value), {
-      message: 'The username cannot contain a line break or a control character.',
+      error: 'The username cannot contain a line break or a control character.',
     })
     .nullable()
     .optional(),

@@ -141,10 +141,14 @@ describe('SteamGuardProvider', () => {
       renderShell();
       bus.emit('steam.auth.challenge', challenge({ timeoutSeconds: 30 }));
 
-      act(() => vi.advanceTimersByTime(timeoutMs(30) - 1));
+      act(() => {
+        vi.advanceTimersByTime(timeoutMs(30) - 1);
+      });
       expect(screen.getByRole('dialog')).toBeInTheDocument();
 
-      act(() => vi.advanceTimersByTime(1));
+      act(() => {
+        vi.advanceTimersByTime(1);
+      });
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     });
 
@@ -152,10 +156,14 @@ describe('SteamGuardProvider', () => {
       vi.useFakeTimers();
       renderShell();
       bus.emit('steam.auth.challenge', challenge({ timeoutSeconds: 30 }));
-      act(() => vi.advanceTimersByTime(timeoutMs(30) - 1000));
+      act(() => {
+        vi.advanceTimersByTime(timeoutMs(30) - 1000);
+      });
 
       bus.emit('steam.auth.challenge', challenge({ challengeId: CH_2, timeoutSeconds: 30 }));
-      act(() => vi.advanceTimersByTime(5000));
+      act(() => {
+        vi.advanceTimersByTime(5000);
+      });
 
       expect(screen.getByRole('dialog')).toBeInTheDocument();
     });

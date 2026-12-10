@@ -42,7 +42,10 @@ describe('SteamGuardProvider countdown and expiry feedback (revision 2)', () => 
     );
   };
 
-  const advance = (ms: number) => act(() => vi.advanceTimersByTime(ms));
+  const advance = (ms: number) =>
+    act(() => {
+      vi.advanceTimersByTime(ms);
+    });
 
   it('restarts the countdown for a challenge that replaces an older one', () => {
     renderShell();

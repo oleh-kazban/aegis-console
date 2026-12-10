@@ -86,10 +86,19 @@ describe('findLoginAccount (AC-2, AC-3)', () => {
       expect(find('admin').user?.id).toBe(admin.id);
     });
 
-    it('is case-sensitive', () => {
-      insertUser(dbi, { username: 'admin' });
+    it.each(['Admin', 'ADMIN'])('ignores case, so %j finds admin (TD-SRV-018)', input => {
+      const admin = insertUser(dbi, { username: 'admin' });
 
-      expect(find('Admin').user).toBeUndefined();
+      expect(find(input).user?.id).toBe(admin.id);
+    });
+
+    it('matches only as typed when two accounts differ by case alone (TD-SRV-018)', () => {
+      const lower = insertUser(dbi, { username: 'admin' });
+      const upper = insertUser(dbi, { username: 'Admin' });
+
+      expect(find('admin').user?.id).toBe(lower.id);
+      expect(find('Admin').user?.id).toBe(upper.id);
+      expect(find('ADMIN').user).toBeUndefined();
     });
 
     it('does not trim the input', () => {
@@ -139,9 +148,9 @@ describe('findLoginAccount (AC-2, AC-3)', () => {
     });
 
     it.each(['GhostName', ' ghostname ', 'ghostname'])(
-      'is the exact input for the username form %j',
+      'is the lower-cased input for the username form %j',
       input => {
-        expect(find(input).loginKey).toBe(input);
+        expect(find(input).loginKey).toBe(input.toLowerCase());
       },
     );
 

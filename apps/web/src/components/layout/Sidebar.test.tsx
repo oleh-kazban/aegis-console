@@ -496,6 +496,23 @@ describe('Sidebar', () => {
       expect(screen.queryByTestId('mobile-sidebar-drawer')).not.toBeInTheDocument();
     });
 
+    it('slides the drawer in and fades the backdrop in when it opens', () => {
+      renderSidebar();
+
+      act(() => {
+        useLayoutStore.getState().openMobileSidebar();
+      });
+
+      expect(screen.getByTestId('mobile-sidebar-drawer')).toHaveClass(
+        'transition-transform',
+        'starting:-translate-x-full',
+      );
+      expect(screen.getByTestId('mobile-sidebar-backdrop')).toHaveClass(
+        'transition-opacity',
+        'starting:opacity-0',
+      );
+    });
+
     it('renders mobile drawer and backdrop when isMobileSidebarOpen is true', () => {
       renderSidebar();
 

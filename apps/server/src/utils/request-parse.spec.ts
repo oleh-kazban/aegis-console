@@ -12,7 +12,7 @@ vi.mock('./api-error', async importOriginal => {
 
 const schema = z.object({
   name: z.string().min(3, 'Name is too short'),
-  port: z.number({ message: 'Port must be a number' }),
+  port: z.number({ error: 'Port must be a number' }),
 });
 
 const reply = {} as FastifyReply;

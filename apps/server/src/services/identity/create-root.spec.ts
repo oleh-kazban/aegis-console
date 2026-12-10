@@ -210,6 +210,12 @@ describe('createRoot', () => {
       expect(snapshot()).toEqual(before);
     });
 
+    it('answers username-taken for a name that differs only by case (TD-SRV-018)', () => {
+      insertUser(dbi, { role: 'admin', username: 'owner' });
+
+      expect(run('Owner')).toEqual({ ok: false, reason: 'username-taken' });
+    });
+
     it('treats an unlocked seeded admin as taken and keeps it', () => {
       const admin = insertUser(dbi, {
         username: 'admin',

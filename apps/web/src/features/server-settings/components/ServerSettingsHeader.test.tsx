@@ -73,8 +73,9 @@ describe('ServerSettingsHeader', () => {
 
   it('disables Save while saving', () => {
     setup({ isSaving: true });
-    expect(
-      (screen.getByRole('button', { name: /Save changes/ }) as HTMLButtonElement).disabled,
-    ).toBe(true);
+    expect(screen.getByRole('button', { name: /Save changes/ })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
   });
 });

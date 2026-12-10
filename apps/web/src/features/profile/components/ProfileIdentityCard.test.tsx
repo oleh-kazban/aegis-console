@@ -296,6 +296,9 @@ describe('ProfileIdentityCard', () => {
 
     expect(screen.getByLabelText('Display Name (Callsign)')).toBeDisabled();
     expect(screen.getByLabelText('Notification Email')).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Save Preferences' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Save Preferences' })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
   });
 });

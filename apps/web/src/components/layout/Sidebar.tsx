@@ -249,7 +249,7 @@ export function Sidebar() {
           <div
             data-testid="mobile-sidebar-backdrop"
             onClick={closeMobileSidebar}
-            className="fixed inset-0 bg-scrim backdrop-blur-xs z-40 lg:hidden cursor-pointer"
+            className="fixed inset-0 bg-scrim backdrop-blur-xs z-40 lg:hidden cursor-pointer transition-opacity duration-200 starting:opacity-0"
             aria-hidden="true"
           />
           <aside
@@ -260,7 +260,7 @@ export function Sidebar() {
             data-testid="mobile-sidebar-drawer"
             data-scroll-lock
             // eslint-disable-next-line aegis/no-arbitrary-value -- drawer width capped by the viewport, no token form
-            className="fixed inset-y-0 left-0 z-50 w-65 max-w-[85vw] bg-[var(--color-sidebar)] border-r border-[var(--color-border)] shadow-2xl lg:hidden flex flex-col p-4 select-none overflow-y-auto"
+            className="fixed inset-y-0 left-0 z-50 w-65 max-w-[85vw] bg-[var(--color-sidebar)] border-r border-[var(--color-border)] shadow-2xl lg:hidden flex flex-col p-4 select-none overflow-y-auto transition-transform duration-200 ease-out starting:-translate-x-full"
           >
             {/* Header with Logo and Close Button */}
             <div className="flex items-center justify-between px-1 py-1 mb-5">

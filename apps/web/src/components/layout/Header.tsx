@@ -145,7 +145,10 @@ function BreadcrumbTrail(props: BreadcrumbTrailProps) {
   const { t } = useTranslation();
   const crumbs = getTrailCrumbs(props, t);
   return (
-    <Breadcrumbs aria-label={t('shell.header.breadcrumb')} className="min-w-0 text-xs">
+    <Breadcrumbs
+      aria-label={t('shell.header.breadcrumb')}
+      className="max-sm:hidden min-w-0 text-xs"
+    >
       <BreadcrumbList>
         {crumbs.map((crumb, index) => {
           const isLast = index === crumbs.length - 1;
@@ -268,6 +271,13 @@ export function Header() {
           >
             <Menu className="w-4 h-4" />
           </button>
+
+          {/* TD-WEB-022: the trail does not fit a phone, so only the server name stays there. */}
+          {scope !== 'user' && scope !== 'appliance' && activeServer && (
+            <span className="sm:hidden truncate text-sm font-semibold text-[var(--color-text-main)]">
+              {activeServer.name}
+            </span>
+          )}
 
           <BreadcrumbTrail
             isLoading={isLoading}

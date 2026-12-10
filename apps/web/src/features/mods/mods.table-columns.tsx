@@ -148,6 +148,14 @@ interface ModColumnDefinition {
   renderCell: (ctx: ModCellContext) => ReactNode;
 }
 
+// TD-UI-054: on phones the switch and the row menu stay at the right edge while the rest of the
+// table scrolls under them. A pinned cell needs its own background. The menu column has a fixed
+// width, so the switch column can sit right next to it.
+const PINNED = 'max-md:sticky max-md:z-10';
+const PINNED_HEAD = `${PINNED} max-md:bg-[var(--color-surface-subtle)]`;
+const PINNED_CELL = `${PINNED} max-md:bg-[var(--color-surface)]`;
+const PINNED_MENU = 'max-md:right-0 max-md:w-14 max-md:min-w-14 max-md:px-2 max-md:last:pr-2';
+
 export const MOD_COLUMN_REGISTRY: Record<ModColumnId, ModColumnDefinition> = {
   order: {
     get label() {
@@ -288,8 +296,8 @@ export const MOD_COLUMN_REGISTRY: Record<ModColumnId, ModColumnDefinition> = {
     },
     sortKey: 'enabled',
     align: 'center',
-    headClassName: 'w-20 whitespace-nowrap',
-    cellClassName: 'w-20 whitespace-nowrap',
+    headClassName: `w-20 whitespace-nowrap max-md:right-14 max-md:px-2 ${PINNED_HEAD}`,
+    cellClassName: `w-20 whitespace-nowrap max-md:right-14 max-md:px-2 ${PINNED_CELL}`,
     renderCell: ({ mod, isServerLocked, onToggleEnabled }) => (
       <Toggle
         checked={mod.enabled}
@@ -304,6 +312,9 @@ export const MOD_COLUMN_REGISTRY: Record<ModColumnId, ModColumnDefinition> = {
       return i18n.t('mods.columns.actions');
     },
     align: 'right',
+    // The header text would widen the column, so on phones only screen readers get it.
+    headClassName: `${PINNED_MENU} ${PINNED_HEAD} max-md:[&_span]:sr-only`,
+    cellClassName: `${PINNED_MENU} ${PINNED_CELL}`,
     renderCell: ({
       mod,
       index,

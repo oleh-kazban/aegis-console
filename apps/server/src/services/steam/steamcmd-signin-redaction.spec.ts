@@ -5,6 +5,10 @@ import { runSteamCmdSignIn } from './steamcmd-signin';
 
 const mockSpawn = vi.hoisted(() => vi.fn());
 
+// Windows starts SteamCMD in a console; the same fake process stands in for it.
+vi.mock('./steamcmd-console', async () => ({
+  spawnInConsole: (await import('node:child_process')).spawn,
+}));
 vi.mock('node:child_process', async importOriginal => ({
   ...(await importOriginal<typeof import('node:child_process')>()),
   spawn: mockSpawn,

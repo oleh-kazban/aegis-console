@@ -1,5 +1,5 @@
 import type Database from 'better-sqlite3';
-import { eq, or } from 'drizzle-orm';
+import { eq, or, sql } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 
 import { type DsmDatabase, hashPassword, type User, users } from '@aegis/database';
@@ -46,9 +46,8 @@ export function createRoot(
         db.delete(users)
           .where(or(eq(users.role, 'setup'), lockedSeededAdminCondition()))
           .run();
-        if (
-          db.select({ id: users.id }).from(users).where(eq(users.username, input.username)).get()
-        ) {
+        const sameName = sql`${users.username} = ${input.username} COLLATE NOCASE`;
+        if (db.select({ id: users.id }).from(users).where(sameName).get()) {
           throw new RootRefusal('username-taken');
         }
         return db

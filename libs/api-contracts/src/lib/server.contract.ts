@@ -319,7 +319,7 @@ export const createServerSchema = z
       return data.queryPort !== data.gamePort && data.queryPort !== data.rconPort;
     },
     {
-      message: 'gamePort, queryPort, and rconPort must all be distinct ports',
+      error: 'gamePort, queryPort, and rconPort must all be distinct ports',
       path: ['gamePort'],
     },
   );
@@ -346,7 +346,7 @@ export const updateServerSchema = z
       return data.gamePort !== data.rconPort;
     },
     {
-      message: 'Specified ports must not conflict with one another',
+      error: 'Specified ports must not conflict with one another',
       path: ['gamePort'],
     },
   );

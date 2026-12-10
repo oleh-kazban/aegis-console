@@ -255,7 +255,7 @@ describe('SetupForm', () => {
       await waitFor(() => {
         expect(screen.getByRole('button', CREATE)).toHaveAttribute('aria-busy', 'true');
       });
-      expect(screen.getByRole('button', CREATE)).toBeDisabled();
+      expect(screen.getByRole('button', CREATE)).toHaveAttribute('aria-disabled', 'true');
       expect(screen.getByLabelText('Username')).toBeDisabled();
       expect(screen.getByLabelText('Password')).toBeDisabled();
       expect(screen.getByLabelText('Confirm password')).toBeDisabled();

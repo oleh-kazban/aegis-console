@@ -6,6 +6,9 @@ import path, { dirname, join } from 'path';
 
 const require = createRequire(import.meta.url);
 
+// Storybook treats `d:` and `D:` as different drives, and Nx can start it with either (TD-UI-001).
+process.chdir(process.cwd().replace(/^[a-z]:/, drive => drive.toUpperCase()));
+
 const config: StorybookConfig = {
   stories: ['../src/**/*.stories.@(js|jsx|ts|tsx|mdx)'],
   staticDirs: ['../../../apps/web/public'],

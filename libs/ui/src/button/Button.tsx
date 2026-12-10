@@ -1,3 +1,5 @@
+import type { MouseEvent } from 'react';
+
 import { Loader } from '../loader/Loader';
 
 import type { ButtonIcon, ButtonProps, ButtonVariant } from './Button.types';
@@ -40,6 +42,12 @@ const ICON_ONLY_DIMENSION_CLASS = 'h-9 w-9 p-0 rounded-lg justify-center shrink-
 const TEXT_DIMENSION_CLASS = 'text-xs gap-1.5';
 const ICON_CLASS = 'w-4 h-4 shrink-0';
 
+function ignoreClick(event: MouseEvent) {
+  // Also stops a submit button from submitting, by click or by Enter in a field.
+  event.preventDefault();
+  event.stopPropagation();
+}
+
 function renderIcon(Icon: ButtonIcon | undefined) {
   return Icon ? <Icon className={ICON_CLASS} aria-hidden={true} /> : null;
 }
@@ -61,9 +69,10 @@ export function Button({
   disabled = false,
   className = '',
   children,
+  onClick,
+  'aria-disabled': ariaDisabled,
   ...props
 }: ButtonProps) {
-  const isButtonDisabled = disabled || isLoading;
   const isText = variant === 'text';
   const iconOnly = icon !== undefined;
 
@@ -92,7 +101,10 @@ export function Button({
       {...props}
       ref={ref}
       type={type}
-      disabled={isButtonDisabled}
+      // Native `disabled` drops keyboard focus, so a loading button only says it is disabled.
+      disabled={disabled && !isLoading}
+      aria-disabled={isLoading || ariaDisabled}
+      onClick={isLoading ? ignoreClick : onClick}
       aria-busy={isLoading || undefined}
       className={`${positionClass} inline-flex items-center whitespace-nowrap select-none transition-colors duration-150 cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none aria-disabled:cursor-not-allowed aria-disabled:opacity-50 aria-disabled:shadow-none focus-visible:focus-ring ${alignmentClass} ${variantStyle} ${dimensionClass} ${className}`.trim()}
     >

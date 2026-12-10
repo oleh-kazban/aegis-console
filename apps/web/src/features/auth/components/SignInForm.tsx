@@ -88,6 +88,9 @@ export function SignInForm() {
             type="text"
             placeholder={t('auth.signIn.usernamePlaceholder')}
             autoComplete="username"
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
             error={errors.usernameOrEmail?.message}
             {...register('usernameOrEmail')}
           />

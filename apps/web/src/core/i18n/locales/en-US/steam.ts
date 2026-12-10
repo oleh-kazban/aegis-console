@@ -147,7 +147,7 @@ export const steamEnUS = {
   toasts: {
     challengeExpiredTitle: 'Steam Guard Request Expired',
     challengeExpiredDescription:
-      'The Steam Guard code request ended without a code. Start the sign-in again if you still need it.',
+      'The Steam Guard request ended without an answer. Start the sign-in again if you still need it.',
     submitFailed: 'Failed to Submit 2FA Code',
     cancelFailed: 'Failed to Cancel Challenge',
     clearFailed: 'Failed to Clear Session Tokens',

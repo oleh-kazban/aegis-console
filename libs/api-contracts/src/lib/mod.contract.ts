@@ -166,7 +166,7 @@ export const updateServerModSchema = z
       data.loadTarget !== undefined ||
       data.enabled !== undefined ||
       data.markSynced !== undefined,
-    { message: 'At least one field must be provided for update' },
+    { error: 'At least one field must be provided for update' },
   );
 export type UpdateServerModDto = z.infer<typeof updateServerModSchema>;
 
@@ -235,7 +235,7 @@ export const modPresetSchema = z
     preset =>
       preset.steamWsMods.length + preset.steamWsServerMods.length <= MOD_PRESET_MAX_TOTAL_ITEMS,
     {
-      message: `Total preset mods cannot exceed ${MOD_PRESET_MAX_TOTAL_ITEMS}`,
+      error: `Total preset mods cannot exceed ${MOD_PRESET_MAX_TOTAL_ITEMS}`,
       path: ['steamWsMods'],
     },
   );

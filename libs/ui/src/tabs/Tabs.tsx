@@ -11,6 +11,7 @@ import {
 
 import { useMergedRef } from '../hooks';
 
+import { useTabIndicator } from './TabIndicator';
 import type {
   TabContentProps,
   TabItem,
@@ -37,11 +38,11 @@ function getBadgeClasses(variant: 'segmented' | 'underline', isActive: boolean):
 function getTriggerVariantStyles(variant: 'segmented' | 'underline', isActive: boolean): string {
   if (variant === 'segmented') {
     return isActive
-      ? 'bg-[var(--color-surface)] text-[var(--color-text-main)] font-semibold shadow-xs border border-[var(--color-border)]/60'
+      ? 'text-[var(--color-text-main)] font-semibold border border-transparent'
       : 'text-[var(--color-text-secondary)] hover:text-[var(--color-text-main)] hover:bg-[var(--color-surface)]/50 border border-transparent';
   }
   return isActive
-    ? 'text-[var(--color-primary)] font-semibold border-b-2 border-[var(--color-primary)] -mb-px'
+    ? 'text-[var(--color-primary)] font-semibold border-b-2 border-transparent -mb-px'
     : 'text-[var(--color-text-secondary)] hover:text-[var(--color-text-main)] border-b-2 border-transparent hover:border-[var(--color-border)] -mb-px';
 }
 
@@ -129,7 +130,8 @@ export function TabTrigger({
       tabIndex={isActive ? 0 : -1}
       disabled={disabled}
       onClick={handleClick}
-      className={`inline-flex items-center justify-center gap-2 text-xs font-sans whitespace-nowrap transition-colors disabled:opacity-40 disabled:cursor-not-allowed ${sizeStyles} ${variantStyles} ${
+      // `relative` paints the label above the sliding highlight.
+      className={`relative inline-flex items-center justify-center gap-2 text-xs font-sans whitespace-nowrap transition-colors disabled:opacity-40 disabled:cursor-not-allowed ${sizeStyles} ${variantStyles} ${
         fullWidth ? 'flex-1' : ''
       } ${className}`.trim()}
     >
@@ -170,6 +172,9 @@ export function TabList({
   className = '',
 }: TabListProps) {
   const { variant, fullWidth, setActiveValue } = useTabsContext();
+  const listRef = useRef<HTMLDivElement | null>(null);
+  const handleRef = useMergedRef(listRef, ref);
+  const indicator = useTabIndicator(listRef, variant);
 
   // Arrow order is the DOM order, read at key time, so late-mounted tabs land in place.
   const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
@@ -194,14 +199,15 @@ export function TabList({
 
   return (
     <div
-      ref={ref}
+      ref={handleRef}
       role="tablist"
       tabIndex={-1}
       aria-orientation="horizontal"
       aria-label={ariaLabel}
       onKeyDown={handleKeyDown}
-      className={`${containerStyles} ${className}`.trim()}
+      className={`relative ${containerStyles} ${className}`.trim()}
     >
+      {indicator}
       {children}
     </div>
   );
