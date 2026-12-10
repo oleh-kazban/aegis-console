@@ -98,7 +98,7 @@ export function Table({
           role="region"
           aria-label={ariaLabel ?? messages.table.scrollable}
           tabIndex={0}
-          className="w-full overflow-x-auto focus-visible:focus-inset-ring"
+          className="relative w-full overflow-x-auto focus-visible:focus-inset-ring"
         >
           <table
             ref={ref}

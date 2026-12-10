@@ -52,8 +52,8 @@ export function ModsToolbar({
   ];
 
   return (
-    <div className="flex flex-col md:flex-row items-stretch md:items-end gap-3">
-      <div className="flex-1">
+    <div className="flex flex-col md:flex-row md:flex-wrap items-stretch md:items-end gap-3">
+      <div className="flex-1 md:basis-full xl:basis-0">
         <Input
           aria-label={t('mods.toolbar.filterLabel')}
           placeholder={t('mods.toolbar.searchPlaceholder')}

@@ -18,6 +18,23 @@ import {
 import { TableBulkActions } from './TableBulkActions';
 
 describe('Table', () => {
+  it('keeps absolutely positioned cell content inside its scroll region', () => {
+    render(
+      <Table aria-label="Mods">
+        <TableBody>
+          <TableRow>
+            <TableCell>
+              <span className="sr-only">Enabled</span>
+            </TableCell>
+          </TableRow>
+        </TableBody>
+      </Table>,
+    );
+
+    // Without a positioned scroll region, hidden inputs escape it and widen the page on phones.
+    expect(screen.getByRole('region', { name: 'Mods' })).toHaveClass('relative', 'overflow-x-auto');
+  });
+
   it('renders semantic table structure with caption, header, body, and footer', () => {
     render(
       <Table>
