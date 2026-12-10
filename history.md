@@ -4,6 +4,23 @@ This document records all completed product backlog items and operational featur
 
 ---
 
+## [DSM-00358] Show the Steam Guard code request on every page
+
+- **Type**: `Story`
+- **Priority**: `P1 (High)`
+- **Status**: `DONE`
+- **Dependencies**: `DSM-00348`
+
+### Summary
+
+A Steam Guard code request was visible only on the Steam settings page (`TD-WEB-019`). The signed-in shell now listens once on the shared realtime stream and shows a persistent, non-dismissable banner under the header that opens the existing code dialog from any page. The Steam page still opens the dialog by itself.
+
+### Delivered Capabilities
+
+generic `useRealtimeEvent` listener API in `core/realtime`; `SteamGuardProvider` and `SteamGuardNotice`; removal of the Steam page's second `EventSource`; local clearing of a challenge that gets no end event; en-US and uk-UA copy; docs.
+
+---
+
 ## [DSM-00357] Measure `.ts` Files in Web App Coverage
 
 - **Type**: `Task`
@@ -123,6 +140,23 @@ Maintenance status line for `stopped` + `lastExit`; tests.
 
 ---
 
+## [DSM-00349] Confirmation dialogs open with focus on Cancel, not the close button
+
+- **Type**: `Bug`
+- **Priority**: `P2 (Medium)`
+- **Status**: `DONE`
+- **Dependencies**: `DSM-00105`
+
+### Summary
+
+`Confirmation` (and `KeywordConfirmation`) mark the Cancel button `autoFocus`, but the dialog calls `showModal()` in an effect after React has applied `autoFocus`, and the browser's dialog focusing steps then move focus to the first focusable element: the **Close (X)** button. Every confirmation in the app therefore opens with focus on X instead of the safe Cancel action. Not dangerous (never the destructive button), but not the intended default, and keyboard users need an extra Tab to reach Cancel.
+
+### Delivered Capabilities
+
+Initial focus on Cancel after `showModal()` (e.g. native `autofocus` attribute or focusing it after opening) in `libs/ui` `Confirmation` / `KeywordConfirmation`; a test that asserts the focused element after open; check existing consumers (sessions, mods, server config, unsaved changes, force-stop).
+
+---
+
 ## [DSM-00348] Keep access tokens out of SSE URLs and request logs
 
 - **Type**: `Story`
@@ -140,6 +174,142 @@ EventSource cannot send an `Authorization` header, so the web app passes the acc
 
 ---
 
+## [DSM-00340] Allow the SteamCMD path to be 'not configured'
+
+- **Type**: `Task`
+- **Priority**: `P1 (High)`
+- **Status**: `DONE`
+- **Dependencies**: `None`
+
+### Summary
+
+A migration and `steamSettingsSchema` make `steamCmdPath`, `steamWorkshopPath` and `steamMetaPath` nullable and remove the fabricated first-boot defaults (migration `0004` and the fallback row in `apps/server/src/services/steam/steam-settings.service.ts`); existing configured paths are unchanged. Clear session, Login and diagnostics refuse with `409 INVALID_STEAMCMD_PATH` while the SteamCMD path is unset.
+
+### Delivered Capabilities
+
+Migration, contract change (backward compatible), tests.
+
+---
+
+## [DSM-00326] Move form labels and feedback messages into the dictionary
+
+- **Type**: `Task`
+- **Priority**: `P3 (Low)`
+- **Status**: `DONE`
+- **Dependencies**: `DSM-00322`
+
+### Summary
+
+Form labels, validation and toast messages go through the i18n layer, with no visible change.
+
+### Delivered Capabilities
+
+Refactor, tests.
+
+---
+
+## [DSM-00325] Choose interface language in Personal Settings
+
+- **Type**: `Story`
+- **Priority**: `P2 (Medium)`
+- **Status**: `DONE`
+- **Dependencies**: `DSM-00323, DSM-00324`
+
+### Summary
+
+A language selector in Personal Settings switches the interface live without reload, saves the choice, and applies it at sign-in.
+
+### Delivered Capabilities
+
+Selector, live switch, persistence, toasts, tests.
+
+---
+
+## [DSM-00324] Persist the operator's interface language
+
+- **Type**: `Task`
+- **Priority**: `P2 (Medium)`
+- **Status**: `DONE`
+- **Dependencies**: `None`
+
+### Summary
+
+A migration adds a locale to the operator profile and the profile contract exposes an optional `locale` (backward compatible).
+
+### Delivered Capabilities
+
+Migration, contract, tests.
+
+---
+
+## [DSM-00323] Ukrainian translation for shell, navigation and common actions
+
+- **Type**: `Story`
+- **Priority**: `P2 (Medium)`
+- **Status**: `DONE`
+- **Dependencies**: `DSM-00322`
+
+### Summary
+
+A `uk-UA` dictionary covers every key extracted in the previous slice, with a test that no key is missing.
+
+### Delivered Capabilities
+
+Dictionary, completeness test.
+
+---
+
+## [DSM-00322] Move shell, navigation and breadcrumb strings into the en-US dictionary
+
+- **Type**: `Task`
+- **Priority**: `P2 (Medium)`
+- **Status**: `DONE`
+- **Dependencies**: `None`
+
+### Summary
+
+All hard-coded strings in the shell, navigation, breadcrumbs and common buttons go through the i18n layer, with no visible change.
+
+### Delivered Capabilities
+
+Refactor, existing tests green.
+
+---
+
+## [DSM-00288] Refuse overlapping ports between registered servers
+
+- **Type**: `Story`
+- **Priority**: `P2 (Medium)`
+- **Status**: `DONE`
+- **Dependencies**: `None`
+
+### Summary
+
+Saving server settings whose game, query or RCON ports overlap another registered server on the same IP is refused with field errors naming the conflicting server.
+
+### Delivered Capabilities
+
+Validation, field errors, tests.
+
+---
+
+## [DSM-00207] LogViewer component in @aegis/ui
+
+- **Type**: `Task`
+- **Priority**: `P1 (High)`
+- **Status**: `DONE`
+- **Dependencies**: `None`
+
+### Summary
+
+A reusable log viewer renders a large, growing list of lines virtualised, auto-scrolls to new lines, pauses when the user scrolls up and offers "jump to latest", with accessible live-region semantics.
+
+### Delivered Capabilities
+
+Component, stories, tests with 100k lines.
+
+---
+
 ## [DSM-00206] Stream the active RPT log over SSE
 
 - **Type**: `Story`
@@ -154,6 +324,23 @@ While a server runs, the backend tails its newest `.RPT` file in the profiles di
 ### Delivered Capabilities
 
 File locator, tail from offset, bounded buffer, event and contract, tests with temp files.
+
+---
+
+## [DSM-00175] Move the Steam auth challenge onto the shared SSE subscription
+
+- **Type**: `Task`
+- **Priority**: `P3 (Low)`
+- **Status**: `DONE`
+- **Dependencies**: `DSM-00173`
+
+### Summary
+
+`useSteamAuthChallenge` stops opening its own EventSource and consumes `steam.auth.status` from the shared subscription, with no behaviour change.
+
+### Delivered Capabilities
+
+Refactor only; existing tests stay green.
 
 ---
 
