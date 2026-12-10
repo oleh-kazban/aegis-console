@@ -56,6 +56,7 @@ interface PathFieldProps {
 function PathField({ field, i18nKey, settings, form, children }: PathFieldProps) {
   const { t } = useTranslation();
   const tagId = useId();
+  const hintId = useId();
   const notConfigured = settings[field] === null;
 
   return (
@@ -65,7 +66,7 @@ function PathField({ field, i18nKey, settings, form, children }: PathFieldProps)
         placeholder={t(`steam.paths.${i18nKey}Placeholder`)}
         value={form.values[field]}
         error={form.fieldErrors[field]}
-        aria-describedby={notConfigured ? tagId : undefined}
+        aria-describedby={notConfigured ? `${tagId} ${hintId}` : hintId}
         onChange={e => {
           form.setField(field, e.target.value);
         }}
@@ -76,7 +77,9 @@ function PathField({ field, i18nKey, settings, form, children }: PathFieldProps)
             {t('steam.paths.notConfigured')}
           </Tag>
         )}
-        <p className="text-xs text-[var(--color-text-muted)]">{t(`steam.paths.${i18nKey}Hint`)}</p>
+        <p id={hintId} className="text-xs text-[var(--color-text-muted)]">
+          {t(`steam.paths.${i18nKey}Hint`)}
+        </p>
       </div>
       {children}
     </div>

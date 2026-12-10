@@ -7,6 +7,7 @@ import { apiClient } from '@aegis/api-client';
 import type { SteamSettingsDto } from '@aegis/api-contracts';
 import { showToast } from '@aegis/ui';
 
+import { steamEnUS } from '../../../core/i18n/locales/en-US/steam';
 import { steamUkUA } from '../../../core/i18n/locales/uk-UA/steam';
 import { SteamSettingsView } from '../SteamSettingsView';
 
@@ -215,6 +216,28 @@ describe('Steam settings with unset paths (AC-4 to AC-7, AC-9)', () => {
       await renderWith(settings);
 
       expect(pathBadgeCount()).toBe(0);
+    });
+
+    const HINTS = [
+      ['SteamCMD Binary Path', steamEnUS.paths.steamCmdHint],
+      ['Workshop Staging Path', steamEnUS.paths.workshopHint],
+      ['SteamCMD Working Folder', steamEnUS.paths.metaHint],
+    ] as const;
+
+    it('describes each unset path input with the badge, then the hint (TD-WEB-018)', async () => {
+      await renderWith(unset);
+
+      for (const [label, hint] of HINTS) {
+        expect(screen.getByLabelText(label)).toHaveAccessibleDescription(`Not configured ${hint}`);
+      }
+    });
+
+    it('describes each set path input with its hint (TD-WEB-018)', async () => {
+      await renderWith(settings);
+
+      for (const [label, hint] of HINTS) {
+        expect(screen.getByLabelText(label)).toHaveAccessibleDescription(hint);
+      }
     });
 
     it('keeps the badge while the admin types, until the save succeeds (UX-8)', async () => {
