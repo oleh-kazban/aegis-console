@@ -42,7 +42,7 @@ describe('ServerLifecycleService.restart (DSM-00168)', () => {
   const restartFailed = () =>
     broadcast.mock.calls.filter(([event]) => event === 'server.restart.failed').map(c => c[1]);
 
-  /** Starts the fake process and lets the startup window pass: status `running`. */
+  /** Starts the fake process and lets the server answer: status `running`. */
   async function runningServer(): Promise<number> {
     const started = await service.start(SERVER_ID);
     await vi.advanceTimersByTimeAsync(WINDOW);
@@ -86,7 +86,8 @@ describe('ServerLifecycleService.restart (DSM-00168)', () => {
     service = new ServerLifecycleService(
       { db: dbInstance.db, sqlite: dbInstance.sqlite, processes, locks, rcon: rcon.factory },
       {
-        startupWindowMs: WINDOW,
+        readyPollMs: WINDOW,
+        readinessProbe: async () => true,
         stopTimeoutMs: STOP_TIMEOUT,
         pollIntervalMs: 500,
         platform: 'linux',

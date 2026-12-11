@@ -48,10 +48,17 @@ describe('ServerLifecycleService delayed stop (DSM-00167)', () => {
         locks: { assertNoActiveEditLock: vi.fn() },
         rcon: rcon.factory,
       },
-      { startupWindowMs: 10, stopTimeoutMs: 2_000, platform: 'linux', logger, broadcast },
+      {
+        readyPollMs: 10,
+        readinessProbe: async () => true,
+        stopTimeoutMs: 2_000,
+        platform: 'linux',
+        logger,
+        broadcast,
+      },
     );
 
-  /** Starts the fake process and lets the startup window pass: status `running`. */
+  /** Starts the fake process and lets the server answer: status `running`. */
   async function runningServer(): Promise<number> {
     const started = await service.start(SERVER_ID);
     await vi.advanceTimersByTimeAsync(10);

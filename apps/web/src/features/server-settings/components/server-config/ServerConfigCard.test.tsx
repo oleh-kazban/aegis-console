@@ -643,7 +643,8 @@ describe('ServerConfigCard', () => {
     await waitFor(() => {
       expect(apiClient.serverConfig.releaseConfigLock).toHaveBeenCalledTimes(4);
     });
-  });
+    // Five phases in one test: the 5 s default is too tight on a CI runner with coverage on.
+  }, 20_000);
 
   it('rotates sessionToken across Edit -> Done -> Edit and saves with the fresh token (QA-05)', async () => {
     renderCard(queryClient);

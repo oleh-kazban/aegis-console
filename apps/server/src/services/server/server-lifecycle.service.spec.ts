@@ -9,7 +9,7 @@ import { FakeProcessManager } from './__fixtures__/fake-process-manager';
 import { ConfigStorageError } from './config-atomic-writer';
 import {
   DEFAULT_POLL_INTERVAL_MS,
-  DEFAULT_STARTUP_WINDOW_MS,
+  DEFAULT_READY_POLL_MS,
   LifecycleError,
   ServerLifecycleService,
   toServerLastExit,
@@ -70,7 +70,8 @@ describe('ServerLifecycleService', () => {
     service = new ServerLifecycleService(
       { db: dbInstance.db, sqlite: dbInstance.sqlite, processes, locks },
       {
-        startupWindowMs: WINDOW,
+        readyPollMs: WINDOW,
+        readinessProbe: async () => true,
         pollIntervalMs: POLL,
         platform: 'linux',
         clock: () => 9_000,
@@ -87,7 +88,7 @@ describe('ServerLifecycleService', () => {
   });
 
   describe('start', () => {
-    it('spawns the compiled launch command, records the process, and becomes running after the window', async () => {
+    it('spawns the compiled launch command, records the process, and becomes running at the first answer', async () => {
       const started = await service.start(SERVER_ID);
 
       expect(processes.spawnCalls).toEqual([
@@ -148,7 +149,8 @@ describe('ServerLifecycleService', () => {
         syncedService = new ServerLifecycleService(
           { db: dbInstance.db, sqlite: dbInstance.sqlite, processes, locks, configSync },
           {
-            startupWindowMs: WINDOW,
+            readyPollMs: WINDOW,
+            readinessProbe: async () => true,
             pollIntervalMs: POLL,
             platform: 'linux',
             clock: () => 9_000,
@@ -286,7 +288,7 @@ describe('ServerLifecycleService', () => {
   });
 
   describe('exit detection', () => {
-    it('an exit inside the startup window becomes failed/start_failed with the exit code', async () => {
+    it('an exit before the server answers becomes failed/start_failed with the exit code', async () => {
       await service.start(SERVER_ID);
       processes.exit(1000, { code: 2, signal: null });
       await flush();
@@ -301,7 +303,7 @@ describe('ServerLifecycleService', () => {
       expect(row().status).toBe('failed');
     });
 
-    it('an exit after the window becomes failed/crashed and keeps the signal', async () => {
+    it('an exit after the server answered becomes failed/crashed and keeps the signal', async () => {
       await service.start(SERVER_ID);
       await vi.advanceTimersByTimeAsync(WINDOW);
       processes.exit(1000, { code: null, signal: 'SIGSEGV' });
@@ -315,14 +317,14 @@ describe('ServerLifecycleService', () => {
       expect(row().status).toBe('failed');
     });
 
-    it('a process gone at the end of the window without an exit event is a failed start', async () => {
+    it('a process gone when the server answers, without an exit event is a failed start', async () => {
       await service.start(SERVER_ID);
       processes.alive.clear();
       await vi.advanceTimersByTimeAsync(WINDOW);
       expect(row()).toMatchObject({ status: 'failed', lastExitReason: 'start_failed' });
     });
 
-    it('a PID reused by another process at the end of the window is a failed start', async () => {
+    it('a PID reused by another process when the server answers is a failed start', async () => {
       await service.start(SERVER_ID);
       // Same PID, different process: the poll's PID check passes, the identity check does not.
       processes.alive.set(1000, 'another-process');
@@ -468,7 +470,7 @@ describe('ServerLifecycleService', () => {
       }
     };
 
-    it.each<ServerStatus>(['starting', 'running', 'stopping', 'stopped'])(
+    it.each<ServerStatus>(['running', 'stopping', 'stopped'])(
       're-adopts a live %s process as running',
       async status => {
         seedProcess(status, true);
@@ -481,6 +483,25 @@ describe('ServerLifecycleService', () => {
         );
       },
     );
+
+    it('keeps a live starting process starting until the server answers (DSM-00191)', async () => {
+      let answers = false;
+      const probe = vi.fn(async () => answers);
+      const waiting = new ServerLifecycleService(
+        { db: dbInstance.db, sqlite: dbInstance.sqlite, processes, locks },
+        { readyPollMs: WINDOW, readinessProbe: probe, platform: 'linux', logger },
+      );
+      seedProcess('starting', true);
+
+      await waiting.reconcile();
+      expect(row().status).toBe('starting');
+      await vi.advanceTimersByTimeAsync(WINDOW);
+      expect(row().status).toBe('starting');
+      answers = true;
+      await vi.advanceTimersByTimeAsync(WINDOW);
+      expect(row().status).toBe('running');
+      waiting.close();
+    });
 
     it('marks a vanished running process as failed/exited_while_offline', async () => {
       seedProcess('running', false);
@@ -523,18 +544,93 @@ describe('ServerLifecycleService', () => {
     });
   });
 
-  it('uses defaults and works without a broadcaster or logger', async () => {
-    const plain = new ServerLifecycleService({
-      db: dbInstance.db,
-      sqlite: dbInstance.sqlite,
-      processes,
-      locks,
+  describe('readiness (DSM-00191)', () => {
+    const readyService = (probe: (port: number) => Promise<boolean>) =>
+      new ServerLifecycleService(
+        { db: dbInstance.db, sqlite: dbInstance.sqlite, processes, locks },
+        {
+          readyPollMs: WINDOW,
+          pollIntervalMs: POLL,
+          readinessProbe: probe,
+          platform: 'linux',
+          logger,
+        },
+      );
+
+    it('stays starting for as long as the server does not answer, then runs at the first answer', async () => {
+      let answers = false;
+      const probe = vi.fn(async () => answers);
+      const waiting = readyService(probe);
+      setRow({ installPath: '/opt/dayz' });
+
+      await waiting.start(SERVER_ID);
+      await vi.advanceTimersByTimeAsync(WINDOW * 100);
+
+      expect(row().status).toBe('starting');
+      expect(probe.mock.calls.length).toBeGreaterThan(50);
+      expect(probe).toHaveBeenCalledWith(row().queryPort);
+
+      answers = true;
+      await vi.advanceTimersByTimeAsync(WINDOW);
+      expect(row().status).toBe('running');
+      const calls = probe.mock.calls.length;
+      await vi.advanceTimersByTimeAsync(WINDOW * 5);
+      expect(probe.mock.calls).toHaveLength(calls);
+      waiting.close();
     });
-    expect(DEFAULT_STARTUP_WINDOW_MS).toBe(60_000);
+
+    it('treats a failing probe as not ready yet', async () => {
+      const probe = vi.fn().mockRejectedValueOnce(new Error('socket')).mockResolvedValue(true);
+      const waiting = readyService(probe);
+      setRow({ installPath: '/opt/dayz' });
+
+      await waiting.start(SERVER_ID);
+      await vi.advanceTimersByTimeAsync(WINDOW);
+      expect(row().status).toBe('starting');
+      await vi.advanceTimersByTimeAsync(WINDOW);
+      expect(row().status).toBe('running');
+      waiting.close();
+    });
+
+    it('does not promote a server that was stopped while the probe was in flight', async () => {
+      const gate: { release?: (ready: boolean) => void } = {};
+      const probe = vi.fn(() => new Promise<boolean>(resolve => (gate.release = resolve)));
+      const waiting = readyService(probe);
+      setRow({ installPath: '/opt/dayz' });
+
+      await waiting.start(SERVER_ID);
+      await vi.advanceTimersByTimeAsync(WINDOW);
+      await waiting.forceStop(SERVER_ID);
+      gate.release?.(true);
+      await vi.advanceTimersByTimeAsync(WINDOW);
+
+      expect(row().status).toBe('stopped');
+      waiting.close();
+    });
+
+    it('still reports an exit while the server is starting', async () => {
+      const waiting = readyService(async () => false);
+      setRow({ installPath: '/opt/dayz' });
+
+      await waiting.start(SERVER_ID);
+      processes.exit(1000, { code: 1, signal: null });
+      await vi.advanceTimersByTimeAsync(WINDOW);
+
+      expect(row()).toMatchObject({ status: 'failed', lastExitReason: 'start_failed' });
+      waiting.close();
+    });
+  });
+
+  it('uses defaults and works without a broadcaster or logger', async () => {
+    const plain = new ServerLifecycleService(
+      { db: dbInstance.db, sqlite: dbInstance.sqlite, processes, locks },
+      { readinessProbe: async () => true },
+    );
+    expect(DEFAULT_READY_POLL_MS).toBe(2_000);
     expect(DEFAULT_POLL_INTERVAL_MS).toBe(5_000);
     setRow({ installPath: process.platform === 'win32' ? 'C:\\DayZ' : '/opt/dayz' });
     expect((await plain.start(SERVER_ID)).status).toBe('starting');
-    await vi.advanceTimersByTimeAsync(DEFAULT_STARTUP_WINDOW_MS);
+    await vi.advanceTimersByTimeAsync(DEFAULT_READY_POLL_MS);
     expect(row().status).toBe('running');
     plain.close();
   });

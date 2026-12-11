@@ -37,11 +37,16 @@ import {
 } from '@aegis/platform';
 import { BattlEyeRconClient, type RconCommandResult, type RconLoginResult } from '@aegis/rcon';
 
+import { queryA2sInfo } from '../query/a2s-info.client';
+
 import { buildLaunchCommandPreview, resolveLaunchPlatform } from './launch-command.service';
 import { decryptServerSecrets } from './server-secrets';
 
-/** Default time a new process must survive before `starting` becomes `running` (D2). */
-export const DEFAULT_STARTUP_WINDOW_MS = 60_000;
+/** Default pause between two readiness checks of a `starting` server (DSM-00191). */
+export const DEFAULT_READY_POLL_MS = 2_000;
+/** Longest a single readiness check may wait for the game server's answer. */
+const READY_PROBE_TIMEOUT_MS = 1_500;
+
 /** Default liveness poll for tracked processes (catches exits of re-adopted processes). */
 export const DEFAULT_POLL_INTERVAL_MS = 5_000;
 /**
@@ -73,8 +78,20 @@ const STARTABLE: ServerStatus[] = [SERVER_STATUS.STOPPED, SERVER_STATUS.FAILED];
 
 export type LifecycleLogger = Pick<FastifyBaseLogger, 'info' | 'warn' | 'error'>;
 
+/** Whether the game server answers on its query port; any failure means "not yet". */
+export type ReadinessProbe = (queryPort: number) => Promise<boolean>;
+
+const a2sReadinessProbe: ReadinessProbe = port =>
+  queryA2sInfo({ host: '127.0.0.1', port, timeoutMs: READY_PROBE_TIMEOUT_MS }).then(
+    () => true,
+    () => false,
+  );
+
 export interface ServerLifecycleOptions {
-  startupWindowMs?: number;
+  /** Pause between readiness checks while a server is `starting` (default 2 s). */
+  readyPollMs?: number;
+  /** Tells whether a started server answers yet; defaults to an A2S_INFO query (DSM-00191). */
+  readinessProbe?: ReadinessProbe;
   /** Watchdog after #shutdown before force-killing (default 60 s). */
   stopTimeoutMs?: number;
   pollIntervalMs?: number;
@@ -215,13 +232,13 @@ function sameIdentity(a: ProcessIdentity, b: ProcessIdentity): boolean {
 
 interface WatchEntry {
   identity: ProcessIdentity;
-  startupTimer: ReturnType<typeof setTimeout> | null;
+  readyTimer: ReturnType<typeof setTimeout> | null;
   /** Graceful-stop watchdog (DSM-00163). */
   stopTimer: ReturnType<typeof setTimeout> | null;
 }
 
 /**
- * Owns every server status transition (DSM-00162): start, force-stop, startup window, crash
+ * Owns every server status transition (DSM-00162): start, force-stop, readiness check, crash
  * detection, and re-adoption of processes that survived a DSM restart. SQLite is the source of
  * truth; transitions are conditional updates so concurrent requests cannot both win (GUARD-01).
  * Closing the service never stops game servers (DSM-00160 D1).
@@ -232,7 +249,8 @@ export class ServerLifecycleService {
   private readonly pendingStopTimers = new Map<string, ReturnType<typeof setTimeout>>();
   private pollTimer: ReturnType<typeof setInterval> | null = null;
   private polling = false;
-  private readonly startupWindowMs: number;
+  private readonly readyPollMs: number;
+  private readonly readinessProbe: ReadinessProbe;
   private readonly stopTimeoutMs: number;
   private readonly pollIntervalMs: number;
   private readonly platform: LaunchPlatform;
@@ -252,7 +270,8 @@ export class ServerLifecycleService {
     ({ db: this.db, sqlite: this.sqlite, processes: this.processes, locks: this.locks } = deps);
     this.configSync = deps.configSync;
     this.rcon = deps.rcon ?? (target => new BattlEyeRconClient(target));
-    this.startupWindowMs = options.startupWindowMs ?? DEFAULT_STARTUP_WINDOW_MS;
+    this.readyPollMs = options.readyPollMs ?? DEFAULT_READY_POLL_MS;
+    this.readinessProbe = options.readinessProbe ?? a2sReadinessProbe;
     this.stopTimeoutMs = options.stopTimeoutMs ?? DEFAULT_STOP_TIMEOUT_MS;
     this.pollIntervalMs = options.pollIntervalMs ?? DEFAULT_POLL_INTERVAL_MS;
     this.platform = options.platform ?? resolveLaunchPlatform();
@@ -335,7 +354,7 @@ export class ServerLifecycleService {
       processStartToken: managed.identity.startToken,
       processStartedAt: managed.startedAt,
     });
-    this.watch(serverId, managed.identity, { startupWindow: true, exited: managed.exited });
+    this.watch(serverId, managed.identity, { awaitReady: true, exited: managed.exited });
     this.options.logger?.info(
       { serverId, processPid: managed.identity.pid },
       'DayZ server process started',
@@ -664,7 +683,7 @@ export class ServerLifecycleService {
     } catch (error) {
       const reason = error instanceof Error ? error.message : 'Unknown kill error.';
       this.transition(serverId, [SERVER_STATUS.STOPPING], { status: previous });
-      this.watch(serverId, identity, { startupWindow: previous === SERVER_STATUS.STARTING });
+      this.watch(serverId, identity, { awaitReady: previous === SERVER_STATUS.STARTING });
       this.options.logger?.error({ serverId, reason }, 'Force-stop failed');
       throw new LifecycleError('SERVER_STOP_FAILED', reason, { name: current.name, reason });
     }
@@ -717,8 +736,12 @@ export class ServerLifecycleService {
 
   /** Tracks a process that survived a DSM restart and resumes its pending stop (DSM-00167). */
   private readopt(server: Server, identity: ProcessIdentity): void {
-    this.transition(server.id, [server.status], { status: SERVER_STATUS.RUNNING });
-    this.watch(server.id, identity, { startupWindow: false });
+    // A server that was still starting when DSM went down keeps waiting for its first answer.
+    const stillStarting = server.status === SERVER_STATUS.STARTING;
+    if (!stillStarting) {
+      this.transition(server.id, [server.status], { status: SERVER_STATUS.RUNNING });
+    }
+    this.watch(server.id, identity, { awaitReady: stillStarting });
     this.options.logger?.info(
       { serverId: server.id, processPid: identity.pid },
       'Re-adopted DayZ server',
@@ -754,16 +777,13 @@ export class ServerLifecycleService {
   private watch(
     serverId: string,
     identity: ProcessIdentity,
-    options: { startupWindow: boolean; exited?: Promise<ProcessExit> },
+    options: { awaitReady: boolean; exited?: Promise<ProcessExit> },
   ): void {
     this.unwatch(serverId);
-    const startupTimer = options.startupWindow
-      ? setTimeout(() => {
-          void this.promoteToRunning(serverId, identity);
-        }, this.startupWindowMs)
-      : null;
-    startupTimer?.unref();
-    this.watched.set(serverId, { identity, startupTimer, stopTimer: null });
+    this.watched.set(serverId, { identity, readyTimer: null, stopTimer: null });
+    if (options.awaitReady) {
+      this.scheduleReadinessCheck(serverId, identity);
+    }
 
     void options.exited?.then(exit => this.handleExit(serverId, identity, exit));
 
@@ -777,8 +797,8 @@ export class ServerLifecycleService {
 
   private unwatch(serverId: string): void {
     const entry = this.watched.get(serverId);
-    if (entry?.startupTimer) {
-      clearTimeout(entry.startupTimer);
+    if (entry?.readyTimer) {
+      clearTimeout(entry.readyTimer);
     }
     if (entry?.stopTimer) {
       clearTimeout(entry.stopTimer);
@@ -798,7 +818,7 @@ export class ServerLifecycleService {
   /** Starts the graceful-stop watchdog on the tracked process (tracking it first if needed). */
   private armStopWatchdog(serverId: string, identity: ProcessIdentity): void {
     if (!this.isWatching(serverId, identity)) {
-      this.watch(serverId, identity, { startupWindow: false });
+      this.watch(serverId, identity, { awaitReady: false });
     }
     const entry = this.watched.get(serverId) as WatchEntry;
     entry.stopTimer = setTimeout(() => {
@@ -819,7 +839,7 @@ export class ServerLifecycleService {
       const reason = error instanceof Error ? error.message : 'Unknown kill error.';
       this.options.logger?.error({ serverId, reason }, 'Watchdog kill after #shutdown failed');
       // Keep tracking so a later exit is still detected; the admin can force-stop.
-      this.watch(serverId, identity, { startupWindow: false });
+      this.watch(serverId, identity, { awaitReady: false });
       return;
     }
     const restart = this.requireServer(serverId).restartRequested;
@@ -837,13 +857,42 @@ export class ServerLifecycleService {
     }
   }
 
-  /** REQ-02: `starting` → `running` once the process survived the startup window. */
-  private async promoteToRunning(serverId: string, identity: ProcessIdentity): Promise<void> {
-    // No staleness check needed: unwatch() always clears this timer first.
-    if (await this.isAliveSafe(serverId, identity)) {
-      this.transition(serverId, [SERVER_STATUS.STARTING], { status: SERVER_STATUS.RUNNING });
+  /**
+   * DSM-00191: `starting` → `running` at the server's first answer on its query port. There is
+   * no deadline: a slow start stays `starting`, and an exit is caught by the liveness poll.
+   */
+  private scheduleReadinessCheck(serverId: string, identity: ProcessIdentity): void {
+    const entry = this.watched.get(serverId);
+    if (!entry || !sameIdentity(entry.identity, identity)) {
+      return;
+    }
+    // A re-armed watch must not leave a second loop behind.
+    clearTimeout(entry.readyTimer ?? undefined);
+    entry.readyTimer = setTimeout(() => {
+      void this.checkReady(serverId, identity);
+    }, this.readyPollMs);
+    entry.readyTimer.unref();
+  }
+
+  private async checkReady(serverId: string, identity: ProcessIdentity): Promise<void> {
+    const server = this.db.select().from(servers).where(eq(servers.id, serverId)).get();
+    if (!server || server.status !== SERVER_STATUS.STARTING) {
+      return;
+    }
+    const ready = await this.readinessProbe(server.queryPort).catch(() => false);
+    // The probe took time: a stop, an exit or a new start may have replaced this process.
+    if (!this.isWatching(serverId, identity)) {
+      return;
+    }
+    if (ready) {
+      // An answer on the port is not proof that it is still our process (a reused PID).
+      if (await this.isAliveSafe(serverId, identity)) {
+        this.transition(serverId, [SERVER_STATUS.STARTING], { status: SERVER_STATUS.RUNNING });
+      } else {
+        await this.handleExit(serverId, identity, null);
+      }
     } else {
-      await this.handleExit(serverId, identity, null);
+      this.scheduleReadinessCheck(serverId, identity);
     }
   }
 

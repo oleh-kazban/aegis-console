@@ -25,6 +25,10 @@ vi.mock('./ServerHero', () => ({
   ServerHero: ({ server }: { server: ServerSummaryDto }) => <div>hero of {server.name}</div>,
 }));
 
+vi.mock('./PlayersKpiCard', () => ({
+  PlayersKpiCard: ({ server }: { server: ServerSummaryDto }) => <div>players of {server.name}</div>,
+}));
+
 describe('Dashboard Component', () => {
   const mockAuthContext = {
     user: {
@@ -107,6 +111,7 @@ describe('Dashboard Component', () => {
     expect(screen.getByRole('heading', { name: /dashboard/i })).toBeInTheDocument();
     expect(screen.getByText('admin')).toBeInTheDocument();
     expect(screen.getByText('hero of DayZ Chernarus')).toBeInTheDocument();
+    expect(screen.getByText('players of DayZ Chernarus')).toBeInTheDocument();
     expect(screen.queryByText('usr-456')).not.toBeInTheDocument();
     expect(screen.queryByTestId('zero-state-banner')).not.toBeInTheDocument();
 

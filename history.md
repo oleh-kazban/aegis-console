@@ -327,6 +327,23 @@ File locator, tail from offset, bounded buffer, event and contract, tests with t
 
 ---
 
+## [DSM-00191] Mark a server running only once it answers A2S
+
+- **Type**: `Story`
+- **Priority**: `P2 (Medium)`
+- **Status**: `DONE`
+- **Dependencies**: `DSM-00189, DSM-00162`
+
+### Summary
+
+After start the server stays `starting` until its first A2S answer (instead of a fixed window), however long that takes. There is no readiness deadline and no readiness-timeout exit reason (decided 2026-12-12).
+
+### Delivered Capabilities
+
+Readiness probe, tests.
+
+---
+
 ## [DSM-00190] Expose live query info for a running server
 
 - **Type**: `Story`
@@ -375,6 +392,23 @@ The dashboard hero hosts the same Start / Stop / Restart / Force-stop controls a
 ### Delivered Capabilities
 
 Reuse of the shell controls, tests.
+
+---
+
+## [DSM-00186] Dashboard player count KPI card
+
+- **Type**: `Story`
+- **Priority**: `P1 (High)`
+- **Status**: `DONE`
+- **Dependencies**: `DSM-00184, DSM-00190`
+
+### Summary
+
+A KPI card shows current / max players from the A2S query, or "unavailable" when the server does not answer.
+
+### Delivered Capabilities
+
+KPI card, unavailable state, tests.
 
 ---
 

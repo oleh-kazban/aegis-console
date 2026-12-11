@@ -13,6 +13,17 @@ export const dashboardUkUA = {
     copyFailed: 'Не вдалося скопіювати адресу',
     addAddress: 'Додати публічну адресу',
   },
+  players: {
+    label: 'Гравці',
+    starting: 'Сервер запускається',
+    unavailable: {
+      'not-running': 'Сервер не запущено',
+      timeout: 'Сервер не відповідає',
+      unreachable: 'Порт запитів недоступний',
+      'bad-response': 'Неочікувана відповідь сервера',
+    },
+    loading: 'Перевірка сервера',
+  },
   uptimeUnits: {
     d: 'д',
     h: 'год',

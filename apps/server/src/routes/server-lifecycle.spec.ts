@@ -58,10 +58,10 @@ async function createHarness(
     config: loadEnv({
       SESSION_SECRET: 'test-session-secret-at-least-32-chars-long!',
       LOG_LEVEL: 'silent',
-      DSM_SERVER_STARTUP_WINDOW_MS: '60000',
     }),
     db,
     processManager: processes,
+    readinessProbe: async () => false,
     rconSessionFactory: rcon.factory,
     ...options,
   });

@@ -10,6 +10,7 @@ import { useActiveServer } from '@aegis/web/core';
 import { useAuth } from '../auth';
 import { CreateServerModal } from '../server-settings';
 
+import { PlayersKpiCard } from './PlayersKpiCard';
 import { ServerHero } from './ServerHero';
 
 export function Dashboard() {
@@ -47,6 +48,12 @@ export function Dashboard() {
         )}
 
         {activeServer && <ServerHero key={activeServer.id} server={activeServer} />}
+
+        {activeServer && (
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            <PlayersKpiCard key={activeServer.id} server={activeServer} />
+          </div>
+        )}
 
         <CreateServerModal isOpen={isCreateModalOpen} onClose={() => setIsCreateModalOpen(false)} />
       </div>

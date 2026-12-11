@@ -10,6 +10,8 @@ export const serverQueryKeys = {
   list: () => [...serverQueryKeys.all, 'list'] as const,
   detail: (id: string) => [...serverQueryKeys.all, 'detail', id] as const,
   launchCommand: (id: string) => [...serverQueryKeys.all, 'launch-command', id] as const,
+  /** Live A2S info of a running server (DSM-00190). */
+  query: (id: string) => [...serverQueryKeys.all, 'query', id] as const,
   /** Client-only: the last scheduled stop that failed when due (SSE, DSM-00171). */
   stopFailure: (id: string) => [...serverQueryKeys.all, 'stop-failure', id] as const,
   /** Client-only: the last restart that failed in its stop or start phase (SSE, DSM-00172). */
@@ -54,6 +56,20 @@ export const serverQueries = {
       queryFn: () => apiClient.servers.getLaunchCommand(id),
       enabled: Boolean(id),
       // Mod changes on /mods alter the command; always refetch when the settings page mounts.
+      staleTime: 0,
+      meta: { suppressErrorToast: true },
+    }),
+  /**
+   * Live A2S info (DSM-00190). An unreachable server is a normal answer, so this never toasts.
+   * Polled while the page is visible; the server caches the answer for 5 s.
+   */
+  query: (id: string, { enabled }: { enabled: boolean }) =>
+    queryOptions({
+      queryKey: serverQueryKeys.query(id),
+      queryFn: () => apiClient.servers.getQuery(id),
+      enabled: Boolean(id) && enabled,
+      refetchInterval: 5_000,
+      // After a restart the old answer must not linger: refetch as soon as the server runs again.
       staleTime: 0,
       meta: { suppressErrorToast: true },
     }),

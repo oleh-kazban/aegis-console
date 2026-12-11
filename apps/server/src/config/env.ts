@@ -42,8 +42,8 @@ export const envSchema = z.object({
         return z.NEVER;
       }
     }),
-  // Time a new DayZ process must survive before it counts as running (DSM-00162).
-  DSM_SERVER_STARTUP_WINDOW_MS: z.coerce.number().int().min(0).default(60_000),
+  // Pause between two checks of a starting server for its first query answer (DSM-00191).
+  DSM_SERVER_READY_POLL_MS: z.coerce.number().int().min(100).default(2_000),
   DSM_SERVER_POLL_INTERVAL_MS: z.coerce.number().int().min(250).default(5_000),
   // Watchdog after RCON #shutdown before the DayZ process is force-killed (DSM-00163).
   DSM_SERVER_STOP_TIMEOUT_MS: z.coerce.number().int().min(1_000).default(60_000),

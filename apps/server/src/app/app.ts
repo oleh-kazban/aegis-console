@@ -44,6 +44,7 @@ import { ServerService } from '../services/server/server.service';
 import { ServerDzConfigService } from '../services/server/server-dz-config.service';
 import {
   type RconSessionFactory,
+  type ReadinessProbe,
   ServerLifecycleService,
 } from '../services/server/server-lifecycle.service';
 import { SteamSettingsService } from '../services/steam/steam-settings.service';
@@ -63,6 +64,8 @@ export interface BuildAppOptions {
   rconSessionFactory?: RconSessionFactory;
   /** Skip reconciling stored server processes on startup (tests that seed state later). */
   skipLifecycleReconcile?: boolean;
+  /** Readiness check for a starting server; tests inject one instead of opening UDP sockets. */
+  readinessProbe?: ReadinessProbe;
   /** A2S query client; tests inject a fake instead of opening UDP sockets (DSM-00190). */
   a2sQuery?: A2sQueryFn;
   /** Failed sign-in counters; tests inject one with a fake clock. */
@@ -132,7 +135,8 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
       rcon: options.rconSessionFactory,
     },
     {
-      startupWindowMs: options.config.DSM_SERVER_STARTUP_WINDOW_MS,
+      readyPollMs: options.config.DSM_SERVER_READY_POLL_MS,
+      readinessProbe: options.readinessProbe,
       stopTimeoutMs: options.config.DSM_SERVER_STOP_TIMEOUT_MS,
       pollIntervalMs: options.config.DSM_SERVER_POLL_INTERVAL_MS,
       logger: app.log,
