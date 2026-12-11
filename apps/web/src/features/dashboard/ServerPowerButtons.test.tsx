@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { apiClient } from '@aegis/api-client';
@@ -27,6 +27,7 @@ vi.mock('@aegis/api-client', async importOriginal => {
         getLaunchCommand: vi.fn(),
         start: vi.fn(),
         stop: vi.fn(),
+        forceStop: vi.fn(),
       },
     },
   };
@@ -47,6 +48,7 @@ describe('ServerPowerButtons', () => {
       serverDetail({ status: 'starting', runtime: { pid: 1, startedAt: AT } }),
     );
     vi.mocked(apiClient.servers.stop).mockResolvedValue(serverDetail({ status: 'stopping' }));
+    vi.mocked(apiClient.servers.forceStop).mockResolvedValue(serverDetail({ status: 'stopped' }));
   });
 
   it('offers only Start while the server is stopped, and starts it', async () => {
@@ -84,5 +86,28 @@ describe('ServerPowerButtons', () => {
     expect(start).toHaveAttribute('title');
     fireEvent.click(start);
     expect(apiClient.servers.start).not.toHaveBeenCalled();
+  });
+
+  it('force-stops only after a confirmation', async () => {
+    renderButtons('running');
+
+    fireEvent.click(screen.getByRole('button', { name: /^Force-stop$/ }));
+    expect(apiClient.servers.forceStop).not.toHaveBeenCalled();
+    fireEvent.click(
+      within(screen.getByRole('alertdialog')).getByRole('button', { name: /^Force-stop$/ }),
+    );
+    await waitFor(() => expect(apiClient.servers.forceStop).toHaveBeenCalledWith(SERVER_ID));
+  });
+
+  it('hides Force-stop when nothing runs', () => {
+    renderButtons('stopped');
+    expect(screen.queryByRole('button', { name: /^Force-stop$/ })).not.toBeInTheDocument();
+  });
+
+  it('keeps Force-stop reachable while the server is starting', () => {
+    renderButtons('starting');
+    expect(screen.getByRole('button', { name: /^Force-stop$/ })).not.toHaveAttribute(
+      'aria-disabled',
+    );
   });
 });

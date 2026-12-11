@@ -1,14 +1,12 @@
-import { type MouseEvent, useId, useState } from 'react';
+import { type MouseEvent, useId } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { OctagonX } from 'lucide-react';
 
-import { apiClient } from '@aegis/api-client';
 import type { ServerSummaryDto } from '@aegis/api-contracts';
 import { Button, Confirmation } from '@aegis/ui';
 
-import { getForceStopBlocker } from '../maintenance.utils';
-import { useServerLifecycleAction } from '../useServerLifecycleAction';
+import { useForceStop } from '../useForceStop';
 
 import { LifecycleActionTile } from './LifecycleActionTile';
 
@@ -23,28 +21,15 @@ export interface ForceStopServerTileProps {
 export function ForceStopServerTile({ server }: ForceStopServerTileProps) {
   const { t } = useTranslation();
   const hintId = useId();
-  const [confirmOpen, setConfirmOpen] = useState(false);
-
-  const forceStop = useServerLifecycleAction({
-    serverId: server.id,
-    request: id => apiClient.servers.forceStop(id),
-    successCode: 'SERVER_FORCE_STOPPED',
-    errorTitle: t('maintenance.forceStop.errorTitle'),
-  });
-
-  const blocker = getForceStopBlocker(server.status);
-  const isInert = blocker !== null || forceStop.isPending;
+  const forceStop = useForceStop(server);
+  const { blocker, isInert } = forceStop;
 
   const handleClick = (event: MouseEvent<HTMLButtonElement>) => {
     if (isInert) {
       event.preventDefault();
       return;
     }
-    setConfirmOpen(true);
-  };
-
-  const handleConfirm = () => {
-    forceStop.run(undefined, { onSuccess: () => setConfirmOpen(false) });
+    forceStop.open();
   };
 
   return (
@@ -69,8 +54,7 @@ export function ForceStopServerTile({ server }: ForceStopServerTileProps) {
         }
       />
 
-      {/* Closes by itself if the server stops on its own while the dialog is open. */}
-      {confirmOpen && !blocker && (
+      {forceStop.confirmOpen && (
         <Confirmation
           title={t('maintenance.forceStop.confirmTitle', { name: server.name })}
           description={t('maintenance.forceStop.confirmDescription')}
@@ -78,8 +62,8 @@ export function ForceStopServerTile({ server }: ForceStopServerTileProps) {
           confirmLabel={t('maintenance.forceStop.button')}
           cancelLabel={t('maintenance.forceStop.keepRunning')}
           isLoading={forceStop.isPending}
-          onConfirm={handleConfirm}
-          onCancel={() => setConfirmOpen(false)}
+          onConfirm={forceStop.confirm}
+          onCancel={forceStop.close}
         />
       )}
     </>

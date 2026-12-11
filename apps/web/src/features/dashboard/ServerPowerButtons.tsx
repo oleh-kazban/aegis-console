@@ -1,11 +1,11 @@
 import { useTranslation } from 'react-i18next';
 
-import { Play } from 'lucide-react';
+import { OctagonX, Play } from 'lucide-react';
 
 import { SERVER_STATUS, type ServerSummaryDto } from '@aegis/api-contracts';
-import { Button } from '@aegis/ui';
+import { Button, Confirmation } from '@aegis/ui';
 
-import { StopServerDialog, useGracefulStop, useStartServer } from '../maintenance';
+import { StopServerDialog, useForceStop, useGracefulStop, useStartServer } from '../maintenance';
 
 type GracefulButtonProps = { kind: 'stop' | 'restart'; server: ServerSummaryDto };
 
@@ -49,18 +49,61 @@ function StartButton({ server }: { server: ServerSummaryDto }) {
   );
 }
 
-/**
- * Shortcut to the Maintenance controls (DSM-00184): Start while the server is not running,
- * Restart and Stop while it is. Same blockers, dialogs and toasts as the Maintenance page.
- */
-export function ServerPowerButtons({ server }: { server: ServerSummaryDto }) {
-  if (server.status !== SERVER_STATUS.RUNNING) {
-    return <StartButton server={server} />;
+/** Kills the process after a confirmation. */
+function ForceStopButton({ server }: { server: ServerSummaryDto }) {
+  const { t } = useTranslation();
+  const forceStop = useForceStop(server);
+  // Only while a process exists, so a start or stop that hangs has a way out.
+  if (forceStop.blocker !== null) {
+    return null;
   }
+
   return (
     <>
-      <GracefulButton kind="restart" server={server} />
-      <GracefulButton kind="stop" server={server} />
+      <Button
+        variant="secondary"
+        destructive
+        leftIcon={OctagonX}
+        isLoading={forceStop.isPending}
+        aria-disabled={forceStop.isInert || undefined}
+        title={forceStop.blocker ?? undefined}
+        onClick={() => !forceStop.isInert && forceStop.open()}
+      >
+        {t('maintenance.forceStop.button')}
+      </Button>
+      {forceStop.confirmOpen && (
+        <Confirmation
+          title={t('maintenance.forceStop.confirmTitle', { name: server.name })}
+          description={t('maintenance.forceStop.confirmDescription')}
+          variant="danger"
+          confirmLabel={t('maintenance.forceStop.button')}
+          cancelLabel={t('maintenance.forceStop.keepRunning')}
+          isLoading={forceStop.isPending}
+          onConfirm={forceStop.confirm}
+          onCancel={forceStop.close}
+        />
+      )}
+    </>
+  );
+}
+
+/**
+ * Shortcut to the Maintenance controls (DSM-00184, DSM-00187): Start while the server is not
+ * running, Restart and Stop while it is, and Force-stop whenever a process exists. Same
+ * blockers, dialogs and toasts as the Maintenance page.
+ */
+export function ServerPowerButtons({ server }: { server: ServerSummaryDto }) {
+  return (
+    <>
+      {server.status === SERVER_STATUS.RUNNING ? (
+        <>
+          <GracefulButton kind="restart" server={server} />
+          <GracefulButton kind="stop" server={server} />
+        </>
+      ) : (
+        <StartButton server={server} />
+      )}
+      <ForceStopButton server={server} />
     </>
   );
 }

@@ -327,6 +327,23 @@ File locator, tail from offset, bounded buffer, event and contract, tests with t
 
 ---
 
+## [DSM-00187] Dashboard quick lifecycle actions
+
+- **Type**: `Story`
+- **Priority**: `P1 (High)`
+- **Status**: `DONE`
+- **Dependencies**: `DSM-00184, DSM-00169, DSM-00171, DSM-00172, DSM-00170`
+
+### Summary
+
+The dashboard hero hosts the same Start / Stop / Restart / Force-stop controls as the shell with identical rules and feedback.
+
+### Delivered Capabilities
+
+Reuse of the shell controls, tests.
+
+---
+
 ## [DSM-00184] Dashboard hero with server identity, connection info and uptime
 
 - **Type**: `Story`
