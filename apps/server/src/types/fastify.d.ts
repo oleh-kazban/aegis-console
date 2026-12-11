@@ -13,6 +13,7 @@ import type { ServerService } from '../services/server/server.service';
 import type { ServerDzConfigService } from '../services/server/server-dz-config.service';
 import type { ServerLifecycleService } from '../services/server/server-lifecycle.service';
 import type { SteamSettingsService } from '../services/steam/steam-settings.service';
+import type { ServerTelemetryService } from '../services/telemetry/server-telemetry.service';
 declare module 'fastify' {
   interface FastifyInstance {
     authenticate: (request: FastifyRequest, reply: FastifyReply) => Promise<void>;
@@ -39,6 +40,7 @@ declare module 'fastify' {
     serverService: ServerService;
     modService: ModService;
     serverQuery: ServerQueryService;
+    telemetry: ServerTelemetryService;
     steamSettingsService: SteamSettingsService;
   }
 }

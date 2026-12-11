@@ -29,6 +29,12 @@ vi.mock('./PlayersKpiCard', () => ({
   PlayersKpiCard: ({ server }: { server: ServerSummaryDto }) => <div>players of {server.name}</div>,
 }));
 
+vi.mock('./TelemetryKpiCards', () => ({
+  TelemetryKpiCards: ({ server }: { server: ServerSummaryDto }) => (
+    <div>telemetry of {server.name}</div>
+  ),
+}));
+
 describe('Dashboard Component', () => {
   const mockAuthContext = {
     user: {

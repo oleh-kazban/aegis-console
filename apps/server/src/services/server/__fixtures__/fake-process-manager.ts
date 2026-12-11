@@ -4,6 +4,7 @@ import type {
   ProcessExit,
   ProcessIdentity,
   ProcessManager,
+  ProcessUsage,
   SpawnSpec,
 } from '@aegis/platform';
 
@@ -13,6 +14,8 @@ import type {
  */
 export class FakeProcessManager implements ProcessManager {
   readonly alive = new Map<number, string>();
+  /** What `readUsage` reports per PID; a running PID without an entry reads as idle. */
+  readonly usage = new Map<number, ProcessUsage>();
   readonly spawnCalls: SpawnSpec[] = [];
   readonly killCalls: ProcessIdentity[] = [];
   spawnError: unknown = null;
@@ -42,6 +45,13 @@ export class FakeProcessManager implements ProcessManager {
   async readIdentity(pid: number): Promise<ProcessIdentity | null> {
     const token = this.alive.get(pid);
     return token ? { pid, startToken: token } : null;
+  }
+
+  async readUsage(pid: number): Promise<ProcessUsage | null> {
+    if (!this.alive.has(pid)) {
+      return null;
+    }
+    return this.usage.get(pid) ?? { cpuSeconds: 0, memoryBytes: 0 };
   }
 
   async isAlive(identity: ProcessIdentity): Promise<boolean> {

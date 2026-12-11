@@ -12,6 +12,7 @@ import { CreateServerModal } from '../server-settings';
 
 import { PlayersKpiCard } from './PlayersKpiCard';
 import { ServerHero } from './ServerHero';
+import { TelemetryKpiCards } from './TelemetryKpiCards';
 
 export function Dashboard() {
   const { t } = useTranslation();
@@ -50,8 +51,9 @@ export function Dashboard() {
         {activeServer && <ServerHero key={activeServer.id} server={activeServer} />}
 
         {activeServer && (
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5">
             <PlayersKpiCard key={activeServer.id} server={activeServer} />
+            <TelemetryKpiCards key={`telemetry-${activeServer.id}`} server={activeServer} />
           </div>
         )}
 

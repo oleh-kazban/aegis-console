@@ -25,6 +25,20 @@ export const dashboardEnUS = {
     },
     loading: 'Checking the server',
   },
+  telemetry: {
+    serverCpu: 'Server CPU',
+    serverMemory: 'Server memory',
+    hostCpu: 'Host CPU',
+    hostMemory: 'Host memory',
+    notRunning: 'Server is not running',
+    waiting: 'Waiting for the first reading',
+    measuring: 'Measuring',
+    unavailable: 'Readings are unavailable',
+    loading: 'Loading readings',
+    units: { gb: 'GB' },
+    // Under the used host memory, e.g. "of 32.0 GB".
+    ofTotal: 'of {{total}} GB',
+  },
   // Unit suffixes of the uptime, e.g. "2h 14m".
   uptimeUnits: {
     d: 'd',

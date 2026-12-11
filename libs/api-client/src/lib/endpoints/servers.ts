@@ -15,6 +15,8 @@ import {
   serverQuerySchema,
   type ServerSummaryDto,
   serverSummarySchema,
+  type ServerTelemetryDto,
+  serverTelemetrySchema,
   type StopServerRequestDto,
   type UpdateServerDto,
   type ValidateServerPathsRequestDto,
@@ -62,6 +64,10 @@ export function createServersEndpoint(client: HttpClient) {
     /** Live A2S info of a running server, or why there is none (DSM-00190). */
     getQuery: (id: string): Promise<ServerQueryDto> =>
       client.get(`/api/v1/servers/${id}/query`, serverQuerySchema),
+
+    /** The latest CPU and memory samples of a running server (DSM-00177, DSM-00178). */
+    getTelemetry: (id: string): Promise<ServerTelemetryDto> =>
+      client.get(`/api/v1/servers/${id}/telemetry`, serverTelemetrySchema),
 
     /** Starts the server process (DSM-00162); resolves with the server as `starting`. */
     start: (id: string): Promise<ServerDetailDto> =>

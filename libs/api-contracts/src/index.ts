@@ -15,3 +15,4 @@ export * from './lib/server-defaults';
 export * from './lib/session.contract';
 export * from './lib/setup.contract';
 export * from './lib/steam.contract';
+export * from './lib/telemetry.contract';

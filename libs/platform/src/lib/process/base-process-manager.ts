@@ -8,6 +8,7 @@ import {
   type ProcessIdentity,
   type ProcessManager,
   ProcessSpawnError,
+  type ProcessUsage,
   type SpawnSpec,
 } from './process-manager.types';
 import { errnoCode, type ProcessSystem } from './process-system';
@@ -27,6 +28,7 @@ export abstract class BaseProcessManager implements ProcessManager {
   constructor(protected readonly system: ProcessSystem) {}
 
   abstract readIdentity(pid: number): Promise<ProcessIdentity | null>;
+  abstract readUsage(pid: number): Promise<ProcessUsage | null>;
   abstract killTree(identity: ProcessIdentity, options?: KillTreeOptions): Promise<KillResult>;
 
   async spawn(spec: SpawnSpec): Promise<ManagedProcess> {

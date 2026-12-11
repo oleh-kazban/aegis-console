@@ -29,6 +29,14 @@ export interface ManagedProcess {
   exited: Promise<ProcessExit>;
 }
 
+/** Resource use of one process at one moment (DSM-00177). */
+export interface ProcessUsage {
+  /** Total processor time the process has used so far, in seconds (all cores summed). */
+  cpuSeconds: number;
+  /** Resident memory (working set) in bytes. */
+  memoryBytes: number;
+}
+
 export type KillResult = 'killed' | 'not_running' | 'identity_mismatch';
 
 export interface KillTreeOptions {
@@ -49,6 +57,8 @@ export interface ProcessManager {
   isAlive(identity: ProcessIdentity): Promise<boolean>;
   /** Cheap PID existence check for frequent polling; does not verify identity. */
   isPidRunning(pid: number): boolean;
+  /** CPU time and memory of a running process, or `null` when no process has this PID. */
+  readUsage(pid: number): Promise<ProcessUsage | null>;
   /** Kills the process and every descendant. Never signals a PID whose identity changed. */
   killTree(identity: ProcessIdentity, options?: KillTreeOptions): Promise<KillResult>;
 }

@@ -166,4 +166,35 @@ describe('applyServerStatusChanged', () => {
     applyServerStatusChanged(queryClient, payload);
     expect(queryClient.getQueryData(serverQueryKeys.list())).toBe(before);
   });
+
+  it('clears loaded telemetry when the process is gone, keeps it while it runs, and creates none', () => {
+    const sample = {
+      at: AT,
+      process: { cpuPercent: 1, memoryBytes: 1 },
+      host: {
+        cpuPercent: 1,
+        memoryTotalBytes: 2,
+        memoryUsedBytes: 1,
+        diskFreeBytes: null,
+        diskTotalBytes: null,
+      },
+    };
+    const queryClient = seededClient();
+    queryClient.setQueryData(serverQueryKeys.telemetry(ID), { samples: [sample] });
+    const event = (status: 'running' | 'stopped') => ({
+      serverId: ID,
+      status,
+      lastExit: null,
+      pendingStop: null,
+      restartRequested: false,
+    });
+
+    applyServerStatusChanged(queryClient, event('running'));
+    expect(queryClient.getQueryData(serverQueryKeys.telemetry(ID))).toEqual({ samples: [sample] });
+    applyServerStatusChanged(queryClient, event('stopped'));
+    expect(queryClient.getQueryData(serverQueryKeys.telemetry(ID))).toEqual({ samples: [] });
+
+    applyServerStatusChanged(queryClient, { ...event('stopped'), serverId: OTHER });
+    expect(queryClient.getQueryData(serverQueryKeys.telemetry(OTHER))).toBeUndefined();
+  });
 });

@@ -12,6 +12,8 @@ export const serverQueryKeys = {
   launchCommand: (id: string) => [...serverQueryKeys.all, 'launch-command', id] as const,
   /** Live A2S info of a running server (DSM-00190). */
   query: (id: string) => [...serverQueryKeys.all, 'query', id] as const,
+  /** CPU and memory samples of a running server (DSM-00177); SSE appends to it. */
+  telemetry: (id: string) => [...serverQueryKeys.all, 'telemetry', id] as const,
   /** Client-only: the last scheduled stop that failed when due (SSE, DSM-00171). */
   stopFailure: (id: string) => [...serverQueryKeys.all, 'stop-failure', id] as const,
   /** Client-only: the last restart that failed in its stop or start phase (SSE, DSM-00172). */
@@ -71,6 +73,19 @@ export const serverQueries = {
       refetchInterval: 5_000,
       // After a restart the old answer must not linger: refetch as soon as the server runs again.
       staleTime: 0,
+      meta: { suppressErrorToast: true },
+    }),
+  /**
+   * The latest samples (DSM-00177). Loaded once, then kept current by `server.telemetry` events
+   * (DSM-00179), so there is no polling; the 30 s stale time refetches after a broken stream.
+   * A failure shows inline on the cards, so it never toasts.
+   */
+  telemetry: (id: string, { enabled }: { enabled: boolean }) =>
+    queryOptions({
+      queryKey: serverQueryKeys.telemetry(id),
+      queryFn: () => apiClient.servers.getTelemetry(id),
+      enabled: Boolean(id) && enabled,
+      staleTime: 30_000,
       meta: { suppressErrorToast: true },
     }),
   /** Filled only by the SSE handler; never fetched from the API. */

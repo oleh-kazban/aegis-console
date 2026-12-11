@@ -9,7 +9,7 @@ import Fastify, {
   type FastifyServerOptions,
 } from 'fastify';
 
-import { type UserRole } from '@aegis/api-contracts';
+import { isServerActiveStatus, type UserRole } from '@aegis/api-contracts';
 import { configureVaultKeyDir, type DatabaseInstance, initDatabase } from '@aegis/database';
 import { createProcessManager, type ProcessManager } from '@aegis/platform';
 
@@ -27,6 +27,7 @@ import { registerServerLifecycleRoutes } from '../routes/server-lifecycle';
 import { registerServerLogRoutes } from '../routes/server-logs';
 import { registerServerModsRoutes } from '../routes/server-mods';
 import { registerServerQueryRoutes } from '../routes/server-query';
+import { registerServerTelemetryRoutes } from '../routes/server-telemetry';
 import { registerServersRoutes } from '../routes/servers';
 import { registerSessionsRoutes } from '../routes/sessions';
 import { registerSetupRoutes } from '../routes/setup';
@@ -48,6 +49,7 @@ import {
   ServerLifecycleService,
 } from '../services/server/server-lifecycle.service';
 import { SteamSettingsService } from '../services/steam/steam-settings.service';
+import { ServerTelemetryService } from '../services/telemetry/server-telemetry.service';
 import { sendApiError } from '../utils/api-error';
 import { serializeRequest } from '../utils/log-redaction';
 
@@ -125,11 +127,12 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
     }),
   );
 
+  const processManager = options.processManager ?? createProcessManager();
   const lifecycle = new ServerLifecycleService(
     {
       db: dbInstance.db,
       sqlite: dbInstance.sqlite,
-      processes: options.processManager ?? createProcessManager(),
+      processes: processManager,
       locks,
       configSync: serverDzConfig,
       rcon: options.rconSessionFactory,
@@ -144,6 +147,27 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
     },
   );
   app.decorate('lifecycle', lifecycle);
+
+  const telemetry = new ServerTelemetryService({
+    readUsage: pid => processManager.readUsage(pid),
+    listActive: () =>
+      app.serverService
+        .list()
+        .flatMap(server =>
+          isServerActiveStatus(server.status) && server.processPid !== null
+            ? [{ id: server.id, pid: server.processPid, installPath: server.installPath }]
+            : [],
+        ),
+    broadcast: (event, data) => sseHub.broadcast(event, data),
+    logger: app.log,
+  });
+  app.decorate('telemetry', telemetry);
+  app.addHook('onReady', async () => {
+    telemetry.start();
+  });
+  app.addHook('onClose', async () => {
+    telemetry.close();
+  });
   if (!options.skipLifecycleReconcile) {
     // A failed reconciliation must not keep DSM from booting (health then reports the cause).
     app.addHook('onReady', async () => {
@@ -334,6 +358,7 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
   app.register(registerServerConfigRoutes, { prefix: '/api/v1/servers' });
   app.register(registerLaunchCommandRoutes, { prefix: '/api/v1/servers' });
   app.register(registerServerQueryRoutes, { prefix: '/api/v1/servers' });
+  app.register(registerServerTelemetryRoutes, { prefix: '/api/v1/servers' });
   app.register(registerServerLifecycleRoutes, { prefix: '/api/v1/servers' });
   app.register(registerServerLogRoutes, { prefix: '/api/v1/servers' });
   app.register(registerRealtimeRoutes, { prefix: '/api/v1/realtime' });

@@ -412,6 +412,23 @@ KPI card, unavailable state, tests.
 
 ---
 
+## [DSM-00185] Dashboard CPU and memory KPI cards
+
+- **Type**: `Story`
+- **Priority**: `P1 (High)`
+- **Status**: `DONE`
+- **Dependencies**: `DSM-00184, DSM-00178, DSM-00179`
+
+### Summary
+
+KPI cards show the server process and host CPU and memory from the latest telemetry, updating live, with a clear "server not running" state.
+
+### Delivered Capabilities
+
+Four KPI cards, live updates, stopped state, tests.
+
+---
+
 ## [DSM-00184] Dashboard hero with server identity, connection info and uptime
 
 - **Type**: `Story`
@@ -426,6 +443,74 @@ KPI card, unavailable state, tests.
 ### Delivered Capabilities
 
 Hero banner bound to server detail, status tag, uptime from `runtime.startedAt`, empty state, tests.
+
+---
+
+## [DSM-00179] Push telemetry samples over SSE
+
+- **Type**: `Story`
+- **Priority**: `P1 (High)`
+- **Status**: `DONE`
+- **Dependencies**: `DSM-00177`
+
+### Summary
+
+Each sample is broadcast as a `server.telemetry` SSE event; the interval can be set to 2 s, 5 s or 30 s (default 5 s).
+
+### Delivered Capabilities
+
+Event contract, push of every sample, tests.
+
+---
+
+## [DSM-00178] Sample host CPU, memory and disk headroom
+
+- **Type**: `Story`
+- **Priority**: `P1 (High)`
+- **Status**: `DONE`
+- **Dependencies**: `DSM-00177`
+
+### Summary
+
+Telemetry also reports host CPU %, total/used memory, and free space on the volume holding the server install.
+
+### Delivered Capabilities
+
+Host sampler, backward-compatible contract extension, tests.
+
+---
+
+## [DSM-00177] Sample the DayZ server process's CPU and memory
+
+- **Type**: `Story`
+- **Priority**: `P1 (High)`
+- **Status**: `DONE`
+- **Dependencies**: `DSM-00176, DSM-00162`
+
+### Summary
+
+While a server runs, the backend samples its CPU (core-normalised %) and resident memory at a fixed interval into a bounded in-memory buffer; `GET /api/v1/servers/:id/telemetry` returns the latest samples. Sampling stops with the server.
+
+### Delivered Capabilities
+
+Platform sampler adapter (Windows + Linux), ring buffer, read endpoint and contract, tests with fake samplers.
+
+---
+
+## [DSM-00176] Spike: process and host resource sampling on Windows and Linux
+
+- **Type**: `Spike`
+- **Priority**: `P1 (High)`
+- **Status**: `DONE`
+- **Dependencies**: `None`
+
+### Summary
+
+Establish how to sample the DayZ process's CPU, memory, disk I/O, network and handle count, and host CPU/memory/disk, on Windows and Linux without third-party CLI tools, and the cost per sample. Output: ADR with the approach per metric and the infeasible ones.
+
+### Delivered Capabilities
+
+Prototype measurements, ADR.
 
 ---
 

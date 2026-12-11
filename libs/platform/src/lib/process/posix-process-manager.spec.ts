@@ -127,3 +127,34 @@ describe('PosixProcessManager.killTree', () => {
     });
   });
 });
+
+describe('PosixProcessManager.readUsage', () => {
+  // utime and stime are the 12th and 13th fields after the `(comm)` field.
+  function usageFiles(utime: number, stime: number, residentPages: number) {
+    const after = Array<string>(20).fill('0');
+    after[0] = 'S';
+    after[11] = String(utime);
+    after[12] = String(stime);
+    return (path: string) =>
+      path.endsWith('/statm')
+        ? `100000 ${residentPages} 10 1 0 5 0`
+        : `4242 (Day Z) ${after.join(' ')}`;
+  }
+
+  it('sums user and system ticks into seconds and converts resident pages to bytes', async () => {
+    const manager = new PosixProcessManager(createFakeSystem({ readFile: usageFiles(250, 50, 3) }));
+    expect(await manager.readUsage(4242)).toEqual({ cpuSeconds: 3, memoryBytes: 3 * 4096 });
+  });
+
+  it('returns null for invalid PIDs, exited processes and unreadable numbers', async () => {
+    expect(await new PosixProcessManager(createFakeSystem()).readUsage(0)).toBeNull();
+    const gone = createFakeSystem({
+      readFile: () => {
+        throw osError('ENOENT');
+      },
+    });
+    expect(await new PosixProcessManager(gone).readUsage(4242)).toBeNull();
+    const garbled = createFakeSystem({ readFile: () => '4242 (x) S 1' });
+    expect(await new PosixProcessManager(garbled).readUsage(4242)).toBeNull();
+  });
+});

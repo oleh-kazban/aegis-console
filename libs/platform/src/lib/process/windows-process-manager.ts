@@ -1,7 +1,12 @@
 import path from 'node:path';
 
 import { BaseProcessManager, KILL_CONFIRM_TIMEOUT_MS } from './base-process-manager';
-import { type KillResult, type ProcessIdentity, ProcessKillError } from './process-manager.types';
+import {
+  type KillResult,
+  type ProcessIdentity,
+  ProcessKillError,
+  type ProcessUsage,
+} from './process-manager.types';
 import { nodeProcessSystem, type ProcessSystem } from './process-system';
 
 const POWERSHELL_TIMEOUT_MS = 15_000;
@@ -48,6 +53,28 @@ export class WindowsProcessManager extends BaseProcessManager {
     }
     const created = result.stdout.trim();
     return created ? { pid, startToken: `win32:${created}` } : null;
+  }
+
+  /** One PowerShell call returns both numbers; `Get-Process` text is culture-invariant. */
+  async readUsage(pid: number): Promise<ProcessUsage | null> {
+    if (!Number.isInteger(pid) || pid <= 0) {
+      return null;
+    }
+    // `pid` is a validated positive integer, so interpolating it into the command is safe.
+    const script = `$p = Get-Process -Id ${pid} -ErrorAction SilentlyContinue; if ($p) { "$($p.TotalProcessorTime.TotalSeconds) $($p.WorkingSet64)" }`;
+    const result = await this.system.execFile(
+      this.tools.powershell,
+      ['-NoProfile', '-NonInteractive', '-Command', script],
+      POWERSHELL_TIMEOUT_MS,
+    );
+    if (result.code !== 0) {
+      const reason = result.stderr.trim() || `exit code ${result.code ?? 'none'}`;
+      throw new Error(`Failed to read the resource use of process ${pid}: ${reason}`);
+    }
+    const [cpu, memory] = result.stdout.trim().split(' ').map(Number);
+    return Number.isFinite(cpu) && Number.isFinite(memory)
+      ? { cpuSeconds: cpu, memoryBytes: memory }
+      : null;
   }
 
   /** Force-kills the process and all descendants; DayZ's graceful stop is RCON's job (DSM-00163). */

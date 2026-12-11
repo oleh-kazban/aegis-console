@@ -4,12 +4,19 @@ import {
   type KillTreeOptions,
   type ProcessIdentity,
   ProcessKillError,
+  type ProcessUsage,
 } from './process-manager.types';
 import { errnoCode, nodeProcessSystem, type ProcessSystem } from './process-system';
 
 export const DEFAULT_POSIX_GRACE_MS = 10_000;
 /** `/proc/<pid>/stat` field 22 (starttime) is the 20th field after the `(comm)` field. */
 const STARTTIME_INDEX_AFTER_COMM = 19;
+/** `utime` and `stime` (fields 14 and 15) follow the `(comm)` and state fields. */
+const UTIME_INDEX_AFTER_COMM = 11;
+// shortcut: Linux counts CPU time in 1/100 s ticks and pages are 4 KiB on every supported
+// platform; read sysconf through a helper only if an architecture with other values is supported.
+const CLOCK_TICKS_PER_SECOND = 100;
+const PAGE_SIZE_BYTES = 4096;
 
 /**
  * Linux adapter: processes run in their own process group (`detached: true`), so the whole tree is
@@ -38,6 +45,36 @@ export class PosixProcessManager extends BaseProcessManager {
       .split(/\s+/);
     const startTime = fields[STARTTIME_INDEX_AFTER_COMM];
     return startTime && /^\d+$/.test(startTime) ? { pid, startToken: `linux:${startTime}` } : null;
+  }
+
+  async readUsage(pid: number): Promise<ProcessUsage | null> {
+    if (!Number.isInteger(pid) || pid <= 0) {
+      return null;
+    }
+    let stat: string;
+    let statm: string;
+    try {
+      [stat, statm] = await Promise.all([
+        this.system.readFile(`/proc/${pid}/stat`),
+        this.system.readFile(`/proc/${pid}/statm`),
+      ]);
+    } catch {
+      // The process has exited.
+      return null;
+    }
+    const fields = stat
+      .slice(stat.lastIndexOf(')') + 1)
+      .trim()
+      .split(/\s+/);
+    const ticks =
+      Number(fields[UTIME_INDEX_AFTER_COMM]) + Number(fields[UTIME_INDEX_AFTER_COMM + 1]);
+    const residentPages = Number(statm.trim().split(/\s+/)[1]);
+    return Number.isFinite(ticks) && Number.isFinite(residentPages)
+      ? {
+          cpuSeconds: ticks / CLOCK_TICKS_PER_SECOND,
+          memoryBytes: residentPages * PAGE_SIZE_BYTES,
+        }
+      : null;
   }
 
   async killTree(identity: ProcessIdentity, options: KillTreeOptions = {}): Promise<KillResult> {

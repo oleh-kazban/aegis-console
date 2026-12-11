@@ -302,6 +302,36 @@ describe('Servers Endpoint', () => {
     });
   });
 
+  describe('getTelemetry', () => {
+    it('fetches and validates the latest samples', async () => {
+      const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+        new Response(JSON.stringify({ samples: [] }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        }),
+      );
+
+      expect(await servers.getTelemetry(validUuid)).toEqual({ samples: [] });
+      expect(fetchSpy).toHaveBeenCalledWith(
+        `https://test-server/api/v1/servers/${validUuid}/telemetry`,
+        expect.objectContaining({ method: 'GET' }),
+      );
+    });
+
+    it('rejects a sample without a host reading', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      const bad = { at: '2026-12-12T10:00:00.000Z', process: { cpuPercent: 1, memoryBytes: 1 } };
+      vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+        new Response(JSON.stringify({ samples: [bad] }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        }),
+      );
+
+      await expect(servers.getTelemetry(validUuid)).rejects.toBeInstanceOf(ValidationError);
+    });
+  });
+
   describe('getLaunchCommand', () => {
     it('fetches and validates the compiled launch command preview', async () => {
       const mockResponse = {

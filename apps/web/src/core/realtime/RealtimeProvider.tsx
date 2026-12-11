@@ -6,6 +6,7 @@ import {
   SERVER_RESTART_FAILED_EVENT,
   SERVER_STATUS_CHANGED_EVENT,
   SERVER_STOP_FAILED_EVENT,
+  SERVER_TELEMETRY_EVENT,
   STEAM_AUTH_CHALLENGE_EVENT,
   STEAM_AUTH_CHALLENGE_EXPIRED_EVENT,
   STEAM_AUTH_FAILED_EVENT,
@@ -27,6 +28,7 @@ import {
 import { applyServerRestartFailed } from './server-restart-failed.realtime';
 import { applyServerStatusChanged } from './server-status.realtime';
 import { applyServerStopFailed } from './server-stop-failed.realtime';
+import { applyServerTelemetry } from './server-telemetry.realtime';
 import { requestSseTicket } from './sse-ticket';
 
 /** Events delivered only to `useRealtimeEvent` listeners (features own the handling). */
@@ -67,6 +69,7 @@ export function RealtimeProvider({ children, createEventSource }: RealtimeProvid
       [SERVER_STATUS_CHANGED_EVENT]: data => applyServerStatusChanged(queryClient, data),
       [SERVER_STOP_FAILED_EVENT]: data => applyServerStopFailed(queryClient, data),
       [SERVER_RESTART_FAILED_EVENT]: data => applyServerRestartFailed(queryClient, data),
+      [SERVER_TELEMETRY_EVENT]: data => applyServerTelemetry(queryClient, data),
     };
     const connection = new RealtimeConnection({
       getTicket: requestSseTicket,

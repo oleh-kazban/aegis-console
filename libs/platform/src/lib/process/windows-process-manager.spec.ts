@@ -129,3 +129,32 @@ describe('WindowsProcessManager.killTree', () => {
     );
   });
 });
+
+describe('WindowsProcessManager.readUsage', () => {
+  it('reads CPU seconds and working set from one PowerShell call without a shell string', async () => {
+    const { system, manager } = managerWith({ identity: '12.5 734003200\r\n' });
+    expect(await manager.readUsage(4242)).toEqual({ cpuSeconds: 12.5, memoryBytes: 734003200 });
+    expect(system.execCalls[0].command).toBe(TOOLS.powershell);
+    expect(system.execCalls[0].args.at(-1)).toContain('Get-Process -Id 4242');
+  });
+
+  it('returns null for invalid PIDs, a missing process and unreadable output', async () => {
+    const { manager } = managerWith({ identity: '' });
+    expect(await manager.readUsage(-1)).toBeNull();
+    expect(await manager.readUsage(4242)).toBeNull();
+    expect(await managerWith({ identity: 'garbage' }).manager.readUsage(4242)).toBeNull();
+  });
+
+  it('throws with the PowerShell error when the call fails', async () => {
+    const system = createFakeSystem({
+      execFile: () => ({ code: 1, stdout: '', stderr: 'boom' }),
+    });
+    await expect(new WindowsProcessManager(system).readUsage(4242)).rejects.toThrow(
+      'Failed to read the resource use of process 4242: boom',
+    );
+    const silent = createFakeSystem({ execFile: () => ({ code: null, stdout: '', stderr: '' }) });
+    await expect(new WindowsProcessManager(silent).readUsage(4242)).rejects.toThrow(
+      'exit code none',
+    );
+  });
+});
