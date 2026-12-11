@@ -272,6 +272,36 @@ describe('Servers Endpoint', () => {
     );
   });
 
+  describe('getQuery', () => {
+    it('fetches and validates the live query state', async () => {
+      const unavailable = { available: false, reason: 'not-running' };
+      const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+        new Response(JSON.stringify(unavailable), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        }),
+      );
+
+      expect(await servers.getQuery(validUuid)).toEqual(unavailable);
+      expect(fetchSpy).toHaveBeenCalledWith(
+        `https://test-server/api/v1/servers/${validUuid}/query`,
+        expect.objectContaining({ method: 'GET' }),
+      );
+    });
+
+    it('rejects a payload with an unknown reason', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+        new Response(JSON.stringify({ available: false, reason: 'asleep' }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        }),
+      );
+
+      await expect(servers.getQuery(validUuid)).rejects.toBeInstanceOf(ValidationError);
+    });
+  });
+
   describe('getLaunchCommand', () => {
     it('fetches and validates the compiled launch command preview', async () => {
       const mockResponse = {

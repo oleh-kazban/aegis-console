@@ -7,6 +7,7 @@ export * from './lib/log.contract';
 export * from './lib/mod.contract';
 export * from './lib/path-rules';
 export * from './lib/profile.contract';
+export * from './lib/query.contract';
 export * from './lib/realtime.contract';
 export * from './lib/server.contract';
 export * from './lib/server-config.contract';

@@ -327,6 +327,23 @@ File locator, tail from offset, bounded buffer, event and contract, tests with t
 
 ---
 
+## [DSM-00190] Expose live query info for a running server
+
+- **Type**: `Story`
+- **Priority**: `P2 (Medium)`
+- **Status**: `DONE`
+- **Dependencies**: `DSM-00189, DSM-00162`
+
+### Summary
+
+`GET /api/v1/servers/:id/query` returns A2S info for a running server, cached briefly to avoid flooding, or a typed unavailable state.
+
+### Delivered Capabilities
+
+Route, contract, short cache, tests.
+
+---
+
 ## [DSM-00189] Steam A2S_INFO query client
 
 - **Type**: `Story`

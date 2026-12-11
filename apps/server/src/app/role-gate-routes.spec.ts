@@ -23,6 +23,7 @@ const ADMIN_GUARDED_ROUTES = [
   'GET /api/v1/servers/:id/config/server-dz/revisions',
   'GET /api/v1/servers/:id/config/server-dz/revisions/:revisionId',
   'GET /api/v1/servers/:id/launch-command',
+  'GET /api/v1/servers/:id/query',
   'GET /api/v1/settings/steam',
   'GET /api/v1/workshop/search',
   'PATCH /api/v1/servers/:id',

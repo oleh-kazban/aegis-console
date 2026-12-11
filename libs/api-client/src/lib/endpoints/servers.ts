@@ -11,6 +11,8 @@ import {
   type ServerLogKind,
   type ServerLogTailDto,
   serverLogTailSchema,
+  type ServerQueryDto,
+  serverQuerySchema,
   type ServerSummaryDto,
   serverSummarySchema,
   type StopServerRequestDto,
@@ -56,6 +58,10 @@ export function createServersEndpoint(client: HttpClient) {
 
     getLaunchCommand: (id: string): Promise<LaunchCommandPreviewDto> =>
       client.get(`/api/v1/servers/${id}/launch-command`, launchCommandPreviewSchema),
+
+    /** Live A2S info of a running server, or why there is none (DSM-00190). */
+    getQuery: (id: string): Promise<ServerQueryDto> =>
+      client.get(`/api/v1/servers/${id}/query`, serverQuerySchema),
 
     /** Starts the server process (DSM-00162); resolves with the server as `starting`. */
     start: (id: string): Promise<ServerDetailDto> =>

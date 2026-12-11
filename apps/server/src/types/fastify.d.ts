@@ -5,6 +5,7 @@ import type { DatabaseInstance, DsmDatabase } from '@aegis/database';
 
 import type { DataPaths } from '../config/data-dir';
 import type { LoginAttemptGuard } from '../services/identity/attempt-guard';
+import type { ServerQueryService } from '../services/query/server-query.service';
 import type { SseHub } from '../services/realtime/sse-hub';
 import type { SseTicketStore } from '../services/realtime/sse-ticket-store';
 import type { ModService } from '../services/server/mod.service';
@@ -37,6 +38,7 @@ declare module 'fastify' {
     serverDzConfig: ServerDzConfigService;
     serverService: ServerService;
     modService: ModService;
+    serverQuery: ServerQueryService;
     steamSettingsService: SteamSettingsService;
   }
 }
