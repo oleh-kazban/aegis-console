@@ -38,6 +38,20 @@ describe('HeroBanner Component', () => {
     expect(screen.getByTestId('hero')).toBe(container.firstElementChild);
   });
 
+  it('keeps the replaced picture under the new one so they crossfade', () => {
+    const { container, rerender } = render(<HeroBanner backgroundImage="/a.jpg" />);
+    const pictures = () =>
+      [...container.querySelectorAll<HTMLElement>('div')]
+        .map(el => el.style.backgroundImage)
+        .filter(value => value.startsWith('url'));
+
+    rerender(<HeroBanner backgroundImage="/b.jpg" />);
+    expect(pictures()).toEqual(['url("/a.jpg")', 'url("/b.jpg")']);
+
+    rerender(<HeroBanner backgroundImage="/c.jpg" />);
+    expect(pictures()).toEqual(['url("/b.jpg")', 'url("/c.jpg")']);
+  });
+
   it('renders background image when backgroundImage prop is provided', () => {
     const bgUrl = '/assets/images/misty-chernarus-bg.jpg';
     const { container } = render(<HeroBanner backgroundImage={bgUrl} data-testid="hero" />);

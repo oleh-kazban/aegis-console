@@ -327,6 +327,23 @@ File locator, tail from offset, bounded buffer, event and contract, tests with t
 
 ---
 
+## [DSM-00184] Dashboard hero with server identity, connection info and uptime
+
+- **Type**: `Story`
+- **Priority**: `P0 (Critical)`
+- **Status**: `DONE`
+- **Dependencies**: `None`
+
+### Summary
+
+`/dashboard` replaces the placeholder with a hero for the active server showing name, IP, game and query ports, lifecycle status and uptime since start, plus an empty state when no server exists.
+
+### Delivered Capabilities
+
+Hero banner bound to server detail, status tag, uptime from `runtime.startedAt`, empty state, tests.
+
+---
+
 ## [DSM-00175] Move the Steam auth challenge onto the shared SSE subscription
 
 - **Type**: `Task`

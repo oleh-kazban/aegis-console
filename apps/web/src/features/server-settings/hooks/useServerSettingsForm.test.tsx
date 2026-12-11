@@ -52,6 +52,7 @@ const detail: ServerDetailDto = {
   restartRequested: false,
   maxPlayers: 60,
   rconIp: '127.0.0.1',
+  publicAddress: null,
   rconPassword: 'current-rcon-secret',
 };
 
@@ -353,7 +354,11 @@ describe('useServerSettingsForm', () => {
         result.current.handleSubmit(submitEvent);
       });
 
-      expect(onSave.mock.calls[0][0]).toEqual({ description: 'Edited', isDefault: false });
+      expect(onSave.mock.calls[0][0]).toEqual({
+        description: 'Edited',
+        publicAddress: null,
+        isDefault: false,
+      });
     });
 
     it('onSaved resets rconPassword, missionPath and launchOptions from the saved server', () => {

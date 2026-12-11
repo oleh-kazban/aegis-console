@@ -41,6 +41,7 @@ function serverRow(overrides: Partial<Server> = {}): Server {
     queryPort: 27016,
     rconPort: 2310,
     rconIp: '127.0.0.1',
+    publicAddress: null,
     maxPlayers: 60,
     rconPassword: null,
     rconPasswordEncrypted: null,

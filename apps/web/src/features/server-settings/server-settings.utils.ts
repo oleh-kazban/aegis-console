@@ -1,5 +1,6 @@
 import {
   portSchema,
+  publicAddressSchema,
   rconIpSchema,
   rconPasswordSchema,
   type ServerDetailDto,
@@ -24,6 +25,7 @@ export interface ServerSettingsValidationInput {
   queryPort: number;
   rconPort: number;
   rconIp: string;
+  publicAddress: string;
 }
 
 function validateNetworkAndPaths(
@@ -55,11 +57,18 @@ function validateNetworkAndPaths(
 export function validateServerSettingsForm(
   input: ServerSettingsValidationInput,
 ): Record<string, string> {
-  if (input.isServerLocked) {
-    return {};
+  const errors: Record<string, string> = {};
+  // Editable while the server runs, so it is checked before the locked fields are skipped.
+  const publicAddress = input.publicAddress.trim();
+  const addressResult = publicAddressSchema.safeParse(publicAddress);
+  if (publicAddress && !addressResult.success) {
+    errors.publicAddress = translateServerIssue(addressResult.error.issues[0], 'publicAddress');
   }
 
-  const errors: Record<string, string> = {};
+  if (input.isServerLocked) {
+    return errors;
+  }
+
   if (!input.name.trim()) {
     errors.name = i18n.t('serverSettings.validation.nameRequired');
   } else {
@@ -87,6 +96,7 @@ export interface ServerSettingsValues extends Record<string, unknown> {
   gamePort: number;
   rconPort: number;
   rconIp: string;
+  publicAddress: string;
   rconPassword: string;
   installPath: string;
   missionPath: string;
@@ -101,6 +111,7 @@ export function toServerSettingsValues(detail: ServerDetailDto): ServerSettingsV
     gamePort: detail.gamePort,
     rconPort: detail.rconPort,
     rconIp: detail.rconIp,
+    publicAddress: detail.publicAddress ?? '',
     rconPassword: detail.rconPassword ?? '',
     installPath: detail.installPath,
     missionPath: detail.missionPath,
@@ -117,6 +128,7 @@ export function normalizeServerSettings(values: ServerSettingsValues) {
     gamePort: Number(values.gamePort),
     rconPort: Number(values.rconPort),
     rconIp: values.rconIp.trim(),
+    publicAddress: values.publicAddress.trim() || null,
     rconPassword: values.rconPassword || null,
     installPath: values.installPath.trim(),
     missionPath: values.missionPath.trim().replaceAll('\\', '/'),
@@ -133,6 +145,7 @@ export function buildUpdateServerPayload(
   const normalized = normalizeServerSettings(values);
   const payload: UpdateServerDto = {
     description: normalized.description,
+    publicAddress: normalized.publicAddress,
     isDefault: values.isDefault,
   };
 

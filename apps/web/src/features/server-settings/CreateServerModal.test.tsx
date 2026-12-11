@@ -96,6 +96,7 @@ describe('CreateServerModal', () => {
   const serverDetailDefaults = {
     maxPlayers: 60,
     rconIp: '127.0.0.1',
+    publicAddress: null,
     rconPassword: 'secretpass' as string | null,
     warnings: [] as ServerWarningDto[],
   };

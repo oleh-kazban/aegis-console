@@ -1,31 +1,15 @@
-import { type MouseEvent, useId, useState } from 'react';
+import { type MouseEvent, useId } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Undo2 } from 'lucide-react';
 
-import { apiClient } from '@aegis/api-client';
-import type {
-  ApiErrorParams,
-  ServerDetailDto,
-  ServerSummaryDto,
-  StopServerRequestDto,
-} from '@aegis/api-contracts';
+import type { ServerSummaryDto } from '@aegis/api-contracts';
 import { Button, Notice } from '@aegis/ui';
-import {
-  extractApiFieldErrors,
-  i18n,
-  resolveFieldErrors,
-  serverQueries,
-  serverQueryKeys,
-  type ServerRestartFailure,
-  type ServerStopFailure,
-} from '@aegis/web/core';
+import { i18n, type ServerRestartFailure, type ServerStopFailure } from '@aegis/web/core';
 
-import { GRACEFUL_STOP_COPY, type GracefulStopKind } from '../graceful-stop.copy';
-import { formatCountdown, getGracefulStopBlocker, ownsPendingStop } from '../maintenance.utils';
-import { useNow } from '../useNow';
-import { useServerLifecycleAction } from '../useServerLifecycleAction';
+import type { GracefulStopKind } from '../graceful-stop.copy';
+import { formatCountdown } from '../maintenance.utils';
+import { useGracefulStop } from '../useGracefulStop';
 
 import { LifecycleActionTile } from './LifecycleActionTile';
 import { StopServerDialog } from './StopServerDialog';
@@ -62,70 +46,18 @@ function describeFailure(
  */
 export function GracefulStopTile({ kind, server }: GracefulStopTileProps) {
   const { t } = useTranslation();
-  const copy = GRACEFUL_STOP_COPY[kind];
   const hintId = useId();
-  const queryClient = useQueryClient();
-  const [dialogOpen, setDialogOpen] = useState(false);
-  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
-
-  const detail = useQuery(serverQueries.detail(server.id)).data;
-  const pendingStop = detail?.pendingStop ?? null;
-  const restartRequested = detail?.restartRequested ?? false;
-  const ownPending = pendingStop && ownsPendingStop(kind, restartRequested) ? pendingStop : null;
-
-  const stopFailure = useQuery(serverQueries.stopFailure(server.id)).data;
-  const restartFailure = useQuery(serverQueries.restartFailure(server.id)).data;
-  const failure = kind === 'restart' ? restartFailure : stopFailure;
-  const failureKey =
-    kind === 'restart'
-      ? serverQueryKeys.restartFailure(server.id)
-      : serverQueryKeys.stopFailure(server.id);
-  const now = useNow(ownPending !== null);
-
-  const action = useServerLifecycleAction<StopServerRequestDto>({
-    serverId: server.id,
-    request: copy.request,
-    successCode: result => (result.pendingStop ? copy.scheduled : copy.requested),
-    successParams: (result: ServerDetailDto): ApiErrorParams =>
-      result.pendingStop ? { time: timeOf(result.pendingStop.executeAt) } : {},
-    errorTitle: t(`maintenance.${kind}.errorTitle`),
-  });
-  const cancel = useServerLifecycleAction({
-    serverId: server.id,
-    request: id => apiClient.servers.cancelStop(id),
-    successCode: copy.cancelled,
-    errorTitle: t('maintenance.cancelErrorTitle'),
-  });
-
-  const blocker = getGracefulStopBlocker({
-    kind,
-    status: server.status,
-    pendingStop,
-    restartRequested,
-  });
-  const isInert = blocker !== null || action.isPending;
-  const clearFailure = () => queryClient.setQueryData(failureKey, null);
+  const stop = useGracefulStop(kind, server);
+  const { ownPending, remainingMs, blocker } = stop;
+  const notice = stop.failure ? describeFailure(stop.failure, kind) : null;
 
   const handleClick = (event: MouseEvent<HTMLButtonElement>) => {
-    if (isInert) {
+    if (stop.isInert) {
       event.preventDefault();
       return;
     }
-    setFieldErrors({});
-    setDialogOpen(true);
+    stop.openDialog();
   };
-
-  const handleSubmit = (request: StopServerRequestDto) => {
-    clearFailure();
-    setFieldErrors({});
-    action.run(request, {
-      onSuccess: () => setDialogOpen(false),
-      onError: error => setFieldErrors(resolveFieldErrors(extractApiFieldErrors(error))),
-    });
-  };
-
-  const remainingMs = ownPending ? Date.parse(ownPending.executeAt) - now : 0;
-  const notice = failure ? describeFailure(failure, kind) : null;
 
   return (
     <>
@@ -137,7 +69,7 @@ export function GracefulStopTile({ kind, server }: GracefulStopTileProps) {
         action={
           <div className="space-y-3">
             {notice && (
-              <Notice variant="danger" title={notice.title} onClose={clearFailure}>
+              <Notice variant="danger" title={notice.title} onClose={stop.clearFailure}>
                 {notice.body}
               </Notice>
             )}
@@ -158,8 +90,8 @@ export function GracefulStopTile({ kind, server }: GracefulStopTileProps) {
                 <Button
                   variant="secondary"
                   leftIcon={Undo2}
-                  isLoading={cancel.isPending}
-                  onClick={() => cancel.run()}
+                  isLoading={stop.cancel.isPending}
+                  onClick={() => stop.cancel.run()}
                 >
                   {t(`maintenance.${kind}.cancel`)}
                 </Button>
@@ -167,9 +99,9 @@ export function GracefulStopTile({ kind, server }: GracefulStopTileProps) {
             ) : (
               <Button
                 variant="secondary"
-                leftIcon={copy.icon}
-                isLoading={action.isPending}
-                aria-disabled={isInert || undefined}
+                leftIcon={stop.copy.icon}
+                isLoading={stop.isPending}
+                aria-disabled={stop.isInert || undefined}
                 aria-describedby={blocker ? hintId : undefined}
                 onClick={handleClick}
               >
@@ -180,17 +112,7 @@ export function GracefulStopTile({ kind, server }: GracefulStopTileProps) {
         }
       />
 
-      {/* Closes by itself if the server stops or a stop/restart is scheduled elsewhere. */}
-      {dialogOpen && !blocker && (
-        <StopServerDialog
-          kind={kind}
-          serverName={server.name}
-          isPending={action.isPending}
-          fieldErrors={fieldErrors}
-          onSubmit={handleSubmit}
-          onClose={() => setDialogOpen(false)}
-        />
-      )}
+      {stop.dialogProps && <StopServerDialog {...stop.dialogProps} />}
     </>
   );
 }

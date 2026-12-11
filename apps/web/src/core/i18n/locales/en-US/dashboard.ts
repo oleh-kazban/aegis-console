@@ -3,18 +3,16 @@ export const dashboardEnUS = {
   title: 'Dashboard',
   welcome: 'Welcome back, <strong>{{name}}</strong>.',
   addServer: 'Add DayZ Server',
-  authStatus: 'Authentication Status',
-  role: 'Role:',
-  connectivity: 'Backend Connectivity',
-  status: 'Status:',
-  connecting: 'Connecting...',
-  // Labels of the health check status (`HealthResponseDto.status`).
-  health: {
-    ok: 'OK',
-    error: 'Error',
+  hero: {
+    address: 'Server address',
+    gamePort: 'Game port',
+    queryPort: 'Query port',
+    uptime: 'Uptime',
+    copyAddress: 'Copy address',
+    copied: 'Copied',
+    copyFailed: 'Could not copy the address',
+    addAddress: 'Add a public address',
   },
-  uptime: 'Server Uptime:',
-  activeConsole: 'Active Console:',
   // Unit suffixes of the uptime, e.g. "2h 14m".
   uptimeUnits: {
     d: 'd',

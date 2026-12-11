@@ -43,6 +43,7 @@ export type ServerSettingsField =
   | 'gamePort'
   | 'rconPort'
   | 'rconIp'
+  | 'publicAddress'
   | 'rconPassword'
   | 'installPath'
   | 'missionPath'
@@ -65,6 +66,7 @@ export function useServerSettingsForm({
   const [gamePort, setGamePort] = useState(detail.gamePort);
   const [rconPort, setRconPort] = useState(detail.rconPort);
   const [rconIp, setRconIp] = useState(detail.rconIp);
+  const [publicAddress, setPublicAddress] = useState(detail.publicAddress ?? '');
   const [rconPassword, setRconPassword] = useState(detail.rconPassword ?? '');
   const [installPath, setInstallPath] = useState(detail.installPath);
   const [missionPath, setMissionPath] = useState(detail.missionPath);
@@ -94,6 +96,7 @@ export function useServerSettingsForm({
     gamePort,
     rconPort,
     rconIp,
+    publicAddress,
     rconPassword,
     installPath,
     missionPath,
@@ -112,13 +115,10 @@ export function useServerSettingsForm({
     values,
     baseline: toServerSettingsValues(detail),
     toPayload: normalizeServerSettings,
-    validate: v =>
-      isServerLocked
-        ? {}
-        : {
-            ...validateServerSettingsForm({ ...v, isServerLocked, queryPort: detail.queryPort }),
-            ...validateLaunchOptions(v.launchOptions),
-          },
+    validate: v => ({
+      ...validateServerSettingsForm({ ...v, isServerLocked, queryPort: detail.queryPort }),
+      ...(isServerLocked ? {} : validateLaunchOptions(v.launchOptions)),
+    }),
     isPending: isSaving,
   });
 
@@ -200,6 +200,7 @@ export function useServerSettingsForm({
     gamePort: setGamePort,
     rconPort: setRconPort,
     rconIp: setRconIp,
+    publicAddress: setPublicAddress,
     rconPassword: setRconPassword,
     installPath: setInstallPath,
     missionPath: setMissionPath,

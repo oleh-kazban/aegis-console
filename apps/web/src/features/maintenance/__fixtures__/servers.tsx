@@ -38,6 +38,7 @@ export const serverDetail = (overrides: Partial<ServerDetailDto> = {}): ServerDe
   launchOptions: EMPTY_LAUNCH_OPTIONS,
   maxPlayers: 60,
   rconIp: '127.0.0.1',
+  publicAddress: null,
   rconPassword: null,
   runtime: null,
   pendingStop: null,

@@ -1,4 +1,4 @@
-import type { ComponentType, CSSProperties, ReactNode, Ref } from 'react';
+import { type ComponentType, type CSSProperties, type ReactNode, type Ref, useState } from 'react';
 
 import type {
   HeroBannerActionsProps,
@@ -149,6 +149,10 @@ export function HeroBannerActions({
 const DEFAULT_SCRIM_GRADIENT =
   'linear-gradient(135deg, var(--color-hero-start) 0%, var(--color-hero-mid) 50%, var(--color-hero-end) 100%)';
 
+// Over a picture: dark behind the text on the left, mostly clear toward the right.
+const IMAGE_SCRIM_GRADIENT =
+  'linear-gradient(90deg, var(--color-hero-start) 0%, color-mix(in srgb, var(--color-hero-mid) 75%, transparent) 45%, color-mix(in srgb, var(--color-hero-end) 30%, transparent) 100%)';
+
 // Percent-encodes only what can end the url() token; other characters stay as given.
 const safeCssUrl = (url: string): string =>
   url.replace(
@@ -190,6 +194,13 @@ export function HeroBanner<T extends HeroBannerContainerTag = 'div'>({
   }>;
   const hasDirectTop = Boolean(eyebrow || title || subtitle || aside);
   const hasDirectBottom = Boolean(meta || actions);
+  // The replaced picture stays underneath while the new one fades in over it.
+  const [images, setImages] = useState<{ current?: string; previous?: string }>({
+    current: backgroundImage,
+  });
+  if (images.current !== backgroundImage) {
+    setImages({ current: backgroundImage, previous: images.current });
+  }
 
   return (
     <Component
@@ -202,15 +213,25 @@ export function HeroBanner<T extends HeroBannerContainerTag = 'div'>({
       className={`relative rounded-2xl overflow-hidden min-h-hero p-6 sm:p-7 flex flex-col justify-between shadow-[var(--shadow-card)] border border-[var(--color-border-subtle)] bg-[var(--color-surface-elevated)] text-on-image ${className}`.trim()}
     >
       {/* Chernarus Panorama Scrim & Wallpaper */}
-      {backgroundImage && (
-        <div
-          className="absolute inset-0 bg-cover bg-center pointer-events-none"
-          style={{ backgroundImage: `url("${safeCssUrl(backgroundImage)}")` }}
-        />
-      )}
+      {backgroundImage &&
+        [images.previous, backgroundImage].map(
+          url =>
+            url && (
+              <div
+                key={url}
+                className="absolute inset-0 bg-cover pointer-events-none transition-opacity duration-1000 starting:opacity-0"
+                // Anchored right: the pictures keep their subject on the right (the left is dimmed), so a
+                // narrow banner trims the left. Slightly above centre vertically.
+                style={{
+                  backgroundImage: `url("${safeCssUrl(url)}")`,
+                  backgroundPosition: 'right 25%',
+                }}
+              />
+            ),
+        )}
       <div
         className="absolute inset-0 pointer-events-none"
-        style={{ background: DEFAULT_SCRIM_GRADIENT }}
+        style={{ background: backgroundImage ? IMAGE_SCRIM_GRADIENT : DEFAULT_SCRIM_GRADIENT }}
       />
       {scrimClassName && (
         <div className={`absolute inset-0 pointer-events-none ${scrimClassName}`} />

@@ -66,6 +66,7 @@ const mockServerDetail: ServerDetailDto = {
   lastExit: null,
   maxPlayers: 60,
   rconIp: '127.0.0.1',
+  publicAddress: null,
   rconPassword: 'current-rcon-secret',
 };
 
@@ -1215,6 +1216,7 @@ describe('ServerSettingsView', () => {
     await waitFor(() => {
       expect(apiClient.servers.update).toHaveBeenCalledWith(mockDefaultServerSummary.id, {
         description: 'Live maintenance note',
+        publicAddress: null,
         isDefault: true,
       });
     });

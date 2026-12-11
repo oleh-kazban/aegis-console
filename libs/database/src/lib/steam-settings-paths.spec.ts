@@ -88,7 +88,7 @@ const ALL_NULL: PathRow = {
 };
 
 describe('Migration 0016_steam_settings_nullable_paths', () => {
-  it('is registered last, after 0001-0015 in their original order (NFR-1)', () => {
+  it('is registered after 0001-0015 in their original order (NFR-1)', () => {
     expect(migrations.map(m => m.id)).toEqual([
       '0001_initial_users',
       '0002_create_servers_table',
@@ -106,6 +106,7 @@ describe('Migration 0016_steam_settings_nullable_paths', () => {
       '0014_user_email_unique',
       '0015_user_locale',
       MIGRATION_0016_ID,
+      '0017_server_public_address',
     ]);
     expect(migrations.at(-1)?.name).toBeTruthy();
   });

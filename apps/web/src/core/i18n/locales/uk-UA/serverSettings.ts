@@ -48,6 +48,7 @@ export const serverSettingsUkUA = {
         'Пароль RCON має складатися з друкованих символів ASCII без пробілів, лапок і зворотних скісних рисок',
     },
     rconIp: 'IP RCON має бути дійсною адресою IPv4 (наприклад, 127.0.0.1)',
+    publicAddress: 'Публічна адреса має бути адресою IPv4 або іменем хоста, без порту',
   },
   general: {
     title: 'Загальна інформація',
@@ -66,6 +67,9 @@ export const serverSettingsUkUA = {
     rconIp: 'IP прив’язки BattlEye RCON',
     rconPassword: 'Пароль BattlEye RCON',
     passwordPlaceholder: 'Щонайменше 6 символів',
+    publicAddress: 'Публічна адреса (необов’язково)',
+    publicAddressHint:
+      'IP або ім’я хоста, до якого підключаються гравці. Показується на панелі керування й нічого не змінює на сервері.',
     lockedHint:
       'Мережеві порти, IP прив’язки RCON і пароль RCON не можна змінювати, поки процес сервера активний.',
   },

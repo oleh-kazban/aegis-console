@@ -10,6 +10,7 @@ import {
   discoveredMissionSchema,
   formatStopDelay,
   isServerActiveStatus,
+  publicAddressSchema,
   rconIpSchema,
   rconPasswordSchema,
   restartServerRequestSchema,
@@ -314,6 +315,7 @@ describe('Server Contracts (@aegis/api-contracts)', () => {
       lastExit: null,
       maxPlayers: 60,
       rconIp: '127.0.0.1',
+      publicAddress: null,
       rconPassword: 'secretPassword123',
     };
 
@@ -1093,6 +1095,7 @@ describe('create server response contracts', () => {
     lastExit: null,
     maxPlayers: 60,
     rconIp: '127.0.0.1',
+    publicAddress: null,
     rconPassword: null,
   };
 
@@ -1171,5 +1174,26 @@ describe('server summary wire dates (R-DATE-1)', () => {
     ])('rejects %s', (_name, value) => {
       expect(serverSummarySchema.safeParse({ ...summary, [field]: value }).success).toBe(false);
     });
+  });
+});
+
+describe('publicAddressSchema', () => {
+  it.each(['203.0.113.7', 'play.example.com', 'localhost', 'my-server'])('accepts %s', value => {
+    expect(publicAddressSchema.safeParse(value).success).toBe(true);
+  });
+
+  it.each([
+    '',
+    '999.1.1.1',
+    '1.2.3',
+    'play.example.com:2302',
+    'http://play.example.com',
+    'two words',
+    '-bad.example.com',
+    'bad-.example.com',
+    `${'a'.repeat(64)}.com`,
+    `${'abcdefghi.'.repeat(26)}com`,
+  ])('refuses %j', value => {
+    expect(publicAddressSchema.safeParse(value).success).toBe(false);
   });
 });

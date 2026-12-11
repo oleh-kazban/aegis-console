@@ -509,6 +509,13 @@ export const migrations: DsmMigration[] = [
     up: (sqlite, options) =>
       migrateSteamSettingsNullablePaths(sqlite, { fresh: options?.freshDatabase }),
   },
+  {
+    id: '0017_server_public_address',
+    name: 'Add the address players connect to',
+    up: (sqlite: Database.Database) => {
+      addMissingServerColumns(sqlite, [['public_address', 'TEXT']]);
+    },
+  },
 ];
 
 export function runMigrations(sqlite: Database.Database, options?: MigrationOptions): void {

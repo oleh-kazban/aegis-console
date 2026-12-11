@@ -208,6 +208,20 @@ export const rconIpSchema = z
   .string()
   .regex(IPV4_REGEX, 'RCON IP must be a valid IPv4 address (e.g. 127.0.0.1)');
 
+export const PUBLIC_ADDRESS_MESSAGE =
+  'Public address must be an IPv4 address or a host name, without a port';
+const HOSTNAME_REGEX = /^(?!-)[a-z0-9-]{1,63}(?<!-)(\.(?!-)[a-z0-9-]{1,63}(?<!-))*$/i;
+
+/** The address players connect to. Shown to the operator only; Aegis never connects to it. */
+export const publicAddressSchema = z
+  .string()
+  .max(253, PUBLIC_ADDRESS_MESSAGE)
+  // Digits and dots alone must be a real IPv4 address, not a "host name" like 999.1.1.1.
+  .refine(
+    val => (/^[\d.]+$/.test(val) ? IPV4_REGEX.test(val) : HOSTNAME_REGEX.test(val)),
+    PUBLIC_ADDRESS_MESSAGE,
+  );
+
 export const rconPasswordSchema = z
   .string()
   .min(RCON_PASSWORD_MIN_LENGTH, RCON_PASSWORD_LENGTH_MESSAGE)
@@ -229,6 +243,7 @@ export const serverDetailSchema = serverSummarySchema.extend({
   launchOptions: launchOptionsSchema,
   maxPlayers: z.number().int().min(1).max(200),
   rconIp: rconIpSchema,
+  publicAddress: publicAddressSchema.nullable(),
   rconPassword: z.string().nullable(),
   runtime: serverRuntimeSchema.nullable(),
   /** Delayed graceful stop waiting to run (DSM-00167). */
@@ -334,6 +349,7 @@ export const updateServerSchema = z
     gamePort: portSchema.optional(),
     rconPort: portSchema.optional(),
     rconIp: rconIpSchema.optional(),
+    publicAddress: publicAddressSchema.nullable().optional(),
     rconPassword: rconPasswordSchema.nullable().optional(),
     launchOptions: launchOptionsSchema.optional(),
     isDefault: z.boolean().optional(),

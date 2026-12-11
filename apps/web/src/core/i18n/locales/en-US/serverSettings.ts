@@ -64,6 +64,7 @@ export const serverSettingsEnUS = {
         'RCON password must use printable ASCII characters without whitespace, quotes, or backslashes',
     },
     rconIp: 'RCON IP must be a valid IPv4 address (e.g. 127.0.0.1)',
+    publicAddress: 'Public address must be an IPv4 address or a host name, without a port',
   },
   general: {
     title: 'General Information',
@@ -83,6 +84,9 @@ export const serverSettingsEnUS = {
     rconIp: 'BattlEye RCON Bind IP',
     rconPassword: 'BattlEye RCON Password',
     passwordPlaceholder: 'Min 6 characters',
+    publicAddress: 'Public address (optional)',
+    publicAddressHint:
+      'The IP or host name players connect to. It is shown on the dashboard and changes nothing on the server.',
     lockedHint:
       'Network ports, RCON bind IP, and RCON password cannot be altered while the server process is active.',
   },

@@ -66,6 +66,22 @@ export function NetworkRconCard({
             }}
           />
         </div>
+        <div className="space-y-1.5">
+          <Input
+            label={t('serverSettings.network.publicAddress')}
+            type="text"
+            placeholder="203.0.113.10"
+            containerClassName="sm:max-w-sm"
+            value={values.publicAddress}
+            error={errors.publicAddress}
+            onChange={e => {
+              setField('publicAddress', e.target.value);
+            }}
+          />
+          <p className="text-xs text-[var(--color-text-muted)]">
+            {t('serverSettings.network.publicAddressHint')}
+          </p>
+        </div>
         {isServerLocked && (
           <p className="text-xs text-[var(--color-text-muted)] italic">
             {t('serverSettings.network.lockedHint')}

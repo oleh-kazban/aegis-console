@@ -36,6 +36,7 @@ const detail: ServerDetailDto = {
   restartRequested: false,
   maxPlayers: 60,
   rconIp: '127.0.0.1',
+  publicAddress: null,
   rconPassword: 'current-rcon-secret',
 };
 
@@ -48,6 +49,7 @@ const validInput: ServerSettingsValidationInput = {
   queryPort: 27018,
   rconPort: 2410,
   rconIp: '127.0.0.1',
+  publicAddress: '',
 };
 
 describe('validateServerSettingsForm', () => {
@@ -64,6 +66,17 @@ describe('validateServerSettingsForm', () => {
       gamePort: 0,
     });
     expect(errors).toEqual({});
+  });
+
+  it.each([false, true])('refuses a public address with a port (locked: %s)', isServerLocked => {
+    const errors = validateServerSettingsForm({
+      ...validInput,
+      isServerLocked,
+      publicAddress: 'play.example.com:2302',
+    });
+    expect(errors.publicAddress).toBe(
+      'Public address must be an IPv4 address or a host name, without a port',
+    );
   });
 
   it('requires a name', () => {
@@ -132,6 +145,7 @@ describe('toServerSettingsValues', () => {
       gamePort: 2402,
       rconPort: 2410,
       rconIp: '127.0.0.1',
+      publicAddress: '',
       rconPassword: 'current-rcon-secret',
       installPath: 'C:\\DayZServer\\Namalsk',
       missionPath: 'mpmissions\\dayzOffline.namalsk',
@@ -194,7 +208,7 @@ describe('buildUpdateServerPayload', () => {
       detail,
       true,
     );
-    expect(payload).toEqual({ description: 'New', isDefault: true });
+    expect(payload).toEqual({ description: 'New', publicAddress: null, isDefault: true });
   });
 
   it('sends a null description when it is empty', () => {
@@ -210,6 +224,7 @@ describe('buildUpdateServerPayload', () => {
         gamePort: 2500,
         rconPort: 2511,
         rconIp: ' 192.0.2.2 ',
+        publicAddress: ' play.example.com ',
         installPath: ' D:\\Dayz ',
         missionPath: ' mpmissions\\x ',
       },
@@ -221,6 +236,7 @@ describe('buildUpdateServerPayload', () => {
       gamePort: 2500,
       rconPort: 2511,
       rconIp: '192.0.2.2',
+      publicAddress: 'play.example.com',
       installPath: 'D:\\Dayz',
       missionPath: 'mpmissions\\x',
       description: 'Namalsk survival server',

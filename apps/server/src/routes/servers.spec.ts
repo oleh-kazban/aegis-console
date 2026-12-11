@@ -1821,6 +1821,18 @@ describe('Servers Routes (/api/v1/servers)', () => {
       });
       expect(unchanged.statusCode).toBe(200);
       expect(unchanged.json().description).toBe('live note');
+
+      // The public address is only shown to the operator, so a running server may change it.
+      const addressed = await patch(id, { publicAddress: 'play.example.com' });
+      expect(addressed.statusCode).toBe(200);
+      expect(addressed.json().publicAddress).toBe('play.example.com');
+      expect((await patch(id, { description: 'again' })).json().publicAddress).toBe(
+        'play.example.com',
+      );
+      const invalid = await patch(id, { publicAddress: 'play.example.com:2302' });
+      expect(invalid.statusCode).toBe(400);
+      expect(invalid.json().fieldErrors?.publicAddress).toBeDefined();
+      expect((await patch(id, { publicAddress: null })).json().publicAddress).toBeNull();
     });
 
     it('no longer exposes POST /:id/sync-config', async () => {

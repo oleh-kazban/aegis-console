@@ -23,6 +23,7 @@ describe('Servers Endpoint', () => {
   const serverDetailDefaults = {
     maxPlayers: 60,
     rconIp: '127.0.0.1',
+    publicAddress: null,
     rconPassword: null,
   };
 
