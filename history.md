@@ -327,6 +327,23 @@ File locator, tail from offset, bounded buffer, event and contract, tests with t
 
 ---
 
+## [DSM-00189] Steam A2S_INFO query client
+
+- **Type**: `Story`
+- **Priority**: `P2 (Medium)`
+- **Status**: `DONE`
+- **Dependencies**: `None`
+
+### Summary
+
+A UDP client sends `A2S_INFO` to a server's query port, handles the challenge response, and returns name, map, players, max players, version and round-trip time, or a typed timeout.
+
+### Delivered Capabilities
+
+Protocol codec, challenge handling, timeout, tests with a fake UDP server.
+
+---
+
 ## [DSM-00187] Dashboard quick lifecycle actions
 
 - **Type**: `Story`
