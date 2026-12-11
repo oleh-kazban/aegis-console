@@ -194,7 +194,8 @@ export function HeroBanner<T extends HeroBannerContainerTag = 'div'>({
   }>;
   const hasDirectTop = Boolean(eyebrow || title || subtitle || aside);
   const hasDirectBottom = Boolean(meta || actions);
-  // The replaced picture stays underneath while the new one fades in over it.
+  // The replaced picture stays underneath while the new one fades in over it. Only one is kept,
+  // so a change faster than the fade drops the picture in between.
   const [images, setImages] = useState<{ current?: string; previous?: string }>({
     current: backgroundImage,
   });

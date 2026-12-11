@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { useQuery } from '@tanstack/react-query';
@@ -27,6 +27,8 @@ function Fact({ label, value }: { label: string; value: string | number }) {
 function CopyAddressButton({ address }: { address: string }) {
   const { t } = useTranslation();
   const [copied, setCopied] = useState(false);
+  const resetTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(resetTimer.current), []);
 
   const handleCopy = () => {
     // navigator.clipboard is missing outside a secure context (plain HTTP on a LAN address).
@@ -35,7 +37,8 @@ function CopyAddressButton({ address }: { address: string }) {
     write.then(
       () => {
         setCopied(true);
-        setTimeout(() => setCopied(false), 1800);
+        clearTimeout(resetTimer.current);
+        resetTimer.current = setTimeout(() => setCopied(false), 1800);
       },
       () => notifyError(t('dashboard.hero.copyFailed'), address),
     );
