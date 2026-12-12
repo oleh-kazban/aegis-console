@@ -426,7 +426,7 @@ describe('ModService', () => {
       expect(fetchMetadata).toHaveBeenCalledWith(['200']);
       expect(result.added[0]).toMatchObject({
         name: 'Steam Title',
-        folderName: '@Steam Title',
+        folderName: '@Steam-Title',
         sizeBytes: 4096,
         remoteUpdatedAt: REMOTE.toISOString(),
         syncStatus: 'not_synced',

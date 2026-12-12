@@ -813,7 +813,7 @@ describe('Server Mods Helpers & Routes (/api/v1/servers/:id/mods)', () => {
         expect(body.added[0].workshopId).toBe('1828463567');
         expect(body.added[0].loadOrder).toBe(2);
         expect(body.added[0].name).toBe('Clothing Pack');
-        expect(body.added[0].folderName).toBe('@Clothing Pack');
+        expect(body.added[0].folderName).toBe('@Clothing-Pack');
 
         // Total mods in server
         expect(body.mods).toHaveLength(3);
@@ -1027,7 +1027,7 @@ describe('Server Mods Helpers & Routes (/api/v1/servers/:id/mods)', () => {
         expect(body.added.map(m => m.workshopId)).toEqual(['2222222222']);
         expect(body.mods.map(m => m.folderName)).toEqual([
           '@LocalFirst',
-          '@Mod Alpha',
+          '@Mod-Alpha',
           '@MyCustomCF',
         ]);
 
@@ -1614,7 +1614,7 @@ describe('Server Mods Helpers & Routes (/api/v1/servers/:id/mods)', () => {
         loadTarget: 'client_server',
         workshopId: '1828463567',
         workshopUrl: 'https://steamcommunity.com/sharedfiles/filedetails/?id=1828463567',
-        folderName: '@Clothing Pack',
+        folderName: '@Clothing-Pack',
         name: 'Clothing Pack',
         sizeBytes: 4096,
         remoteUpdatedAt: new Date(1610000000 * 1000).toISOString(),
@@ -1633,9 +1633,9 @@ describe('Server Mods Helpers & Routes (/api/v1/servers/:id/mods)', () => {
         removedCount: 0,
         mods: [cfDto, scriptsDto, addedDto],
         launchPreview: {
-          modFlag: '-mod=@CF;@Clothing Pack',
+          modFlag: '-mod=@CF;@Clothing-Pack',
           serverModFlag: '',
-          combinedArgs: ['-mod=@CF;@Clothing Pack'],
+          combinedArgs: ['-mod=@CF;@Clothing-Pack'],
           missingFolderCount: 0,
         },
         updateAvailableCount: 1,
@@ -1671,7 +1671,7 @@ describe('Server Mods Helpers & Routes (/api/v1/servers/:id/mods)', () => {
         loadTarget: 'server_only',
         workshopId: '2222222222',
         workshopUrl: 'https://steamcommunity.com/sharedfiles/filedetails/?id=2222222222',
-        folderName: '@Mod Alpha',
+        folderName: '@Mod-Alpha',
         name: 'Mod Alpha',
         sizeBytes: 2048,
         remoteUpdatedAt: new Date(1600000000 * 1000).toISOString(),
@@ -1691,8 +1691,8 @@ describe('Server Mods Helpers & Routes (/api/v1/servers/:id/mods)', () => {
         mods: [alphaDto, scriptsDto],
         launchPreview: {
           modFlag: '',
-          serverModFlag: '-serverMod=@Mod Alpha',
-          combinedArgs: ['-serverMod=@Mod Alpha'],
+          serverModFlag: '-serverMod=@Mod-Alpha',
+          combinedArgs: ['-serverMod=@Mod-Alpha'],
           missingFolderCount: 0,
         },
         updateAvailableCount: 0,

@@ -7,6 +7,8 @@ import {
   type WorkshopSearchResponseDto,
 } from '@aegis/api-contracts';
 
+import { safeModFolderName } from '../server/mod-folders';
+
 const STEAM_COLLECTION_DETAILS_URL =
   'https://api.steampowered.com/ISteamRemoteStorage/GetCollectionDetails/v1/';
 const STEAM_PUBLISHED_FILE_DETAILS_URL =
@@ -111,20 +113,7 @@ export function parseWorkshopId(input: string): string {
 }
 
 export function suggestModFolderName(title: string, workshopId: string): string {
-  const sanitized = title
-    .replace(/\0/g, '')
-    .replace(/\.\./g, '')
-    .replace(/[;/\\]/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim()
-    .replace(/^@+/, '')
-    .trim();
-
-  if (!sanitized) {
-    return `@Workshop_${workshopId}`;
-  }
-
-  return `@${sanitized}`.slice(0, 128);
+  return safeModFolderName(title) ?? `@Workshop_${workshopId}`;
 }
 
 function parseFileSize(rawSize: number | string | undefined): number | null {
