@@ -126,11 +126,29 @@ What does not exist yet:
 
 **Client.** `libs/rcon` implements BattlEye RCon v2 over UDP: a login handshake, commands with sequence numbers, multi-part response reassembly and typed results (no exceptions for network outcomes).
 
-- A login fails with `login_failed`, `timeout` or `unreachable` (the operating system reports an ICMP "port unreachable" on the connected socket).
+- A login fails with `login_failed`, `timeout` or `unreachable` (the host does not resolve, or the socket reports an error such as an ICMP "port unreachable"). Windows does not report a closed UDP port this way, so there a closed or wrong RCON port reads as `timeout`.
 - A command waits 2 s for an answer and is sent again up to 2 more times, then fails with `timeout`. Other failures are `not_logged_in`, `connection_lost` and `busy`.
 - The password stays outside the client object and is never logged or returned.
 
-Today the only command Aegis sends is `#shutdown`, in the graceful stop. Player lists, kicks, bans and messages are not built.
+- Every server message is acknowledged with its sequence number. The text is discarded.
+- A held session sends an empty command every 30 s (BattlEye's idle limit is 45 s) and closes itself when one gets no answer. Short sessions have no keep-alive.
+
+Aegis sends these commands: `#shutdown` in the graceful stop, `#say -1` for the stop warning and its cancel notice, `players` for the player list, and the empty keep-alive. Kicks, bans and messages typed by an operator are not built.
+
+**Player list.** `PlayerListService` holds one session per running server, opened by the first request and closed when the server leaves `running`, after 5 minutes without a request, or when Aegis shuts down. Nothing reconnects without a request. The graceful stop and the warnings keep their own short sessions. An unavailable list is a `200` answer with a reason.
+
+**The `players` reply format is unverified.** It is assumed, not captured from a real DayZ server (`libs/rcon/src/lib/players.ts`):
+
+```text
+Players on server:
+[#] [IP Address]:[Port] [Ping] [GUID] [Name]
+--------------------------------------------------
+0   203.0.113.5:2304    47     <32 hex>(OK) Some Name
+1   203.0.113.6:2304    -1     -            Joining Name (Lobby)
+(2 players in total)
+```
+
+Any reply that does not match completely gives `bad-response`, never a shorter or empty list. A negative ping and a `-` GUID mean "none yet". A name that ends in ` (Lobby)` is read as a lobby player. The acknowledgement, the keep-alive, and a second session next to the held one are also not tried against a real server.
 
 ## 7. Logs
 

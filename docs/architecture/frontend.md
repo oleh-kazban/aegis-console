@@ -71,7 +71,8 @@ Routing is code-based with TanStack Router (`router.tsx`). The router context ca
 | :---------------------------------------------------------------------------------- | :---------- | :--------------------- |
 | `/dashboard`, `/maintenance`, `/profile`, `/settings/server`, `/settings/steam`     | Implemented |                        |
 | `/mods`                                                                             | Implemented | `modsManager`          |
-| `/system`, `/players`, `/audit`, `/logs/rpt`, `/logs/adm`, `/logs/script`           | Placeholder |                        |
+| `/players`                                                                          | Implemented |                        |
+| `/system`, `/audit`, `/logs/rpt`, `/logs/adm`, `/logs/script`                       | Placeholder |                        |
 | `/world/map`, `/world/loot`                                                         | Placeholder | `worldMap`             |
 | `/economy/types`, `/economy/cfgspawnabletypes`                                      | Placeholder | `economyWorkbench`     |
 | `/settings/discord`                                                                 | Placeholder | `discordNotifications` |

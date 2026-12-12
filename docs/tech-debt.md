@@ -1131,6 +1131,7 @@ No library has `any`, non-null assertions or TODO comments. The only `eslint-dis
 - **Recommendation:** acknowledge messages and add a keep-alive before any feature holds a session open. Test against a real DayZ server.
 - **Decision:** no.
 - **Deferred (R15, product owner decision 2026-12-08).** Build the acknowledgement and the keep-alive with the first feature that holds an RCON session open (player list, chat, kick).
+- **Built (`DSM-00166`), not verified:** the client acknowledges every server message and has an opt-in keep-alive; the player list holds a session. Still to test against a real DayZ server, including a stop while the session is held.
 
 #### TD-LIB-004 · Contracts mix wire types, domain types and repeated rules (resolved) · Low
 
