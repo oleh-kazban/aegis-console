@@ -112,7 +112,7 @@ describe('ServerLifecycleService mod folder names', () => {
     const server = dbInstance.db.select().from(servers).all()[0];
     const mods = dbInstance.db.select().from(serverMods).all();
     if (!server) throw new Error('server row missing');
-    return buildLaunchCommandPreview(server, mods, 'win32');
+    return buildLaunchCommandPreview(server, mods);
   };
 
   it('saves the corrected folders to the mod rows on start', async () => {
