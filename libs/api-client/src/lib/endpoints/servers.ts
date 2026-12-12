@@ -11,6 +11,8 @@ import {
   type ServerLogKind,
   type ServerLogTailDto,
   serverLogTailSchema,
+  type ServerPlayersDto,
+  serverPlayersSchema,
   type ServerQueryDto,
   serverQuerySchema,
   type ServerSummaryDto,
@@ -64,6 +66,10 @@ export function createServersEndpoint(client: HttpClient) {
     /** Live A2S info of a running server, or why there is none (DSM-00190). */
     getQuery: (id: string): Promise<ServerQueryDto> =>
       client.get(`/api/v1/servers/${id}/query`, serverQuerySchema),
+
+    /** Players connected to a running server, or why the list is unavailable (DSM-00194). */
+    getPlayers: (id: string): Promise<ServerPlayersDto> =>
+      client.get(`/api/v1/servers/${id}/players`, serverPlayersSchema),
 
     /** The latest CPU and memory samples of a running server (DSM-00177, DSM-00178). */
     getTelemetry: (id: string): Promise<ServerTelemetryDto> =>
