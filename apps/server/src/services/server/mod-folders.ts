@@ -73,7 +73,8 @@ function listModFolders(installPath: string): DiskFolder[] | null {
     return (error as NodeJS.ErrnoException).code === 'ENOENT' ? null : [];
   }
 
-  return names.sort().flatMap(name => {
+  names.sort((a, b) => a.localeCompare(b));
+  return names.flatMap(name => {
     // Only names Aegis could store: this also keeps `;` and traversal out of the argv.
     if (modFolderNameSchema.safeParse(name).data !== name) return [];
     const folderPath = path.join(installPath, name);
