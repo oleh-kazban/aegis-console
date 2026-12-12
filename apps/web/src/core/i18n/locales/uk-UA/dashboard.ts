@@ -35,7 +35,8 @@ export const dashboardUkUA = {
     unavailable: 'Дані недоступні',
     loading: 'Завантаження даних',
     units: { gb: 'ГБ' },
-    ofTotal: 'з {{total}} ГБ',
+    usedOfTotal: '{{used}} з {{total}} ГБ',
+    levels: { high: 'Високе', critical: 'Критичне' },
   },
   uptimeUnits: {
     d: 'д',

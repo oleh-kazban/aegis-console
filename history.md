@@ -4,6 +4,23 @@ This document records all completed product backlog items and operational featur
 
 ---
 
+## [DSM-00359] Load levels on the host CPU and memory dashboard cards
+
+- **Type**: `Story`
+- **Priority**: `P2 (Medium)`
+- **Status**: `DONE`
+- **Dependencies**: `DSM-00185`
+
+### Summary
+
+The Host CPU and Host memory cards show under high or critical load a colour and a text label, so the administrator sees it at first sight. The Host memory card shows the used share in percent, with used and total GB on its second line.
+
+### Delivered Capabilities
+
+Normal, High and Critical levels with hysteresis, coloured number and sparkline, host memory in percent, en-US and uk-UA text, docs, tests.
+
+---
+
 ## [DSM-00358] Show the Steam Guard code request on every page
 
 - **Type**: `Story`

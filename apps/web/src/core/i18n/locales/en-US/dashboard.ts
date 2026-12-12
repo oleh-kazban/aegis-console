@@ -36,8 +36,9 @@ export const dashboardEnUS = {
     unavailable: 'Readings are unavailable',
     loading: 'Loading readings',
     units: { gb: 'GB' },
-    // Under the used host memory, e.g. "of 32.0 GB".
-    ofTotal: 'of {{total}} GB',
+    // Under the host memory share, e.g. "29.6 of 32.0 GB".
+    usedOfTotal: '{{used}} of {{total}} GB',
+    levels: { high: 'High', critical: 'Critical' },
   },
   // Unit suffixes of the uptime, e.g. "2h 14m".
   uptimeUnits: {

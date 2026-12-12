@@ -66,8 +66,8 @@ describe('TelemetryKpiCards', () => {
     expect(screen.getByText('Server memory')).toBeInTheDocument();
     expect(screen.getByText('40.0')).toBeInTheDocument();
     expect(screen.getByText('Host CPU')).toBeInTheDocument();
-    expect(screen.getByText('20.1')).toBeInTheDocument();
-    expect(screen.getByText('of 32.0 GB')).toBeInTheDocument();
+    expect(screen.getByText('62.8')).toBeInTheDocument();
+    expect(screen.getByText('20.1 of 32.0 GB')).toBeInTheDocument();
     expect(screen.getByText('Host memory')).toBeInTheDocument();
   });
 
@@ -106,7 +106,7 @@ describe('TelemetryKpiCards', () => {
       renderCards(status, { samples: [stoppedSample] });
 
       expect(await screen.findByText('40.0')).toBeInTheDocument();
-      expect(screen.getByText('20.1')).toBeInTheDocument();
+      expect(screen.getByText('62.8')).toBeInTheDocument();
       expect(screen.getAllByText('Server is not running')).toHaveLength(2);
       expect(screen.queryByText('12.3')).not.toBeInTheDocument();
     },
