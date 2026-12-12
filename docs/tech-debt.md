@@ -904,6 +904,12 @@ The audit read the daemon's source (36 files, about 10,300 lines), ran its tests
 - **Decision:** allow-list.
 - **Resolved.** The reason of an `ERROR (...)` or `FAILED (...)` line is one of a fixed list of SteamCMD reasons; any other text becomes `SteamCMD reported a sign-in error`. The driver redacts the password and every Steam Guard code written to standard input from the logs and the result output. Only `Rate Limit Exceeded`, `Account Disabled` and `No cached credentials and @NoPromptForPassword is set` are observed or covered by specs; the other six list names are not verified against real SteamCMD output. A real reason missing from the list shows the generic text (no leak, less detail), and the list grows from live runs.
 
+#### TD-SRV-025 · The DayZ process inherits every environment variable of Aegis · Medium
+
+- **Code:** `spawn` in `libs/platform/src/lib/process/base-process-manager.ts` passes `process.env` to the DayZ server. When `SESSION_SECRET`, `STEAM_VAULT_KEY`, `DSM_VAULT_KEY` or `DSM_ADMIN_PASSWORD` are set as variables, the server and every mod it loads can read them. SteamCMD already gets a stripped copy.
+- **Recommendation:** strip the Aegis secrets before the DayZ start, the same way as for SteamCMD.
+- **Decision:** no.
+
 ## 4. Web app (`apps/web`)
 
 The audit ran the 87 test files (874 tests, 96.12% statement coverage), read the structure and the main flows of the source (147 files, about 16,300 lines), and then drove the running app with Playwright against a scratch database: sign-in (wrong and right password), all 18 routes at 1440 and 390 px, creating and saving a server with good and bad input, the `serverDZ.cfg` editor and its unsaved-changes guard, a mod add with bad and good input and a double click, the profile password form, the Steam settings and diagnostics, the notification bell, the help modal, the theme, sign-out, and a run with the API server stopped. **Verified** means seen in the running app, **Code** means read from the source.
