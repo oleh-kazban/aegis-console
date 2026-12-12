@@ -11,12 +11,15 @@ const nonNegative = z.number().nonnegative();
  */
 export const serverTelemetrySampleSchema = z.object({
   at: z.iso.datetime(),
-  process: z.object({
-    /** Share of the whole machine's CPU (all cores), 0-100. */
-    cpuPercent: nonNegative.nullable(),
-    /** Resident memory. */
-    memoryBytes: z.number().int().nonnegative(),
-  }),
+  /** `null` while the server's process is not running; the host readings are always there. */
+  process: z
+    .object({
+      /** Share of the whole machine's CPU (all cores), 0-100. */
+      cpuPercent: nonNegative.nullable(),
+      /** Resident memory. */
+      memoryBytes: z.number().int().nonnegative(),
+    })
+    .nullable(),
   host: z.object({
     /** Share of the whole machine's CPU (all cores), 0-100. */
     cpuPercent: nonNegative.nullable(),

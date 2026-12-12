@@ -150,14 +150,12 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
 
   const telemetry = new ServerTelemetryService({
     readUsage: pid => processManager.readUsage(pid),
-    listActive: () =>
-      app.serverService
-        .list()
-        .flatMap(server =>
-          isServerActiveStatus(server.status) && server.processPid !== null
-            ? [{ id: server.id, pid: server.processPid, installPath: server.installPath }]
-            : [],
-        ),
+    listServers: () =>
+      app.serverService.list().map(server => ({
+        id: server.id,
+        pid: isServerActiveStatus(server.status) ? server.processPid : null,
+        installPath: server.installPath,
+      })),
     broadcast: (event, data) => sseHub.broadcast(event, data),
     logger: app.log,
   });

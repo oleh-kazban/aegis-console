@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react';
+import { screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { apiClient } from '@aegis/api-client';
@@ -100,12 +100,23 @@ describe('TelemetryKpiCards', () => {
   });
 
   it.each(['stopped', 'failed'] as const)(
-    'says the server is not running and does not ask for readings while it is %s',
+    'says the server is not running but keeps the host numbers live while it is %s',
     async status => {
-      renderCards(status);
+      const stoppedSample = { ...sample('2026-12-12T10:00:05.000Z'), process: null };
+      renderCards(status, { samples: [stoppedSample] });
 
-      expect(screen.getAllByText('Server is not running')).toHaveLength(4);
-      await waitFor(() => expect(apiClient.servers.getTelemetry).not.toHaveBeenCalled());
+      expect(await screen.findByText('40.0')).toBeInTheDocument();
+      expect(screen.getByText('20.1')).toBeInTheDocument();
+      expect(screen.getAllByText('Server is not running')).toHaveLength(2);
+      expect(screen.queryByText('12.3')).not.toBeInTheDocument();
     },
   );
+
+  it('does not show the last readings of the process once the server is stopped', async () => {
+    renderCards('stopped', { samples: [sample('2026-12-12T10:00:00.000Z')] });
+
+    expect(await screen.findByText('40.0')).toBeInTheDocument();
+    expect(screen.getAllByText('Server is not running')).toHaveLength(2);
+    expect(screen.queryByText('4.2')).not.toBeInTheDocument();
+  });
 });

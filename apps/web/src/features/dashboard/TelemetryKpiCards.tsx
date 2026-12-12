@@ -26,31 +26,32 @@ function series(
 
 /**
  * Server CPU and memory, host CPU and memory from the latest telemetry sample (DSM-00185). One
- * query feeds all four cards; the server pushes new samples, so there is no polling. Says why
- * there is no number while the server is down or has not been sampled yet.
+ * query feeds all four cards; the server pushes new samples, so there is no polling. The host
+ * cards stay live while the server is stopped; the server cards then say it is not running.
  */
 export function TelemetryKpiCards({ server }: { server: ServerSummaryDto }) {
   const { t } = useTranslation();
   const isActive = isServerActiveStatus(server.status);
-  const { data, isPending, isError } = useQuery(
-    serverQueries.telemetry(server.id, { enabled: isActive }),
-  );
+  const { data, isPending, isError } = useQuery(serverQueries.telemetry(server.id));
 
-  const samples = isActive ? (data?.samples ?? []) : [];
+  const samples = data?.samples ?? [];
   const latest = samples.at(-1);
-  const isLoading = isActive && isPending;
+  // The process readings of the run that is up now: a stop ends the earlier run's lines.
+  const run = samples.slice(samples.map(s => s.process).lastIndexOf(null) + 1);
+  const processNow = isActive ? latest?.process : null;
 
-  let reason = t('dashboard.telemetry.waiting');
-  if (!isActive) reason = t('dashboard.telemetry.notRunning');
-  else if (isError) reason = t('dashboard.telemetry.unavailable');
+  const waitingReason = isError
+    ? t('dashboard.telemetry.unavailable')
+    : t('dashboard.telemetry.waiting');
+  const processReason = isActive ? waitingReason : t('dashboard.telemetry.notRunning');
 
   const card = (
     label: string,
     icon: ReactNode,
-    reading:
-      { value: string | null; unit?: string; note?: string; sparkline?: number[] } | undefined,
+    reading: { value: string; unit: string; note?: string; sparkline?: number[] } | null,
+    reason: string,
   ) => {
-    if (isLoading) {
+    if (isPending) {
       return (
         <KpiCard
           label={label}
@@ -60,7 +61,7 @@ export function TelemetryKpiCards({ server }: { server: ServerSummaryDto }) {
         />
       );
     }
-    if (reading?.value) {
+    if (reading) {
       return (
         <KpiCard
           label={label}
@@ -72,55 +73,68 @@ export function TelemetryKpiCards({ server }: { server: ServerSummaryDto }) {
         />
       );
     }
-    // A CPU share needs two samples: the first one of a run has memory but no share yet.
-    return (
-      <KpiCard
-        label={label}
-        icon={icon}
-        value="—"
-        delta={latest ? t('dashboard.telemetry.measuring') : reason}
-        trend="neutral"
-      />
-    );
+    return <KpiCard label={label} icon={icon} value="—" delta={reason} trend="neutral" />;
   };
 
+  // A CPU share needs two samples: the first one has memory but no share yet.
+  const measuring = t('dashboard.telemetry.measuring');
   const percent = (value: number | null | undefined) =>
     value === null || value === undefined ? null : value.toFixed(1);
   const cpuIcon = <Cpu aria-hidden="true" className="w-4 h-4" />;
   const memoryIcon = <MemoryStick aria-hidden="true" className="w-4 h-4" />;
+  const gb = t('dashboard.telemetry.units.gb');
+
+  const serverCpu = percent(processNow?.cpuPercent);
+  const hostCpu = percent(latest?.host.cpuPercent);
 
   return (
     <>
-      {card(t('dashboard.telemetry.serverCpu'), cpuIcon, {
-        value: percent(latest?.process.cpuPercent),
-        unit: '%',
-        sparkline: series(samples, s => s.process.cpuPercent),
-      })}
+      {card(
+        t('dashboard.telemetry.serverCpu'),
+        cpuIcon,
+        serverCpu
+          ? {
+              value: serverCpu,
+              unit: '%',
+              sparkline: series(run, s => s.process?.cpuPercent ?? null),
+            }
+          : null,
+        processNow ? measuring : processReason,
+      )}
       {card(
         t('dashboard.telemetry.serverMemory'),
         memoryIcon,
-        latest && {
-          value: gigabytes(latest.process.memoryBytes),
-          unit: t('dashboard.telemetry.units.gb'),
-          sparkline: series(samples, s => s.process.memoryBytes),
-        },
+        processNow
+          ? {
+              value: gigabytes(processNow.memoryBytes),
+              unit: gb,
+              sparkline: series(run, s => s.process?.memoryBytes ?? null),
+            }
+          : null,
+        processReason,
       )}
-      {card(t('dashboard.telemetry.hostCpu'), cpuIcon, {
-        value: percent(latest?.host.cpuPercent),
-        unit: '%',
-        sparkline: series(samples, s => s.host.cpuPercent),
-      })}
+      {card(
+        t('dashboard.telemetry.hostCpu'),
+        cpuIcon,
+        hostCpu
+          ? { value: hostCpu, unit: '%', sparkline: series(samples, s => s.host.cpuPercent) }
+          : null,
+        latest ? measuring : waitingReason,
+      )}
       {card(
         t('dashboard.telemetry.hostMemory'),
         memoryIcon,
-        latest && {
-          value: gigabytes(latest.host.memoryUsedBytes),
-          unit: t('dashboard.telemetry.units.gb'),
-          note: t('dashboard.telemetry.ofTotal', {
-            total: gigabytes(latest.host.memoryTotalBytes),
-          }),
-          sparkline: series(samples, s => s.host.memoryUsedBytes),
-        },
+        latest
+          ? {
+              value: gigabytes(latest.host.memoryUsedBytes),
+              unit: gb,
+              note: t('dashboard.telemetry.ofTotal', {
+                total: gigabytes(latest.host.memoryTotalBytes),
+              }),
+              sparkline: series(samples, s => s.host.memoryUsedBytes),
+            }
+          : null,
+        waitingReason,
       )}
     </>
   );

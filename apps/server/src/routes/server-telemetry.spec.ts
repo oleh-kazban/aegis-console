@@ -103,15 +103,18 @@ describe('Server Telemetry Route (GET /api/v1/servers/:id/telemetry)', () => {
     const response = await get(RUNNING_ID, adminToken);
     const { samples } = serverTelemetrySchema.parse(response.json());
     expect(samples).toHaveLength(1);
-    expect(samples[0].process.memoryBytes).toBe(2_000_000_000);
+    expect(samples[0].process?.memoryBytes).toBe(2_000_000_000);
     expect(samples[0].host.diskTotalBytes).toBeGreaterThan(0);
-    expect(pushed).toEqual([{ serverId: RUNNING_ID, sample: samples[0] }]);
+    expect(pushed).toContainEqual({ serverId: RUNNING_ID, sample: samples[0] });
   });
 
-  it('never samples a stopped server', async () => {
+  it('samples the host of a stopped server, with no process reading', async () => {
     const response = await get(STOPPED_ID, adminToken);
     expect(response.statusCode).toBe(200);
-    expect(response.json()).toEqual({ samples: [] });
+    const { samples } = serverTelemetrySchema.parse(response.json());
+    expect(samples).toHaveLength(1);
+    expect(samples[0].process).toBeNull();
+    expect(samples[0].host.memoryTotalBytes).toBeGreaterThan(0);
   });
 
   it('returns 404 for an unknown server and 401 without a session', async () => {

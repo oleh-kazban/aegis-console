@@ -12,7 +12,7 @@ export const serverQueryKeys = {
   launchCommand: (id: string) => [...serverQueryKeys.all, 'launch-command', id] as const,
   /** Live A2S info of a running server (DSM-00190). */
   query: (id: string) => [...serverQueryKeys.all, 'query', id] as const,
-  /** CPU and memory samples of a running server (DSM-00177); SSE appends to it. */
+  /** Process and host samples of a server (DSM-00177); SSE appends to it. */
   telemetry: (id: string) => [...serverQueryKeys.all, 'telemetry', id] as const,
   /** Client-only: the last scheduled stop that failed when due (SSE, DSM-00171). */
   stopFailure: (id: string) => [...serverQueryKeys.all, 'stop-failure', id] as const,
@@ -80,11 +80,11 @@ export const serverQueries = {
    * (DSM-00179), so there is no polling; the 30 s stale time refetches after a broken stream.
    * A failure shows inline on the cards, so it never toasts.
    */
-  telemetry: (id: string, { enabled }: { enabled: boolean }) =>
+  telemetry: (id: string) =>
     queryOptions({
       queryKey: serverQueryKeys.telemetry(id),
       queryFn: () => apiClient.servers.getTelemetry(id),
-      enabled: Boolean(id) && enabled,
+      enabled: Boolean(id),
       staleTime: 30_000,
       meta: { suppressErrorToast: true },
     }),

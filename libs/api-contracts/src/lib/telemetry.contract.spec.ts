@@ -19,6 +19,11 @@ const sample = {
 };
 
 describe('serverTelemetrySchema', () => {
+  it('accepts a sample without a process reading (server stopped)', () => {
+    const stopped = { ...sample, process: null };
+    expect(serverTelemetrySchema.parse({ samples: [stopped] }).samples[0].process).toBeNull();
+  });
+
   it('accepts samples, unknown CPU of a first sample and an unreadable disk', () => {
     const first = {
       ...sample,

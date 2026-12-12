@@ -15,17 +15,20 @@ function setup(options: { targets?: TelemetryTarget[]; cores?: number } = {}) {
   let cpu = { idle: 1000, total: 2000 };
   let disk: { free: number; total: number } | null = { free: 150, total: 500 };
   const readUsage = vi.fn(async (_pid: number) => usage);
+  const diskProbe = vi.fn(
+    async (_path: string): Promise<{ free: number; total: number } | null> => disk,
+  );
   const broadcast = vi.fn();
   const logger = { warn: vi.fn() };
   const host: HostProbe = {
     cpuCount: () => options.cores ?? 4,
     cpuTimes: () => cpu,
     memory: () => ({ total: 32_000, free: 12_000 }),
-    disk: async () => disk,
+    disk: diskProbe,
   };
   const service = new ServerTelemetryService({
     readUsage,
-    listActive: () => targets,
+    listServers: () => targets,
     broadcast,
     host,
     logger,
@@ -35,6 +38,7 @@ function setup(options: { targets?: TelemetryTarget[]; cores?: number } = {}) {
   return {
     service,
     readUsage,
+    diskProbe,
     broadcast,
     logger,
     advance: (ms: number) => {
@@ -93,7 +97,7 @@ describe('ServerTelemetryService sampling', () => {
     await t.service.sampleOnce();
 
     const second = t.service.get(TARGET.id).samples[1];
-    expect(second.process.cpuPercent).toBe(100);
+    expect(second.process?.cpuPercent).toBe(100);
     expect(second.host.diskFreeBytes).toBeNull();
     expect(second.host.diskTotalBytes).toBeNull();
     // The host CPU counters did not move, so there is no share to report.
@@ -127,23 +131,35 @@ describe('ServerTelemetryService sampling', () => {
     expect(t.service.get(TARGET.id).samples).toHaveLength(1);
   });
 
-  it('drops the samples and the CPU baseline of a server that is gone', async () => {
+  it('keeps sampling the host while the process is down, with no process reading', async () => {
     const t = setup();
     await t.service.sampleOnce();
-    t.setTargets([]);
+    t.advance(5000);
+    t.setTargets([{ ...TARGET, pid: null }]);
     await t.service.sampleOnce();
-    expect(t.service.get(TARGET.id).samples).toEqual([]);
 
-    // Started again: the first sample of the new run has no CPU share (no stale baseline).
-    t.setTargets([TARGET]);
-    t.advance(60_000);
-    await t.service.sampleOnce();
-    const [sample] = t.service.get(TARGET.id).samples;
-    expect(sample.process.cpuPercent).toBeNull();
-    expect(sample.host.cpuPercent).toBeNull();
+    const [running, stopped] = t.service.get(TARGET.id).samples;
+    expect(running.process).not.toBeNull();
+    expect(stopped.process).toBeNull();
+    expect(stopped.host.memoryTotalBytes).toBe(32_000);
+    expect(t.readUsage).toHaveBeenCalledTimes(1);
+    expect(t.broadcast).toHaveBeenCalledTimes(2);
   });
 
-  it('starts a new run when the process id of a server changes between two rounds', async () => {
+  it('gives a process that starts again no CPU share from the earlier run', async () => {
+    const t = setup();
+    await t.service.sampleOnce();
+    t.setTargets([{ ...TARGET, pid: null }]);
+    t.advance(5000);
+    await t.service.sampleOnce();
+
+    t.setTargets([TARGET]);
+    t.advance(5000);
+    await t.service.sampleOnce();
+    expect(t.service.get(TARGET.id).samples.at(-1)?.process?.cpuPercent).toBeNull();
+  });
+
+  it('gives a new process id no CPU share from the old one, and keeps the history', async () => {
     const t = setup();
     await t.service.sampleOnce();
     t.advance(5000);
@@ -152,8 +168,17 @@ describe('ServerTelemetryService sampling', () => {
     await t.service.sampleOnce();
 
     const { samples } = t.service.get(TARGET.id);
-    expect(samples).toHaveLength(1);
-    expect(samples[0].process.cpuPercent).toBeNull();
+    expect(samples).toHaveLength(2);
+    expect(samples[1].process?.cpuPercent).toBeNull();
+  });
+
+  it('drops the samples of a deleted server and samples nothing when there is none', async () => {
+    const t = setup();
+    await t.service.sampleOnce();
+    t.setTargets([]);
+    await t.service.sampleOnce();
+    expect(t.service.get(TARGET.id).samples).toEqual([]);
+    expect(t.broadcast).toHaveBeenCalledTimes(1);
   });
 
   it('stamps each sample when its reading arrives, not when the round began', async () => {
@@ -168,18 +193,144 @@ describe('ServerTelemetryService sampling', () => {
     expect(t.service.get('srv-2').samples[0].at).toBe('2026-12-12T10:00:00.600Z');
   });
 
-  it('skips a process that is gone and logs a failed reading without stopping', async () => {
+  it('reports a vanished process and a failed reading as no process reading, with host numbers', async () => {
     const t = setup({ targets: [TARGET, { ...TARGET, id: 'srv-2', pid: 2000 }] });
     t.readUsage.mockResolvedValueOnce(null);
     t.readUsage.mockRejectedValueOnce(new Error('powershell failed'));
     await t.service.sampleOnce();
-    expect(t.service.get('srv-1').samples).toEqual([]);
-    expect(t.service.get('srv-2').samples).toEqual([]);
-    expect(t.logger.warn).toHaveBeenCalledTimes(1);
 
+    for (const id of ['srv-1', 'srv-2']) {
+      const { samples } = t.service.get(id);
+      expect(samples).toHaveLength(1);
+      expect(samples[0].process).toBeNull();
+      expect(samples[0].host.memoryTotalBytes).toBe(32_000);
+      expect(samples[0].host.diskTotalBytes).toBe(500);
+    }
+    expect(t.logger.warn).toHaveBeenCalledTimes(1);
+    expect(t.broadcast).toHaveBeenCalledTimes(2);
+  });
+
+  it('gives a process that follows a failed reading no CPU share from before it', async () => {
+    const t = setup();
     await t.service.sampleOnce();
-    expect(t.service.get('srv-1').samples).toHaveLength(1);
-    expect(t.service.get('srv-2').samples).toHaveLength(1);
+    t.readUsage.mockRejectedValueOnce(new Error('powershell failed'));
+    t.advance(5000);
+    await t.service.sampleOnce();
+    t.advance(5000);
+    await t.service.sampleOnce();
+    expect(t.service.get(TARGET.id).samples.at(-1)?.process?.cpuPercent).toBeNull();
+  });
+
+  it('gives null disk numbers after 2 s of silence, without stalling other servers or leaking a timer', async () => {
+    vi.useFakeTimers();
+    const t = setup({
+      targets: [TARGET, { ...TARGET, id: 'srv-2', pid: 2000, installPath: '/opt/other' }],
+    });
+    const hanging = new Promise<never>(() => undefined);
+    t.diskProbe.mockReturnValueOnce(hanging).mockResolvedValue({ free: 1, total: 2 });
+    const round = t.service.sampleOnce();
+    await vi.advanceTimersByTimeAsync(1999);
+    expect(t.service.get('srv-1').samples).toEqual([]);
+    await vi.advanceTimersByTimeAsync(1);
+    await round;
+
+    const first = t.service.get('srv-1').samples[0];
+    expect(first.host.diskFreeBytes).toBeNull();
+    expect(first.host.diskTotalBytes).toBeNull();
+    expect(first.host.memoryTotalBytes).toBe(32_000);
+    expect(t.service.get('srv-2').samples[0].host.diskTotalBytes).toBe(2);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  describe('in-flight disk probe', () => {
+    async function hangRound(t: ReturnType<typeof setup>) {
+      const round = t.service.sampleOnce();
+      await vi.advanceTimersByTimeAsync(2000);
+      await round;
+    }
+
+    it('starts no second probe for a path whose earlier probe is still pending', async () => {
+      vi.useFakeTimers();
+      const t = setup();
+      t.diskProbe.mockReturnValueOnce(new Promise<never>(() => undefined));
+      await hangRound(t);
+      expect(t.diskProbe).toHaveBeenCalledTimes(1);
+
+      t.advance(5000);
+      await t.service.sampleOnce();
+
+      expect(t.diskProbe).toHaveBeenCalledTimes(1);
+      const second = t.service.get(TARGET.id).samples[1];
+      expect(second.host.diskFreeBytes).toBeNull();
+      expect(second.host.diskTotalBytes).toBeNull();
+      expect(second.host.memoryTotalBytes).toBe(32_000);
+      expect(vi.getTimerCount()).toBe(0);
+    });
+
+    it('gives servers sharing a path with a pending probe null disk numbers without new calls', async () => {
+      vi.useFakeTimers();
+      const t = setup({ targets: [TARGET, { ...TARGET, id: 'srv-2', pid: 2000 }] });
+      t.diskProbe.mockReturnValueOnce(new Promise<never>(() => undefined));
+      await hangRound(t);
+
+      expect(t.diskProbe).toHaveBeenCalledTimes(1);
+      expect(t.service.get('srv-2').samples[0].host.diskTotalBytes).toBeNull();
+    });
+
+    it('probes the path again on the next round after the earlier probe resolves', async () => {
+      vi.useFakeTimers();
+      const t = setup();
+      const hold: { resolve?: (v: { free: number; total: number }) => void } = {};
+      t.diskProbe.mockReturnValueOnce(
+        new Promise(r => {
+          hold.resolve = r;
+        }),
+      );
+      await hangRound(t);
+      hold.resolve?.({ free: 1, total: 2 });
+      await vi.advanceTimersByTimeAsync(0);
+
+      t.advance(5000);
+      await t.service.sampleOnce();
+
+      expect(t.diskProbe).toHaveBeenCalledTimes(2);
+      expect(t.service.get(TARGET.id).samples[1].host.diskTotalBytes).toBe(500);
+    });
+
+    it('probes the path again after the earlier probe rejects late, with no unhandled rejection', async () => {
+      vi.useFakeTimers();
+      const unhandled = vi.fn();
+      process.on('unhandledRejection', unhandled);
+      try {
+        const t = setup();
+        const hold: { reject?: (e: Error) => void } = {};
+        t.diskProbe.mockReturnValueOnce(
+          new Promise((_, r) => {
+            hold.reject = r;
+          }),
+        );
+        await hangRound(t);
+        hold.reject?.(new Error('statfs failed'));
+        await vi.advanceTimersByTimeAsync(10);
+
+        t.advance(5000);
+        await t.service.sampleOnce();
+
+        expect(unhandled).not.toHaveBeenCalled();
+        expect(t.diskProbe).toHaveBeenCalledTimes(2);
+        expect(t.service.get(TARGET.id).samples[1].host.diskTotalBytes).toBe(500);
+      } finally {
+        process.off('unhandledRejection', unhandled);
+      }
+    });
+
+    it('probes a path that answers normally on every round', async () => {
+      const t = setup();
+      await t.service.sampleOnce();
+      t.advance(5000);
+      await t.service.sampleOnce();
+      expect(t.diskProbe).toHaveBeenCalledTimes(2);
+    });
   });
 });
 
