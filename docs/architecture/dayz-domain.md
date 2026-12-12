@@ -64,7 +64,7 @@ Behavior to know:
 **Arguments**, in this order:
 
 1. Managed by Aegis: `-config=serverDZ.cfg`, `-port=<gamePort>`, `-profiles=<profile directory>`, `-BEpath=<profile directory>/BattlEye`.
-2. Mods: `-mod=@a;@b` and `-serverMod=@c`, from the mod list (section 5).
+2. Mods: `-mod=@a;@b` and `-serverMod=@c`, from the mod list, with the folders found on disk (section 5).
 3. Operator options: `-cpuCount=`, `-limitFPS=`, `-doLogs`, `-adminLog`, `-netLog`, `-freezeCheck`, `-scriptDebug=true`, `-filePatching`.
 
 **Operator options** are a closed set of eight (`launchOptionsSchema`, strict): two numbers (`cpuCount`, `limitFPS`) and six switches. There is no free-text argument field, by design. New servers start with `cpuCount=4`, `doLogs`, `adminLog` and `netLog` on.
@@ -74,13 +74,14 @@ Behavior to know:
 - The result is `ready: false`, with no arguments, when the install path is not absolute for the platform or contains `..` or control characters, the profile path is not a safe relative path, the port is outside 1024 to 65535, a mod folder name is invalid, or the options do not parse.
 - Every emitted argument must match `-flag` or `-flag=value` with no control characters or quotes, or the whole command is refused.
 - `commandLine` is for display and copy only. The supervisor spawns `executable` with the `args` array and never runs that string.
-- Warnings (not errors): `-filePatching` (loads unsigned data), `-scriptDebug` (costs performance) and enabled mods with no folder name.
+- The daemon also refuses the command when an enabled mod has no usable folder on disk (`LAUNCH_MOD_FOLDER_NOT_FOUND`, section 5). The pure compiler cannot see the disk.
+- Warnings (not errors): `-filePatching` (loads unsigned data) and `-scriptDebug` (costs performance).
 
 ## 4. Server process
 
 `libs/platform` hides the operating system behind `ProcessManager`. The state machine and the stop sequence are in the [overview](overview.md#server-process-supervision).
 
-- **Spawn:** detached, with a hidden window on Windows, with an argument array.
+- **Spawn:** detached, with an argument array. On Windows the server shows its own window, as when it is started by hand.
 - **Identity:** a process is a `pid` plus a `startToken` taken from the OS start time (`win32:<creation time>` through CIM, `linux:<start time>` from `/proc/<pid>/stat`). A reused pid with another start time is not the same process, so Aegis never kills a stranger.
 - **Kill:** Windows ends the whole tree with `taskkill /T /F`. Linux signals the process group: `SIGTERM`, then `SIGKILL` after a 10 s grace, and confirms the exit within 5 s.
 - **Re-adoption:** the pid, start token and start time are stored with the server, so a restart of Aegis finds the running server again (`reconcile`).
@@ -97,6 +98,15 @@ Mods are rows of `server_mods` (see [persistence](persistence.md#3-tables)).
 | `loadTarget`           | `client_server` goes to `-mod=`, `server_only` goes to `-serverMod=`, `client_optional` is never loaded by the server                          |
 | `enabled`, `loadOrder` | Only enabled mods are launched, in load order                                                                                                  |
 | Sync fields            | `remote_updated_at`, `synced_workshop_updated_at`, `last_synced_at` give the status: `up_to_date`, `update_available`, `not_synced` or `local` |
+
+**Folders.** Before a start and in the launch preview, the daemon matches every enabled mod that the server loads with an `@` directory in the install folder (`mod-folders.ts`). A junction or symlink counts. In this order:
+
+1. The saved folder, unless its `meta.cpp` has another `publishedid` than the mod's Workshop id.
+2. The folder whose `meta.cpp` has that `publishedid`. If several have it, the one with the safe name.
+3. A folder with the safe name, made from the saved folder name or else the mod name. A folder that belongs to another Workshop id does not count.
+4. Otherwise the start is refused and the error names the mods. Two mods on one folder are refused too.
+
+A start saves a folder that differs from the saved one; the preview saves nothing, and nothing on disk changes. The Mods page shows the saved names. The **safe name** turns spaces, `/` and `\` into `-`, keeps only letters, digits, `-` and `_`, and collapses repeated `-` (`MMG - Example Gear` gives `@MMG-Example-Gear`). Lookup and preset import suggest it; a title with no letter or digit gives `@Workshop_<id>`.
 
 What works today:
 

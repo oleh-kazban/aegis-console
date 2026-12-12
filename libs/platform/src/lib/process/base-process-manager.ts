@@ -38,7 +38,8 @@ export abstract class BaseProcessManager implements ProcessManager {
         cwd: spec.cwd,
         env: spec.env ?? process.env,
         shell: false,
-        windowsHide: true,
+        // The operator watches the game server in its own window (ignored outside Windows).
+        windowsHide: false,
         // Survive DSM restarts and crashes: own process group (Linux), no inherited pipes.
         detached: true,
         stdio: 'ignore',

@@ -2,7 +2,7 @@
 
 > **Project Acronym:** `DSM`
 > **Last Updated:** `2026-12-12`
-> **Next Available ID:** `DSM-00361`
+> **Next Available ID:** `DSM-00363`
 
 ---
 
@@ -253,6 +253,8 @@
 | `DSM-00358` | Show the Steam Guard code request on every page                                          | `Story` | `P1 (High)`     | `DONE`      | `DSM-00348`                                                     |
 | `DSM-00359` | Load levels on the host CPU and memory dashboard cards                                   | `Story` | `P2 (Medium)`   | `DONE`      | `DSM-00185`                                                     |
 | `DSM-00360` | Keep KPI card sparklines inside the card                                                 | `Task`  | `P3 (Low)`      | `TODO`      | `DSM-00185`                                                     |
+| `DSM-00361` | Launch mods from the folders found on disk                                               | `Bug`   | `P0 (Critical)` | `DONE`      | `DSM-00119`                                                     |
+| `DSM-00362` | Reject a query port that the game already uses                                           | `Bug`   | `P2 (Medium)`   | `TODO`      | `None`                                                          |
 
 ---
 
@@ -4108,5 +4110,37 @@
   - **Included**: The `KpiCard` row in `libs/ui`, so the sparkline shrinks when the number needs the space.
   - **Excluded / Deferred**: A new card layout.
 - **Implementation Notes**: Seen on the server and host cards, up to 27 px past the border.
+
+---
+
+### [DSM-00361] Launch mods from the folders found on disk
+
+- **Priority**: `P0 (Critical)`
+- **Type**: `Bug`
+- **Status**: `DONE`
+- **Parent**: `None`
+- **Depends On**: `DSM-00119`
+- **High-Level Requirements**:
+  Every enabled mod is loaded from a folder that exists in the install directory, or the start is refused with an error that names the mods.
+- **Scope Boundaries**:
+  - **Included**: Folder match by `meta.cpp` Workshop id or safe name on start and in the launch preview, the safe name suggested for added and imported mods, a visible DayZ console window on Windows, docs, tests.
+  - **Excluded / Deferred**: Renaming or creating folders, a new screen, the saved-name `-mod=` preview on the Mods page.
+- **Implementation Notes**: Verified by the product owner on a live server: the mods load and the console window shows. The match order is in [DayZ domain](../architecture/dayz-domain.md#5-mods).
+
+---
+
+### [DSM-00362] Reject a query port that the game already uses
+
+- **Priority**: `P2 (Medium)`
+- **Type**: `Bug`
+- **Status**: `TODO`
+- **Parent**: `None`
+- **Depends On**: `None`
+- **High-Level Requirements**:
+  A server cannot be saved with a query port that DayZ does not use, and the error says why.
+- **Scope Boundaries**:
+  - **Included**: A rule for the game port and query port pair, and the inline error in the server settings.
+  - **Excluded / Deferred**: Reading the real query port from the RPT log.
+- **Implementation Notes**: Seen live with game port 2303 and query port 2305: DayZ opens the query port on 2306, so the status stays `Starting`. The exact set of ports DayZ takes next to the game port is not verified.
 
 ---
