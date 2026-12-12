@@ -41,10 +41,10 @@ export function safeModFolderName(title: string): string | null {
 function readPublishedId(folderPath: string): string | null {
   const metaPath = path.join(folderPath, 'meta.cpp');
   try {
-    // A pipe or device would block the read.
-    if (!fs.statSync(metaPath).isFile()) return null;
-    const fd = fs.openSync(metaPath, 'r');
+    // Non-blocking, so opening a pipe returns at once; Windows has no such flag.
+    const fd = fs.openSync(metaPath, fs.constants.O_RDONLY | fs.constants.O_NONBLOCK);
     try {
+      if (!fs.fstatSync(fd).isFile()) return null;
       const buffer = Buffer.alloc(META_READ_LIMIT);
       const length = fs.readSync(fd, buffer, 0, META_READ_LIMIT, 0);
       const text = buffer.toString('utf8', 0, length);
