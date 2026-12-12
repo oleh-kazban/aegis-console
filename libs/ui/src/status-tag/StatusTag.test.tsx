@@ -96,6 +96,20 @@ describe('StatusTag', () => {
     expect(container.querySelector('.animate-ping')).toBeInTheDocument();
   });
 
+  it('does not ping any non-restarting status by default', () => {
+    const statuses = ['online', 'offline', 'stopped', 'success', 'danger', 'neutral'] as const;
+    for (const status of statuses) {
+      const { container, unmount } = render(<StatusTag status={status} />);
+      expect(container.querySelector('.animate-ping'), status).toBeNull();
+      unmount();
+    }
+  });
+
+  it('switches the ping off for reduced motion', () => {
+    const { container } = render(<StatusTag status="online" ping />);
+    expect(container.querySelector('.animate-ping')).toHaveClass('motion-reduce:animate-none');
+  });
+
   it('supports solid and outline variants across statuses', () => {
     const { rerender } = render(<StatusTag role="status" status="danger" variant="solid" />);
     let badge = screen.getByRole('status');

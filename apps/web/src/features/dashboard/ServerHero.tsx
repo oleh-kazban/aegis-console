@@ -82,6 +82,7 @@ export function ServerHero({ server }: { server: ServerSummaryDto }) {
           role="status"
           status={status.tagStatus}
           label={status.label}
+          ping={server.status !== 'stopped'}
           className="border-0! bg-transparent! p-0! text-on-image!"
         />
       }

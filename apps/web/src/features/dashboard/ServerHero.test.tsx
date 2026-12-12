@@ -64,6 +64,21 @@ describe('ServerHero', () => {
     expect(await screen.findByText('2h 14m')).toBeInTheDocument();
   });
 
+  it.each(['running', 'starting', 'stopping', 'failed'] as const)(
+    'breathes the status dot while %s',
+    status => {
+      vi.mocked(apiClient.servers.get).mockResolvedValue(serverDetail());
+      renderWithQueryClient(<ServerHero server={serverSummary({ status })} />);
+      expect(document.querySelector('.animate-ping')).toHaveClass('motion-reduce:animate-none');
+    },
+  );
+
+  it('keeps the status dot static while stopped', () => {
+    vi.mocked(apiClient.servers.get).mockResolvedValue(serverDetail());
+    renderWithQueryClient(<ServerHero server={serverSummary({ status: 'stopped' })} />);
+    expect(document.querySelector('.animate-ping')).toBeNull();
+  });
+
   it('shows no uptime without a process and links to settings without an address', async () => {
     renderHero();
 
