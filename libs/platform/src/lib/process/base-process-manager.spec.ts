@@ -51,7 +51,8 @@ describe('BaseProcessManager.spawn', () => {
           cwd: SPEC.cwd,
           env: process.env,
           shell: false,
-          windowsHide: true,
+          // The DayZ server gets its own visible window on Windows.
+          windowsHide: false,
           detached: true,
           stdio: 'ignore',
         },

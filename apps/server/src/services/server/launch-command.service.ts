@@ -1,12 +1,15 @@
 import {
+  type LaunchCommandDto,
   type LaunchCommandPreviewDto,
   launchCommandPreviewSchema,
   type LaunchOptionsDto,
   launchOptionsSchema,
   type LaunchPlatform,
 } from '@aegis/api-contracts';
-import type { Server, ServerMod } from '@aegis/database';
+import type { Server } from '@aegis/database';
 import { collectModLaunchFolders, compileLaunchCommand } from '@aegis/dayz-config';
+
+import { type FolderedMod, type ModFolderResolution, resolveModFolders } from './mod-folders';
 
 /** DayZ ships Windows and Linux dedicated servers only; every non-Windows host is treated as Linux. */
 export function resolveLaunchPlatform(
@@ -32,11 +35,12 @@ export function areLaunchOptionsEqual(a: LaunchOptionsDto, b: LaunchOptionsDto):
  */
 export function buildLaunchCommandPreview(
   server: Pick<Server, 'id' | 'installPath' | 'profilePath' | 'gamePort' | 'launchOptions'>,
-  mods: readonly Pick<ServerMod, 'enabled' | 'loadTarget' | 'folderName' | 'loadOrder'>[],
+  mods: readonly FolderedMod[],
   platform: LaunchPlatform = resolveLaunchPlatform(),
+  folders: ModFolderResolution<FolderedMod> = resolveModFolders(server.installPath, mods),
 ): LaunchCommandPreviewDto {
-  const modContext = collectModLaunchFolders(mods);
-  const command = compileLaunchCommand({
+  const modContext = collectModLaunchFolders(folders.mods);
+  const compiled = compileLaunchCommand({
     platform,
     installPath: server.installPath,
     profilePath: server.profilePath,
@@ -44,6 +48,25 @@ export function buildLaunchCommandPreview(
     launchOptions: readLaunchOptions(server),
     mods: modContext,
   });
+  // The compiler is pure (it also runs in the browser), so the disk check is added here.
+  const command: LaunchCommandDto = folders.problem
+    ? {
+        ...compiled,
+        ready: false,
+        args: [],
+        commandLine: '',
+        segments: [],
+        issues: [
+          ...compiled.issues.filter(issue => issue.severity === 'error'),
+          {
+            severity: 'error',
+            code: 'LAUNCH_MOD_FOLDER_NOT_FOUND',
+            message: folders.problem,
+            field: 'mods',
+          },
+        ],
+      }
+    : compiled;
 
   return launchCommandPreviewSchema.parse({
     serverId: server.id,

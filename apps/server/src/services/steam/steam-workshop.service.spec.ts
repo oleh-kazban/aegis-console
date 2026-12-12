@@ -71,7 +71,7 @@ describe('SteamWorkshopService (apps/server)', () => {
     it('sanitizes forbidden characters, normalizes leading @, and falls back when empty', () => {
       expect(suggestModFolderName('CF', '1559212036')).toBe('@CF');
       expect(suggestModFolderName('@@Dabs;Framework/v2\\..test\0', '999')).toBe(
-        '@Dabs Framework v2 test',
+        '@DabsFramework-v2-test',
       );
       expect(suggestModFolderName('@@@;;;///', '12345')).toBe('@Workshop_12345');
       expect(suggestModFolderName('A'.repeat(200), '1')).toHaveLength(128);

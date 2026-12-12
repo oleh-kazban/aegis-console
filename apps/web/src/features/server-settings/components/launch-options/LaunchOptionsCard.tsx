@@ -45,7 +45,7 @@ export function LaunchOptionsCard({
   const contextQuery = useQuery(serverQueries.launchCommand(serverId));
   const context = contextQuery.data;
 
-  const command = context
+  const compiled = context
     ? compileLaunchCommand({
         platform: context.platform,
         installPath,
@@ -55,6 +55,18 @@ export function LaunchOptionsCard({
         mods: context.mods,
       })
     : null;
+  // Mod folders are checked against the disk, which only the server can do.
+  const folderIssues = context?.command.issues.filter(
+    issue => issue.code === 'LAUNCH_MOD_FOLDER_NOT_FOUND',
+  );
+  const command =
+    compiled && folderIssues?.length
+      ? {
+          ...compiled,
+          ready: false,
+          issues: [...compiled.issues.filter(issue => issue.severity === 'error'), ...folderIssues],
+        }
+      : compiled;
 
   const update = (patch: Partial<LaunchOptionsFormState>) => onChange({ ...value, ...patch });
 

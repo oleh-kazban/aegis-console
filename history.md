@@ -4,6 +4,23 @@ This document records all completed product backlog items and operational featur
 
 ---
 
+## [DSM-00361] Launch mods from the folders found on disk
+
+- **Type**: `Bug`
+- **Priority**: `P0 (Critical)`
+- **Status**: `DONE`
+- **Dependencies**: `DSM-00119`
+
+### Summary
+
+Every enabled mod is loaded from a folder that exists in the install directory, or the start is refused with an error that names the mods.
+
+### Delivered Capabilities
+
+Folder match by `meta.cpp` Workshop id or safe name on start and in the launch preview, the safe name suggested for added and imported mods, a visible DayZ console window on Windows, docs, tests.
+
+---
+
 ## [DSM-00359] Load levels on the host CPU and memory dashboard cards
 
 - **Type**: `Story`

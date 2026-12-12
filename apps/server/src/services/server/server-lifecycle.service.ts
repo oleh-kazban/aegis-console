@@ -26,6 +26,7 @@ import {
   type DsmDatabase,
   type NewServer,
   type Server,
+  type ServerMod,
   serverMods,
   servers,
 } from '@aegis/database';
@@ -40,6 +41,7 @@ import { BattlEyeRconClient, type RconCommandResult, type RconLoginResult } from
 import { queryA2sInfo } from '../query/a2s-info.client';
 
 import { buildLaunchCommandPreview, resolveLaunchPlatform } from './launch-command.service';
+import { resolveModFolders } from './mod-folders';
 import { decryptServerSecrets } from './server-secrets';
 
 /** Default pause between two readiness checks of a `starting` server (DSM-00191). */
@@ -316,7 +318,8 @@ export class ServerLifecycleService {
           .where(eq(serverMods.serverId, serverId))
           .orderBy(asc(serverMods.loadOrder))
           .all();
-        const launch = buildLaunchCommandPreview(current, mods, this.platform).command;
+        const folders = resolveModFolders(current.installPath, mods);
+        const launch = buildLaunchCommandPreview(current, mods, this.platform, folders).command;
         if (!launch.ready) {
           // A not-ready command always carries at least one error issue (compileLaunchCommand).
           const reason = launch.issues.map(issue => issue.message).join(' ');
@@ -325,6 +328,7 @@ export class ServerLifecycleService {
             reason,
           });
         }
+        this.saveModFolders(mods, folders.mods);
         this.transition(serverId, STARTABLE, { status: SERVER_STATUS.STARTING });
         return { server: current, command: launch };
       })
@@ -360,6 +364,30 @@ export class ServerLifecycleService {
       'DayZ server process started',
     );
     return this.requireServer(serverId);
+  }
+
+  /** Stores the folders found on disk. Must run inside the start transaction. */
+  private saveModFolders(stored: readonly ServerMod[], resolved: readonly ServerMod[]): void {
+    let changed = resolved.filter((mod, index) => mod.folderName !== stored[index]?.folderName);
+    // Folder names are unique per server: a row that keeps its name (a disabled mod) keeps it.
+    for (;;) {
+      const moving = new Set(changed.map(mod => mod.id));
+      const held = new Set(
+        stored.filter(mod => !moving.has(mod.id)).map(mod => mod.folderName.toLowerCase()),
+      );
+      const free = changed.filter(mod => !held.has(mod.folderName.toLowerCase()));
+      if (free.length === changed.length) break;
+      changed = free;
+    }
+    const save = (id: string, folderName: string) =>
+      this.db
+        .update(serverMods)
+        .set({ folderName, updatedAt: new Date(this.clock()) })
+        .where(eq(serverMods.id, id))
+        .run();
+    // Cleared first, so two mods can swap names without breaking the unique index.
+    for (const mod of changed) save(mod.id, '');
+    for (const mod of changed) save(mod.id, mod.folderName);
   }
 
   /**

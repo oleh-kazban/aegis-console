@@ -153,4 +153,57 @@ describe('LaunchOptionsCard', () => {
     ).not.toBeInTheDocument();
     expect(showToast.error).not.toHaveBeenCalled();
   });
+
+  it('keeps the launch blocked when the server cannot find a mod folder', async () => {
+    const preview = context();
+    vi.mocked(apiClient.servers.getLaunchCommand).mockResolvedValue({
+      ...preview,
+      command: {
+        ...preview.command,
+        ready: false,
+        issues: [
+          {
+            severity: 'error',
+            code: 'LAUNCH_MOD_FOLDER_NOT_FOUND',
+            message: 'Mod folders not resolved: "Admin" has no folder.',
+            field: 'mods',
+          },
+        ],
+      },
+    });
+    renderCard();
+
+    expect(await screen.findByText(/"Admin" has no folder/)).toBeInTheDocument();
+    expect(
+      screen.getByText('The server cannot be launched with these settings'),
+    ).toBeInTheDocument();
+  });
+
+  it('shows form errors next to a mod folder problem and drops form warnings', async () => {
+    const preview = context();
+    vi.mocked(apiClient.servers.getLaunchCommand).mockResolvedValue({
+      ...preview,
+      command: {
+        ...preview.command,
+        ready: false,
+        issues: [
+          {
+            severity: 'error',
+            code: 'LAUNCH_MOD_FOLDER_NOT_FOUND',
+            message: 'Mod folders not resolved: "Admin" has no folder.',
+            field: 'mods',
+          },
+        ],
+      },
+    });
+    renderCard();
+    await screen.findByText(/"Admin" has no folder/);
+
+    fireEvent.click(screen.getByLabelText(/Script debug/i));
+    fireEvent.change(screen.getByLabelText(/FPS Limit/i), { target: { value: '500' } });
+
+    expect(screen.getByText(/"Admin" has no folder/)).toBeInTheDocument();
+    expect(screen.getByText(/Launch options are invalid/)).toBeInTheDocument();
+    expect(screen.queryByText(/Script debug adds diagnostic output/i)).not.toBeInTheDocument();
+  });
 });

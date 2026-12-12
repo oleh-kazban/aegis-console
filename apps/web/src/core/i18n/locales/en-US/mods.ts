@@ -105,9 +105,9 @@ export const modsEnUS = {
     copiedAll: 'Copied All Flags',
     missingTitle: 'Mods Missing @Folder Name',
     missing_one:
-      '{{count}} enabled mod does not have a configured <code>@folderName</code> and is excluded from the compiled launch flags. Edit the mod to assign its <code>@folderName</code>.',
+      '{{count}} enabled mod does not have a configured <code>@folderName</code>. On start, Aegis looks for its folder on disk by Workshop ID or mod name. If none is found, the server does not start. Edit the mod to assign its <code>@folderName</code>.',
     missing_other:
-      '{{count}} enabled mods do not have a configured <code>@folderName</code> and are excluded from the compiled launch flags. Edit each mod to assign its <code>@folderName</code>.',
+      '{{count}} enabled mods do not have a configured <code>@folderName</code>. On start, Aegis looks for their folders on disk by Workshop ID or mod name. If any is not found, the server does not start. Edit each mod to assign its <code>@folderName</code>.',
     clientServer: 'Client & Server Mods (-mod=)',
     serverOnly: 'Server-Only Mods (-serverMod=)',
     clientServerEmpty: 'No enabled client/server mods with a @folderName',
