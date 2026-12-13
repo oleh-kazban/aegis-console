@@ -113,7 +113,9 @@ describe('Launch Command Route (GET /api/v1/servers/:id/launch-command)', () => 
       '-config=serverDZ.cfg',
       '-port=2402',
       '-profiles=profiles',
-      EXPECTED_PLATFORM === 'win32' ? '-BEpath=profiles\\BattlEye' : '-BEpath=profiles/BattlEye',
+      EXPECTED_PLATFORM === 'win32'
+        ? '-BEpath=C:\\DayZServer\\profiles\\BattlEye'
+        : '-BEpath=/opt/dayz/profiles/BattlEye',
       '-mod=@CF;@Expansion',
       '-serverMod=@AdminTools',
       '-cpuCount=4',

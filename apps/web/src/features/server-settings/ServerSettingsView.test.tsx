@@ -340,7 +340,7 @@ describe('ServerSettingsView', () => {
       '-config=serverDZ.cfg',
       '-port=2402',
       '-profiles=profiles',
-      '-BEpath=profiles\\BattlEye',
+      '-BEpath=C:\\DayZServer\\Namalsk\\profiles\\BattlEye',
       '-mod=@CF',
       '-cpuCount=4',
       '-doLogs',
