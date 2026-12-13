@@ -1,11 +1,12 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { apiClient } from '@aegis/api-client';
 import type { ServerSummaryDto } from '@aegis/api-contracts';
 import { useActiveServer } from '@aegis/web/core';
 
+import { listResponse, slot } from './__fixtures__/restart-schedules';
 import {
   AT,
   OTHER_SERVER_ID as OTHER_ID,
@@ -31,6 +32,7 @@ vi.mock('@aegis/api-client', async importOriginal => {
     apiClient: {
       ...actual.apiClient,
       servers: { ...actual.apiClient.servers, get: vi.fn(), getLaunchCommand: vi.fn() },
+      restartSchedules: { ...actual.apiClient.restartSchedules, list: vi.fn() },
     },
   };
 });
@@ -60,6 +62,7 @@ describe('MaintenanceView', () => {
     vi.clearAllMocks();
     vi.mocked(apiClient.servers.get).mockResolvedValue(detail());
     vi.mocked(apiClient.servers.getLaunchCommand).mockReturnValue(new Promise(() => undefined));
+    vi.mocked(apiClient.restartSchedules.list).mockResolvedValue(listResponse());
   });
 
   it('shows the lifecycle section with live status and the running process', async () => {
@@ -88,8 +91,11 @@ describe('MaintenanceView', () => {
     expect(screen.queryByRole('combobox', { name: 'Server locale' })).not.toBeInTheDocument();
   });
 
-  it('starts the scheduled restarts card afresh when the active server changes', () => {
+  it('starts the scheduled restarts card afresh when the active server changes', async () => {
     const other = serverSummary({ id: OTHER_ID, name: 'Livonia' });
+    vi.mocked(apiClient.restartSchedules.list).mockImplementation(async id =>
+      listResponse({ schedules: [slot(id === ID ? '12:00' : '21:00')] }),
+    );
     const client = new QueryClient();
     // A new element each time, so that rerender reads the active server again.
     const view = () => (
@@ -99,16 +105,16 @@ describe('MaintenanceView', () => {
     );
     activeServer({ servers: [server, other], activeServer: server, activeServerId: ID });
     const { rerender } = render(view());
-    fireEvent.click(screen.getByRole('button', { name: 'Remove scheduled restart at 12:00' }));
-    fireEvent.click(
-      within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Remove' }),
-    );
-    expect(screen.queryByText('12:00')).not.toBeInTheDocument();
+    expect(await screen.findByText('12:00')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Add time' }));
+    expect(screen.getByRole('button', { name: /^Daily time/ })).toBeInTheDocument();
 
     activeServer({ servers: [server, other], activeServer: other, activeServerId: OTHER_ID });
     rerender(view());
 
-    expect(screen.getByText('12:00')).toBeInTheDocument();
+    expect(await screen.findByText('21:00')).toBeInTheDocument();
+    expect(screen.queryByText('12:00')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Daily time/ })).not.toBeInTheDocument();
   });
 
   it('explains why a failed server ended', async () => {

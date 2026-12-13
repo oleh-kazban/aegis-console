@@ -14,6 +14,7 @@ const suppressed = { suppressErrorToast: true };
 describe('queries that handle their own failure opt out of the toast', () => {
   it.each([
     ['serverQueries.launchCommand', serverQueries.launchCommand(ID).meta],
+    ['serverQueries.restartSchedules', serverQueries.restartSchedules(ID).meta],
     ['serverConfigQueries.serverDz', serverConfigQueries.serverDz(ID, () => 't').meta],
     ['serverConfigQueries.revisions', serverConfigQueries.revisions(ID).meta],
     ['serverConfigQueries.revision', serverConfigQueries.revision(ID, 'rev-1').meta],

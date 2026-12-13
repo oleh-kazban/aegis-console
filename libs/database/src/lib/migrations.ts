@@ -1,6 +1,8 @@
 import type Database from 'better-sqlite3';
+import crypto from 'node:crypto';
 
 import {
+  DEFAULT_RESTART_SCHEDULE_TIMES,
   EMPTY_LAUNCH_OPTIONS,
   LAUNCH_CPU_COUNT_RANGE,
   LAUNCH_FPS_RANGE,
@@ -532,6 +534,55 @@ export const migrations: DsmMigration[] = [
       addMissingServerColumns(sqlite, [
         ['player_warning_minutes', "TEXT NOT NULL DEFAULT '[30,20,15,10,5,4,3,2]'"],
       ]);
+    },
+  },
+  {
+    id: '0020_server_restart_schedules',
+    name: 'Create server_restart_schedules table and seed disabled defaults',
+    up: (sqlite: Database.Database) => {
+      sqlite.exec(`
+        CREATE TABLE IF NOT EXISTS server_restart_schedules (
+          id TEXT PRIMARY KEY,
+          server_id TEXT NOT NULL REFERENCES servers(id) ON DELETE CASCADE,
+          time_of_day TEXT NOT NULL,
+          enabled INTEGER NOT NULL DEFAULT 0,
+          created_at INTEGER NOT NULL,
+          updated_at INTEGER NOT NULL
+        );
+        CREATE UNIQUE INDEX IF NOT EXISTS uidx_server_restart_schedules_server_time
+          ON server_restart_schedules(server_id, time_of_day);
+      `);
+
+      const existingServers = sqlite.prepare('SELECT id FROM servers').all() as { id: string }[];
+      const countForServer = sqlite.prepare(
+        'SELECT COUNT(*) AS count FROM server_restart_schedules WHERE server_id = ?',
+      );
+      const insertSchedule = sqlite.prepare(`
+        INSERT OR IGNORE INTO server_restart_schedules (
+          id, server_id, time_of_day, enabled, created_at, updated_at
+        ) VALUES (?, ?, ?, 0, ?, ?)
+      `);
+      const nowSec = Math.floor(Date.now() / 1000);
+
+      for (const { id: serverId } of existingServers) {
+        const row = countForServer.get(serverId) as { count: number };
+        if (row.count === 0) {
+          for (const timeOfDay of DEFAULT_RESTART_SCHEDULE_TIMES) {
+            insertSchedule.run(crypto.randomUUID(), serverId, timeOfDay, nowSec, nowSec);
+          }
+        }
+      }
+    },
+  },
+  {
+    id: '0021_restart_schedule_run_state',
+    name: 'Remember handled restart runs and the schedule behind a pending stop',
+    up: (sqlite: Database.Database) => {
+      addMissingServerColumns(sqlite, [['pending_stop_schedule_id', 'TEXT']]);
+      const columns = sqlite.pragma('table_info(server_restart_schedules)') as { name: string }[];
+      if (!columns.some(column => column.name === 'last_handled_at')) {
+        sqlite.exec('ALTER TABLE server_restart_schedules ADD COLUMN last_handled_at INTEGER;');
+      }
     },
   },
 ];

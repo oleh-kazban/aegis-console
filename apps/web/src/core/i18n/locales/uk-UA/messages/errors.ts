@@ -309,4 +309,12 @@ export const errorsUkUA = {
     description:
       'BattlEye відхилив пароль RCON для «{{name}}». Нічого не зупинено; перевірте пароль RCON або зупиніть сервер примусово.',
   },
+  RESTART_SCHEDULE_NOT_FOUND: {
+    title: 'Розклад перезапуску не знайдено',
+    description: 'Обраного розкладу перезапуску більше не існує.',
+  },
+  RESTART_SCHEDULE_TIME_CONFLICT: {
+    title: 'Час перезапуску вже заплановано',
+    description: 'Перезапуск о {{timeOfDay}} уже заплановано для «{{name}}».',
+  },
 };

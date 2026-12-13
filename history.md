@@ -395,6 +395,74 @@ Validation, field errors, tests.
 
 ---
 
+## [DSM-00242] Countdown warnings before scheduled restarts
+
+- **Type**: `Story`
+- **Priority**: `P1 (High)`
+- **Status**: `DONE`
+- **Dependencies**: `DSM-00241, DSM-00165`
+
+### Summary
+
+Before a scheduled restart, players get the same `say` countdown as a delayed restart (`DSM-00364`).
+
+### Delivered Capabilities
+
+Warning schedule, tests with a fake clock.
+
+---
+
+## [DSM-00241] Run scheduled restarts
+
+- **Type**: `Story`
+- **Priority**: `P1 (High)`
+- **Status**: `DONE`
+- **Dependencies**: `DSM-00240, DSM-00168`
+
+### Summary
+
+At each scheduled time a running server is restarted through the restart pipeline; a stopped server is skipped and logged; runs missed while DSM was down are not replayed.
+
+### Delivered Capabilities
+
+Scheduler loop, skip rules, tests with a fake clock.
+
+---
+
+## [DSM-00240] Create daily restart times and see the next run
+
+- **Type**: `Story`
+- **Priority**: `P1 (High)`
+- **Status**: `DONE`
+- **Dependencies**: `DSM-00239`
+
+### Summary
+
+On `/maintenance`, operators add daily restart times for a server, in the Aegis computer's time zone, and see the next scheduled run.
+
+### Delivered Capabilities
+
+Schedules API (create, list), card, toasts, tests.
+
+---
+
+## [DSM-00239] Add restart schedule table (migration)
+
+- **Type**: `Task`
+- **Priority**: `P1 (High)`
+- **Status**: `DONE`
+- **Dependencies**: `None`
+
+### Summary
+
+A migration adds storage for per-server daily restart times. No behaviour change.
+
+### Delivered Capabilities
+
+Migration and migration test.
+
+---
+
 ## [DSM-00207] LogViewer component in @aegis/ui
 
 - **Type**: `Task`

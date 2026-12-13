@@ -12,8 +12,9 @@ import { serverQueryKeys } from '../server/server.queries';
 /**
  * Applies `server.status.changed` (DSM-00162/00163/00167) to the query cache: status in the list,
  * status, last exit, pending stop and restart flag in the detail (runtime cleared once the process
- * is gone), then refetches the detail for the exact runtime. Invalid payloads and caches never
- * loaded are left alone.
+ * is gone), then refetches the detail for the exact runtime and the restart schedules, whose next
+ * run moves when a countdown starts, is cancelled or is interrupted. Invalid payloads and caches
+ * never loaded are left alone.
  */
 export function applyServerStatusChanged(queryClient: QueryClient, data: unknown): void {
   const parsed = serverStatusChangedEventSchema.safeParse(data);
@@ -41,4 +42,5 @@ export function applyServerStatusChanged(queryClient: QueryClient, data: unknown
       : detail,
   );
   void queryClient.invalidateQueries({ queryKey: detailKey, exact: true });
+  void queryClient.invalidateQueries({ queryKey: serverQueryKeys.restartSchedules(serverId) });
 }

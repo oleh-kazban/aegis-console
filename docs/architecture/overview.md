@@ -151,15 +151,16 @@ The `serverDZ.cfg` file on disk is the source of truth. The database keeps only 
 
 SQLite, one file: `database/manager.sqlite` in the data folder (`DSM_DATA_DIR`, default `manager-data`). Migrations are versioned and recorded in `_dsm_migrations` (`libs/database/src/lib/migrations.ts`). Details are in [persistence](persistence.md).
 
-| Table                     | Purpose                                   |
-| :------------------------ | :---------------------------------------- |
-| `users`                   | Operator accounts                         |
-| `sessions`                | Active sessions, expiry, last activity    |
-| `servers`                 | Managed DayZ servers, paths, ports, state |
-| `steam_settings`          | SteamCMD paths and encrypted credentials  |
-| `server_mods`             | Mods per server, load order               |
-| `config_edit_locks`       | Edit leases for `serverDZ.cfg`            |
-| `server_config_revisions` | History of committed config writes        |
+| Table                      | Purpose                                   |
+| :------------------------- | :---------------------------------------- |
+| `users`                    | Operator accounts                         |
+| `sessions`                 | Active sessions, expiry, last activity    |
+| `servers`                  | Managed DayZ servers, paths, ports, state |
+| `steam_settings`           | SteamCMD paths and encrypted credentials  |
+| `server_mods`              | Mods per server, load order               |
+| `config_edit_locks`        | Edit leases for `serverDZ.cfg`            |
+| `server_config_revisions`  | History of committed config writes        |
+| `server_restart_schedules` | Per-server daily restart times            |
 
 `manager-data/` is runtime state. It is gitignored and never part of an update.
 
