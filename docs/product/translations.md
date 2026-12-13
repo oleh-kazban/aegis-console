@@ -55,7 +55,7 @@ Scope: package R13 of the [fix roadmap](../engineering/fix-roadmap.md), which is
 ## 4. Out of scope
 
 - Polish, German, Italian and French dictionaries (later package, `DSM-00327`).
-- Translating server-side text, logs and game files (D5). The in-game stop and restart warning sent to players stays English; the dialog shows it as the input placeholder.
+- Translating server-side text, logs and game files (D5). The in-game stop and restart warnings follow the server's player message language (`DSM-00364`), not the operator's; the dialog shows the first one as the input placeholder.
 - Right-to-left layout.
 - Lint rules against hard-coded strings (R14).
 

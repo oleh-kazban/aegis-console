@@ -133,7 +133,9 @@ What does not exist yet:
 - Every server message is acknowledged with its sequence number. The text is discarded.
 - A held session sends an empty command every 30 s (BattlEye's idle limit is 45 s) and closes itself when one gets no answer. Short sessions have no keep-alive.
 
-Aegis sends these commands: `#shutdown` in the graceful stop, `#say -1` for the stop warning and its cancel notice, `players` for the player list, and the empty keep-alive. Kicks, bans and messages typed by an operator are not built.
+Aegis sends these commands: `#shutdown` in the graceful stop, `say -1` for the stop warnings and their cancel notice, `players` for the player list, and the empty keep-alive. The broadcast command has no `#`: `#say -1` reaches nobody. Kicks, bans and messages typed by an operator are not built, except the text that replaces the first stop warning.
+
+**Stop and restart warnings.** A delayed stop or restart sends an announcement at the start (the delay in minutes, rounded up), repeats it at 30, 20, 15, 10, 5, 4, 3 and 2 minutes remaining (only the marks below the delay), and sends a final message with 1 minute left. A delay of 60 s or less sends only the final message, at once. A custom operator message replaces the first message only (the announcement, or the final message of a short delay). The texts are in `libs/api-contracts` (`player-messages.ts`), in the server's player message language (`en-US` by default, or `uk-UA`). The stop fails when the first message cannot be sent; a later one that fails is only logged. Cancelling or replacing the stop, or the server leaving `running`, ends the countdown. A pending stop restored after an Aegis restart sends only the marks still ahead.
 
 **Player list.** `PlayerListService` holds one session per running server, opened by the first request and closed when the server leaves `running`, after 5 minutes without a request, or when Aegis shuts down. Nothing reconnects without a request. The graceful stop and the warnings keep their own short sessions. An unavailable list is a `200` answer with a reason.
 
