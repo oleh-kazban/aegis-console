@@ -98,6 +98,7 @@ describe('CreateServerModal', () => {
     rconIp: '127.0.0.1',
     publicAddress: null,
     playerMessageLanguage: 'en-US' as const,
+    playerWarningMinutes: [30, 20, 15, 10, 5, 4, 3, 2],
     rconPassword: 'secretpass' as string | null,
     warnings: [] as ServerWarningDto[],
   };

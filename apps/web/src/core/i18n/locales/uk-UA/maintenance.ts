@@ -116,6 +116,7 @@ export const maintenanceUkUA = {
     nextRunUnknown: 'Часовий пояс хоста невідомий',
     noActiveSchedules: 'Немає активних ({{timeZone}})',
     warningsSummary: 'Попередження RCON за {{list}} та {{last}} хв',
+    warningsSummaryFinal: 'Попередження RCON за 1 хв',
     errorMissing: 'Виберіть час.',
     errorDuplicate: '{{time}} вже є у списку.',
     confirmDeleteTitle: 'Видалити перезапуск о {{time}}?',
@@ -132,5 +133,18 @@ export const maintenanceUkUA = {
     deleteAria: 'Видалити запланований перезапуск о {{time}}',
     footer:
       'Зупинені сервери пропускаються. Пропущені запуски, поки Aegis був офлайн, не відтворюються.',
+  },
+  playerWarnings: {
+    title: 'Сповіщення про зупинку та перезапуск',
+    subtitle:
+      'Повідомлення зворотного відліку в грі через RCON перед зупинкою або перезапуском сервера.',
+    warningsLabel: 'Час попереджень гравцям (хвилини)',
+    warningsHint: 'Попередження за 1 хвилину надсилається завжди.',
+    saveButton: 'Зберегти зміни',
+    saveErrorTitle: 'Не вдалося оновити',
+    validation: {
+      notNumber: 'Введіть цілу кількість хвилин.',
+      range: 'Введіть число від {{min}} до {{max}}.',
+    },
   },
 };

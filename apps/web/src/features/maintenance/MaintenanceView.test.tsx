@@ -77,6 +77,17 @@ describe('MaintenanceView', () => {
     expect(screen.getByRole('button', { name: /Force-stop/ })).toBeInTheDocument();
   });
 
+  it("shows the player warnings card with the active server's warning times", async () => {
+    activeServer({ servers: [server], activeServer: server, activeServerId: ID });
+    renderView();
+
+    expect(screen.getByText('Stop and restart notifications')).toBeInTheDocument();
+    expect(
+      await screen.findByRole('combobox', { name: 'Player warning times (minutes)' }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('combobox', { name: 'Server locale' })).not.toBeInTheDocument();
+  });
+
   it('starts the scheduled restarts card afresh when the active server changes', () => {
     const other = serverSummary({ id: OTHER_ID, name: 'Livonia' });
     const client = new QueryClient();
