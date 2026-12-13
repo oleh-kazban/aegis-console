@@ -68,7 +68,7 @@
 | `DSM-00163` | Gracefully stop a running server via RCON #shutdown                                      | `Story` | `P1 (High)`     | `DONE`      | `DSM-00162`, `DSM-00165`                                        |
 | `DSM-00164` | Show live server status in the shell                                                     | `Story` | `P1 (High)`     | `DONE`      | `DSM-00162`, `DSM-00173`                                        |
 | `DSM-00165` | Send an RCON command and receive its full response                                       | `Story` | `P1 (High)`     | `DONE`      | `DSM-00161`                                                     |
-| `DSM-00166` | Keep an RCON session alive and disconnect cleanly                                        | `Story` | `P1 (High)`     | `TODO`      | `DSM-00161`                                                     |
+| `DSM-00166` | Keep an RCON session alive and disconnect cleanly                                        | `Story` | `P1 (High)`     | `DONE`      | `DSM-00161`                                                     |
 | `DSM-00167` | Delay a graceful stop with an in-game warning and cancellation                           | `Story` | `P1 (High)`     | `DONE`      | `DSM-00163`                                                     |
 | `DSM-00168` | Restart a server (graceful stop, then start)                                             | `Story` | `P1 (High)`     | `DONE`      | `DSM-00167`                                                     |
 | `DSM-00169` | Start the active server from the UI                                                      | `Story` | `P1 (High)`     | `DONE`      | `DSM-00164`                                                     |
@@ -96,8 +96,8 @@
 | `DSM-00191` | Mark a server running only once it answers A2S                                           | `Story` | `P2 (Medium)`   | `DONE`      | `DSM-00189`, `DSM-00162`                                        |
 | `DSM-00192` | A2S_PLAYER and A2S_RULES queries                                                         | `Story` | `P3 (Low)`      | `BACKLOG`   | `DSM-00189`                                                     |
 | `DSM-00193` | Detect a frozen server and raise an alert                                                | `Story` | `P3 (Low)`      | `BACKLOG`   | `DSM-00189`, `DSM-00166`                                        |
-| `DSM-00194` | List connected players via RCON                                                          | `Story` | `P1 (High)`     | `TODO`      | `DSM-00165`                                                     |
-| `DSM-00195` | Players page: read-only table of connected players                                       | `Story` | `P1 (High)`     | `TODO`      | `DSM-00194`                                                     |
+| `DSM-00194` | List connected players via RCON                                                          | `Story` | `P1 (High)`     | `DONE`      | `DSM-00165`                                                     |
+| `DSM-00195` | Players page: read-only table of connected players                                       | `Story` | `P1 (High)`     | `DONE`      | `DSM-00194`                                                     |
 | `DSM-00196` | Broadcast a global in-game message                                                       | `Story` | `P1 (High)`     | `BACKLOG`   | `DSM-00165`, `DSM-00195`                                        |
 | `DSM-00197` | Kick a player with a reason                                                              | `Story` | `P1 (High)`     | `BACKLOG`   | `DSM-00195`                                                     |
 | `DSM-00198` | Ban a player with duration and reason                                                    | `Story` | `P1 (High)`     | `BACKLOG`   | `DSM-00195`                                                     |
@@ -1319,7 +1319,7 @@
 
 - **Priority**: `P1 (High)`
 - **Type**: `Story`
-- **Status**: `TODO`
+- **Status**: `DONE`
 - **Parent**: `DSM-00113`
 - **Depends On**: `DSM-00161`
 - **High-Level Requirements**:
@@ -1328,7 +1328,7 @@
   - **Included**: Server-message acknowledgement, keep-alive timer, connection-lost event, idempotent close releasing socket and timers.
   - **Excluded / Deferred**: Automatic reconnection policy (decided by each consumer PBI).
 
-- **Implementation Notes**: Built for the player list; not yet tried against a real server. A lost session shows as `isLoggedIn === false` instead of an event, because nothing reconnects without a request.
+- **Implementation Notes**: Built for the player list; the list works on a live server. The keep-alive and message acknowledgement are not verified there. A lost session shows as `isLoggedIn === false` instead of an event, because nothing reconnects without a request.
 
 ---
 
@@ -1757,7 +1757,7 @@
 
 - **Priority**: `P1 (High)`
 - **Type**: `Story`
-- **Status**: `TODO`
+- **Status**: `DONE`
 - **Parent**: `DSM-00116`
 - **Depends On**: `DSM-00165`
 - **High-Level Requirements**:
@@ -1766,7 +1766,7 @@
   - **Included**: Output parser with fixtures, route, contract, tests.
   - **Excluded / Deferred**: Identity resolution (`DSM-00201`).
 
-- **Implementation Notes**: Built on one held session per running server. The `players` reply format is unverified: it stays open until a capture from a real DayZ server confirms it.
+- **Implementation Notes**: Built on one held session per running server. Verified by the product owner on a live server with one player; lobby players and several players are not verified.
 
 ---
 
@@ -1774,7 +1774,7 @@
 
 - **Priority**: `P1 (High)`
 - **Type**: `Story`
-- **Status**: `TODO`
+- **Status**: `DONE`
 - **Parent**: `DSM-00116`
 - **Depends On**: `DSM-00194`
 - **High-Level Requirements**:
@@ -1783,7 +1783,7 @@
   - **Included**: Table, search, refresh, states, tests.
   - **Excluded / Deferred**: Moderation actions.
 
-- **Implementation Notes**: Built; refreshes every 15 s. Not done until `DSM-00194` is confirmed against a real server.
+- **Implementation Notes**: Built; refreshes every 15 s. Verified by the product owner on a live server with one player.
 
 ---
 

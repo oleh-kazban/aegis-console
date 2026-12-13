@@ -137,7 +137,7 @@ Aegis sends these commands: `#shutdown` in the graceful stop, `#say -1` for the 
 
 **Player list.** `PlayerListService` holds one session per running server, opened by the first request and closed when the server leaves `running`, after 5 minutes without a request, or when Aegis shuts down. Nothing reconnects without a request. The graceful stop and the warnings keep their own short sessions. An unavailable list is a `200` answer with a reason.
 
-**The `players` reply format is unverified.** It is assumed, not captured from a real DayZ server (`libs/rcon/src/lib/players.ts`):
+**The `players` reply format** (`libs/rcon/src/lib/players.ts`) parsed correctly on a live Windows server with one connected player. The raw reply was not captured, so the example below is not a capture:
 
 ```text
 Players on server:
@@ -148,7 +148,7 @@ Players on server:
 (2 players in total)
 ```
 
-Any reply that does not match completely gives `bad-response`, never a shorter or empty list. A negative ping and a `-` GUID mean "none yet". A name that ends in ` (Lobby)` is read as a lobby player. The acknowledgement, the keep-alive, and a second session next to the held one are also not tried against a real server.
+Any reply that does not match completely gives `bad-response`, never a shorter or empty list. A negative ping and a `-` GUID mean "none yet". A name that ends in ` (Lobby)` is read as a lobby player. A lobby player, several players, the acknowledgement, the keep-alive, and a second session next to the held one are not verified against a real server.
 
 ## 7. Logs
 
