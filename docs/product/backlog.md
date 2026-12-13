@@ -2,7 +2,7 @@
 
 > **Project Acronym:** `DSM`
 > **Last Updated:** `2026-12-12`
-> **Next Available ID:** `DSM-00363`
+> **Next Available ID:** `DSM-00364`
 
 ---
 
@@ -255,6 +255,7 @@
 | `DSM-00360` | Keep KPI card sparklines inside the card                                                 | `Task`  | `P3 (Low)`      | `TODO`      | `DSM-00185`                                                     |
 | `DSM-00361` | Launch mods from the folders found on disk                                               | `Bug`   | `P0 (Critical)` | `DONE`      | `DSM-00119`                                                     |
 | `DSM-00362` | Reject a query port that the game already uses                                           | `Bug`   | `P2 (Medium)`   | `TODO`      | `None`                                                          |
+| `DSM-00363` | Load the BattlEye RCON config on servers started by Aegis                                | `Bug`   | `P0 (Critical)` | `DONE`      | `DSM-00125`                                                     |
 
 ---
 
@@ -4148,5 +4149,21 @@
   - **Included**: A rule for the game port and query port pair, and the inline error in the server settings.
   - **Excluded / Deferred**: Reading the real query port from the RPT log.
 - **Implementation Notes**: Seen live with game port 2303 and query port 2305: DayZ opens the query port on 2306, so the status stays `Starting`. The exact set of ports DayZ takes next to the game port is not verified.
+
+---
+
+### [DSM-00363] Load the BattlEye RCON config on servers started by Aegis
+
+- **Priority**: `P0 (Critical)`
+- **Type**: `Bug`
+- **Status**: `DONE`
+- **Parent**: `None`
+- **Depends On**: `DSM-00125`
+- **High-Level Requirements**:
+  A server started by Aegis answers RCON with the saved port and password, so that Stop and Restart work.
+- **Scope Boundaries**:
+  - **Included**: An absolute `-BEpath`, the BattlEye config written from the saved settings before every start with a backup, a refused start when it cannot be written, docs, tests.
+  - **Excluded / Deferred**: Changing RCON settings of a running server, removing the config when the password is cleared.
+- **Implementation Notes**: Verified by the product owner on a live Windows server: the config loads and Stop server shuts the server down. Linux is not verified.
 
 ---

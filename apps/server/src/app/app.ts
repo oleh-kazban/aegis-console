@@ -147,6 +147,7 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
       processes: processManager,
       locks,
       configSync: serverDzConfig,
+      configBackupDir: paths.configBackups,
       rcon: options.rconSessionFactory,
     },
     {
