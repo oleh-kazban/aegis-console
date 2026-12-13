@@ -5,6 +5,7 @@ import type { z } from 'zod';
 import {
   type createServerSchema,
   DEFAULT_LAUNCH_OPTIONS,
+  DEFAULT_RESTART_SCHEDULE_TIMES,
   isServerActiveStatus,
   SERVER_STATUS,
   type ServerWarningDto,
@@ -12,7 +13,13 @@ import {
   type ValidateServerPathsRequestDto,
   type ValidateServerPathsResponseDto,
 } from '@aegis/api-contracts';
-import { type DatabaseInstance, type DsmDatabase, type Server, servers } from '@aegis/database';
+import {
+  type DatabaseInstance,
+  type DsmDatabase,
+  type Server,
+  serverRestartSchedules,
+  servers,
+} from '@aegis/database';
 import { DEFAULT_MAX_PLAYERS } from '@aegis/dayz-config';
 
 import { ServiceError } from '../service-error';
@@ -179,6 +186,19 @@ export class ServerService {
           createdAt: now,
           updatedAt: now,
         })
+        .run();
+
+      db.insert(serverRestartSchedules)
+        .values(
+          DEFAULT_RESTART_SCHEDULE_TIMES.map(timeOfDay => ({
+            id: crypto.randomUUID(),
+            serverId,
+            timeOfDay,
+            enabled: false,
+            createdAt: now,
+            updatedAt: now,
+          })),
+        )
         .run();
 
       return { ok: true as const };
