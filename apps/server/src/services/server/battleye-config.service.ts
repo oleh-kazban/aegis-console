@@ -97,11 +97,8 @@ function splitCleanRelativeSegments(
   label: string,
 ): string[] {
   const normalized = normalizeRelativeSubpath(subpath, pathImpl);
-  const rawSegments = normalized.split(pathImpl.sep).filter(Boolean);
-  if (
-    rawSegments.length === 0 ||
-    rawSegments.some(segment => segment === '.' || segment === '..')
-  ) {
+  const rawSegments = normalized.split(pathImpl.sep).filter(part => part !== '' && part !== '.');
+  if (rawSegments.length === 0 || rawSegments.includes('..')) {
     throw new ConfigStorageError(
       'CONFIG_PATH_INVALID',
       `${label} resolves to an empty relative path.`,

@@ -4,6 +4,23 @@ This document records all completed product backlog items and operational featur
 
 ---
 
+## [DSM-00363] Load the BattlEye RCON config on servers started by Aegis
+
+- **Type**: `Bug`
+- **Priority**: `P0 (Critical)`
+- **Status**: `DONE`
+- **Dependencies**: `DSM-00125`
+
+### Summary
+
+A server started by Aegis answers RCON with the saved port and password, so that Stop and Restart work.
+
+### Delivered Capabilities
+
+An absolute `-BEpath`, the BattlEye config written from the saved settings before every start with a backup, a refused start when it cannot be written, docs, tests.
+
+---
+
 ## [DSM-00361] Launch mods from the folders found on disk
 
 - **Type**: `Bug`

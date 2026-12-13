@@ -63,7 +63,7 @@ Behavior to know:
 
 **Arguments**, in this order:
 
-1. Managed by Aegis: `-config=serverDZ.cfg`, `-port=<gamePort>`, `-profiles=<profile directory>`, `-BEpath=<profile directory>/BattlEye`.
+1. Managed by Aegis: `-config=serverDZ.cfg`, `-port=<gamePort>`, `-profiles=<profile directory>`, `-BEpath=<install path>/<profile directory>/BattlEye`. `-BEpath` is absolute because on Windows BattlEye does not resolve a relative path against the install directory (Linux is unverified).
 2. Mods: `-mod=@a;@b` and `-serverMod=@c`, from the mod list, with the folders found on disk (section 5).
 3. Operator options: `-cpuCount=`, `-limitFPS=`, `-doLogs`, `-adminLog`, `-netLog`, `-freezeCheck`, `-scriptDebug=true`, `-filePatching`.
 
@@ -122,7 +122,7 @@ What does not exist yet:
 
 ## 6. BattlEye and RCON
 
-**Config.** Aegis generates the BattlEye RCON config, operators do not edit it. The file goes in `<profile directory>/BattlEye/` and is named `BEServer_x64.cfg` on Windows and `beserver_x64.cfg` on Linux. It holds `RConPassword`, `RConPort`, `RConIP` and `RestrictRCon 0`. Leftover `BEServer_x64_active_*.cfg` files from earlier runs are removed, and a replaced file is backed up first. The password is printable ASCII only (BattlEye's rule) and is stored encrypted ([persistence](persistence.md#4-secrets-and-hashes)). It is written to the file when the server is saved and when `battleye/sync` is called.
+**Config.** Aegis generates the BattlEye RCON config, operators do not edit it. The file goes in `<profile directory>/BattlEye/` and is named `BEServer_x64.cfg` on Windows and `beserver_x64.cfg` on Linux. It holds `RConPassword`, `RConPort`, `RConIP` and `RestrictRCon 0`. Leftover `BEServer_x64_active_*.cfg` files from earlier runs are removed, and a replaced file is backed up first. The password is printable ASCII only (BattlEye's rule) and is stored encrypted ([persistence](persistence.md#4-secrets-and-hashes)). It is written to the file when the server is saved, when `battleye/sync` is called and before every start, restarts included. Without a saved RCON password a start writes nothing and leaves an existing file alone. So clearing the password in Aegis keeps the old file, and BattlEye keeps using the old password. When the file cannot be written (also when the password cannot be decrypted), the start is refused with the reason and no process is spawned. BattlEye itself prints the password to `server_console.log` in the profile directory when it loads the file.
 
 **Client.** `libs/rcon` implements BattlEye RCon v2 over UDP: a login handshake, commands with sequence numbers, multi-part response reassembly and typed results (no exceptions for network outcomes).
 
