@@ -10,6 +10,8 @@ import type { ServerQueryService } from '../services/query/server-query.service'
 import type { SseHub } from '../services/realtime/sse-hub';
 import type { SseTicketStore } from '../services/realtime/sse-ticket-store';
 import type { ModService } from '../services/server/mod.service';
+import type { RestartScheduleService } from '../services/server/restart-schedule.service';
+import type { RestartSchedulerService } from '../services/server/restart-scheduler.service';
 import type { ServerService } from '../services/server/server.service';
 import type { ServerDzConfigService } from '../services/server/server-dz-config.service';
 import type { ServerLifecycleService } from '../services/server/server-lifecycle.service';
@@ -40,6 +42,8 @@ declare module 'fastify' {
     serverDzConfig: ServerDzConfigService;
     serverService: ServerService;
     modService: ModService;
+    restartScheduleService: RestartScheduleService;
+    restartScheduler: RestartSchedulerService;
     serverQuery: ServerQueryService;
     playerList: PlayerListService;
     telemetry: ServerTelemetryService;

@@ -55,6 +55,10 @@ export type NotificationCode =
   | 'SERVER_RESTART_REQUESTED'
   | 'SERVER_RESTART_SCHEDULED'
   | 'SERVER_RESTART_CANCELLED'
+  | 'RESTART_SCHEDULE_ADDED'
+  | 'RESTART_SCHEDULE_ENABLED'
+  | 'RESTART_SCHEDULE_DISABLED'
+  | 'RESTART_SCHEDULE_DELETED'
   | 'STEAM_SETTINGS_UPDATED'
   | 'STEAM_SESSION_CLEARED'
   | 'STEAM_AUTH_SUCCESS'
@@ -432,6 +436,14 @@ export const enUSTranslations: TranslationCatalog = {
       description:
         'BattlEye rejected the RCON password for "{{name}}". Nothing was stopped; check the RCON password or use force-stop.',
     },
+    RESTART_SCHEDULE_NOT_FOUND: {
+      title: 'Restart Schedule Not Found',
+      description: 'The selected restart schedule no longer exists.',
+    },
+    RESTART_SCHEDULE_TIME_CONFLICT: {
+      title: 'Restart Time Already Scheduled',
+      description: 'A restart at {{timeOfDay}} is already scheduled for "{{name}}".',
+    },
   },
   validation: {
     REQUIRED: 'This field is required.',
@@ -457,6 +469,7 @@ export const enUSTranslations: TranslationCatalog = {
     AUTH_PASSWORD_MISMATCH: 'Current password is incorrect.',
     AUTH_USERNAME_TAKEN: 'This username is already taken',
     AUTH_EMAIL_TAKEN: 'This email is already used by another account',
+    RESTART_SCHEDULE_TIME_CONFLICT: 'A restart at {{timeOfDay}} is already scheduled.',
   },
   clientErrors: {
     CONNECTION_LOST: {
@@ -541,6 +554,22 @@ export const enUSTranslations: TranslationCatalog = {
     SERVER_RESTART_CANCELLED: {
       title: 'Scheduled Restart Cancelled',
       description: '"{{name}}" keeps running. Players have been told.',
+    },
+    RESTART_SCHEDULE_ADDED: {
+      title: 'Restart Time Added',
+      description: 'The server restarts every day at {{time}}.',
+    },
+    RESTART_SCHEDULE_ENABLED: {
+      title: 'Restart Time Switched On',
+      description: 'The daily restart at {{time}} is on.',
+    },
+    RESTART_SCHEDULE_DISABLED: {
+      title: 'Restart Time Switched Off',
+      description: 'The daily restart at {{time}} is off.',
+    },
+    RESTART_SCHEDULE_DELETED: {
+      title: 'Restart Time Removed',
+      description: 'The daily restart at {{time}} has been removed.',
     },
     SERVER_FORCE_STOPPED: {
       title: 'Server Force-Stopped',

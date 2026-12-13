@@ -19,6 +19,7 @@ const PUBLIC_ROUTES = [
 const ADMIN_GUARDED_ROUTES = [
   'DELETE /api/v1/servers/:id',
   'DELETE /api/v1/servers/:id/mods/:modId',
+  'DELETE /api/v1/servers/:id/restart-schedules/:scheduleId',
   'GET /api/v1/servers/:id/config/server-dz',
   'GET /api/v1/servers/:id/config/server-dz/revisions',
   'GET /api/v1/servers/:id/config/server-dz/revisions/:revisionId',
@@ -30,6 +31,7 @@ const ADMIN_GUARDED_ROUTES = [
   'GET /api/v1/workshop/search',
   'PATCH /api/v1/servers/:id',
   'PATCH /api/v1/servers/:id/mods/:modId',
+  'PATCH /api/v1/servers/:id/restart-schedules/:scheduleId',
   'PATCH /api/v1/settings/steam',
   'POST /api/v1/servers',
   'POST /api/v1/servers/:id/config/battleye/sync',
@@ -46,6 +48,7 @@ const ADMIN_GUARDED_ROUTES = [
   'POST /api/v1/servers/:id/mods/check-updates',
   'POST /api/v1/servers/:id/mods/import',
   'POST /api/v1/servers/:id/restart',
+  'POST /api/v1/servers/:id/restart-schedules',
   'POST /api/v1/servers/:id/start',
   'POST /api/v1/servers/:id/stop',
   'POST /api/v1/servers/:id/stop/cancel',

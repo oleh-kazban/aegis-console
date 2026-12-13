@@ -33,6 +33,7 @@ import { registerServerLogRoutes } from '../routes/server-logs';
 import { registerServerModsRoutes } from '../routes/server-mods';
 import { registerServerPlayersRoutes } from '../routes/server-players';
 import { registerServerQueryRoutes } from '../routes/server-query';
+import { registerServerRestartSchedulesRoutes } from '../routes/server-restart-schedules';
 import { registerServerTelemetryRoutes } from '../routes/server-telemetry';
 import { registerServersRoutes } from '../routes/servers';
 import { registerSessionsRoutes } from '../routes/sessions';
@@ -60,6 +61,7 @@ import { ServerTelemetryService } from '../services/telemetry/server-telemetry.s
 import { sendApiError } from '../utils/api-error';
 import { serializeRequest } from '../utils/log-redaction';
 
+import { registerRestartScheduling } from './restart-scheduling';
 import { enforceRoleGate } from './role-guards';
 import { registerSecurityHeaders } from './security-headers';
 
@@ -170,6 +172,8 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
     },
   );
   app.decorate('lifecycle', lifecycle);
+
+  registerRestartScheduling(app, dbInstance, lifecycle);
 
   const telemetry = new ServerTelemetryService({
     readUsage: pid => processManager.readUsage(pid),
@@ -382,6 +386,7 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
   app.register(registerServerQueryRoutes, { prefix: '/api/v1/servers' });
   app.register(registerServerPlayersRoutes, { prefix: '/api/v1/servers' });
   app.register(registerServerTelemetryRoutes, { prefix: '/api/v1/servers' });
+  app.register(registerServerRestartSchedulesRoutes, { prefix: '/api/v1/servers' });
   app.register(registerServerLifecycleRoutes, { prefix: '/api/v1/servers' });
   app.register(registerServerLogRoutes, { prefix: '/api/v1/servers' });
   app.register(registerRealtimeRoutes, { prefix: '/api/v1/realtime' });

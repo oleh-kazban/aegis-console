@@ -1,5 +1,12 @@
 import { desc } from 'drizzle-orm';
-import { index, integer, primaryKey, sqliteTable, text } from 'drizzle-orm/sqlite-core';
+import {
+  index,
+  integer,
+  primaryKey,
+  sqliteTable,
+  text,
+  uniqueIndex,
+} from 'drizzle-orm/sqlite-core';
 
 import {
   CONFIG_FILE_KIND_VALUES,
@@ -98,6 +105,8 @@ export const servers = sqliteTable('servers', {
   pendingStopRequestedAt: integer('pending_stop_requested_at', { mode: 'timestamp_ms' }),
   // Start again once the current or pending stop completes (DSM-00168).
   restartRequested: integer('restart_requested', { mode: 'boolean' }).notNull().default(false),
+  // Daily schedule that owns the pending stop; null for an operator's stop or restart.
+  pendingStopScheduleId: text('pending_stop_schedule_id'),
   isDefault: integer('is_default', { mode: 'boolean' }).notNull().default(false),
   createdAt: integer('created_at', { mode: 'timestamp' }).notNull(),
   updatedAt: integer('updated_at', { mode: 'timestamp' }).notNull(),
@@ -205,3 +214,25 @@ export const serverConfigRevisions = sqliteTable(
 
 export type ServerConfigRevision = typeof serverConfigRevisions.$inferSelect;
 export type NewServerConfigRevision = typeof serverConfigRevisions.$inferInsert;
+
+export const serverRestartSchedules = sqliteTable(
+  'server_restart_schedules',
+  {
+    id: text('id').primaryKey(),
+    serverId: text('server_id')
+      .notNull()
+      .references(() => servers.id, { onDelete: 'cascade' }),
+    timeOfDay: text('time_of_day').notNull(),
+    enabled: integer('enabled', { mode: 'boolean' }).notNull().default(false),
+    // Latest occurrence already started or skipped, so it never runs again.
+    lastHandledAt: integer('last_handled_at', { mode: 'timestamp_ms' }),
+    createdAt: integer('created_at', { mode: 'timestamp' }).notNull(),
+    updatedAt: integer('updated_at', { mode: 'timestamp' }).notNull(),
+  },
+  table => [
+    uniqueIndex('uidx_server_restart_schedules_server_time').on(table.serverId, table.timeOfDay),
+  ],
+);
+
+export type ServerRestartSchedule = typeof serverRestartSchedules.$inferSelect;
+export type NewServerRestartSchedule = typeof serverRestartSchedules.$inferInsert;

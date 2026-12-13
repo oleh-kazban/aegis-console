@@ -66,6 +66,22 @@ export const notificationsUkUA = {
     title: 'Запланований перезапуск скасовано',
     description: '«{{name}}» працює далі. Гравцям повідомлено.',
   },
+  RESTART_SCHEDULE_ADDED: {
+    title: 'Час перезапуску додано',
+    description: 'Сервер перезапускатиметься щодня о {{time}}.',
+  },
+  RESTART_SCHEDULE_ENABLED: {
+    title: 'Час перезапуску увімкнено',
+    description: 'Щоденний перезапуск о {{time}} увімкнено.',
+  },
+  RESTART_SCHEDULE_DISABLED: {
+    title: 'Час перезапуску вимкнено',
+    description: 'Щоденний перезапуск о {{time}} вимкнено.',
+  },
+  RESTART_SCHEDULE_DELETED: {
+    title: 'Час перезапуску видалено',
+    description: 'Щоденний перезапуск о {{time}} видалено.',
+  },
   SERVER_FORCE_STOPPED: {
     title: 'Сервер примусово зупинено',
     description: 'Процес «{{name}}» завершено. Прогрес після останнього збереження втрачено.',

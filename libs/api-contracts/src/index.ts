@@ -11,6 +11,7 @@ export * from './lib/players.contract';
 export * from './lib/profile.contract';
 export * from './lib/query.contract';
 export * from './lib/realtime.contract';
+export * from './lib/restart-schedule.contract';
 export * from './lib/server.contract';
 export * from './lib/server-config.contract';
 export * from './lib/server-defaults';

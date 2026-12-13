@@ -30,6 +30,7 @@ import {
   type Server,
   type ServerMod,
   serverMods,
+  serverRestartSchedules,
   servers,
 } from '@aegis/database';
 import {
@@ -45,6 +46,7 @@ import { queryA2sInfo } from '../query/a2s-info.client';
 import { battlEyeConfigService } from './battleye-config.service';
 import { buildLaunchCommandPreview, resolveLaunchPlatform } from './launch-command.service';
 import { resolveModFolders } from './mod-folders';
+import { SCHEDULED_RUN_GRACE_MS } from './restart-occurrence';
 import { decryptServerSecrets } from './server-secrets';
 
 /** Default pause between two readiness checks of a `starting` server (DSM-00191). */
@@ -111,6 +113,8 @@ export interface GracefulStopOptions {
   delaySec?: number;
   /** Replaces the default in-game warning. */
   message?: string;
+  /** Daily restart schedule that asks for the countdown; absent for an operator's request. */
+  scheduleId?: string;
 }
 
 export interface EditLockGuard {
@@ -215,6 +219,7 @@ export function toServerPendingStop(
 const CLEARED_PENDING_STOP = {
   pendingStopAt: null,
   pendingStopRequestedAt: null,
+  pendingStopScheduleId: null,
 } satisfies Partial<NewServer>;
 
 const CLEARED_RUNTIME = {
@@ -253,6 +258,8 @@ export class ServerLifecycleService {
    * SQLite is the source of truth.
    */
   private readonly pendingStopTimers = new Map<string, ReturnType<typeof setTimeout>[]>();
+  /** Servers whose pending stop is running right now. */
+  private readonly executingStops = new Set<string>();
   private pollTimer: ReturnType<typeof setInterval> | null = null;
   private polling = false;
   private readonly readyPollMs: number;
@@ -426,7 +433,7 @@ export class ServerLifecycleService {
   async gracefulStop(serverId: string, options: GracefulStopOptions = {}): Promise<Server> {
     const delaySec = options.delaySec ?? 0;
     return delaySec > 0
-      ? this.scheduleStop(serverId, delaySec, options.message, false)
+      ? this.scheduleStop(serverId, delaySec, options, false)
       : this.shutdownNow(serverId, false);
   }
 
@@ -438,7 +445,7 @@ export class ServerLifecycleService {
   async restart(serverId: string, options: GracefulStopOptions = {}): Promise<Server> {
     const delaySec = options.delaySec ?? 0;
     return delaySec > 0
-      ? this.scheduleStop(serverId, delaySec, options.message, true)
+      ? this.scheduleStop(serverId, delaySec, options, true)
       : this.shutdownNow(serverId, true);
   }
 
@@ -513,7 +520,7 @@ export class ServerLifecycleService {
   private async scheduleStop(
     serverId: string,
     delaySec: number,
-    message: string | undefined,
+    { message, scheduleId }: GracefulStopOptions,
     restart: boolean,
   ): Promise<Server> {
     const current = this.requireServer(serverId);
@@ -527,6 +534,7 @@ export class ServerLifecycleService {
         pendingStopAt: new Date(executeAt),
         pendingStopRequestedAt: new Date(requestedAt),
         restartRequested: restart,
+        pendingStopScheduleId: scheduleId ?? null,
         updatedAt: new Date(requestedAt),
       })
       .where(
@@ -554,8 +562,12 @@ export class ServerLifecycleService {
         }
       });
     } catch (error) {
-      this.dropPendingStop(serverId, executeAt);
-      throw error;
+      const dropped = this.dropPendingStop(serverId, executeAt);
+      // A scheduled run cancelled while its warning failed stays cancelled: nothing to retry.
+      const cancelled = !dropped && this.requireServer(serverId).status === SERVER_STATUS.RUNNING;
+      if (!scheduleId || !cancelled) {
+        throw error;
+      }
     }
 
     // Cancelled or replaced while the announcement was being sent: leave the newer timers alone.
@@ -575,6 +587,18 @@ export class ServerLifecycleService {
     if (server?.pendingStopAt?.getTime() !== executeAt) {
       return;
     }
+    // A scheduled countdown that fires late (Aegis closed, host asleep) is dropped, not replayed.
+    if (server.pendingStopScheduleId && this.clock() - executeAt > SCHEDULED_RUN_GRACE_MS) {
+      this.dropPendingStop(serverId, executeAt);
+      this.broadcastState(serverId);
+      this.options.logger?.info(
+        { serverId, scheduleId: server.pendingStopScheduleId },
+        'Scheduled restart skipped: its time had already passed',
+      );
+      return;
+    }
+    // In memory only: the stored schedule id must survive an exit during the RCON login.
+    this.executingStops.add(serverId);
     const restart = server.restartRequested;
     try {
       await this.shutdownNow(serverId, restart);
@@ -597,6 +621,8 @@ export class ServerLifecycleService {
       } else {
         this.options.broadcast?.(SERVER_STOP_FAILED_EVENT, { serverId, errorCode, message });
       }
+    } finally {
+      this.executingStops.delete(serverId);
     }
   }
 
@@ -622,12 +648,13 @@ export class ServerLifecycleService {
   }
 
   /** Clears the pending stop only while it is still the one scheduled for `executeAt`. */
-  private dropPendingStop(serverId: string, executeAt: number): void {
-    this.db
+  private dropPendingStop(serverId: string, executeAt: number): boolean {
+    const result = this.db
       .update(servers)
       .set({ ...CLEARED_PENDING_STOP, restartRequested: false })
       .where(and(eq(servers.id, serverId), eq(servers.pendingStopAt, new Date(executeAt))))
       .run();
+    return result.changes > 0;
   }
 
   /** Arms the stop and the countdown warnings whose mark lies after `from`. */
@@ -1070,6 +1097,9 @@ export class ServerLifecycleService {
     const leavesRunning = set.status !== undefined && set.status !== SERVER_STATUS.RUNNING;
     // A restart lives through `stopping` only; any other new status ends it (DSM-00168 REQ-06).
     const endsRestart = leavesRunning && set.status !== SERVER_STATUS.STOPPING;
+    const before = leavesRunning
+      ? this.db.select().from(servers).where(eq(servers.id, serverId)).get()
+      : undefined;
     const result = this.db
       .update(servers)
       .set({
@@ -1083,11 +1113,31 @@ export class ServerLifecycleService {
     const changed = result.changes > 0;
     if (changed && leavesRunning) {
       this.clearPendingStopTimer(serverId);
+      this.releaseInterruptedRun(before);
     }
     if (changed && set.status) {
       this.broadcastState(serverId);
     }
     return changed;
+  }
+
+  /**
+   * A scheduled countdown ended early by a stop or crash, not by a cancel, gives its run back.
+   * Marked up to now rather than cleared, so no past run is looked at again.
+   */
+  private releaseInterruptedRun(before: Server | undefined): void {
+    const now = this.clock();
+    // Running at its own time is not an interruption, even if its timer fired a little early.
+    if (!before?.pendingStopScheduleId || this.executingStops.has(before.id)) {
+      return;
+    }
+    if ((before.pendingStopAt?.getTime() ?? 0) > now) {
+      this.db
+        .update(serverRestartSchedules)
+        .set({ lastHandledAt: new Date(now) })
+        .where(eq(serverRestartSchedules.id, before.pendingStopScheduleId))
+        .run();
+    }
   }
 
   /** `server.status.changed` with the current status, last exit and pending stop. */

@@ -16,6 +16,7 @@ export const serverQueryKeys = {
   players: (id: string) => [...serverQueryKeys.all, 'players', id] as const,
   /** Process and host samples of a server (DSM-00177); SSE appends to it. */
   telemetry: (id: string) => [...serverQueryKeys.all, 'telemetry', id] as const,
+  restartSchedules: (id: string) => [...serverQueryKeys.all, 'restart-schedules', id] as const,
   /** Client-only: the last scheduled stop that failed when due (SSE, DSM-00171). */
   stopFailure: (id: string) => [...serverQueryKeys.all, 'stop-failure', id] as const,
   /** Client-only: the last restart that failed in its stop or start phase (SSE, DSM-00172). */
@@ -102,6 +103,23 @@ export const serverQueries = {
       queryFn: () => apiClient.servers.getTelemetry(id),
       enabled: Boolean(id),
       staleTime: 30_000,
+      meta: { suppressErrorToast: true },
+    }),
+  /**
+   * Daily restart times (DSM-00240), refetched once `nextRunAt` has passed. The 5 s floor keeps a
+   * browser clock that runs ahead of the host from polling in a tight loop. A failed load shows
+   * inline on the card, so it never toasts.
+   */
+  restartSchedules: (id: string) =>
+    queryOptions({
+      queryKey: serverQueryKeys.restartSchedules(id),
+      queryFn: () => apiClient.restartSchedules.list(id),
+      enabled: Boolean(id),
+      staleTime: 0,
+      refetchInterval: query => {
+        const nextRunAt = query.state.data?.nextRunAt;
+        return nextRunAt ? Math.max(Date.parse(nextRunAt) - Date.now() + 1_000, 5_000) : false;
+      },
       meta: { suppressErrorToast: true },
     }),
   /** Filled only by the SSE handler; never fetched from the API. */
