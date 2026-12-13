@@ -1,19 +1,31 @@
+import { z } from 'zod';
+
 import type { AppLocale } from './profile.contract';
 
 /** A delayed stop with this much time left, or less, has only the final warning to give. */
 export const FINAL_WARNING_SEC = 60;
-/** Seconds before a delayed stop at which players are warned again (DSM-00364). */
-export const COUNTDOWN_MARKS_SEC = [
-  1800,
-  1200,
-  900,
-  600,
-  300,
-  240,
-  180,
-  120,
-  FINAL_WARNING_SEC,
-] as const;
+
+/** The 1-minute warning is always sent, so it is not part of the configurable list. */
+export const PLAYER_WARNING_MINUTE_MIN = 2;
+export const PLAYER_WARNING_MINUTE_MAX = 60;
+/** Minutes before a delayed stop at which players are warned again, per server (DSM-00367). */
+export const DEFAULT_PLAYER_WARNING_MINUTES: readonly number[] = [30, 20, 15, 10, 5, 4, 3, 2];
+
+/** One check for the whole list, so an API field error lands on the field and not on an item. */
+export const playerWarningMinutesSchema = z
+  .array(z.number())
+  .refine(
+    minutes =>
+      new Set(minutes).size === minutes.length &&
+      minutes.every(
+        value =>
+          Number.isInteger(value) &&
+          value >= PLAYER_WARNING_MINUTE_MIN &&
+          value <= PLAYER_WARNING_MINUTE_MAX,
+      ),
+    `Warning times must be different whole numbers from ${PLAYER_WARNING_MINUTE_MIN} to ${PLAYER_WARNING_MINUTE_MAX}`,
+  )
+  .transform(minutes => [...minutes].sort((a, b) => b - a));
 
 interface PlayerMessages {
   minutes: (count: number) => string;

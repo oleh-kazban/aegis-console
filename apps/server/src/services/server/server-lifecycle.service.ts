@@ -5,9 +5,9 @@ import {
   type ApiErrorCode,
   type ApiErrorParams,
   cancelledWarning,
-  COUNTDOWN_MARKS_SEC,
   defaultRestartWarning,
   defaultStopWarning,
+  FINAL_WARNING_SEC,
   type LaunchPlatform,
   SERVER_EXIT_REASON,
   SERVER_RESTART_FAILED_EVENT,
@@ -559,8 +559,9 @@ export class ServerLifecycleService {
     }
 
     // Cancelled or replaced while the announcement was being sent: leave the newer timers alone.
-    if (this.requireServer(serverId).pendingStopAt?.getTime() === executeAt) {
-      this.armPendingStop(serverId, executeAt, requestedAt);
+    const latest = this.requireServer(serverId);
+    if (latest.pendingStopAt?.getTime() === executeAt) {
+      this.armPendingStop(latest, executeAt, requestedAt);
     }
     this.broadcastState(serverId);
     this.options.logger?.info({ serverId, delaySec, restart }, 'Delayed graceful stop scheduled');
@@ -630,16 +631,20 @@ export class ServerLifecycleService {
   }
 
   /** Arms the stop and the countdown warnings whose mark lies after `from`. */
-  private armPendingStop(serverId: string, executeAt: number, from: number): void {
+  private armPendingStop(server: Server, executeAt: number, from: number): void {
+    const serverId = server.id;
     this.clearPendingStopTimer(serverId);
     const at = (time: number, run: () => void) => {
       const timer = setTimeout(run, Math.max(0, time - this.clock()));
       timer.unref();
       return timer;
     };
-    const warnings = COUNTDOWN_MARKS_SEC.filter(mark => executeAt - mark * 1000 > from).map(mark =>
-      at(executeAt - mark * 1000, () => void this.sendCountdown(serverId, executeAt, mark)),
-    );
+    const marks = [...server.playerWarningMinutes.map(minutes => minutes * 60), FINAL_WARNING_SEC];
+    const warnings = marks
+      .filter(mark => executeAt - mark * 1000 > from)
+      .map(mark =>
+        at(executeAt - mark * 1000, () => void this.sendCountdown(serverId, executeAt, mark)),
+      );
     this.pendingStopTimers.set(serverId, [
       ...warnings,
       at(executeAt, () => void this.executePendingStop(serverId, executeAt)),
@@ -835,7 +840,7 @@ export class ServerLifecycleService {
     if (server.pendingStopAt) {
       // Runs right away when the stop came due while DSM was down (REQ-08).
       // Only the warnings still ahead; those that came due while DSM was down are dropped.
-      this.armPendingStop(server.id, server.pendingStopAt.getTime(), this.clock());
+      this.armPendingStop(server, server.pendingStopAt.getTime(), this.clock());
       this.options.logger?.info(
         { serverId: server.id, executeAt: server.pendingStopAt.toISOString() },
         'Resumed pending stop',

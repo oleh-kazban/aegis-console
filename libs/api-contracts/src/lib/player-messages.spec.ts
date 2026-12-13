@@ -2,9 +2,10 @@ import { describe, expect, it } from 'vitest';
 
 import {
   cancelledWarning,
-  COUNTDOWN_MARKS_SEC,
+  DEFAULT_PLAYER_WARNING_MINUTES,
   defaultRestartWarning,
   defaultStopWarning,
+  playerWarningMinutesSchema,
 } from './player-messages';
 import { updateServerSchema } from './server.contract';
 
@@ -18,10 +19,6 @@ const UK_RESTART = (minutes: string) =>
   `Сервер буде перезапущено через ${minutes}. Зупиніться та вийдіть із транспортного засобу.`;
 
 describe('player warnings (DSM-00364)', () => {
-  it('warns again at 30, 20, 15, 10, 5, 4, 3, 2 and 1 minutes remaining', () => {
-    expect(COUNTDOWN_MARKS_SEC.map(mark => mark / 60)).toEqual([30, 20, 15, 10, 5, 4, 3, 2, 1]);
-  });
-
   it.each([
     [61, '2 minutes'],
     [120, '2 minutes'],
@@ -77,5 +74,42 @@ describe('player warnings (DSM-00364)', () => {
     });
     expect(updateServerSchema.safeParse({ playerMessageLanguage: 'de-DE' }).success).toBe(false);
     expect(updateServerSchema.safeParse({ playerMessageLanguage: null }).success).toBe(false);
+  });
+});
+
+describe('player warning times (DSM-00367)', () => {
+  it('defaults to 30, 20, 15, 10, 5, 4, 3 and 2 minutes', () => {
+    expect(DEFAULT_PLAYER_WARNING_MINUTES).toEqual([30, 20, 15, 10, 5, 4, 3, 2]);
+  });
+
+  it.each([
+    ['an empty list', [], []],
+    ['both bounds', [2, 60], [60, 2]],
+    ['an unsorted list', [5, 30, 2, 10], [30, 10, 5, 2]],
+  ])('accepts %s and returns it largest first', (_case, minutes, stored) => {
+    expect(playerWarningMinutesSchema.parse(minutes)).toEqual(stored);
+  });
+
+  it.each([
+    ['the always-sent 1 minute', [1]],
+    ['zero', [0]],
+    ['a negative number', [-5]],
+    ['more than 60', [61]],
+    ['a fraction', [2.5]],
+    ['a duplicate', [5, 10, 5]],
+    ['a numeric string', ['5']],
+    ['null', null],
+  ])('rejects %s in a server update', (_case, minutes) => {
+    expect(updateServerSchema.safeParse({ playerWarningMinutes: minutes }).success).toBe(false);
+  });
+
+  it('reports a bad value on the list field, not on one of its items', () => {
+    const result = updateServerSchema.safeParse({ playerWarningMinutes: [10, 61] });
+
+    expect(result.error?.issues.map(issue => issue.path)).toEqual([['playerWarningMinutes']]);
+  });
+
+  it('leaves the list out of an update that does not send it', () => {
+    expect(updateServerSchema.parse({ description: 'x' })).toEqual({ description: 'x' });
   });
 });

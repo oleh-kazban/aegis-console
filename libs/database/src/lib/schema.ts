@@ -5,6 +5,7 @@ import {
   CONFIG_FILE_KIND_VALUES,
   CONFIG_REVISION_SOURCE_VALUES,
   DEFAULT_GAME_PORT,
+  DEFAULT_PLAYER_WARNING_MINUTES,
   DEFAULT_QUERY_PORT,
   DEFAULT_RCON_PORT,
   EMPTY_LAUNCH_OPTIONS,
@@ -73,6 +74,10 @@ export const servers = sqliteTable('servers', {
   playerMessageLanguage: text('player_message_language', { enum: SUPPORTED_LOCALES })
     .notNull()
     .default('en-US'),
+  playerWarningMinutes: text('player_warning_minutes', { mode: 'json' })
+    .$type<number[]>()
+    .notNull()
+    .default([...DEFAULT_PLAYER_WARNING_MINUTES]),
   maxPlayers: integer('max_players').notNull().default(60),
   rconPassword: text('rcon_password'),
   rconPasswordEncrypted: text('rcon_password_encrypted'),

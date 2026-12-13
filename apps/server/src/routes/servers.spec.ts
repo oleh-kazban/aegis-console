@@ -1844,6 +1844,48 @@ describe('Servers Routes (/api/v1/servers)', () => {
       expect(unsupported.statusCode).toBe(400);
       expect(unsupported.json().fieldErrors?.playerMessageLanguage).toBeDefined();
       expect(rowOf(id)?.playerMessageLanguage).toBe('uk-UA');
+
+      // DSM-00367: the warning times may change while running.
+      const warned = await patch(id, { playerWarningMinutes: [5, 45] });
+      expect(warned.statusCode).toBe(200);
+      expect(warned.json().playerWarningMinutes).toEqual([45, 5]);
+      expect(rowOf(id)?.playerWarningMinutes).toEqual([45, 5]);
+      expect(rowOf(id)?.status).toBe('running');
+    });
+
+    it('stores the player warning times largest first and rejects invalid ones (DSM-00367)', async () => {
+      const patch = (payload: object) =>
+        app.inject({
+          method: 'PATCH',
+          url: `/api/v1/servers/${defaultServerId}`,
+          headers: { authorization: `Bearer ${adminToken}` },
+          payload,
+        });
+      const stored = () =>
+        dbInstance.db.select().from(servers).where(eq(servers.id, defaultServerId)).get()
+          ?.playerWarningMinutes;
+
+      expect((await patch({ description: 'x' })).json().playerWarningMinutes).toEqual([
+        30, 20, 15, 10, 5, 4, 3, 2,
+      ]);
+
+      const saved = await patch({ playerWarningMinutes: [2, 45, 10] });
+      expect(saved.statusCode).toBe(200);
+      expect(saved.json().playerWarningMinutes).toEqual([45, 10, 2]);
+      expect(stored()).toEqual([45, 10, 2]);
+      expect((await patch({ description: 'kept' })).json().playerWarningMinutes).toEqual([
+        45, 10, 2,
+      ]);
+
+      for (const playerWarningMinutes of [[1], [61], [2.5], [5, 5]]) {
+        const response = await patch({ playerWarningMinutes });
+        expect(response.statusCode, JSON.stringify(playerWarningMinutes)).toBe(400);
+        expect(response.json().fieldErrors?.playerWarningMinutes).toBeDefined();
+      }
+      expect(stored()).toEqual([45, 10, 2]);
+
+      expect((await patch({ playerWarningMinutes: [] })).json().playerWarningMinutes).toEqual([]);
+      expect(stored()).toEqual([]);
     });
 
     it('no longer exposes POST /:id/sync-config', async () => {
