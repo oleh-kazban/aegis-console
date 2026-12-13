@@ -35,14 +35,14 @@ describe('compileLaunchCommand', () => {
         '-config=serverDZ.cfg',
         '-port=2302',
         '-profiles=profiles',
-        '-BEpath=profiles\\BattlEye',
+        '-BEpath=C:\\DayZServer\\profiles\\BattlEye',
         '-cpuCount=4',
         '-doLogs',
         '-adminLog',
         '-netLog',
       ],
       commandLine:
-        'C:\\DayZServer\\DayZServer_x64.exe -config=serverDZ.cfg -port=2302 -profiles=profiles -BEpath=profiles\\BattlEye -cpuCount=4 -doLogs -adminLog -netLog',
+        'C:\\DayZServer\\DayZServer_x64.exe -config=serverDZ.cfg -port=2302 -profiles=profiles -BEpath=C:\\DayZServer\\profiles\\BattlEye -cpuCount=4 -doLogs -adminLog -netLog',
       segments: expect.any(Array),
       issues: [],
     });
@@ -86,7 +86,7 @@ describe('compileLaunchCommand', () => {
       '-config=serverDZ.cfg',
       '-port=2402',
       '-profiles=profiles',
-      '-BEpath=profiles/BattlEye',
+      '-BEpath=/srv/dayz server/profiles/BattlEye',
       '-mod=@CF;@Dabs Framework',
       '-serverMod=@Admin',
       '-cpuCount=8',
@@ -104,6 +104,7 @@ describe('compileLaunchCommand', () => {
     ]);
     expect(result.commandLine).toContain("'/srv/dayz server/DayZServer'");
     expect(result.commandLine).toContain("'-mod=@CF;@Dabs Framework'");
+    expect(result.commandLine).toContain("'-BEpath=/srv/dayz server/profiles/BattlEye'");
     expect(result.issues.map(i => i.code)).toEqual([
       'LAUNCH_FILE_PATCHING_ENABLED',
       'LAUNCH_SCRIPT_DEBUG_ENABLED',
@@ -146,6 +147,18 @@ describe('compileLaunchCommand', () => {
     expect(result.commandLine.startsWith('"\\\\nas\\games\\Day Z\\DayZServer_x64.exe" ')).toBe(
       true,
     );
+  });
+
+  it.each([
+    ['spaces', 'C:\\Program Files\\Day Z', 'C:\\Program Files\\Day Z'],
+    ['a trailing separator', 'C:\\Day Z\\', 'C:\\Day Z'],
+    ['surrounding whitespace', '  C:\\Day Z  ', 'C:\\Day Z'],
+    ['a UNC root', '\\\\nas\\games\\Day Z', '\\\\nas\\games\\Day Z'],
+  ])('passes an absolute -BEpath for an install path with %s', (_, installPath, root) => {
+    const result = compileLaunchCommand(input({ installPath }));
+    const arg = `-BEpath=${root}\\profiles\\BattlEye`;
+    expect(result.args).toContain(arg);
+    expect(result.commandLine).toContain(`"${arg}"`);
   });
 
   it('accepts ".." inside a folder name of the install path', () => {
@@ -192,7 +205,7 @@ describe('compileLaunchCommand', () => {
   it('accepts a nested relative profile path', () => {
     const result = compileLaunchCommand(input({ profilePath: 'data/profiles' }));
     expect(result.args).toContain('-profiles=data\\profiles');
-    expect(result.args).toContain('-BEpath=data\\profiles\\BattlEye');
+    expect(result.args).toContain('-BEpath=C:\\DayZServer\\data\\profiles\\BattlEye');
   });
 
   it.each([0, 1023, 65536, 2302.5, Number.NaN])('refuses game port %p', gamePort => {

@@ -164,10 +164,14 @@ function buildSegments(
   push(LAUNCH_ARG_SOURCE.MANAGED, `-config=${SERVER_CONFIG_FILENAME}`);
   push(LAUNCH_ARG_SOURCE.MANAGED, `-port=${input.gamePort}`);
   push(LAUNCH_ARG_SOURCE.MANAGED, `-profiles=${profileDir}`);
-  push(
-    LAUNCH_ARG_SOURCE.MANAGED,
-    `-BEpath=${joinForPlatform(input.platform, profileDir, BATTLEYE_DIRECTORY_NAME)}`,
+  // Absolute: BattlEye resolves a relative -BEpath against <profiles>\BattlEye, not the cwd.
+  const battlEyeDir = joinForPlatform(
+    input.platform,
+    input.installPath.trim(),
+    profileDir,
+    BATTLEYE_DIRECTORY_NAME,
   );
+  push(LAUNCH_ARG_SOURCE.MANAGED, `-BEpath=${battlEyeDir}`);
 
   const { modFlag, serverModFlag } = formatModFlags(input.mods);
   push(LAUNCH_ARG_SOURCE.MODS, modFlag);

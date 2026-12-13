@@ -263,12 +263,21 @@ describe('BattlEyeConfigService', () => {
       { profilePath: '\\abs\\profiles' },
       { profilePath: '..' },
       { profilePath: '.' },
-      { profilePath: 'profiles/./x' },
     ];
     for (const overrides of cases) {
       expect(() => sync(overrides)).toThrow(ConfigStorageError);
     }
     expect(listTree(installDir)).toEqual([]);
+  });
+
+  it.each([
+    ['profiles/./x', path.join('profiles', 'x')],
+    ['./profiles', 'profiles'],
+  ])('drops "." segments from the profile path %s', (profilePath, folder) => {
+    const result = sync({ profilePath });
+
+    expect(result.battleyeCfgPath).toBe(beCfgPath(folder));
+    expect(fs.readFileSync(beCfgPath(folder), 'utf8')).toContain(`RConPassword ${RCON_SECRET}`);
   });
 
   it('rejects an installation directory whose canonical path cannot be resolved', () => {

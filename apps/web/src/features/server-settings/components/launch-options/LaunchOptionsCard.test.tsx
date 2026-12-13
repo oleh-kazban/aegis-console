@@ -104,7 +104,7 @@ describe('LaunchOptionsCard', () => {
       '-config=serverDZ.cfg',
       '-port=2302',
       '-profiles=profiles',
-      '-BEpath=profiles/BattlEye',
+      '-BEpath=/opt/dayz/profiles/BattlEye',
       '-serverMod=@Admin',
     ]);
 
@@ -114,7 +114,7 @@ describe('LaunchOptionsCard', () => {
       '-config=serverDZ.cfg',
       '-port=2302',
       '-profiles=profiles',
-      '-BEpath=profiles/BattlEye',
+      '-BEpath=/opt/dayz/profiles/BattlEye',
       '-serverMod=@Admin',
       '-cpuCount=6',
       '-scriptDebug=true',
