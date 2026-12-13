@@ -25,6 +25,15 @@ export const enUSUiTranslations = {
     required: 'A date is required.',
     outOfRange: 'Select a date within the allowed range.',
   },
+  timePicker: {
+    select: 'Select time',
+    clear: 'Clear time',
+    required: 'A time is required.',
+    outOfRange: 'Select a time within the allowed range.',
+    hours: 'Hours',
+    minutes: 'Minutes',
+    done: 'Done',
+  },
   autosuggest: {
     clear: 'Clear search',
     suggestions: 'Search suggestions',

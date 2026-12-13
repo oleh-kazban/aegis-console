@@ -22,6 +22,15 @@ export const uiUkUA = {
     required: 'Дата обов’язкова.',
     outOfRange: 'Виберіть дату в дозволеному діапазоні.',
   },
+  timePicker: {
+    select: 'Вибрати час',
+    clear: 'Очистити час',
+    required: 'Час обов’язковий.',
+    outOfRange: 'Виберіть час у дозволеному діапазоні.',
+    hours: 'Години',
+    minutes: 'Хвилини',
+    done: 'Готово',
+  },
   autosuggest: {
     clear: 'Очистити пошук',
     suggestions: 'Пропозиції пошуку',
