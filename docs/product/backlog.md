@@ -2,7 +2,7 @@
 
 > **Project Acronym:** `DSM`
 > **Last Updated:** `2026-12-13`
-> **Next Available ID:** `DSM-00367`
+> **Next Available ID:** `DSM-00369`
 
 ---
 
@@ -259,6 +259,8 @@
 | `DSM-00364` | Warn players with a countdown before a stop or restart                                   | `Story` | `P1 (High)`     | `DONE`      | `DSM-00167`, `DSM-00168`                                        |
 | `DSM-00365` | Show that a server is still loading until the mission is ready                           | `Bug`   | `P2 (Medium)`   | `TODO`      | `DSM-00191`                                                     |
 | `DSM-00366` | Fix the open Dependabot alerts (minimatch, glob)                                         | `Chore` | `P2 (Medium)`   | `DONE`      | `None`                                                          |
+| `DSM-00367` | Set the player warning times per server                                                  | `Story` | `P2 (Medium)`   | `DONE`      | `DSM-00364`                                                     |
+| `DSM-00368` | Players page tabbed workbench: Online, Bans, Whitelist                                   | `Story` | `P1 (High)`     | `BACKLOG`   | `DSM-00195`                                                     |
 
 ---
 
@@ -528,7 +530,7 @@
 - **Type**: `Epic`
 - **Status**: `BACKLOG`
 - **Depends On**: `DSM-00194`–`DSM-00205`
-- **Child Items**: `DSM-00194` (List connected players via RCON), `DSM-00195` (Players page: read-only table of connected players), `DSM-00196` (Broadcast a global in-game message), `DSM-00197` (Kick a player with a reason), `DSM-00198` (Ban a player with duration and reason), `DSM-00199` (List and lift bans), `DSM-00200` (Send a direct message to one player), `DSM-00201` (Spike: resolve Steam64 and DayZ IDs for connected players), `DSM-00202` (Show Steam64 and Steam persona / avatar for players), `DSM-00203` (Show player country from IP), `DSM-00204` (Manage the server whitelist), `DSM-00205` (Manage the priority queue list).
+- **Child Items**: `DSM-00194` (List connected players via RCON), `DSM-00195` (Players page: read-only table of connected players), `DSM-00368` (Players page tabbed workbench: Online, Bans, Whitelist), `DSM-00196` (Broadcast a global in-game message), `DSM-00197` (Kick a player with a reason), `DSM-00198` (Ban a player with duration and reason), `DSM-00199` (List and lift bans), `DSM-00200` (Send a direct message to one player), `DSM-00201` (Spike: resolve Steam64 and DayZ IDs for connected players), `DSM-00202` (Show Steam64 and Steam persona / avatar for players), `DSM-00203` (Show player country from IP), `DSM-00204` (Manage the server whitelist), `DSM-00205` (Manage the priority queue list).
 - **High-Level Requirements**:
   Deliver the operational player moderation workbench at `/players`. Display the real-time connected player table with Steam avatar/persona, Steam64, DayZ Bohemia ID, and BattlEye GUID resolution alongside connection duration, IP/country geolocation, and network ping. Provide live in-game broadcast messaging (`say` global or direct message), player kick and ban actions (custom kick reasons, ban duration presets, reason tracking), whitelist configuration, and priority queue management with role-based authorization guards.
 - **Scope Boundaries**:
@@ -1841,11 +1843,11 @@
 - **Type**: `Story`
 - **Status**: `BACKLOG`
 - **Parent**: `DSM-00116`
-- **Depends On**: `DSM-00198`
+- **Depends On**: `DSM-00198`, `DSM-00368`
 - **High-Level Requirements**:
-  A bans view lists active BattlEye bans and lets operators remove one after confirmation.
+  The **Bans** tab on `/players` lists active BattlEye bans (GUID/IP, reason, remaining duration or permanent), lets operators lift a ban after confirmation, and supports adding an offline ban by GUID. Reading/writing `bans.txt` keeps the tab usable while the server is stopped, syncing via RCON `loadBans` when running.
 - **Scope Boundaries**:
-  - **Included**: Ban list parser, unban endpoint, view, tests.
+  - **Included**: `bans.txt` / RCON ban list parser, unban and add-ban endpoints, RCON `loadBans` sync, Bans tab view, tests.
   - **Excluded / Deferred**: Ban import/export.
 
 ---
@@ -1916,11 +1918,11 @@
 - **Type**: `Story`
 - **Status**: `BACKLOG`
 - **Parent**: `DSM-00116`
-- **Depends On**: `DSM-00123`
+- **Depends On**: `DSM-00123`, `DSM-00368`
 - **High-Level Requirements**:
-  Operators view, add and remove whitelist entries for a server and see whether whitelisting is enabled in `serverDZ.cfg`.
+  The **Whitelist** tab on `/players` lets operators view, search, add (including optional `// nickname` comments and bulk paste), and remove `whitelist.txt` entries. When `enableWhitelist = 1` is not active in `serverDZ.cfg`, an info notice explains this with a link to `/settings/server`.
 - **Scope Boundaries**:
-  - **Included**: Whitelist file read/write (atomic), view, toasts, tests.
+  - **Included**: Whitelist file read/write (atomic, preserving comments), Whitelist tab view, config status notice, toasts, tests.
   - **Excluded / Deferred**: Paid whitelist grants (`DSM-00150`).
 
 ---
@@ -4216,5 +4218,36 @@
 - **Scope Boundaries**:
   - **Included**: Storybook patch upgrade, a pnpm override for `minimatch`, the lockfile.
   - **Excluded / Deferred**: Other dependency upgrades.
+
+---
+
+### [DSM-00367] Set the player warning times per server
+
+- **Priority**: `P2 (Medium)`
+- **Type**: `Story`
+- **Status**: `DONE`
+- **Parent**: `None`
+- **Depends On**: `DSM-00364`
+- **High-Level Requirements**:
+  On the Maintenance page, in the Stop and restart notifications card, an admin sets the minutes before a stop or restart at which players are warned. Whole numbers from 2 to 60, no duplicates, shown largest first. The default is 30, 20, 15, 10, 5, 4, 3 and 2. The warning at 1 minute is always sent.
+- **Scope Boundaries**:
+  - **Included**: Storage, contract, the countdown, the Stop and restart notifications card, the warnings line on the Scheduled restarts card, tests.
+  - **Excluded / Deferred**: Different times per schedule entry, custom message texts.
+- **Implementation Notes**: Checked in the browser; not yet seen in game chat with a custom list.
+
+---
+
+### [DSM-00368] Players page tabbed workbench: Online, Bans, Whitelist
+
+- **Priority**: `P1 (High)`
+- **Type**: `Story`
+- **Status**: `BACKLOG`
+- **Parent**: `DSM-00116`
+- **Depends On**: `DSM-00195`
+- **High-Level Requirements**:
+  Structure `/players` into a tabbed workbench using `@aegis/ui` `Tabs` with **Online** (default live RCON roster with toolbar Broadcast action and per-row action menu for Direct Message, Kick, Ban, and Add to Whitelist), **Bans**, and **Whitelist** tabs (extensible with **Priority Queue** in `DSM-00205`). Keep the active tab in URL search state and preserve per-server isolation on server switch.
+- **Scope Boundaries**:
+  - **Included**: Tabbed layout on `/players`, row action menu wiring points (`DSM-00196`–`DSM-00200`, `DSM-00204`), en-US / uk-UA strings, tests.
+  - **Excluded / Deferred**: Individual moderation endpoints and file parsers (owned by `DSM-00196`–`DSM-00200`, `DSM-00204`, `DSM-00205`); player activity chart (tracked in `.agents/incubator.md`).
 
 ---

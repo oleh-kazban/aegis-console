@@ -481,3 +481,27 @@ describe('TagInput suggestion hover', () => {
     expect(alpha).toHaveAttribute('data-highlighted', 'true');
   });
 });
+
+describe('TagInput helperText', () => {
+  it('shows the hint and links it as the field description', () => {
+    render(<TagInput label="Tags" helperText="One per tag." value={[]} onChange={vi.fn()} />);
+
+    expect(screen.getByText('One per tag.')).toBeInTheDocument();
+    expect(screen.getByRole('combobox')).toHaveAccessibleDescription('One per tag.');
+  });
+
+  it('replaces the hint with the error', () => {
+    render(
+      <TagInput
+        label="Tags"
+        helperText="One per tag."
+        error="Bad tag."
+        value={[]}
+        onChange={vi.fn()}
+      />,
+    );
+
+    expect(screen.queryByText('One per tag.')).not.toBeInTheDocument();
+    expect(screen.getByRole('combobox')).toHaveAccessibleDescription('Bad tag.');
+  });
+});

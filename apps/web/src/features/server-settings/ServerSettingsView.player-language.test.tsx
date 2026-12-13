@@ -31,7 +31,7 @@ vi.mock('@aegis/web/core', async importOriginal => ({
   }),
 }));
 
-const languageSelect = () => screen.getByRole('combobox', { name: 'Player message language' });
+const languageSelect = () => screen.getByRole('combobox', { name: 'Server locale' });
 
 describe('ServerSettingsView player message language (DSM-00364)', () => {
   beforeEach(() => {

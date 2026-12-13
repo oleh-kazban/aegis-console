@@ -525,6 +525,15 @@ export const migrations: DsmMigration[] = [
       ]);
     },
   },
+  {
+    id: '0019_server_player_warning_minutes',
+    name: 'Add the player warning times',
+    up: (sqlite: Database.Database) => {
+      addMissingServerColumns(sqlite, [
+        ['player_warning_minutes', "TEXT NOT NULL DEFAULT '[30,20,15,10,5,4,3,2]'"],
+      ]);
+    },
+  },
 ];
 
 export function runMigrations(sqlite: Database.Database, options?: MigrationOptions): void {

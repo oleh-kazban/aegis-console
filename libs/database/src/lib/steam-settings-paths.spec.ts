@@ -108,6 +108,7 @@ describe('Migration 0016_steam_settings_nullable_paths', () => {
       MIGRATION_0016_ID,
       '0017_server_public_address',
       '0018_server_player_message_language',
+      '0019_server_player_warning_minutes',
     ]);
     expect(migrations.at(-1)?.name).toBeTruthy();
   });

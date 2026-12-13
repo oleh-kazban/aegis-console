@@ -7,6 +7,7 @@ import {
   MAX_PATH_LENGTH,
   PATH_VIOLATION_MESSAGES,
 } from './path-rules';
+import { playerWarningMinutesSchema } from './player-messages';
 import { localeSchema } from './profile.contract';
 import { DEFAULT_GAME_PORT, DEFAULT_RCON_PORT, portSchema } from './server-defaults';
 
@@ -221,6 +222,7 @@ export const serverDetailSchema = serverSummarySchema.extend({
   publicAddress: publicAddressSchema.nullable(),
   /** Language of the in-game warnings, independent of the operator's UI language. */
   playerMessageLanguage: localeSchema,
+  playerWarningMinutes: playerWarningMinutesSchema,
   rconPassword: z.string().nullable(),
   runtime: serverRuntimeSchema.nullable(),
   /** Delayed graceful stop waiting to run (DSM-00167). */
@@ -330,6 +332,7 @@ export const updateServerSchema = z
     rconIp: rconIpSchema.optional(),
     publicAddress: publicAddressSchema.nullable().optional(),
     playerMessageLanguage: localeSchema.optional(),
+    playerWarningMinutes: playerWarningMinutesSchema.optional(),
     rconPassword: rconPasswordSchema.nullable().optional(),
     launchOptions: launchOptionsSchema.optional(),
     isDefault: z.boolean().optional(),
