@@ -56,6 +56,7 @@ export function toServerDetailDto(s: Server, warnings?: ServerWarningDto[]) {
     runtime: toServerRuntime(s),
     pendingStop: toServerPendingStop(s),
     restartRequested: s.restartRequested,
+    hostTimeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
     lastExit: toServerLastExit(s),
     createdAt: toIso(s.createdAt),
     updatedAt: toIso(s.updatedAt),

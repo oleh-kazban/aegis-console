@@ -13,14 +13,17 @@ Legend: **Open** = needs work or a decision. **Accepted** = a conscious trade-of
 
 ## Part B: composite controls and `FileUploader`
 
-| Item                                                  | State    | Note                                                                                         |
-| :---------------------------------------------------- | :------- | :------------------------------------------------------------------------------------------- |
-| `DatePicker` trigger loses the spoken "required"      | Accepted | `aria-required` is invalid on `role="button"`. The visible marker remains.                   |
-| `DatePicker` day cells are 28 px and use `text-micro` | Accepted | No matching tokens exist. Below the 36 px control rule.                                      |
-| `FileUploader` size, type and extra-file messages     | Open     | Fixed English text. Moves to R13 (translations).                                             |
-| `FileUploader` pending focus in controlled mode       | Open     | If the parent ignores a change, the pending focus stays until the next `currentFile` change. |
-| `TagInput` `maxTags` of 0                             | Accepted | Means unlimited for the input.                                                               |
-| Locale support in `DatePicker`                        | Accepted | Maps only en, de and uk. Polish, Italian and French fall back to English until R13.          |
+| Item                                                              | State    | Note                                                                                         |
+| :---------------------------------------------------------------- | :------- | :------------------------------------------------------------------------------------------- |
+| `DatePicker` trigger loses the spoken "required"                  | Accepted | `aria-required` is invalid on `role="button"`. The visible marker remains.                   |
+| `DatePicker` day cells are 28 px and use `text-micro`             | Accepted | No matching tokens exist. Below the 36 px control rule.                                      |
+| `FileUploader` size, type and extra-file messages                 | Open     | Fixed English text. Moves to R13 (translations).                                             |
+| `FileUploader` pending focus in controlled mode                   | Open     | If the parent ignores a change, the pending focus stays until the next `currentFile` change. |
+| `TagInput` `maxTags` of 0                                         | Accepted | Means unlimited for the input.                                                               |
+| Locale support in `DatePicker`                                    | Accepted | Maps only en, de and uk. Polish, Italian and French fall back to English until R13.          |
+| `TimePicker` trigger loses the spoken "required"                  | Accepted | As `DatePicker`: `aria-required` is invalid on `role="button"`.                              |
+| `TimePicker` option cells are 28 px and use `text-micro` headings | Accepted | As `DatePicker` day cells. Below the 36 px control rule.                                     |
+| `TimePicker` bounds do not wrap over midnight                     | Accepted | With `minTime` later than `maxTime` every option is disabled. No screen passes bounds.       |
 
 ## Part C: data display
 

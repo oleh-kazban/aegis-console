@@ -979,12 +979,12 @@
 - **Depends On**: `DSM-00239`–`DSM-00246`
 - **Child Items**: `DSM-00239` (Add restart schedule table (migration)), `DSM-00240` (Create daily restart times and see the next run), `DSM-00241` (Run scheduled restarts), `DSM-00242` (Countdown warnings before scheduled restarts), `DSM-00243` (Edit, disable and delete restart schedules), `DSM-00244` (Back up persistence before each scheduled restart), `DSM-00245` (Lock the server to new joins during maintenance), `DSM-00246` (Emergency kill that preserves diagnostics).
 - **High-Level Requirements**:
-  Deliver the operational maintenance and lifecycle management workbench at `/maintenance`. Provide an automated cron-based restart scheduler with staged in-game countdown warnings (30m, 15m, 5m, 1m broadcast via BattlEye RCON `say`), player join lock toggle (maintenance mode rejecting non-admin connections with custom disconnect banner), emergency process termination with diagnostic memory dump preservation, and automated pre-restart snapshot hooks.
+  Deliver the operational maintenance and lifecycle management workbench at `/maintenance`. Provide an automated cron-based restart scheduler with staged in-game countdown warnings (the `DSM-00364` countdown via BattlEye RCON `say`), player join lock toggle (maintenance mode rejecting non-admin connections with custom disconnect banner), emergency process termination with diagnostic memory dump preservation, and automated pre-restart snapshot hooks.
 - **Scope Boundaries**:
   - **Included**:
     - Operational `/maintenance` workbench with sub-views/cards for Lifecycle & Scheduling, Maintenance Locks, and Emergency Controls.
-    - Automated cron-like restart scheduler configuration with operator timezone display and next-run countdown timers.
-    - Automated RCON `say` broadcast sequence warning active players at 30m, 15m, 5m, and 1m intervals before server restarts.
+    - Automated cron-like restart scheduler configuration with the Aegis computer's time zone and next-run countdown timers.
+    - Automated RCON `say` broadcast sequence warning active players with the `DSM-00364` countdown before server restarts.
     - Player join lock toggle (`maintenanceMode: boolean`) with custom rejection message.
     - Emergency process freeze termination action (`kill -9` / Job Object kill) with diagnostic state preservation.
     - Pre-restart safety snapshot coordination linking with `DSM-00118`.
@@ -2458,10 +2458,11 @@
 - **Parent**: `DSM-00140`
 - **Depends On**: `DSM-00239`
 - **High-Level Requirements**:
-  On `/maintenance`, operators add daily restart times for a server (shown in their timezone) and see the next scheduled run.
+  On `/maintenance`, operators add daily restart times for a server, in the Aegis computer's time zone, and see the next scheduled run.
 - **Scope Boundaries**:
   - **Included**: Schedules API (create, list), card, toasts, tests.
   - **Excluded / Deferred**: Edit/delete (`DSM-00243`); execution (`DSM-00241`).
+- **Implementation Notes**: A preview of the card exists with local page state only. Times are not stored or run. Product owner 2026-12-13: the default daily times are 00:00, 06:00, 12:00 and 18:00 (every 6 hours). Whether a real schedule starts switched on is not decided.
 
 ---
 
@@ -2488,7 +2489,7 @@
 - **Parent**: `DSM-00140`
 - **Depends On**: `DSM-00241`, `DSM-00165`
 - **High-Level Requirements**:
-  Before a scheduled restart, players get `say` warnings at 30, 15, 5 and 1 minutes.
+  Before a scheduled restart, players get the same `say` countdown as a delayed restart (`DSM-00364`).
 - **Scope Boundaries**:
   - **Included**: Warning schedule, tests with a fake clock.
   - **Excluded / Deferred**: Custom warning stages.

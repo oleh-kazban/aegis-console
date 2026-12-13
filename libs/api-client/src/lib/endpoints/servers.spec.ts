@@ -26,6 +26,7 @@ describe('Servers Endpoint', () => {
     publicAddress: null,
     playerMessageLanguage: 'en-US',
     rconPassword: null,
+    hostTimeZone: 'UTC',
   };
 
   it('lists servers and parses response', async () => {
