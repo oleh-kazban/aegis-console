@@ -92,6 +92,7 @@ function PlayerWarningsForm({ detail }: PlayerWarningsFormProps) {
   return (
     <form ref={registerForm} onSubmit={event => handleSubmit(event, submitValidForm)} noValidate>
       <Card
+        id="player-warnings"
         title={t('maintenance.playerWarnings.title')}
         subtitle={t('maintenance.playerWarnings.subtitle')}
         actions={
