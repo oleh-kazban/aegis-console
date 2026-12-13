@@ -52,7 +52,7 @@
     "test:contracts:coverage": "nx run api-contracts:test:coverage",
     "storybook": "nx run ui:storybook",
     "build-storybook": "nx run ui:build-storybook",
-    "graph": "nx graph"
+    "graph": "nx graph --open=false"
   },
   "lint-staged": {
     "*.{js,ts,tsx}": [
