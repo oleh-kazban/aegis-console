@@ -380,7 +380,7 @@ describe('Server lifecycle routes', () => {
         Date.parse(detail.pendingStop?.executeAt ?? '') -
           Date.parse(detail.pendingStop?.requestedAt ?? ''),
       ).toBe(300_000);
-      expect(h.rcon.commands).toEqual(['#say -1 Restart soon']);
+      expect(h.rcon.commands).toEqual(['say -1 Restart soon']);
 
       const fetched = await h.app.inject({
         method: 'GET',
@@ -441,7 +441,7 @@ describe('Server lifecycle routes', () => {
       expect(detail).toMatchObject({ status: 'running', restartRequested: true });
       expect(detail.pendingStop).not.toBeNull();
       expect(h.rcon.commands).toEqual([
-        '#say -1 Server is restarting in 2 minutes. Please find a safe place and log out.',
+        'say -1 The server is going to be restarted in 2 minutes. Please stop and get out of your vehicle.',
       ]);
     });
 

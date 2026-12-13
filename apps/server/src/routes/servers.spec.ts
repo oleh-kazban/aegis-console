@@ -1833,6 +1833,17 @@ describe('Servers Routes (/api/v1/servers)', () => {
       expect(invalid.statusCode).toBe(400);
       expect(invalid.json().fieldErrors?.publicAddress).toBeDefined();
       expect((await patch(id, { publicAddress: null })).json().publicAddress).toBeNull();
+
+      // DSM-00364: the player message language defaults to English and may change while running.
+      expect(addressed.json().playerMessageLanguage).toBe('en-US');
+      const translated = await patch(id, { playerMessageLanguage: 'uk-UA' });
+      expect(translated.statusCode).toBe(200);
+      expect(translated.json().playerMessageLanguage).toBe('uk-UA');
+      expect((await patch(id, { description: 'kept' })).json().playerMessageLanguage).toBe('uk-UA');
+      const unsupported = await patch(id, { playerMessageLanguage: 'de-DE' });
+      expect(unsupported.statusCode).toBe(400);
+      expect(unsupported.json().fieldErrors?.playerMessageLanguage).toBeDefined();
+      expect(rowOf(id)?.playerMessageLanguage).toBe('uk-UA');
     });
 
     it('no longer exposes POST /:id/sync-config', async () => {

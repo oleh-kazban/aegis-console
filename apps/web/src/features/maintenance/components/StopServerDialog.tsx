@@ -2,6 +2,7 @@ import { type SubmitEvent, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import {
+  type AppLocale,
   STOP_DELAY_PRESETS_SEC,
   STOP_MESSAGE_MAX_LENGTH,
   type StopServerRequestDto,
@@ -16,6 +17,8 @@ export interface StopServerDialogProps {
   /** Stop on its own, or the stop part of a restart (wording only). @default 'stop' */
   kind?: GracefulStopKind;
   serverName: string;
+  /** The server's player message language, for the placeholder. @default 'en-US' */
+  language?: AppLocale;
   isPending: boolean;
   /** Resolved `fieldErrors` of the last failed request (inline, feedback contract). */
   fieldErrors: Record<string, string>;
@@ -30,6 +33,7 @@ export interface StopServerDialogProps {
 export function StopServerDialog({
   kind = 'stop',
   serverName,
+  language = 'en-US',
   isPending,
   fieldErrors,
   onSubmit,
@@ -100,7 +104,7 @@ export function StopServerDialog({
           <p className="mt-2 text-xs text-[var(--color-text-secondary)]">
             {isDelayed
               ? t(`maintenance.${kind}.delayedSummary`, {
-                  // Presets are whole minutes. The in-game warning stays English (game content).
+                  // Presets are whole minutes.
                   delay: t('maintenance.delay.minutes', { count: delaySec / 60 }),
                 })
               : t(`maintenance.${kind}.nowSummary`)}
@@ -116,7 +120,7 @@ export function StopServerDialog({
           <Input
             ref={messageRef}
             label={t('maintenance.dialog.warningLabel')}
-            placeholder={copy.defaultWarning(delaySec)}
+            placeholder={copy.defaultWarning(delaySec, language)}
             value={message}
             maxLength={STOP_MESSAGE_MAX_LENGTH}
             disabled={isPending}

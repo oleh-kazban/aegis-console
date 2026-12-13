@@ -4,6 +4,8 @@ import type { FastifyBaseLogger } from 'fastify';
 import {
   type ApiErrorCode,
   type ApiErrorParams,
+  cancelledWarning,
+  COUNTDOWN_MARKS_SEC,
   defaultRestartWarning,
   defaultStopWarning,
   type LaunchPlatform,
@@ -60,11 +62,7 @@ export const DEFAULT_STOP_TIMEOUT_MS = 60_000;
 /** RCON command that makes DayZ save persistence and exit. */
 export const RCON_SHUTDOWN_COMMAND = '#shutdown';
 /** RCON command prefix that broadcasts a message to every player (DSM-00167). */
-export const RCON_SAY_ALL_COMMAND = '#say -1';
-/** Told to players when a pending stop is cancelled (DSM-00167). */
-export const STOP_CANCELLED_MESSAGE = 'The server shutdown has been cancelled.';
-/** Told to players when a pending restart is cancelled (DSM-00168). */
-export const RESTART_CANCELLED_MESSAGE = 'The server restart has been cancelled.';
+export const RCON_SAY_ALL_COMMAND = 'say -1';
 
 /** API error code carried by a thrown error (LifecycleError, ConfigStorageError), or `fallback`. */
 function errorCodeOf(error: unknown, fallback: string): string {
@@ -250,8 +248,11 @@ interface WatchEntry {
  */
 export class ServerLifecycleService {
   private readonly watched = new Map<string, WatchEntry>();
-  /** Delayed graceful stops waiting to run (DSM-00167); the row in SQLite is the source of truth. */
-  private readonly pendingStopTimers = new Map<string, ReturnType<typeof setTimeout>>();
+  /**
+   * Delayed graceful stops waiting to run (DSM-00167), with their countdown warnings; the row in
+   * SQLite is the source of truth.
+   */
+  private readonly pendingStopTimers = new Map<string, ReturnType<typeof setTimeout>[]>();
   private pollTimer: ReturnType<typeof setInterval> | null = null;
   private polling = false;
   private readonly readyPollMs: number;
@@ -418,8 +419,9 @@ export class ServerLifecycleService {
 
   /**
    * DSM-00163/00167: graceful stop. With no delay it asks DayZ to save and exit through RCON
-   * #shutdown right away (replacing any pending stop). With a delay it warns players once via
-   * `#say -1`, keeps the server `running` and persists the stop, which runs when the delay ends.
+   * #shutdown right away (replacing any pending stop). With a delay it warns players via
+   * `say -1` with a countdown, keeps the server `running` and persists the stop, which runs when
+   * the delay ends.
    */
   async gracefulStop(serverId: string, options: GracefulStopOptions = {}): Promise<Server> {
     const delaySec = options.delaySec ?? 0;
@@ -465,7 +467,7 @@ export class ServerLifecycleService {
     );
     void this.announce(
       current,
-      current.restartRequested ? RESTART_CANCELLED_MESSAGE : STOP_CANCELLED_MESSAGE,
+      cancelledWarning(current.restartRequested, current.playerMessageLanguage),
     );
     return this.requireServer(serverId);
   }
@@ -539,8 +541,8 @@ export class ServerLifecycleService {
       throw this.alreadyPending(current);
     }
 
-    const defaultWarning = restart ? defaultRestartWarning(delaySec) : defaultStopWarning(delaySec);
-    const warning = `${RCON_SAY_ALL_COMMAND} ${message ?? defaultWarning}`;
+    // A custom message replaces this first warning only, never the countdown ones.
+    const warning = `${RCON_SAY_ALL_COMMAND} ${message ?? this.countdownWarning(restart, delaySec, current)}`;
     try {
       await this.withRcon(current, async session => {
         const said = await session.command(warning);
@@ -556,7 +558,10 @@ export class ServerLifecycleService {
       throw error;
     }
 
-    this.armPendingStop(serverId, executeAt);
+    // Cancelled or replaced while the announcement was being sent: leave the newer timers alone.
+    if (this.requireServer(serverId).pendingStopAt?.getTime() === executeAt) {
+      this.armPendingStop(serverId, executeAt, requestedAt);
+    }
     this.broadcastState(serverId);
     this.options.logger?.info({ serverId, delaySec, restart }, 'Delayed graceful stop scheduled');
     return this.requireServer(serverId);
@@ -564,7 +569,7 @@ export class ServerLifecycleService {
 
   /** Runs a due pending stop, unless it was cancelled or replaced in the meantime. */
   private async executePendingStop(serverId: string, executeAt: number): Promise<void> {
-    this.pendingStopTimers.delete(serverId);
+    this.clearPendingStopTimer(serverId);
     const server = this.db.select().from(servers).where(eq(servers.id, serverId)).get();
     if (server?.pendingStopAt?.getTime() !== executeAt) {
       return;
@@ -624,30 +629,57 @@ export class ServerLifecycleService {
       .run();
   }
 
-  private armPendingStop(serverId: string, executeAt: number): void {
+  /** Arms the stop and the countdown warnings whose mark lies after `from`. */
+  private armPendingStop(serverId: string, executeAt: number, from: number): void {
     this.clearPendingStopTimer(serverId);
-    const timer = setTimeout(
-      () => {
-        void this.executePendingStop(serverId, executeAt);
-      },
-      Math.max(0, executeAt - this.clock()),
+    const at = (time: number, run: () => void) => {
+      const timer = setTimeout(run, Math.max(0, time - this.clock()));
+      timer.unref();
+      return timer;
+    };
+    const warnings = COUNTDOWN_MARKS_SEC.filter(mark => executeAt - mark * 1000 > from).map(mark =>
+      at(executeAt - mark * 1000, () => void this.sendCountdown(serverId, executeAt, mark)),
     );
-    timer.unref();
-    this.pendingStopTimers.set(serverId, timer);
+    this.pendingStopTimers.set(serverId, [
+      ...warnings,
+      at(executeAt, () => void this.executePendingStop(serverId, executeAt)),
+    ]);
   }
 
   private clearPendingStopTimer(serverId: string): void {
-    const timer = this.pendingStopTimers.get(serverId);
-    if (timer) {
-      clearTimeout(timer);
-      this.pendingStopTimers.delete(serverId);
+    this.pendingStopTimers.get(serverId)?.forEach(clearTimeout);
+    this.pendingStopTimers.delete(serverId);
+  }
+
+  private countdownWarning(restart: boolean, leftSec: number, server: Server): string {
+    const warning = restart ? defaultRestartWarning : defaultStopWarning;
+    return warning(leftSec, server.playerMessageLanguage);
+  }
+
+  private async sendCountdown(serverId: string, executeAt: number, mark: number): Promise<void> {
+    const pending = () => {
+      const row = this.db.select().from(servers).where(eq(servers.id, serverId)).get();
+      return row?.pendingStopAt?.getTime() === executeAt ? row : undefined;
+    };
+    const server = pending();
+    if (server) {
+      const text = this.countdownWarning(server.restartRequested, mark, server);
+      // Checked again after the login, so a warning never follows its cancel notice.
+      await this.announce(server, text, () => pending() !== undefined);
     }
   }
 
   /** Best-effort in-game message; failures are only logged. */
-  private async announce(server: Server, message: string): Promise<void> {
+  private async announce(
+    server: Server,
+    message: string,
+    stillDue: () => boolean = () => true,
+  ): Promise<void> {
     try {
       await this.withRcon(server, async session => {
+        if (!stillDue()) {
+          return;
+        }
         const said = await session.command(`${RCON_SAY_ALL_COMMAND} ${message}`);
         if (!said.ok) {
           throw new Error(said.message);
@@ -802,7 +834,8 @@ export class ServerLifecycleService {
     );
     if (server.pendingStopAt) {
       // Runs right away when the stop came due while DSM was down (REQ-08).
-      this.armPendingStop(server.id, server.pendingStopAt.getTime());
+      // Only the warnings still ahead; those that came due while DSM was down are dropped.
+      this.armPendingStop(server.id, server.pendingStopAt.getTime(), this.clock());
       this.options.logger?.info(
         { serverId: server.id, executeAt: server.pendingStopAt.toISOString() },
         'Resumed pending stop',

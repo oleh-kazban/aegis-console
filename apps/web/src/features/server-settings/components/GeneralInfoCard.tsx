@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next';
 
-import { Card, Input, Toggle } from '@aegis/ui';
+import { Card, Input, Select, Toggle } from '@aegis/ui';
+import { LANGUAGE_OPTIONS } from '@aegis/web/core';
 
 import type { SetServerSettingsField } from '../hooks/useServerSettingsForm';
 import type { ServerSettingsValues } from '../server-settings.utils';
@@ -39,6 +40,20 @@ export function GeneralInfoCard({
             error={errors.description}
             onChange={e => {
               setField('description', e.target.value);
+            }}
+          />
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <Select
+            id="server-player-message-language"
+            label={t('serverSettings.general.playerLanguageLabel')}
+            helperText={t('serverSettings.general.playerLanguageHint')}
+            options={LANGUAGE_OPTIONS}
+            value={values.playerMessageLanguage}
+            error={errors.playerMessageLanguage}
+            onChange={val => {
+              if (val) setField('playerMessageLanguage', val);
             }}
           />
         </div>

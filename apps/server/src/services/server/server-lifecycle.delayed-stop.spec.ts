@@ -8,7 +8,6 @@ import { FakeRconSessions } from './__fixtures__/fake-rcon-session';
 import {
   LifecycleError,
   ServerLifecycleService,
-  STOP_CANCELLED_MESSAGE,
   toServerPendingStop,
 } from './server-lifecycle.service';
 
@@ -132,7 +131,7 @@ describe('ServerLifecycleService delayed stop (DSM-00167)', () => {
         pendingStopRequestedAt: new Date(requestedAt),
       });
       expect(rcon.commands).toEqual([
-        '#say -1 Server is shutting down in 5 minutes. Please find a safe place and log out.',
+        'say -1 The server is going to be stopped in 5 minutes. Please stop and get out of your vehicle.',
       ]);
       expect(rcon.closed).toBe(1);
       expect(broadcast).toHaveBeenLastCalledWith(
@@ -143,7 +142,7 @@ describe('ServerLifecycleService delayed stop (DSM-00167)', () => {
       );
 
       await vi.advanceTimersByTimeAsync(FIVE_MINUTES * 1000 - 1);
-      expect(rcon.commands).toHaveLength(1);
+      expect(rcon.commands).not.toContain('#shutdown');
       expect(row().status).toBe('running');
 
       await vi.advanceTimersByTimeAsync(1);
@@ -165,7 +164,7 @@ describe('ServerLifecycleService delayed stop (DSM-00167)', () => {
     it('sends the custom warning instead of the default one', async () => {
       await runningServer();
       await service.gracefulStop(SERVER_ID, { delaySec: 60, message: 'Wipe in one minute!' });
-      expect(rcon.commands).toEqual(['#say -1 Wipe in one minute!']);
+      expect(rcon.commands).toEqual(['say -1 Wipe in one minute!']);
     });
 
     it('allows one pending stop per server', async () => {
@@ -254,7 +253,7 @@ describe('ServerLifecycleService delayed stop (DSM-00167)', () => {
 
       expect(cancelled).toMatchObject({ status: 'running', pendingStopAt: null });
       expect(broadcast).toHaveBeenLastCalledWith(...pendingEvent(null));
-      expect(rcon.commands.at(-1)).toBe(`#say -1 ${STOP_CANCELLED_MESSAGE}`);
+      expect(rcon.commands.at(-1)).toBe('say -1 The server shutdown has been cancelled.');
       expect(logger.info).toHaveBeenCalledWith(
         { serverId: SERVER_ID, restart: false },
         'Pending stop cancelled',
@@ -413,10 +412,11 @@ describe('ServerLifecycleService delayed stop (DSM-00167)', () => {
         'Resumed pending stop',
       );
 
+      const final = 'say -1 The server is stopping. Log out immediately.';
       await vi.advanceTimersByTimeAsync(89_999);
-      expect(rcon.commands).toEqual([]);
+      expect(rcon.commands).toEqual([final]);
       await vi.advanceTimersByTimeAsync(1);
-      expect(rcon.commands).toEqual(['#shutdown']);
+      expect(rcon.commands).toEqual([final, '#shutdown']);
       expect(row().status).toBe('stopping');
     });
 

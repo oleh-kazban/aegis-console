@@ -104,6 +104,7 @@ export function useGracefulStop(kind: GracefulStopKind, server: ServerSummaryDto
         ? {
             kind,
             serverName: server.name,
+            language: detail?.playerMessageLanguage,
             isPending: action.isPending,
             fieldErrors,
             onSubmit: submit,

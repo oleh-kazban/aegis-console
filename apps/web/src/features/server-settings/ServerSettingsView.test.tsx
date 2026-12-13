@@ -67,6 +67,7 @@ const mockServerDetail: ServerDetailDto = {
   maxPlayers: 60,
   rconIp: '127.0.0.1',
   publicAddress: null,
+  playerMessageLanguage: 'en-US',
   rconPassword: 'current-rcon-secret',
 };
 
@@ -1217,6 +1218,7 @@ describe('ServerSettingsView', () => {
       expect(apiClient.servers.update).toHaveBeenCalledWith(mockDefaultServerSummary.id, {
         description: 'Live maintenance note',
         publicAddress: null,
+        playerMessageLanguage: 'en-US',
         isDefault: true,
       });
     });

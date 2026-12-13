@@ -38,6 +38,7 @@ const detail = (status: ServerDetailDto['status']): ServerDetailDto => ({
   maxPlayers: 60,
   rconIp: '127.0.0.1',
   publicAddress: null,
+  playerMessageLanguage: 'en-US',
   rconPassword: null,
   runtime: { pid: 4242, startedAt: AT },
   pendingStop: null,

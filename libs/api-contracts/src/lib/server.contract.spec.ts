@@ -5,10 +5,7 @@ import {
   ACTIVE_SERVER_STATUSES,
   createServerResponseSchema,
   createServerSchema,
-  defaultRestartWarning,
-  defaultStopWarning,
   discoveredMissionSchema,
-  formatStopDelay,
   isServerActiveStatus,
   publicAddressSchema,
   rconIpSchema,
@@ -316,6 +313,7 @@ describe('Server Contracts (@aegis/api-contracts)', () => {
       maxPlayers: 60,
       rconIp: '127.0.0.1',
       publicAddress: null,
+      playerMessageLanguage: 'en-US',
       rconPassword: 'secretPassword123',
     };
 
@@ -963,18 +961,6 @@ describe('server runtime contracts (DSM-00162)', () => {
 });
 
 describe('delayed stop contracts (DSM-00167)', () => {
-  it('formats the delay for the in-game warning', () => {
-    expect(formatStopDelay(1)).toBe('1 second');
-    expect(formatStopDelay(45)).toBe('45 seconds');
-    expect(formatStopDelay(60)).toBe('1 minute');
-    expect(formatStopDelay(90)).toBe('1 minute 30 seconds');
-    expect(formatStopDelay(121)).toBe('2 minutes 1 second');
-    expect(formatStopDelay(3600)).toBe('60 minutes');
-    expect(defaultStopWarning(600)).toBe(
-      'Server is shutting down in 10 minutes. Please find a safe place and log out.',
-    );
-  });
-
   it('offers presets within the allowed delay, starting with an immediate stop', () => {
     expect(STOP_DELAY_PRESETS_SEC[0]).toBe(0);
     expect(Math.max(...STOP_DELAY_PRESETS_SEC)).toBeLessThanOrEqual(STOP_DELAY_MAX_SEC);
@@ -1039,12 +1025,9 @@ describe('delayed stop contracts (DSM-00167)', () => {
 });
 
 describe('restart contracts (DSM-00168)', () => {
-  it('uses the stop body and its own warning wording', () => {
+  it('uses the stop body', () => {
     expect(restartServerRequestSchema.parse({ delaySec: 300 })).toEqual({ delaySec: 300 });
     expect(restartServerRequestSchema.safeParse({ delaySec: 3601 }).success).toBe(false);
-    expect(defaultRestartWarning(300)).toBe(
-      'Server is restarting in 5 minutes. Please find a safe place and log out.',
-    );
   });
 
   it('validates the server.restart.failed event with its phase', () => {
@@ -1096,6 +1079,7 @@ describe('create server response contracts', () => {
     maxPlayers: 60,
     rconIp: '127.0.0.1',
     publicAddress: null,
+    playerMessageLanguage: 'en-US',
     rconPassword: null,
   };
 

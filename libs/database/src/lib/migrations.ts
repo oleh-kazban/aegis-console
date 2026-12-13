@@ -516,6 +516,15 @@ export const migrations: DsmMigration[] = [
       addMissingServerColumns(sqlite, [['public_address', 'TEXT']]);
     },
   },
+  {
+    id: '0018_server_player_message_language',
+    name: 'Add the language of in-game player messages',
+    up: (sqlite: Database.Database) => {
+      addMissingServerColumns(sqlite, [
+        ['player_message_language', "TEXT NOT NULL DEFAULT 'en-US'"],
+      ]);
+    },
+  },
 ];
 
 export function runMigrations(sqlite: Database.Database, options?: MigrationOptions): void {

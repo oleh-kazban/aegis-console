@@ -96,6 +96,7 @@ describe('Server Contracts', () => {
       maxPlayers: 60,
       rconIp: '127.0.0.1',
       publicAddress: null,
+      playerMessageLanguage: 'en-US',
       rconPassword: null,
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),

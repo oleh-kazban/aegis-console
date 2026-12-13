@@ -4,6 +4,23 @@ This document records all completed product backlog items and operational featur
 
 ---
 
+## [DSM-00364] Warn players with a countdown before a stop or restart
+
+- **Type**: `Story`
+- **Priority**: `P1 (High)`
+- **Status**: `DONE`
+- **Dependencies**: `DSM-00167, DSM-00168`
+
+### Summary
+
+Players see in-game chat messages before a delayed stop or restart: at the start, at 30, 20, 15, 10, 5, 4, 3 and 2 minutes, and a last one at 1 minute, in the server's player message language.
+
+### Delivered Capabilities
+
+The BattlEye `say -1` command (the old `#say -1` reached nobody), the countdown, stop and restart texts, a per-server language setting (English, Ukrainian), docs, tests.
+
+---
+
 ## [DSM-00363] Load the BattlEye RCON config on servers started by Aegis
 
 - **Type**: `Bug`

@@ -42,7 +42,7 @@ Always trigger a shutdown via BattlEye RCON rather than terminating the process:
 
 1. **Broadcast Warning:** Notify connected survivors ahead of time:
    ```text
-   #say -1 Server restart in 5 minutes. Please find safe shelter.
+   say -1 Server restart in 5 minutes. Please find safe shelter.
    ```
 2. **Execute RCON `#shutdown`:** Issue the `#shutdown` command through BattlEye RCON:
    ```text

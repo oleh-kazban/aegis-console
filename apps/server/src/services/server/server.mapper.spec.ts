@@ -18,6 +18,7 @@ const row: Server = {
   rconPort: 2310,
   rconIp: '127.0.0.1',
   publicAddress: null,
+  playerMessageLanguage: 'en-US',
   maxPlayers: 60,
   rconPassword: null,
   rconPasswordEncrypted: null,

@@ -44,6 +44,7 @@ export type ServerSettingsField =
   | 'rconPort'
   | 'rconIp'
   | 'publicAddress'
+  | 'playerMessageLanguage'
   | 'rconPassword'
   | 'installPath'
   | 'missionPath'
@@ -67,6 +68,7 @@ export function useServerSettingsForm({
   const [rconPort, setRconPort] = useState(detail.rconPort);
   const [rconIp, setRconIp] = useState(detail.rconIp);
   const [publicAddress, setPublicAddress] = useState(detail.publicAddress ?? '');
+  const [playerMessageLanguage, setPlayerMessageLanguage] = useState(detail.playerMessageLanguage);
   const [rconPassword, setRconPassword] = useState(detail.rconPassword ?? '');
   const [installPath, setInstallPath] = useState(detail.installPath);
   const [missionPath, setMissionPath] = useState(detail.missionPath);
@@ -97,6 +99,7 @@ export function useServerSettingsForm({
     rconPort,
     rconIp,
     publicAddress,
+    playerMessageLanguage,
     rconPassword,
     installPath,
     missionPath,
@@ -201,6 +204,7 @@ export function useServerSettingsForm({
     rconPort: setRconPort,
     rconIp: setRconIp,
     publicAddress: setPublicAddress,
+    playerMessageLanguage: setPlayerMessageLanguage,
     rconPassword: setRconPassword,
     installPath: setInstallPath,
     missionPath: setMissionPath,

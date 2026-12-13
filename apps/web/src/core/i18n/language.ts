@@ -1,6 +1,13 @@
 import i18n from 'i18next';
 
 import { type AppLocale, SUPPORTED_LOCALES } from '@aegis/api-contracts';
+import type { SelectOption } from '@aegis/ui';
+
+/** Each language is named in its own language, never translated. */
+export const LANGUAGE_OPTIONS: SelectOption<AppLocale>[] = [
+  { value: 'en-US', label: 'English' },
+  { value: 'uk-UA', label: 'Українська' },
+];
 
 export const LANGUAGE_STORAGE_KEY = 'dsm_locale';
 

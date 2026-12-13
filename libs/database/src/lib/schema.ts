@@ -70,6 +70,9 @@ export const servers = sqliteTable('servers', {
   rconPort: integer('rcon_port').notNull().default(DEFAULT_RCON_PORT),
   rconIp: text('rcon_ip').notNull().default('127.0.0.1'),
   publicAddress: text('public_address'),
+  playerMessageLanguage: text('player_message_language', { enum: SUPPORTED_LOCALES })
+    .notNull()
+    .default('en-US'),
   maxPlayers: integer('max_players').notNull().default(60),
   rconPassword: text('rcon_password'),
   rconPasswordEncrypted: text('rcon_password_encrypted'),

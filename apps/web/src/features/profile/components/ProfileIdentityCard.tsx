@@ -10,6 +10,7 @@ import { SaveButton } from '@aegis/web/components';
 import {
   applyLanguage,
   i18n,
+  LANGUAGE_OPTIONS,
   notifyApiError,
   notifySuccess,
   resolveLanguage,
@@ -20,12 +21,6 @@ import {
 import { useUpdateProfileMutation } from '../api/profile.mutations';
 
 const emailSchema = z.email();
-
-// Each language is named in its own language, never translated.
-const LANGUAGE_OPTIONS: SelectOption<AppLocale>[] = [
-  { value: 'en-US', label: 'English' },
-  { value: 'uk-UA', label: 'Українська' },
-];
 
 type TimezoneLabelKey = keyof TranslationCatalog['profile']['identity']['timezones'];
 

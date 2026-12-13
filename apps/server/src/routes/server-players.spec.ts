@@ -210,7 +210,7 @@ describe('the held player session across server events', () => {
     expect((await post(h, 'stop', { delaySec: 300, message: 'Soon' })).statusCode).toBe(200);
     expect((await post(h, 'stop/cancel')).statusCode).toBe(200);
 
-    expect(h.stopRcon.commands[0]).toBe('#say -1 Soon');
+    expect(h.stopRcon.commands[0]).toBe('say -1 Soon');
     expect(h.players.commands).toEqual(['players']);
     expect(h.players.open).toBe(1);
   });

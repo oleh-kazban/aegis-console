@@ -6,6 +6,7 @@ export * from './lib/launch.contract';
 export * from './lib/log.contract';
 export * from './lib/mod.contract';
 export * from './lib/path-rules';
+export * from './lib/player-messages';
 export * from './lib/players.contract';
 export * from './lib/profile.contract';
 export * from './lib/query.contract';
