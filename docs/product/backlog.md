@@ -1,8 +1,8 @@
 # Product Backlog: DayZ Server Manager (`DSM`)
 
 > **Project Acronym:** `DSM`
-> **Last Updated:** `2026-12-12`
-> **Next Available ID:** `DSM-00366`
+> **Last Updated:** `2026-12-13`
+> **Next Available ID:** `DSM-00367`
 
 ---
 
@@ -258,6 +258,7 @@
 | `DSM-00363` | Load the BattlEye RCON config on servers started by Aegis                                | `Bug`   | `P0 (Critical)` | `DONE`      | `DSM-00125`                                                     |
 | `DSM-00364` | Warn players with a countdown before a stop or restart                                   | `Story` | `P1 (High)`     | `DONE`      | `DSM-00167`, `DSM-00168`                                        |
 | `DSM-00365` | Show that a server is still loading until the mission is ready                           | `Bug`   | `P2 (Medium)`   | `TODO`      | `DSM-00191`                                                     |
+| `DSM-00366` | Fix the open Dependabot alerts (minimatch, glob)                                         | `Chore` | `P2 (Medium)`   | `DONE`      | `None`                                                          |
 
 ---
 
@@ -4199,5 +4200,20 @@
   - **Included**: A loading signal read from the server log after the query answers, the badge and actions for that state, tests.
   - **Excluded / Deferred**: A progress percentage.
 - **Implementation Notes**: The query answers right after Steam init, about 2.5 minutes before the mission is ready on a live server with mods. The server log then writes `[CE][Hive] :: Init sequence finished.`, seen on one server only. Decide what a missing line means (other missions, a changed log format).
+
+---
+
+### [DSM-00366] Fix the open Dependabot alerts (minimatch, glob)
+
+- **Priority**: `P2 (Medium)`
+- **Type**: `Chore`
+- **Status**: `DONE`
+- **Parent**: `None`
+- **Depends On**: `None`
+- **High-Level Requirements**:
+  No open Dependabot alert remains for `minimatch` or `glob`. All five are in development dependencies.
+- **Scope Boundaries**:
+  - **Included**: Storybook patch upgrade, a pnpm override for `minimatch`, the lockfile.
+  - **Excluded / Deferred**: Other dependency upgrades.
 
 ---
