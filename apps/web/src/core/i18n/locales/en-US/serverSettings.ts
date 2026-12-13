@@ -72,6 +72,8 @@ export const serverSettingsEnUS = {
     nameLabel: 'Server Name',
     descriptionLabel: 'Description',
     descriptionPlaceholder: 'Instance notes or purpose',
+    playerLanguageLabel: 'Player message language',
+    playerLanguageHint: 'Language of the in-game warnings before a stop or restart.',
     defaultLabel: 'Default Server Instance',
     defaultDescription:
       'Selected automatically when visiting the console without an explicit server parameter',

@@ -1,4 +1,5 @@
 import {
+  type AppLocale,
   portSchema,
   publicAddressSchema,
   rconIpSchema,
@@ -97,6 +98,7 @@ export interface ServerSettingsValues extends Record<string, unknown> {
   rconPort: number;
   rconIp: string;
   publicAddress: string;
+  playerMessageLanguage: AppLocale;
   rconPassword: string;
   installPath: string;
   missionPath: string;
@@ -112,6 +114,7 @@ export function toServerSettingsValues(detail: ServerDetailDto): ServerSettingsV
     rconPort: detail.rconPort,
     rconIp: detail.rconIp,
     publicAddress: detail.publicAddress ?? '',
+    playerMessageLanguage: detail.playerMessageLanguage,
     rconPassword: detail.rconPassword ?? '',
     installPath: detail.installPath,
     missionPath: detail.missionPath,
@@ -129,6 +132,7 @@ export function normalizeServerSettings(values: ServerSettingsValues) {
     rconPort: Number(values.rconPort),
     rconIp: values.rconIp.trim(),
     publicAddress: values.publicAddress.trim() || null,
+    playerMessageLanguage: values.playerMessageLanguage,
     rconPassword: values.rconPassword || null,
     installPath: values.installPath.trim(),
     missionPath: values.missionPath.trim().replaceAll('\\', '/'),
@@ -146,6 +150,7 @@ export function buildUpdateServerPayload(
   const payload: UpdateServerDto = {
     description: normalized.description,
     publicAddress: normalized.publicAddress,
+    playerMessageLanguage: normalized.playerMessageLanguage,
     isDefault: values.isDefault,
   };
 

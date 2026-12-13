@@ -6,11 +6,7 @@ import { type DatabaseInstance, initDatabase, type Server, servers } from '@aegi
 import { FakeProcessManager } from './__fixtures__/fake-process-manager';
 import { FakeRconSessions } from './__fixtures__/fake-rcon-session';
 import { ConfigStorageError } from './config-atomic-writer';
-import {
-  LifecycleError,
-  RESTART_CANCELLED_MESSAGE,
-  ServerLifecycleService,
-} from './server-lifecycle.service';
+import { LifecycleError, ServerLifecycleService } from './server-lifecycle.service';
 
 const SERVER_ID = '11111111-1111-4111-a111-111111111111';
 const START = 1_763_400_000_000;
@@ -165,9 +161,7 @@ describe('ServerLifecycleService.restart (DSM-00168)', () => {
       const scheduled = await service.restart(SERVER_ID, { delaySec: 60 });
 
       expect(scheduled).toMatchObject({ status: 'running', restartRequested: true });
-      expect(rcon.commands).toEqual([
-        '#say -1 Server is restarting in 1 minute. Please find a safe place and log out.',
-      ]);
+      expect(rcon.commands).toEqual(['say -1 The server is restarting. Log out immediately.']);
       expect(logger.info).toHaveBeenCalledWith(
         { serverId: SERVER_ID, delaySec: 60, restart: true },
         'Delayed graceful stop scheduled',
@@ -193,7 +187,7 @@ describe('ServerLifecycleService.restart (DSM-00168)', () => {
       await flush();
 
       expect(cancelled).toMatchObject({ restartRequested: false, pendingStopAt: null });
-      expect(rcon.commands.at(-1)).toBe(`#say -1 ${RESTART_CANCELLED_MESSAGE}`);
+      expect(rcon.commands.at(-1)).toBe('say -1 The server restart has been cancelled.');
       await vi.advanceTimersByTimeAsync(60_000);
       expect(rcon.commands).not.toContain('#shutdown');
     });

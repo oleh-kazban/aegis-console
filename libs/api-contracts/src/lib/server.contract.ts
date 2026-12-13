@@ -7,6 +7,7 @@ import {
   MAX_PATH_LENGTH,
   PATH_VIOLATION_MESSAGES,
 } from './path-rules';
+import { localeSchema } from './profile.contract';
 import { DEFAULT_GAME_PORT, DEFAULT_RCON_PORT, portSchema } from './server-defaults';
 
 export const SERVER_STATUS = {
@@ -93,36 +94,10 @@ export const STOP_MESSAGE_MAX_LENGTH = 120;
 /** Delays the Stop dialog offers, in seconds; 0 stops now (DSM-00171). */
 export const STOP_DELAY_PRESETS_SEC = [0, 60, 300, 600, 900, 1800] as const;
 
-function plural(count: number, unit: string): string {
-  return `${count} ${unit}${count === 1 ? '' : 's'}`;
-}
-
-/** "5 minutes", "45 seconds", "1 minute 30 seconds" for the in-game warning. */
-export function formatStopDelay(delaySec: number): string {
-  const minutes = Math.floor(delaySec / 60);
-  const seconds = delaySec % 60;
-  if (minutes === 0) {
-    return plural(seconds, 'second');
-  }
-  return seconds === 0
-    ? plural(minutes, 'minute')
-    : `${plural(minutes, 'minute')} ${plural(seconds, 'second')}`;
-}
-
-/** Default in-game warning for a delayed stop (DSM-00167). */
-export function defaultStopWarning(delaySec: number): string {
-  return `Server is shutting down in ${formatStopDelay(delaySec)}. Please find a safe place and log out.`;
-}
-
-/** Default in-game warning for a delayed restart (DSM-00168). */
-export function defaultRestartWarning(delaySec: number): string {
-  return `Server is restarting in ${formatStopDelay(delaySec)}. Please find a safe place and log out.`;
-}
-
 /**
  * Body of `POST /servers/:id/stop` (DSM-00167). `delaySec` 0 stops now; otherwise players are
- * warned once via `#say -1` and the stop runs after the delay. The message goes into an RCON
- * command line, so control characters are rejected.
+ * warned via `say -1` with a countdown and the stop runs after the delay. The message replaces the
+ * first warning; it goes into an RCON command line, so control characters are rejected.
  */
 export const stopServerRequestSchema = z
   .object({
@@ -244,6 +219,8 @@ export const serverDetailSchema = serverSummarySchema.extend({
   maxPlayers: z.number().int().min(1).max(200),
   rconIp: rconIpSchema,
   publicAddress: publicAddressSchema.nullable(),
+  /** Language of the in-game warnings, independent of the operator's UI language. */
+  playerMessageLanguage: localeSchema,
   rconPassword: z.string().nullable(),
   runtime: serverRuntimeSchema.nullable(),
   /** Delayed graceful stop waiting to run (DSM-00167). */
@@ -350,6 +327,7 @@ export const updateServerSchema = z
     rconPort: portSchema.optional(),
     rconIp: rconIpSchema.optional(),
     publicAddress: publicAddressSchema.nullable().optional(),
+    playerMessageLanguage: localeSchema.optional(),
     rconPassword: rconPasswordSchema.nullable().optional(),
     launchOptions: launchOptionsSchema.optional(),
     isDefault: z.boolean().optional(),

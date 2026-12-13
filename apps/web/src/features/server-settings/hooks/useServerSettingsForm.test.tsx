@@ -53,6 +53,7 @@ const detail: ServerDetailDto = {
   maxPlayers: 60,
   rconIp: '127.0.0.1',
   publicAddress: null,
+  playerMessageLanguage: 'en-US',
   rconPassword: 'current-rcon-secret',
 };
 
@@ -357,6 +358,7 @@ describe('useServerSettingsForm', () => {
       expect(onSave.mock.calls[0][0]).toEqual({
         description: 'Edited',
         publicAddress: null,
+        playerMessageLanguage: 'en-US',
         isDefault: false,
       });
     });

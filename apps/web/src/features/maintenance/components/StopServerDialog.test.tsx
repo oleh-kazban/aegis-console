@@ -66,13 +66,34 @@ describe('StopServerDialog', () => {
     ).toBeInTheDocument();
     expect(messageField()).toHaveAttribute(
       'placeholder',
-      'Server is shutting down in 5 minutes. Please find a safe place and log out.',
+      'The server is going to be stopped in 5 minutes. Please stop and get out of your vehicle.',
     );
     expect(messageField()).toHaveAttribute('maxLength', '120');
 
     submit('Schedule stop');
     expect(onSubmit).toHaveBeenCalledWith({ delaySec: 300 });
   });
+
+  it.each([
+    [
+      'stop',
+      '5 min',
+      'Сервер буде зупинено через 5 хвилин. Зупиніться та вийдіть із транспортного засобу.',
+    ],
+    ['stop', '1 min', 'Сервер зупиняється. Негайно вийдіть із гри.'],
+    ['restart', '1 min', 'Сервер перезапускається. Негайно вийдіть із гри.'],
+  ] as const)(
+    'shows the %s placeholder in the player message language, not the UI one (%s)',
+    (kind, delay, text) => {
+      renderDialog({ kind, language: 'uk-UA' });
+      fireEvent.click(preset(delay));
+
+      expect(screen.getByLabelText('In-game warning (optional)')).toHaveAttribute(
+        'placeholder',
+        text,
+      );
+    },
+  );
 
   it('sends a custom warning, but not a blank one', () => {
     renderDialog();
@@ -138,8 +159,8 @@ describe('StopServerDialog', () => {
     expect(onSubmit).not.toHaveBeenCalled();
   });
 
-  // R-STR-2: the delay in the summary is a plural-aware dictionary text, not the English contract
-  // text from formatStopDelay. Assumed keys: maintenance.delay.minutes_{one,few,many,other}
+  // R-STR-2: the delay in the summary is a plural-aware dictionary text, not the text of the
+  // in-game warning. Assumed keys: maintenance.delay.minutes_{one,few,many,other}
   // ({{count}}). The presets are whole minutes, so seconds and hours never show here.
   describe('delay in the current language', () => {
     const UK_DELAY = {

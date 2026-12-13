@@ -56,6 +56,8 @@ export const serverSettingsUkUA = {
     nameLabel: 'Назва сервера',
     descriptionLabel: 'Опис',
     descriptionPlaceholder: 'Нотатки або призначення сервера',
+    playerLanguageLabel: 'Мова повідомлень гравцям',
+    playerLanguageHint: 'Мова попереджень у грі перед зупинкою або перезапуском.',
     defaultLabel: 'Сервер за замовчуванням',
     defaultDescription: 'Вибирається автоматично, коли консоль відкрито без вказаного сервера',
   },
