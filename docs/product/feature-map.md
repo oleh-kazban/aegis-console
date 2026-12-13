@@ -44,7 +44,7 @@ This map answers one question: what works today, and what does not. Statuses com
 | Register servers, validate paths, active server       | `DSM-00123`                 | Built   | `/settings/server`                                                                                                                                    |
 | Process supervision, start, stop, restart, force stop | `DSM-00113` (12 of 13 done) | Built   | Open bug: `DSM-00352` (a stopping server is not kept stopping after re-adoption)                                                                      |
 | Graceful stop through RCON `#shutdown`, delayed stop  | `DSM-00163`, `DSM-00167`    | Built   |                                                                                                                                                       |
-| BattlEye RCON client                                  | `DSM-00161`, `DSM-00165`    | Built   | Library only; no player features on top yet                                                                                                           |
+| BattlEye RCON client                                  | `DSM-00161`, `DSM-00165`    | Built   | Keeps a session alive for the player list (`DSM-00166`)                                                                                               |
 | Live server status in the shell                       | `DSM-00164`                 | Built   | SSE                                                                                                                                                   |
 | Last exit reason on the Maintenance page              | `DSM-00350`                 | Built   | `/maintenance`                                                                                                                                        |
 | `serverDZ.cfg` editor, locks, revisions               | `DSM-00124`                 | Built   | BattlEye config is generated                                                                                                                          |
@@ -79,7 +79,7 @@ This map answers one question: what works today, and what does not. Statuses com
 
 | Capability                                 | PBI         | Status      | Notes                  |
 | :----------------------------------------- | :---------- | :---------- | :--------------------- |
-| Players workbench, kick and ban, whitelist | `DSM-00116` | Placeholder | `/players`             |
+| Players workbench, kick and ban, whitelist | `DSM-00116` | Partial     | List only              |
 | Restart scheduler, join locks              | `DSM-00140` | Planned     |                        |
 | Backups, restore, wipe                     | `DSM-00118` | Placeholder | `/settings/backups`    |
 | Scheduled in-game broadcasts               | `DSM-00149` | Planned     |                        |

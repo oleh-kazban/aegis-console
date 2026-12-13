@@ -9,7 +9,12 @@ import Fastify, {
   type FastifyServerOptions,
 } from 'fastify';
 
-import { isServerActiveStatus, type UserRole } from '@aegis/api-contracts';
+import {
+  isServerActiveStatus,
+  SERVER_STATUS,
+  SERVER_STATUS_CHANGED_EVENT,
+  type UserRole,
+} from '@aegis/api-contracts';
 import { configureVaultKeyDir, type DatabaseInstance, initDatabase } from '@aegis/database';
 import { createProcessManager, type ProcessManager } from '@aegis/platform';
 
@@ -26,6 +31,7 @@ import { registerServerConfigRoutes } from '../routes/server-config';
 import { registerServerLifecycleRoutes } from '../routes/server-lifecycle';
 import { registerServerLogRoutes } from '../routes/server-logs';
 import { registerServerModsRoutes } from '../routes/server-mods';
+import { registerServerPlayersRoutes } from '../routes/server-players';
 import { registerServerQueryRoutes } from '../routes/server-query';
 import { registerServerTelemetryRoutes } from '../routes/server-telemetry';
 import { registerServersRoutes } from '../routes/servers';
@@ -36,6 +42,7 @@ import { registerWorkshopRoutes } from '../routes/workshop';
 import { LoginAttemptGuard } from '../services/identity/attempt-guard';
 import { findLiveSession, touchSession } from '../services/identity/sessions';
 import { clientAddress } from '../services/identity/sign-in';
+import { PlayerListService, type PlayerRconFactory } from '../services/players/player-list.service';
 import { type A2sQueryFn, ServerQueryService } from '../services/query/server-query.service';
 import { sseHub } from '../services/realtime/sse-hub';
 import { SseTicketStore } from '../services/realtime/sse-ticket-store';
@@ -64,6 +71,8 @@ export interface BuildAppOptions {
   processManager?: ProcessManager;
   /** RCON client factory for the graceful stop; defaults to the BattlEye client (DSM-00163). */
   rconSessionFactory?: RconSessionFactory;
+  /** RCON client factory for the player list's held session (DSM-00194). */
+  playerRconFactory?: PlayerRconFactory;
   /** Skip reconciling stored server processes on startup (tests that seed state later). */
   skipLifecycleReconcile?: boolean;
   /** Readiness check for a starting server; tests inject one instead of opening UDP sockets. */
@@ -127,6 +136,9 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
     }),
   );
 
+  const playerList = new PlayerListService({ rcon: options.playerRconFactory, logger: app.log });
+  app.decorate('playerList', playerList);
+
   const processManager = options.processManager ?? createProcessManager();
   const lifecycle = new ServerLifecycleService(
     {
@@ -144,7 +156,17 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
       stopTimeoutMs: options.config.DSM_SERVER_STOP_TIMEOUT_MS,
       pollIntervalMs: options.config.DSM_SERVER_POLL_INTERVAL_MS,
       logger: app.log,
-      broadcast: (event, data) => sseHub.broadcast(event, data),
+      broadcast: (event, data) => {
+        // The held RCON session belongs to a running server only.
+        if (
+          event === SERVER_STATUS_CHANGED_EVENT &&
+          'status' in data &&
+          data.status !== SERVER_STATUS.RUNNING
+        ) {
+          playerList.release(data.serverId);
+        }
+        sseHub.broadcast(event, data);
+      },
     },
   );
   app.decorate('lifecycle', lifecycle);
@@ -180,6 +202,7 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
   // Only timers stop; DayZ processes keep running across DSM restarts (DSM-00160 D1).
   app.addHook('onClose', async () => {
     sseHub.setSessionCheck(null);
+    playerList.close();
     await lifecycle.close();
   });
 
@@ -357,6 +380,7 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
   app.register(registerServerConfigRoutes, { prefix: '/api/v1/servers' });
   app.register(registerLaunchCommandRoutes, { prefix: '/api/v1/servers' });
   app.register(registerServerQueryRoutes, { prefix: '/api/v1/servers' });
+  app.register(registerServerPlayersRoutes, { prefix: '/api/v1/servers' });
   app.register(registerServerTelemetryRoutes, { prefix: '/api/v1/servers' });
   app.register(registerServerLifecycleRoutes, { prefix: '/api/v1/servers' });
   app.register(registerServerLogRoutes, { prefix: '/api/v1/servers' });

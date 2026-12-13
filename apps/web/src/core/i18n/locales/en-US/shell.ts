@@ -137,11 +137,6 @@ export const shellEnUS = {
         description:
           'Host aggregate resources, DayZ server process footprint, and manager service utilization over time.',
       },
-      players: {
-        title: 'In-Game Players',
-        description:
-          'Real-time connected player list, identity resolver (Steam64 / DayZ ID / BattlEye GUID), and RCON moderation actions.',
-      },
       audit: {
         title: 'Audit Event Stream',
         description:

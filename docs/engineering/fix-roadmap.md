@@ -104,7 +104,7 @@ Nothing in this list is a package yet. Each item needs the product owner's choic
 
 | Item                                  | What                                                                | Next step                                                              |
 | :------------------------------------ | :------------------------------------------------------------------ | :--------------------------------------------------------------------- |
-| `TD-LIB-003`                          | The RCON client sends no acknowledgement and no keep-alive          | With the first feature that holds an RCON session open                 |
+| `TD-LIB-003`                          | The RCON client sends no acknowledgement and no keep-alive          | Built with the player list; test on a real server                      |
 | `TD-17`                               | The kit tests run in child processes                                | When the lint spec crash is gone, or the spec moves to its own project |
 | Operators page (from R7)              | Create, disable and delete admins, reset passwords, revoke sessions | A new backlog item, not written yet                                    |
 | Root password reset command (from R7) | A host command for a lost root password                             | Belongs to the appliance epic `DSM-00144`                              |

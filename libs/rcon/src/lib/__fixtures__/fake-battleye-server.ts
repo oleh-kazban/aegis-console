@@ -34,7 +34,10 @@ export class FakeBattlEyeServer {
   readonly received: Buffer[] = [];
   readonly commands: ReceivedCommand[] = [];
   private readonly socket = dgram.createSocket('udp4');
+  /** Sequence numbers of the server messages the client acknowledged, repeats included. */
+  readonly acks: number[] = [];
   private dropsLeft: number;
+  private lastClient: dgram.RemoteInfo | undefined;
 
   private constructor(private readonly options: FakeBattlEyeServerOptions) {
     this.dropsLeft = options.dropCommands ?? 0;
@@ -56,12 +59,19 @@ export class FakeBattlEyeServer {
     this.socket.send(datagram, port, '127.0.0.1');
   }
 
+  /** Sends a server message (e.g. a chat line) to the client that wrote last. */
+  sendMessage(sequence: number, text: string): void {
+    const payload = Buffer.concat([Buffer.from([sequence]), Buffer.from(text, 'utf8')]);
+    this.sendTo(encodePacket(PACKET_TYPE.MESSAGE, payload), this.lastClient?.port ?? 0);
+  }
+
   close(): Promise<void> {
     return new Promise(resolve => this.socket.close(() => resolve()));
   }
 
   private handle(datagram: Buffer, remote: dgram.RemoteInfo): void {
     this.received.push(datagram);
+    this.lastClient = remote;
     if (this.options.silent) {
       return;
     }
@@ -69,7 +79,9 @@ export class FakeBattlEyeServer {
     if (!decoded.ok) {
       return;
     }
-    if (decoded.packet.type === 'login') {
+    if (decoded.packet.type === 'message') {
+      this.acks.push(decoded.packet.sequence);
+    } else if (decoded.packet.type === 'login') {
       this.answerLogin(datagram, remote);
     } else if (decoded.packet.type === 'command') {
       this.answerCommand(decoded.packet.sequence, decoded.packet.data.toString('utf8'), remote);

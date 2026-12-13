@@ -140,11 +140,6 @@ export const shellUkUA = {
         description:
           'Загальні ресурси хоста, споживання процесу сервера DayZ і служби менеджера в часі.',
       },
-      players: {
-        title: 'Гравці в грі',
-        description:
-          'Список підключених гравців у реальному часі, визначення ідентифікаторів (Steam64 / DayZ ID / BattlEye GUID) і модерація через RCON.',
-      },
       audit: {
         title: 'Потік подій аудиту',
         description:

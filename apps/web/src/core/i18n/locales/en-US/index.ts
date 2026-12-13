@@ -12,6 +12,7 @@ import { faqEnUS } from './faq';
 import { flavorEnUS } from './flavor';
 import { maintenanceEnUS } from './maintenance';
 import { modsEnUS } from './mods';
+import { playersEnUS } from './players';
 import { profileEnUS } from './profile';
 import { serverSettingsEnUS } from './serverSettings';
 import { shellEnUS } from './shell';
@@ -29,6 +30,7 @@ const appEnUS = {
   flavor: flavorEnUS,
   theme: themeEnUS,
   mods: modsEnUS,
+  players: playersEnUS,
   steam: steamEnUS,
   serverSettings: serverSettingsEnUS,
   maintenance: maintenanceEnUS,

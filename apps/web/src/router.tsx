@@ -21,6 +21,7 @@ import { Dashboard } from './features/dashboard';
 import { MaintenanceView } from './features/maintenance';
 import { ModsView } from './features/mods';
 import { RootNotFound } from './features/not-found';
+import { PlayersView } from './features/players';
 import { ProfileView } from './features/profile';
 import { ServerSettingsView } from './features/server-settings';
 import { SteamSettingsView } from './features/steam';
@@ -164,7 +165,7 @@ const playersRoute = createRoute({
   getParentRoute: () => authedRoute,
   path: '/players',
   staticData: { breadcrumb: ROUTE_BREADCRUMBS['/players'] },
-  component: () => <PlannedPage page="players" />,
+  component: PlayersView,
 });
 
 const modsRoute = createRoute({

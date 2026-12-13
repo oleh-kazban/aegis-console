@@ -165,8 +165,8 @@ SQLite, one file: `database/manager.sqlite` in the data folder (`DSM_DATA_DIR`, 
 
 ## 6. Web application
 
-- Feature slices in `apps/web/src/features/` (auth, dashboard, faq, flavor-text, maintenance, mods, profile, server-settings, steam, theme). Shared infrastructure sits in `apps/web/src/core/` (forms, i18n, notifications, query, realtime, storage, layout, navigation).
-- Routing is code-based with TanStack Router (`router.tsx`). Many routes still render `PlaceholderView` (players, economy, world, audit, system, most of settings). The [feature map](../product/feature-map.md) lists what is real.
+- Feature slices in `apps/web/src/features/` (auth, dashboard, faq, flavor-text, maintenance, mods, players, profile, server-settings, steam, theme). Shared infrastructure sits in `apps/web/src/core/` (forms, i18n, notifications, query, realtime, storage, layout, navigation).
+- Routing is code-based with TanStack Router (`router.tsx`). Many routes still render `PlaceholderView` (economy, world, audit, system, most of settings). The [feature map](../product/feature-map.md) lists what is real.
 - Server state lives in TanStack Query. Zustand holds three local UI stores (layout, notifications, FAQ).
 - Forms use `useEditableForm`. Mutations give operators explicit feedback, as defined in `CLAUDE.md` (user feedback contract).
 - The `@aegis/ui` kit provides the controls and 12 theme palettes (`data-theme`), built on Tailwind 4 tokens.

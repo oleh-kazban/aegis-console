@@ -62,6 +62,7 @@ Routes live in `apps/server/src/routes/`, one file per area, each registered wit
 | `POST /api/v1/servers/:id/start`, `stop`, `restart`, `stop/cancel`, `force-stop`                                    | Lifecycle commands                                                                                               |
 | `GET /api/v1/servers/:id/launch-command`                                                                            | The compiled launch command                                                                                      |
 | `GET /api/v1/servers/:id/query`                                                                                     | Live A2S info of a running server, cached for 5 seconds, or why there is none (still `200`)                      |
+| `GET /api/v1/servers/:id/players`                                                                                   | Connected players over RCON `players` (admin only), or why there are none (still `200`)                          |
 | `GET /api/v1/servers/:id/telemetry`                                                                                 | Latest process and host samples (up to 120); the process reading is `null` while stopped                         |
 | `GET /api/v1/servers/:id/telemetry`                                                                                 | The latest CPU and memory samples of a running server (up to 120, oldest first), empty when it is not running    |
 | `GET`, `POST`, `PUT /api/v1/servers/:id/config/server-dz`                                                           | Read and write `serverDZ.cfg`, and create it from a template (`bootstrap`, only when the file is missing)        |
@@ -156,6 +157,7 @@ Services hold the logic; routes parse input, call a service and shape the respon
 | `BattlEyeConfigService`                               | Generates the BattlEye RCON config from the stored password                                                                                   |
 | `launch-command.service`                              | Builds the launch command preview from stored options and mods (uses `@aegis/dayz-config`)                                                    |
 | `ServerQueryService`, `a2s-info.client`               | Asks a running server for its A2S_INFO over UDP on `127.0.0.1`; caches answers and failures and shares in-flight queries                      |
+| `PlayerListService`                                   | One held RCON session per running server for the player list; released after 5 idle minutes                                                   |
 | `ServerTelemetryService`, `host-probe`                | Samples CPU and memory of running servers and of the host every 5 s, keeps 120 samples, pushes `server.telemetry` ([telemetry](telemetry.md)) |
 | `ServerTelemetryService`, `host-probe`                | Samples the host, and each running process, every 5 s; pushes `server.telemetry` ([telemetry](telemetry.md))                                  |
 | `ServerFsInspectorService`, `server-path-safety`      | Validates server paths: no traversal, null bytes or symlink escape, per host platform. The check writes and removes a probe file              |
@@ -176,7 +178,7 @@ A failed sign-in (event `sign_in_failed`: typed name cut at 100 characters, addr
 
 ## 9. Tests
 
-Each route and service has a spec next to it (`*.spec.ts`). Route tests build the app with `buildApp` and an in-memory database, and replace the process manager and the RCON client with fakes from `services/server/__fixtures__`. Run `pnpm nx run server:test`. The rules are in [testing](../engineering/testing.md).
+Each route and service has a spec next to it (`*.spec.ts`). Route tests build the app with `buildApp` and an in-memory database, and replace the process manager and the RCON client with fakes from `services/server/__fixtures__`. The player list takes its own RCON factory (`playerRconFactory`). Run `pnpm nx run server:test`. The rules are in [testing](../engineering/testing.md).
 
 ## 10. Known gaps
 
