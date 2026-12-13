@@ -127,6 +127,7 @@ export const DefaultTagInput: StoryObj = {
         <TagInput
           label="Server Tags"
           name="serverTags"
+          helperText="Used to filter the server list."
           placeholder="Type and press Enter or comma..."
           value={tags}
           onChange={setTags}

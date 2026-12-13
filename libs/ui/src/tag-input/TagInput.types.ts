@@ -27,6 +27,9 @@ export interface TagInputProps {
   /** Validation error message; switches field to error treatment and links aria-describedby */
   error?: string;
 
+  /** Hint under the control; an error replaces it */
+  helperText?: string;
+
   /** Input placeholder displayed when no text is being typed */
   placeholder?: string;
 
