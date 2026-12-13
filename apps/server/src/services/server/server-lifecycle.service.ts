@@ -40,6 +40,7 @@ import { BattlEyeRconClient, type RconCommandResult, type RconLoginResult } from
 
 import { queryA2sInfo } from '../query/a2s-info.client';
 
+import { battlEyeConfigService } from './battleye-config.service';
 import { buildLaunchCommandPreview, resolveLaunchPlatform } from './launch-command.service';
 import { resolveModFolders } from './mod-folders';
 import { decryptServerSecrets } from './server-secrets';
@@ -140,6 +141,8 @@ export interface ServerLifecycleDeps {
   rcon?: RconSessionFactory;
   /** Records a `serverDZ.cfg` edited outside Aegis before a start (R-SYNC-5). */
   configSync?: { recordExternalChange(server: Server): void };
+  /** Where replaced BattlEye files are backed up; without it a start writes no BattlEye config. */
+  configBackupDir?: string;
 }
 
 /** RCON bound to all interfaces is reached through loopback (DSM runs on the game host). */
@@ -264,6 +267,7 @@ export class ServerLifecycleService {
   private readonly locks: EditLockGuard;
   private readonly rcon: RconSessionFactory;
   private readonly configSync: ServerLifecycleDeps['configSync'];
+  private readonly configBackupDir: string | undefined;
 
   constructor(
     deps: ServerLifecycleDeps,
@@ -271,6 +275,7 @@ export class ServerLifecycleService {
   ) {
     ({ db: this.db, sqlite: this.sqlite, processes: this.processes, locks: this.locks } = deps);
     this.configSync = deps.configSync;
+    this.configBackupDir = deps.configBackupDir;
     this.rcon = deps.rcon ?? (target => new BattlEyeRconClient(target));
     this.readyPollMs = options.readyPollMs ?? DEFAULT_READY_POLL_MS;
     this.readinessProbe = options.readinessProbe ?? a2sReadinessProbe;
@@ -289,6 +294,25 @@ export class ServerLifecycleService {
       this.configSync.recordExternalChange(row);
     } catch (err) {
       this.options.logger?.warn({ serverId, err }, 'serverDZ.cfg sync skipped before start');
+    }
+  }
+
+  /**
+   * Writes the saved RCON settings for BattlEye; without a password the file is left alone.
+   * Throws when it cannot, because a server without RCON can only be force-stopped.
+   */
+  private writeBattlEyeConfig(server: Server): void {
+    if (this.configBackupDir === undefined) {
+      return;
+    }
+    const decrypted = decryptServerSecrets(server);
+    if (!decrypted.ok) {
+      throw new Error(decrypted.message);
+    }
+    if (decrypted.secrets.rconPassword) {
+      battlEyeConfigService.syncBattlEyeConfig(server, decrypted.secrets.rconPassword, {
+        backupRootDir: this.configBackupDir,
+      });
     }
   }
 
@@ -336,6 +360,8 @@ export class ServerLifecycleService {
 
     let managed;
     try {
+      // `server` is the row before the `starting` transition, which the sync would refuse.
+      this.writeBattlEyeConfig(server);
       managed = await this.processes.spawn({
         executable: command.executable,
         args: command.args,
