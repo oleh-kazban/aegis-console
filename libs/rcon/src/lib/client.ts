@@ -4,6 +4,7 @@ import {
   decodePacket,
   encodeCommandPacket,
   encodeLoginPacket,
+  encodeMessageAckPacket,
   MAX_SEQUENCE,
   parseCommandResponse,
 } from './packet';
@@ -37,6 +38,11 @@ export interface BattlEyeRconClientOptions {
   commandAttemptTimeoutMs?: number;
   /** How many times an unanswered command is resent before it fails with `timeout`. */
   commandRetries?: number;
+  /**
+   * Sends an empty command this often after login, so BattlEye keeps the session (its idle limit is
+   * 45 s). An unanswered one closes the client. Off when absent.
+   */
+  keepAliveMs?: number;
 }
 
 interface PendingCommand {
@@ -64,10 +70,12 @@ function osCode(error: unknown): string {
 }
 
 /**
- * BattlEye RCon v2 client over UDP: login handshake (DSM-00161) and commands with sequence
- * numbers, bounded retries and multi-part reassembly (DSM-00165). The socket is connected, so the
- * OS reports ICMP "port unreachable" as a socket error. The password is kept outside the instance
- * and is never logged or returned.
+ * BattlEye RCon v2 client over UDP: login handshake (DSM-00161), commands with sequence
+ * numbers, bounded retries and multi-part reassembly (DSM-00165), and server message
+ * acknowledgement with an optional keep-alive (DSM-00166). A lost session shows as
+ * `isLoggedIn === false`. The socket is connected, so the
+ * OS can report ICMP "port unreachable" as a socket error (Windows does not). The password is
+ * kept outside the instance and is never logged or returned.
  */
 export class BattlEyeRconClient {
   readonly host: string;
@@ -81,6 +89,10 @@ export class BattlEyeRconClient {
   private socket: dgram.Socket | null = null;
   private loggedIn = false;
   private closed = false;
+  private readonly keepAliveMs: number | undefined;
+  private keepAliveTimer: ReturnType<typeof setInterval> | undefined;
+  /** Settles a login that is still waiting, so `close()` leaves no timer behind. */
+  private abortLogin: (() => void) | null = null;
 
   constructor(options: BattlEyeRconClientOptions) {
     if (!options.host.trim()) {
@@ -100,6 +112,7 @@ export class BattlEyeRconClient {
     this.commandAttemptTimeoutMs =
       options.commandAttemptTimeoutMs ?? DEFAULT_COMMAND_ATTEMPT_TIMEOUT_MS;
     this.commandRetries = options.commandRetries ?? DEFAULT_COMMAND_RETRIES;
+    this.keepAliveMs = options.keepAliveMs;
   }
 
   get isLoggedIn(): boolean {
@@ -129,11 +142,13 @@ export class BattlEyeRconClient {
           return;
         }
         settled = true;
+        this.abortLogin = null;
         clearTimeout(timer);
         socket.removeListener('message', onMessage);
         if (result.ok) {
           this.loggedIn = true;
           socket.on('message', datagram => this.onSessionMessage(datagram));
+          this.startKeepAlive();
         } else {
           this.releaseSocket();
         }
@@ -163,14 +178,21 @@ export class BattlEyeRconClient {
           message: `RCON endpoint ${endpoint} is unreachable (${osCode(error)}).`,
         });
 
+      this.abortLogin = () =>
+        finish({ ok: false, error: 'unreachable', message: 'RCON client was closed.' });
+
       // Keep a permanent error listener: an unhandled 'error' on a socket would crash DSM.
       socket.on('error', error => {
+        const wasLoggedIn = this.loggedIn;
         this.loggedIn = false;
         unreachable(error);
         this.failAll(
           'connection_lost',
           `RCON connection to ${endpoint} was lost (${osCode(error)}).`,
         );
+        if (wasLoggedIn) {
+          void this.close();
+        }
       });
       socket.on('message', onMessage);
 
@@ -187,6 +209,9 @@ export class BattlEyeRconClient {
       // Node passes a DNS lookup failure to the connect callback (its typings say `() => void`);
       // sending on the unconnected socket would then throw outside this promise.
       const onConnect = (error?: Error | null) => {
+        if (settled) {
+          return; // Closed meanwhile: there is no socket to send on.
+        }
         if (error) {
           unreachable(error);
           return;
@@ -241,6 +266,8 @@ export class BattlEyeRconClient {
   async close(): Promise<void> {
     this.closed = true;
     this.loggedIn = false;
+    clearInterval(this.keepAliveTimer);
+    this.abortLogin?.();
     this.failAll('connection_lost', 'RCON client was closed.');
     this.releaseSocket();
   }
@@ -248,6 +275,20 @@ export class BattlEyeRconClient {
   /** Number of commands waiting for a response (diagnostics and tests). */
   get pendingCommands(): number {
     return this.pending.size;
+  }
+
+  private startKeepAlive(): void {
+    if (this.keepAliveMs === undefined) {
+      return;
+    }
+    this.keepAliveTimer = setInterval(() => {
+      void this.command('').then(result => {
+        if (!result.ok && result.error !== 'busy') {
+          return this.close();
+        }
+        return undefined;
+      });
+    }, this.keepAliveMs);
   }
 
   /** Next sequence number not in use, wrapping 255 → 0; `null` when all are in flight. */
@@ -287,7 +328,15 @@ export class BattlEyeRconClient {
   /** Routes datagrams received after login. Malformed and unrelated packets are ignored. */
   private onSessionMessage(datagram: Buffer): void {
     const decoded = decodePacket(datagram);
-    if (!decoded.ok || decoded.packet.type !== 'command') {
+    if (!decoded.ok) {
+      return;
+    }
+    if (decoded.packet.type === 'message') {
+      // Every copy is acknowledged, or BattlEye keeps resending. The text is discarded.
+      this.socket?.send(encodeMessageAckPacket(decoded.packet.sequence));
+      return;
+    }
+    if (decoded.packet.type !== 'command') {
       return;
     }
     const { sequence, data } = decoded.packet;

@@ -115,12 +115,13 @@ describe('Router Topology & Navigation', () => {
     });
   });
 
-  it('renders dummy In-Game Players page on /players', async () => {
+  it('renders the Players page on /players', async () => {
+    vi.spyOn(apiClient.servers, 'list').mockResolvedValue([]);
     renderRoute('/players', mockAdminAuth);
 
-    await waitFor(() => {
-      expect(screen.getByRole('heading', { name: /in-game players/i })).toBeInTheDocument();
-    });
+    expect(await screen.findByRole('heading', { level: 1, name: 'Players' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: /add dayz server/i })).toBeInTheDocument();
+    expect(screen.queryByText(/moderation/i)).not.toBeInTheDocument();
   });
 
   it('renders Mods Management page on /mods when feature is enabled', async () => {

@@ -378,6 +378,40 @@ File locator, tail from offset, bounded buffer, event and contract, tests with t
 
 ---
 
+## [DSM-00195] Players page: read-only table of connected players
+
+- **Type**: `Story`
+- **Priority**: `P1 (High)`
+- **Status**: `DONE`
+- **Dependencies**: `DSM-00194`
+
+### Summary
+
+`/players` lists connected players with name, GUID, IP and ping, refreshing periodically, with search by name / GUID and empty / RCON-unavailable states.
+
+### Delivered Capabilities
+
+Table, search, refresh, states, tests.
+
+---
+
+## [DSM-00194] List connected players via RCON
+
+- **Type**: `Story`
+- **Priority**: `P1 (High)`
+- **Status**: `DONE`
+- **Dependencies**: `DSM-00165`
+
+### Summary
+
+`GET /api/v1/servers/:id/players` runs RCON `players` and returns each player's slot, name, BattlEye GUID, IP, ping and lobby flag. When the list is unavailable it answers `200` with `available: false` and a reason.
+
+### Delivered Capabilities
+
+Output parser with fixtures, route, contract, tests.
+
+---
+
 ## [DSM-00191] Mark a server running only once it answers A2S
 
 - **Type**: `Story`
@@ -698,6 +732,23 @@ A stop request may carry `delaySec`: DSM broadcasts an in-game warning (`#say -1
 ### Delivered Capabilities
 
 `delaySec` on the stop request; warning broadcast; cancel endpoint; one pending stop per server (`409` on a second); fake-clock tests.
+
+---
+
+## [DSM-00166] Keep an RCON session alive and disconnect cleanly
+
+- **Type**: `Story`
+- **Priority**: `P1 (High)`
+- **Status**: `DONE`
+- **Dependencies**: `DSM-00161`
+
+### Summary
+
+An open session acknowledges every server message so BattlEye does not resend it, sends a keep-alive before the server's idle timeout, reports when the connection is lost, and closes cleanly on request.
+
+### Delivered Capabilities
+
+Server-message acknowledgement, keep-alive timer, connection-lost event, idempotent close releasing socket and timers.
 
 ---
 

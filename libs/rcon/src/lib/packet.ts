@@ -52,6 +52,11 @@ export function encodeCommandPacket(sequence: number, command: string): Buffer {
   );
 }
 
+/** Acknowledgement of a server message: type `0x02` and the message's sequence number. */
+export function encodeMessageAckPacket(sequence: number): Buffer {
+  return encodePacket(PACKET_TYPE.MESSAGE, Buffer.from([sequence]));
+}
+
 /**
  * Body of a command response (the bytes after the sequence number). Long responses are split into
  * parts, each prefixed with `0x00`, the part count and the zero-based part index.

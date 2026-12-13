@@ -302,6 +302,38 @@ describe('Servers Endpoint', () => {
     });
   });
 
+  describe('getPlayers', () => {
+    const json = (body: unknown) =>
+      new Response(JSON.stringify(body), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
+
+    it('fetches and validates the connected players', async () => {
+      const list = {
+        available: true,
+        queriedAt: '2026-12-12T10:00:00.000Z',
+        players: [{ slot: 0, name: 'One', guid: null, ip: '192.0.2.10', ping: null, lobby: true }],
+      };
+      const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(json(list));
+
+      expect(await servers.getPlayers(validUuid)).toEqual(list);
+      expect(fetchSpy).toHaveBeenCalledWith(
+        `https://test-server/api/v1/servers/${validUuid}/players`,
+        expect.objectContaining({ method: 'GET' }),
+      );
+    });
+
+    it('rejects a payload with an unknown reason', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+        json({ available: false, reason: 'asleep' }),
+      );
+
+      await expect(servers.getPlayers(validUuid)).rejects.toBeInstanceOf(ValidationError);
+    });
+  });
+
   describe('getTelemetry', () => {
     it('fetches and validates the latest samples', async () => {
       const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(

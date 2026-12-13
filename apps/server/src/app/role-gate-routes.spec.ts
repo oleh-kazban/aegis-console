@@ -23,6 +23,7 @@ const ADMIN_GUARDED_ROUTES = [
   'GET /api/v1/servers/:id/config/server-dz/revisions',
   'GET /api/v1/servers/:id/config/server-dz/revisions/:revisionId',
   'GET /api/v1/servers/:id/launch-command',
+  'GET /api/v1/servers/:id/players',
   'GET /api/v1/servers/:id/query',
   'GET /api/v1/servers/:id/telemetry',
   'GET /api/v1/settings/steam',
@@ -187,7 +188,7 @@ describe('role gate over every registered route', () => {
     expect(guarded.sort()).toEqual([...ADMIN_GUARDED_ROUTES].sort());
   });
 
-  it('uses the shared requireAdmin on exactly 39 routes, after an auth hook (AC-9)', () => {
+  it('uses the shared requireAdmin on every pinned route, after an auth hook (AC-9)', () => {
     const guarded = routes.filter(isAdminGuarded);
     expect(guarded).toHaveLength(ADMIN_GUARDED_ROUTE_COUNT);
     for (const route of guarded) {

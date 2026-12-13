@@ -12,6 +12,8 @@ export const serverQueryKeys = {
   launchCommand: (id: string) => [...serverQueryKeys.all, 'launch-command', id] as const,
   /** Live A2S info of a running server (DSM-00190). */
   query: (id: string) => [...serverQueryKeys.all, 'query', id] as const,
+  /** Players connected to a running server (DSM-00195). */
+  players: (id: string) => [...serverQueryKeys.all, 'players', id] as const,
   /** Process and host samples of a server (DSM-00177); SSE appends to it. */
   telemetry: (id: string) => [...serverQueryKeys.all, 'telemetry', id] as const,
   /** Client-only: the last scheduled stop that failed when due (SSE, DSM-00171). */
@@ -73,6 +75,20 @@ export const serverQueries = {
       refetchInterval: 5_000,
       // After a restart the old answer must not linger: refetch as soon as the server runs again.
       staleTime: 0,
+      meta: { suppressErrorToast: true },
+    }),
+  /**
+   * Connected players (DSM-00195). "Unavailable" is a normal answer and a failure shows inline,
+   * so this never toasts. Nothing is cached after the page is left: an old list must not return.
+   */
+  players: (id: string) =>
+    queryOptions({
+      queryKey: serverQueryKeys.players(id),
+      queryFn: () => apiClient.servers.getPlayers(id),
+      enabled: Boolean(id),
+      refetchInterval: 15_000,
+      staleTime: 0,
+      gcTime: 0,
       meta: { suppressErrorToast: true },
     }),
   /**

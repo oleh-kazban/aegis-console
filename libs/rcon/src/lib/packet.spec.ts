@@ -6,6 +6,7 @@ import {
   decodePacket,
   encodeCommandPacket,
   encodeLoginPacket,
+  encodeMessageAckPacket,
   encodePacket,
   PACKET_TYPE,
   parseCommandResponse,
@@ -110,6 +111,12 @@ describe('encodeCommandPacket', () => {
     expect(() => encodeCommandPacket(sequence, 'players')).toThrow(
       'RCON sequence must be an integer between 0 and 255.',
     );
+  });
+});
+
+describe('encodeMessageAckPacket', () => {
+  it.each([0, 7, 255])('frames type 0x02 and the acknowledged sequence %p only', sequence => {
+    expect(encodeMessageAckPacket(sequence)).toEqual(rawPacket([0xff, 0x02, sequence]));
   });
 });
 

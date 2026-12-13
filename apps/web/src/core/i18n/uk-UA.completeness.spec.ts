@@ -25,6 +25,7 @@ const SAME_IN_UKRAINIAN: ReadonlyMap<string, string> = new Map([
   ['Steam', 'brand name'],
   ['SteamCMD', 'tool name'],
   ['RCON', 'protocol name'],
+  ['GUID', 'BattlEye identifier abbreviation, used as is in Ukrainian UIs'],
   ['BattlEye', 'brand name'],
   ['PID', 'process id abbreviation, used as is in Ukrainian UIs'],
   ['OK', 'health status, used as is in Ukrainian UIs'],
