@@ -5,6 +5,7 @@ import { useNavigate } from '@tanstack/react-router';
 import { EmptyServersState, PageContainer } from '@aegis/web/components';
 import { useActiveServer } from '@aegis/web/core';
 
+import { ScheduledRestartsCard } from './components/ScheduledRestartsCard';
 import { ServerLifecycleCard } from './components/ServerLifecycleCard';
 
 /** Maintenance & Lifecycle page (DSM-00169): lifecycle actions for the active server. */
@@ -52,6 +53,7 @@ export function MaintenanceView() {
           </p>
         </div>
         <ServerLifecycleCard server={activeServer} />
+        <ScheduledRestartsCard key={activeServer.id} serverId={activeServer.id} />
       </div>
     </PageContainer>
   );

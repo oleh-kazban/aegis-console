@@ -98,6 +98,7 @@ describe('Server Contracts', () => {
       publicAddress: null,
       playerMessageLanguage: 'en-US',
       rconPassword: null,
+      hostTimeZone: 'UTC',
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
     };

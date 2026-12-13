@@ -24,6 +24,7 @@ const detail: ServerDetailDto = {
   runtime: null,
   pendingStop: null,
   restartRequested: false,
+  hostTimeZone: 'UTC',
   maxPlayers: 60,
   rconIp: '127.0.0.1',
   publicAddress: null,

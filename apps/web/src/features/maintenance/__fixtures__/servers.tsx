@@ -44,6 +44,7 @@ export const serverDetail = (overrides: Partial<ServerDetailDto> = {}): ServerDe
   runtime: null,
   pendingStop: null,
   restartRequested: false,
+  hostTimeZone: 'UTC',
   ...overrides,
 });
 

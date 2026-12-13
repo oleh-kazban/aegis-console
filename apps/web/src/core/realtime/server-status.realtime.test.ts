@@ -43,6 +43,7 @@ const detail = (status: ServerDetailDto['status']): ServerDetailDto => ({
   runtime: { pid: 4242, startedAt: AT },
   pendingStop: null,
   restartRequested: false,
+  hostTimeZone: 'UTC',
   lastExit: null,
 });
 

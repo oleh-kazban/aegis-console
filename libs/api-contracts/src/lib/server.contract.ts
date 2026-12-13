@@ -227,6 +227,8 @@ export const serverDetailSchema = serverSummarySchema.extend({
   pendingStop: serverPendingStopSchema.nullable(),
   /** The server starts again once the current or pending stop completes (DSM-00168). */
   restartRequested: z.boolean(),
+  /** IANA time zone of the computer running the Aegis server process (not the browser's). */
+  hostTimeZone: z.string().min(1),
 });
 export type ServerDetailDto = z.infer<typeof serverDetailSchema>;
 
