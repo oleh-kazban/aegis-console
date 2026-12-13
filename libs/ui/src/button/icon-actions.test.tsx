@@ -312,6 +312,9 @@ const RAW_BUTTON_ALLOWLIST: Readonly<Record<string, number>> = {
   // The drop zone is a native button that opens the file dialog, not an icon action.
   'file-uploader/FileUploaderParts.tsx': 1,
   'date-picker/DatePicker.tsx': 1,
+  'time-picker/TimePicker.tsx': 1,
+  // role="option" cell in a listbox column.
+  'time-picker/TimeColumn.tsx': 1,
   // Menu triggers and menu items carry popup ARIA (aria-haspopup, role="menuitem*").
   'menu/DotsFloatingMenu.tsx': 1,
   'menu/FloatingMenu.tsx': 1,

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { EMPTY_LAUNCH_OPTIONS } from '@aegis/api-contracts';
 import type { Server } from '@aegis/database';
@@ -64,5 +64,19 @@ describe('server mapper wire JSON (R-DATE-3)', () => {
       createdAt: '2026-11-01T12:00:00.000Z',
       updatedAt: '2026-11-02T15:30:00.000Z',
     });
+  });
+});
+
+describe('server mapper host time zone', () => {
+  it("sends the time zone of the server process's computer with the detail", () => {
+    const options = Intl.DateTimeFormat().resolvedOptions();
+    const spy = vi
+      .spyOn(Intl.DateTimeFormat.prototype, 'resolvedOptions')
+      .mockReturnValue({ ...options, timeZone: 'Pacific/Kiritimati' });
+
+    const dto = toServerDetailDto(row);
+
+    spy.mockRestore();
+    expect(dto.hostTimeZone).toBe('Pacific/Kiritimati');
   });
 });

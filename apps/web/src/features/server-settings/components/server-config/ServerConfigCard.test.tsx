@@ -186,6 +186,7 @@ function buildServerDetail(overrides: Partial<ServerDetailDto> = {}): ServerDeta
     runtime: null,
     pendingStop: null,
     restartRequested: false,
+    hostTimeZone: 'UTC',
     lastExit: null,
     maxPlayers: 60,
     rconIp: '127.0.0.1',

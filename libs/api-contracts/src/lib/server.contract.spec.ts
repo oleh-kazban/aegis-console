@@ -315,6 +315,7 @@ describe('Server Contracts (@aegis/api-contracts)', () => {
       publicAddress: null,
       playerMessageLanguage: 'en-US',
       rconPassword: 'secretPassword123',
+      hostTimeZone: 'UTC',
     };
 
     it('validates a complete detail object', () => {
@@ -345,6 +346,16 @@ describe('Server Contracts (@aegis/api-contracts)', () => {
         expect(res.data).not.toHaveProperty('serverTime');
         expect(res.data).not.toHaveProperty('serverTimeAcceleration');
       }
+    });
+
+    it('requires a non-empty hostTimeZone', () => {
+      const without: Record<string, unknown> = { ...validDetail };
+      delete without.hostTimeZone;
+
+      expect(serverDetailSchema.safeParse(without).success).toBe(false);
+      expect(serverDetailSchema.safeParse({ ...validDetail, hostTimeZone: '' }).success).toBe(
+        false,
+      );
     });
 
     it('requires rconPassword (string | null) without legacy admin/join flags', () => {
@@ -1081,6 +1092,7 @@ describe('create server response contracts', () => {
     publicAddress: null,
     playerMessageLanguage: 'en-US',
     rconPassword: null,
+    hostTimeZone: 'UTC',
   };
 
   it('names the two warning codes', () => {

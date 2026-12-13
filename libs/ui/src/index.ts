@@ -59,6 +59,10 @@ export { Confirmation, KeywordConfirmation } from './confirmation';
 export type { DatePickerProps } from './date-picker';
 export { DatePicker } from './date-picker';
 
+// Time Picker
+export type { TimePickerMinuteStep, TimePickerProps } from './time-picker';
+export { TimePicker } from './time-picker';
+
 // Empty State
 export type {
   EmptyStateActionsProps,

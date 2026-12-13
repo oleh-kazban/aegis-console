@@ -1,4 +1,5 @@
-import { fireEvent, screen } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { apiClient } from '@aegis/api-client';
@@ -7,6 +8,7 @@ import { useActiveServer } from '@aegis/web/core';
 
 import {
   AT,
+  OTHER_SERVER_ID as OTHER_ID,
   renderWithQueryClient,
   SERVER_ID as ID,
   serverDetail,
@@ -73,6 +75,29 @@ describe('MaintenanceView', () => {
     expect(screen.getByRole('button', { name: /Start server/ })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Restart server/ })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Force-stop/ })).toBeInTheDocument();
+  });
+
+  it('starts the scheduled restarts card afresh when the active server changes', () => {
+    const other = serverSummary({ id: OTHER_ID, name: 'Livonia' });
+    const client = new QueryClient();
+    // A new element each time, so that rerender reads the active server again.
+    const view = () => (
+      <QueryClientProvider client={client}>
+        <MaintenanceView />
+      </QueryClientProvider>
+    );
+    activeServer({ servers: [server, other], activeServer: server, activeServerId: ID });
+    const { rerender } = render(view());
+    fireEvent.click(screen.getByRole('button', { name: 'Remove scheduled restart at 12:00' }));
+    fireEvent.click(
+      within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Remove' }),
+    );
+    expect(screen.queryByText('12:00')).not.toBeInTheDocument();
+
+    activeServer({ servers: [server, other], activeServer: other, activeServerId: OTHER_ID });
+    rerender(view());
+
+    expect(screen.getByText('12:00')).toBeInTheDocument();
   });
 
   it('explains why a failed server ended', async () => {

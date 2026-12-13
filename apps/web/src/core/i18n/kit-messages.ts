@@ -35,6 +35,15 @@ export function buildKitMessages(t: TFunction): UiMessages {
       required: t('ui.datePicker.required'),
       outOfRange: t('ui.datePicker.outOfRange'),
     },
+    timePicker: {
+      select: t('ui.timePicker.select'),
+      clear: t('ui.timePicker.clear'),
+      required: t('ui.timePicker.required'),
+      outOfRange: t('ui.timePicker.outOfRange'),
+      hours: t('ui.timePicker.hours'),
+      minutes: t('ui.timePicker.minutes'),
+      done: t('ui.timePicker.done'),
+    },
     autosuggest: {
       clear: t('ui.autosuggest.clear'),
       suggestions: t('ui.autosuggest.suggestions'),

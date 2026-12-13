@@ -12,6 +12,15 @@ export interface UiMessages {
     countdown: (params: { label: string; seconds: number }) => string;
   };
   datePicker: { select: string; clear: string; required: string; outOfRange: string };
+  timePicker: {
+    select: string;
+    clear: string;
+    required: string;
+    outOfRange: string;
+    hours: string;
+    minutes: string;
+    done: string;
+  };
   autosuggest: {
     clear: string;
     suggestions: string;
