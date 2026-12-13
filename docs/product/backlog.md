@@ -141,10 +141,10 @@
 | `DSM-00236` | Per-core host CPU chart                                                                  | `Story` | `P3 (Low)`      | `BACKLOG`   | `DSM-00233`                                                     |
 | `DSM-00237` | Server process tree inspector                                                            | `Story` | `P3 (Low)`      | `BACKLOG`   | `DSM-00233`                                                     |
 | `DSM-00238` | Memory-growth warning for the server process                                             | `Story` | `P3 (Low)`      | `BACKLOG`   | `DSM-00234`                                                     |
-| `DSM-00239` | Add restart schedule table (migration)                                                   | `Task`  | `P1 (High)`     | `BACKLOG`   | `None`                                                          |
-| `DSM-00240` | Create daily restart times and see the next run                                          | `Story` | `P1 (High)`     | `BACKLOG`   | `DSM-00239`                                                     |
-| `DSM-00241` | Run scheduled restarts                                                                   | `Story` | `P1 (High)`     | `BACKLOG`   | `DSM-00240`, `DSM-00168`                                        |
-| `DSM-00242` | Countdown warnings before scheduled restarts                                             | `Story` | `P1 (High)`     | `BACKLOG`   | `DSM-00241`, `DSM-00165`                                        |
+| `DSM-00239` | Add restart schedule table (migration)                                                   | `Task`  | `P1 (High)`     | `DONE`      | `None`                                                          |
+| `DSM-00240` | Create daily restart times and see the next run                                          | `Story` | `P1 (High)`     | `DONE`      | `DSM-00239`                                                     |
+| `DSM-00241` | Run scheduled restarts                                                                   | `Story` | `P1 (High)`     | `DONE`      | `DSM-00240`, `DSM-00168`                                        |
+| `DSM-00242` | Countdown warnings before scheduled restarts                                             | `Story` | `P1 (High)`     | `DONE`      | `DSM-00241`, `DSM-00165`                                        |
 | `DSM-00243` | Edit, disable and delete restart schedules                                               | `Story` | `P2 (Medium)`   | `BACKLOG`   | `DSM-00240`                                                     |
 | `DSM-00244` | Back up persistence before each scheduled restart                                        | `Story` | `P2 (Medium)`   | `BACKLOG`   | `DSM-00241`, `DSM-00214`                                        |
 | `DSM-00245` | Lock the server to new joins during maintenance                                          | `Story` | `P2 (Medium)`   | `BACKLOG`   | `DSM-00165`                                                     |
@@ -2441,7 +2441,7 @@
 
 - **Priority**: `P1 (High)`
 - **Type**: `Task`
-- **Status**: `BACKLOG`
+- **Status**: `DONE`
 - **Parent**: `DSM-00140`
 - **Depends On**: `None`
 - **High-Level Requirements**:
@@ -2449,6 +2449,7 @@
 - **Scope Boundaries**:
   - **Included**: Migration and migration test.
   - **Excluded / Deferred**: API (`DSM-00240`).
+- **Implementation Notes**: Migration `0020_server_restart_schedules` creates `server_restart_schedules` with a unique `(server_id, time_of_day)` index and seeds `00:00`, `06:00`, `12:00` and `18:00` disabled (`enabled: false`) for existing and newly created servers.
 
 ---
 
@@ -2456,7 +2457,7 @@
 
 - **Priority**: `P1 (High)`
 - **Type**: `Story`
-- **Status**: `BACKLOG`
+- **Status**: `DONE`
 - **Parent**: `DSM-00140`
 - **Depends On**: `DSM-00239`
 - **High-Level Requirements**:
@@ -2464,7 +2465,7 @@
 - **Scope Boundaries**:
   - **Included**: Schedules API (create, list), card, toasts, tests.
   - **Excluded / Deferred**: Edit/delete (`DSM-00243`); execution (`DSM-00241`).
-- **Implementation Notes**: A preview of the card exists with local page state only. Times are not stored or run. Product owner 2026-12-13: the default daily times are 00:00, 06:00, 12:00 and 18:00 (every 6 hours). Whether a real schedule starts switched on is not decided.
+- **Implementation Notes**: Backend contracts, `apiClient.restartSchedules` and CRUD routes (`GET`, `POST`, `PATCH`, `DELETE /api/v1/servers/:id/restart-schedules`) are implemented. Product owner 2026-12-13: default daily times are `00:00`, `06:00`, `12:00` and `18:00` (every 6 hours), seeded switched off (`enabled: false`) for existing and new servers. The Maintenance card reads and saves the times through the API (add, switch on or off, delete) and shows the server's next run. Editing a time from the card is not built (`DSM-00243`).
 
 ---
 
@@ -2472,7 +2473,7 @@
 
 - **Priority**: `P1 (High)`
 - **Type**: `Story`
-- **Status**: `BACKLOG`
+- **Status**: `DONE`
 - **Parent**: `DSM-00140`
 - **Depends On**: `DSM-00240`, `DSM-00168`
 - **High-Level Requirements**:
@@ -2480,6 +2481,7 @@
 - **Scope Boundaries**:
   - **Included**: Scheduler loop, skip rules, tests with a fake clock.
   - **Excluded / Deferred**: Warnings (`DSM-00242`).
+- **Implementation Notes**: `RestartSchedulerService` runs the enabled daily times. The skip, wait, retry and cancel rules are in [backend.md](../architecture/backend.md#daily-restart-times). Covered by unit tests with a fake clock.
 
 ---
 
@@ -2487,7 +2489,7 @@
 
 - **Priority**: `P1 (High)`
 - **Type**: `Story`
-- **Status**: `BACKLOG`
+- **Status**: `DONE`
 - **Parent**: `DSM-00140`
 - **Depends On**: `DSM-00241`, `DSM-00165`
 - **High-Level Requirements**:
@@ -2495,6 +2497,7 @@
 - **Scope Boundaries**:
   - **Included**: Warning schedule, tests with a fake clock.
   - **Excluded / Deferred**: Custom warning stages.
+- **Implementation Notes**: `RestartSchedulerService` triggers `ServerLifecycleService.restart(serverId, { delaySec })` upon entering the server's `max(playerWarningMinutes, 1)` minute warning lead window, reusing the `say -1` countdown pipeline. Covered by unit tests with a fake clock.
 
 ---
 

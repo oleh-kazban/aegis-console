@@ -24,16 +24,17 @@ The daemon does not serve the web app yet. In production, one process is meant t
 
 **Decorators** available to every route as `fastify.<name>`:
 
-| Decorator                                             | What it is                                                                    |
-| :---------------------------------------------------- | :---------------------------------------------------------------------------- |
-| `db`, `sqlite`, `closeDb`                             | Drizzle handle, raw `better-sqlite3` handle, and the close function           |
-| `sseHub`, `sseTickets`                                | The broadcast hub and the single-use ticket store                             |
-| `lifecycle`                                           | `ServerLifecycleService`                                                      |
-| `serverService`, `modService`, `steamSettingsService` | The route business rules (section 7)                                          |
-| `isSessionActive(sid)`                                | Checks the session row and expiry, and records activity at most once a minute |
-| `authenticate`                                        | Route hook that requires a valid access token                                 |
-| `authenticateSse`                                     | Route hook that accepts a one-time ticket, or falls back to `authenticate`    |
-| `authenticateIgnoringSession`                         | Route hook for logout: verifies the access token but not the session row      |
+| Decorator                                                                       | What it is                                                                     |
+| :------------------------------------------------------------------------------ | :----------------------------------------------------------------------------- |
+| `db`, `sqlite`, `closeDb`                                                       | Drizzle handle, raw `better-sqlite3` handle, and the close function            |
+| `sseHub`, `sseTickets`                                                          | The broadcast hub and the single-use ticket store                              |
+| `lifecycle`                                                                     | `ServerLifecycleService`                                                       |
+| `serverService`, `modService`, `restartScheduleService`, `steamSettingsService` | The route business rules (section 7)                                           |
+| `restartScheduler`                                                              | Daily restart scheduler loop (`RestartSchedulerService`, started in `onReady`) |
+| `isSessionActive(sid)`                                                          | Checks the session row and expiry, and records activity at most once a minute  |
+| `authenticate`                                                                  | Route hook that requires a valid access token                                  |
+| `authenticateSse`                                                               | Route hook that accepts a one-time ticket, or falls back to `authenticate`     |
+| `authenticateIgnoringSession`                                                   | Route hook for logout: verifies the access token but not the session row       |
 
 **Plugins:** `@fastify/cors` (origins from `CORS_ORIGIN`, credentials allowed), `@fastify/rate-limit` (`global: false`, so only routes that ask for a limit have one), `@fastify/sensible`, and `@fastify/jwt` (secret from `SESSION_SECRET` or `.session.key`).
 
@@ -60,6 +61,7 @@ Routes live in `apps/server/src/routes/`, one file per area, each registered wit
 | `GET`, `POST /api/v1/servers`, `GET`, `PATCH`, `DELETE .../:id`                                                     | List, create, read, update and delete servers                                                                    |
 | `POST /api/v1/servers/:id/validate-paths`                                                                           | Check the server paths on disk                                                                                   |
 | `POST /api/v1/servers/:id/start`, `stop`, `restart`, `stop/cancel`, `force-stop`                                    | Lifecycle commands                                                                                               |
+| `GET`, `POST /api/v1/servers/:id/restart-schedules`, `PATCH`, `DELETE .../:scheduleId`                              | Per-server daily restart schedules (host time zone)                                                              |
 | `GET /api/v1/servers/:id/launch-command`                                                                            | The compiled launch command                                                                                      |
 | `GET /api/v1/servers/:id/query`                                                                                     | Live A2S info of a running server, cached for 5 seconds, or why there is none (still `200`)                      |
 | `GET /api/v1/servers/:id/players`                                                                                   | Connected players over RCON `players` (admin only), or why there are none (still `200`)                          |
@@ -147,28 +149,44 @@ Two kinds of streams, both SSE:
 
 Services hold the logic; routes parse input, call a service and shape the response. All of them live in `apps/server/src/services/`.
 
-| Service                                               | Responsibility                                                                                                                                |
-| :---------------------------------------------------- | :-------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ServerService`, `ModService`, `SteamSettingsService` | Business rules of the server, mod and Steam settings routes. They throw `ServiceError`; routes send it with `sendServiceFailure`              |
-| `ServerLifecycleService`                              | State machine, spawn, graceful stop through RCON, force-kill watchdog, restart, reconcile after boot                                          |
-| `ServerDzConfigService`                               | Reads, validates and writes `serverDZ.cfg`, with a version token to detect outside edits                                                      |
-| `ConfigEditLockService`                               | Edit lease per server and file, with a 120 s expiry and a heartbeat                                                                           |
-| `config-atomic-writer`                                | Temporary file, backup, atomic rename                                                                                                         |
-| `BattlEyeConfigService`                               | Generates the BattlEye RCON config from the stored password                                                                                   |
-| `launch-command.service`                              | Builds the launch command preview from stored options and mods (uses `@aegis/dayz-config`)                                                    |
-| `ServerQueryService`, `a2s-info.client`               | Asks a running server for its A2S_INFO over UDP on `127.0.0.1`; caches answers and failures and shares in-flight queries                      |
-| `PlayerListService`                                   | One held RCON session per running server for the player list; released after 5 idle minutes                                                   |
-| `ServerTelemetryService`, `host-probe`                | Samples CPU and memory of running servers and of the host every 5 s, keeps 120 samples, pushes `server.telemetry` ([telemetry](telemetry.md)) |
-| `ServerTelemetryService`, `host-probe`                | Samples the host, and each running process, every 5 s; pushes `server.telemetry` ([telemetry](telemetry.md))                                  |
-| `ServerFsInspectorService`, `server-path-safety`      | Validates server paths: no traversal, null bytes or symlink escape, per host platform. The check writes and removes a probe file              |
-| `server-secrets`                                      | Encrypts and decrypts the RCON password with the vault                                                                                        |
-| `SteamRunnerService`                                  | The SteamCMD session: login, Steam Guard challenge, status                                                                                    |
-| `SteamPathService`                                    | Validates SteamCMD and Workshop paths                                                                                                         |
-| `SteamWorkshopService`                                | Steam Web API calls (10 s timeout, 50 items per batch, up to 200 items per collection)                                                        |
-| `server-log`                                          | Finds the newest `.RPT` file, reads its tail, follows it                                                                                      |
-| `SseHub`, `SseTicketStore`, `event-stream`            | Realtime, see section 6                                                                                                                       |
+| Service                                                                         | Responsibility                                                                                                                                                           |
+| :------------------------------------------------------------------------------ | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ServerService`, `ModService`, `RestartScheduleService`, `SteamSettingsService` | Business rules of the server, mod, restart schedule and Steam settings routes. They throw `ServiceError`; routes send it with `sendServiceFailure`                       |
+| `RestartSchedulerService`                                                       | Polls enabled daily restart schedules in the host time zone, delegates to `ServerLifecycleService.restart` at the warning lead window, and skips stopped or busy servers |
+| `ServerLifecycleService`                                                        | State machine, spawn, graceful stop through RCON, force-kill watchdog, restart, reconcile after boot                                                                     |
+| `ServerDzConfigService`                                                         | Reads, validates and writes `serverDZ.cfg`, with a version token to detect outside edits                                                                                 |
+| `ConfigEditLockService`                                                         | Edit lease per server and file, with a 120 s expiry and a heartbeat                                                                                                      |
+| `config-atomic-writer`                                                          | Temporary file, backup, atomic rename                                                                                                                                    |
+| `BattlEyeConfigService`                                                         | Generates the BattlEye RCON config from the stored password                                                                                                              |
+| `launch-command.service`                                                        | Builds the launch command preview from stored options and mods (uses `@aegis/dayz-config`)                                                                               |
+| `ServerQueryService`, `a2s-info.client`                                         | Asks a running server for its A2S_INFO over UDP on `127.0.0.1`; caches answers and failures and shares in-flight queries                                                 |
+| `PlayerListService`                                                             | One held RCON session per running server for the player list; released after 5 idle minutes                                                                              |
+| `ServerTelemetryService`, `host-probe`                                          | Samples CPU and memory of running servers and of the host every 5 s, keeps 120 samples, pushes `server.telemetry` ([telemetry](telemetry.md))                            |
+| `ServerTelemetryService`, `host-probe`                                          | Samples the host, and each running process, every 5 s; pushes `server.telemetry` ([telemetry](telemetry.md))                                                             |
+| `ServerFsInspectorService`, `server-path-safety`                                | Validates server paths: no traversal, null bytes or symlink escape, per host platform. The check writes and removes a probe file                                         |
+| `server-secrets`                                                                | Encrypts and decrypts the RCON password with the vault                                                                                                                   |
+| `SteamRunnerService`                                                            | The SteamCMD session: login, Steam Guard challenge, status                                                                                                               |
+| `SteamPathService`                                                              | Validates SteamCMD and Workshop paths                                                                                                                                    |
+| `SteamWorkshopService`                                                          | Steam Web API calls (10 s timeout, 50 items per batch, up to 200 items per collection)                                                                                   |
+| `server-log`                                                                    | Finds the newest `.RPT` file, reads its tail, follows it                                                                                                                 |
+| `SseHub`, `SseTicketStore`, `event-stream`                                      | Realtime, see section 6                                                                                                                                                  |
 
 Config files are limited to 64 KiB (`SERVER_CONFIG_MAX_BYTES`). The config routes accept a body of that size plus 32 KiB of envelope.
+
+### Daily restart times
+
+`RestartSchedulerService` follows these rules. Each server is evaluated on its own, so a slow server delays no other.
+
+- A run belongs to its own time. It is skipped and logged when it is more than 30 s late (late poll, sleeping computer), when Aegis started at or after that time, or when the time was created, enabled or edited at or after it. The next time runs as normal.
+- The `say` countdown starts when a running, free server enters its warning window, and lasts for the time that is left.
+- A stopped server, or one with a pending stop or restart, is checked again until the time. Then the run is skipped and logged.
+- A failed first warning is reported once and retried on every poll. The restart is still attempted at the time.
+- A stop, restart or crash that ends a countdown before the time does not use up the run. A new countdown starts if the server is free again before the time.
+- A countdown that the operator cancels stays cancelled, also after Aegis restarts. Disabling and enabling the time again before it brings the run back.
+- Editing, disabling or deleting a time cancels its own countdown and tells the players. It never cancels a manual stop or restart.
+- A scheduled countdown that is more than 30 s overdue is dropped, with no further message to players.
+- `nextRunAt` in the list response is the earliest enabled run that is not cancelled or skipped.
+- A time that daylight saving skips runs once, one hour later on the clock. A repeated time runs once, the first time.
 
 ## 8. Logging
 
