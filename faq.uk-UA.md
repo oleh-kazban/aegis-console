@@ -42,7 +42,7 @@ DayZ зберігає стан світу в транзакційній базі
 
 1. **Попередження гравцям:** заздалегідь сповістіть підключених гравців:
    ```text
-   #say -1 Server restart in 5 minutes. Please find safe shelter.
+   say -1 Server restart in 5 minutes. Please find safe shelter.
    ```
 2. **Команда RCON `#shutdown`:** надішліть команду `#shutdown` через BattlEye RCON:
    ```text

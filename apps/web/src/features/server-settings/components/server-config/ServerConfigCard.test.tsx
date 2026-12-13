@@ -190,6 +190,7 @@ function buildServerDetail(overrides: Partial<ServerDetailDto> = {}): ServerDeta
     maxPlayers: 60,
     rconIp: '127.0.0.1',
     publicAddress: null,
+    playerMessageLanguage: 'en-US',
     rconPassword: 'rcon-secret-value',
     ...overrides,
   };

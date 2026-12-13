@@ -2,7 +2,7 @@
 
 > **Project Acronym:** `DSM`
 > **Last Updated:** `2026-12-12`
-> **Next Available ID:** `DSM-00364`
+> **Next Available ID:** `DSM-00366`
 
 ---
 
@@ -256,6 +256,8 @@
 | `DSM-00361` | Launch mods from the folders found on disk                                               | `Bug`   | `P0 (Critical)` | `DONE`      | `DSM-00119`                                                     |
 | `DSM-00362` | Reject a query port that the game already uses                                           | `Bug`   | `P2 (Medium)`   | `TODO`      | `None`                                                          |
 | `DSM-00363` | Load the BattlEye RCON config on servers started by Aegis                                | `Bug`   | `P0 (Critical)` | `DONE`      | `DSM-00125`                                                     |
+| `DSM-00364` | Warn players with a countdown before a stop or restart                                   | `Story` | `P1 (High)`     | `DONE`      | `DSM-00167`, `DSM-00168`                                        |
+| `DSM-00365` | Show that a server is still loading until the mission is ready                           | `Bug`   | `P2 (Medium)`   | `TODO`      | `DSM-00191`                                                     |
 
 ---
 
@@ -527,9 +529,9 @@
 - **Depends On**: `DSM-00194`–`DSM-00205`
 - **Child Items**: `DSM-00194` (List connected players via RCON), `DSM-00195` (Players page: read-only table of connected players), `DSM-00196` (Broadcast a global in-game message), `DSM-00197` (Kick a player with a reason), `DSM-00198` (Ban a player with duration and reason), `DSM-00199` (List and lift bans), `DSM-00200` (Send a direct message to one player), `DSM-00201` (Spike: resolve Steam64 and DayZ IDs for connected players), `DSM-00202` (Show Steam64 and Steam persona / avatar for players), `DSM-00203` (Show player country from IP), `DSM-00204` (Manage the server whitelist), `DSM-00205` (Manage the priority queue list).
 - **High-Level Requirements**:
-  Deliver the operational player moderation workbench at `/players`. Display the real-time connected player table with Steam avatar/persona, Steam64, DayZ Bohemia ID, and BattlEye GUID resolution alongside connection duration, IP/country geolocation, and network ping. Provide live in-game broadcast messaging (`#say` global or direct message), player kick and ban actions (custom kick reasons, ban duration presets, reason tracking), whitelist configuration, and priority queue management with role-based authorization guards.
+  Deliver the operational player moderation workbench at `/players`. Display the real-time connected player table with Steam avatar/persona, Steam64, DayZ Bohemia ID, and BattlEye GUID resolution alongside connection duration, IP/country geolocation, and network ping. Provide live in-game broadcast messaging (`say` global or direct message), player kick and ban actions (custom kick reasons, ban duration presets, reason tracking), whitelist configuration, and priority queue management with role-based authorization guards.
 - **Scope Boundaries**:
-  - **Included**: Fastify RCON command execution endpoints; `/players` route workbench with search, pagination, and status filters; moderation action dialogs with confirmation guards (Kick, Ban, Unban, Whitelist, Priority); player identity resolver (Steam64, Bohemia ID, BattlEye GUID); live in-game broadcast message modal (`#say`).
+  - **Included**: Fastify RCON command execution endpoints; `/players` route workbench with search, pagination, and status filters; moderation action dialogs with confirmation guards (Kick, Ban, Unban, Whitelist, Priority); player identity resolver (Steam64, Bohemia ID, BattlEye GUID); live in-game broadcast message modal (`say`).
   - **Excluded / Deferred**: Tactical GIS map coordinate tracking (`/world/map`, `DSM-00141`), historical combat forensics (`DSM-00117`).
 - **Refinement Note (2026-11-16)**: Split on 2026-11-16 under the backlog-planning size budget (one behaviour or contract change per PBI, ≤ 5 AC, ~≤ 400 changed lines, migrations / refactors / new dependencies separate, risky operations isolated). The epic is `DONE` when all children are `DONE`; dependents reference the child they need. Only the `admin` role exists today (`users.role`); role-based moderation permissions are out of scope until more roles are defined.
 
@@ -976,12 +978,12 @@
 - **Depends On**: `DSM-00239`–`DSM-00246`
 - **Child Items**: `DSM-00239` (Add restart schedule table (migration)), `DSM-00240` (Create daily restart times and see the next run), `DSM-00241` (Run scheduled restarts), `DSM-00242` (Countdown warnings before scheduled restarts), `DSM-00243` (Edit, disable and delete restart schedules), `DSM-00244` (Back up persistence before each scheduled restart), `DSM-00245` (Lock the server to new joins during maintenance), `DSM-00246` (Emergency kill that preserves diagnostics).
 - **High-Level Requirements**:
-  Deliver the operational maintenance and lifecycle management workbench at `/maintenance`. Provide an automated cron-based restart scheduler with staged in-game countdown warnings (30m, 15m, 5m, 1m broadcast via BattlEye RCON `#say`), player join lock toggle (maintenance mode rejecting non-admin connections with custom disconnect banner), emergency process termination with diagnostic memory dump preservation, and automated pre-restart snapshot hooks.
+  Deliver the operational maintenance and lifecycle management workbench at `/maintenance`. Provide an automated cron-based restart scheduler with staged in-game countdown warnings (30m, 15m, 5m, 1m broadcast via BattlEye RCON `say`), player join lock toggle (maintenance mode rejecting non-admin connections with custom disconnect banner), emergency process termination with diagnostic memory dump preservation, and automated pre-restart snapshot hooks.
 - **Scope Boundaries**:
   - **Included**:
     - Operational `/maintenance` workbench with sub-views/cards for Lifecycle & Scheduling, Maintenance Locks, and Emergency Controls.
     - Automated cron-like restart scheduler configuration with operator timezone display and next-run countdown timers.
-    - Automated RCON `#say` broadcast sequence warning active players at 30m, 15m, 5m, and 1m intervals before server restarts.
+    - Automated RCON `say` broadcast sequence warning active players at 30m, 15m, 5m, and 1m intervals before server restarts.
     - Player join lock toggle (`maintenanceMode: boolean`) with custom rejection message.
     - Emergency process freeze termination action (`kill -9` / Job Object kill) with diagnostic state preservation.
     - Pre-restart safety snapshot coordination linking with `DSM-00118`.
@@ -1149,9 +1151,9 @@
 - **Depends On**: `DSM-00298`–`DSM-00300`
 - **Child Items**: `DSM-00298` (Store announcement messages (migration)), `DSM-00299` (Manage rotating announcement messages), `DSM-00300` (Broadcast announcements in rotation while the server runs).
 - **High-Level Requirements**:
-  Provide an automated recurring in-game chat broadcaster allowing operators to define periodic announcement messages via BattlEye RCON `#say` (e.g. community links, rule reminders, Discord invite, scheduled restart notices). Support configurable minute intervals, message rotation, and multi-line formatting.
+  Provide an automated recurring in-game chat broadcaster allowing operators to define periodic announcement messages via BattlEye RCON `say` (e.g. community links, rule reminders, Discord invite, scheduled restart notices). Support configurable minute intervals, message rotation, and multi-line formatting.
 - **Scope Boundaries**:
-  - **Included**: Periodic announcement schedule manager in `/players` or `/settings/server`, RCON `#say` execution loop, message rotation list.
+  - **Included**: Periodic announcement schedule manager in `/players` or `/settings/server`, RCON `say` execution loop, message rotation list.
   - **Excluded / Deferred**: Player chat triggered dynamic bot responses.
 - **Refinement Note (2026-11-16)**: Split on 2026-11-16 under the backlog-planning size budget (one behaviour or contract change per PBI, ≤ 5 AC, ~≤ 400 changed lines, migrations / refactors / new dependencies separate, risky operations isolated). The epic is `DONE` when all children are `DONE`; dependents reference the child they need.
 
@@ -1795,7 +1797,7 @@
 - **Parent**: `DSM-00116`
 - **Depends On**: `DSM-00165`, `DSM-00195`
 - **High-Level Requirements**:
-  Operators send a message to all players (`#say -1`) from `/players`; results toast per the feedback contract.
+  Operators send a message to all players (`say -1`) from `/players`; results toast per the feedback contract.
 - **Scope Boundaries**:
   - **Included**: Endpoint, message dialog with length limit, toasts, tests.
   - **Excluded / Deferred**: Direct messages (`DSM-00200`); scheduled announcements (`DSM-00149`).
@@ -2485,7 +2487,7 @@
 - **Parent**: `DSM-00140`
 - **Depends On**: `DSM-00241`, `DSM-00165`
 - **High-Level Requirements**:
-  Before a scheduled restart, players get `#say` warnings at 30, 15, 5 and 1 minutes.
+  Before a scheduled restart, players get `say` warnings at 30, 15, 5 and 1 minutes.
 - **Scope Boundaries**:
   - **Included**: Warning schedule, tests with a fake clock.
   - **Excluded / Deferred**: Custom warning stages.
@@ -3356,7 +3358,7 @@
 - **Parent**: `DSM-00149`
 - **Depends On**: `DSM-00299`, `DSM-00165`
 - **High-Level Requirements**:
-  Every interval the next message is sent via `#say -1` (multi-line messages as successive lines); broadcasting pauses while the server is stopped.
+  Every interval the next message is sent via `say -1` (multi-line messages as successive lines); broadcasting pauses while the server is stopped.
 - **Scope Boundaries**:
   - **Included**: Rotation loop, tests with a fake clock.
   - **Excluded / Deferred**: Chat-triggered responses.
@@ -4112,11 +4114,11 @@
 - **Parent**: `DSM-00112`
 - **Depends On**: `DSM-00185`
 - **High-Level Requirements**:
-  On the five-column dashboard (1280 px wide) a KPI card sparkline ends inside the card, whatever the length of the number.
+  A KPI card chart has its own place in the card, at a balanced size that is not too small, and never overflows the card, at every dashboard width from a phone to five columns and whatever the length of the number.
 - **Scope Boundaries**:
-  - **Included**: The `KpiCard` row in `libs/ui`, so the sparkline shrinks when the number needs the space.
+  - **Included**: The `KpiCard` layout in `libs/ui`: chart placement and size at each width.
   - **Excluded / Deferred**: A new card layout.
-- **Implementation Notes**: Seen on the server and host cards, up to 27 px past the border.
+- **Implementation Notes**: Seen on the server and host cards, up to 27 px past the border. Seen again by the product owner on 2026-12-13: the Host CPU card at 100.0%, at a dashboard width where the graph crosses the right border.
 
 ---
 
@@ -4165,5 +4167,37 @@
   - **Included**: An absolute `-BEpath`, the BattlEye config written from the saved settings before every start with a backup, a refused start when it cannot be written, docs, tests.
   - **Excluded / Deferred**: Changing RCON settings of a running server, removing the config when the password is cleared.
 - **Implementation Notes**: Verified by the product owner on a live Windows server: the config loads and Stop server shuts the server down. Linux is not verified.
+
+---
+
+### [DSM-00364] Warn players with a countdown before a stop or restart
+
+- **Priority**: `P1 (High)`
+- **Type**: `Story`
+- **Status**: `DONE`
+- **Parent**: `None`
+- **Depends On**: `DSM-00167`, `DSM-00168`
+- **High-Level Requirements**:
+  Players see in-game chat messages before a delayed stop or restart: at the start, at 30, 20, 15, 10, 5, 4, 3 and 2 minutes, and a last one at 1 minute, in the server's player message language.
+- **Scope Boundaries**:
+  - **Included**: The BattlEye `say -1` command (the old `#say -1` reached nobody), the countdown, stop and restart texts, a per-server language setting (English, Ukrainian), docs, tests.
+  - **Excluded / Deferred**: Popup notifications through a server mod, scheduled restarts.
+- **Implementation Notes**: Confirmed in game chat on a live server with a 5-minute stop in English: the countdown, the last message and the kick on shutdown. Ukrainian text, the cancel message and the restart text are covered by unit tests only. A delay of 1 minute or less sends only the last message, and a custom message replaces the first message.
+
+---
+
+### [DSM-00365] Show that a server is still loading until the mission is ready
+
+- **Priority**: `P2 (Medium)`
+- **Type**: `Bug`
+- **Status**: `TODO`
+- **Parent**: `None`
+- **Depends On**: `DSM-00191`
+- **High-Level Requirements**:
+  A server does not show `Running` while it still loads the mission and players cannot join.
+- **Scope Boundaries**:
+  - **Included**: A loading signal read from the server log after the query answers, the badge and actions for that state, tests.
+  - **Excluded / Deferred**: A progress percentage.
+- **Implementation Notes**: The query answers right after Steam init, about 2.5 minutes before the mission is ready on a live server with mods. The server log then writes `[CE][Hive] :: Init sequence finished.`, seen on one server only. Decide what a missing line means (other missions, a changed log format).
 
 ---

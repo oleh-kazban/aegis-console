@@ -2,6 +2,7 @@ import { RotateCw, Square } from 'lucide-react';
 
 import { apiClient } from '@aegis/api-client';
 import {
+  type AppLocale,
   defaultRestartWarning,
   defaultStopWarning,
   type ServerDetailDto,
@@ -17,7 +18,7 @@ export type GracefulStopKind = 'stop' | 'restart';
 
 export interface GracefulStopCopy {
   icon: typeof Square;
-  defaultWarning: (delaySec: number) => string;
+  defaultWarning: (delaySec: number, language: AppLocale) => string;
   requested: NotificationCode;
   scheduled: NotificationCode;
   cancelled: NotificationCode;

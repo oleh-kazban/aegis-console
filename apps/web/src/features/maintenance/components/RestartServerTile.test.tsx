@@ -82,9 +82,26 @@ describe('RestartServerTile', () => {
     fireEvent.click(screen.getByRole('radio', { name: '5 min' }));
     expect(screen.getByLabelText('In-game warning (optional)')).toHaveAttribute(
       'placeholder',
-      'Server is restarting in 5 minutes. Please find a safe place and log out.',
+      'The server is going to be restarted in 5 minutes. Please stop and get out of your vehicle.',
     );
     expect(screen.getByRole('button', { name: 'Schedule restart' })).toBeInTheDocument();
+  });
+
+  it("shows the warning in the server's player message language", async () => {
+    vi.mocked(apiClient.servers.get).mockResolvedValue(
+      serverDetail({ status: 'running', runtime, playerMessageLanguage: 'uk-UA' }),
+    );
+    renderTiles();
+    await openDialog();
+
+    fireEvent.click(screen.getByRole('radio', { name: '5 min' }));
+
+    await waitFor(() =>
+      expect(screen.getByLabelText('In-game warning (optional)')).toHaveAttribute(
+        'placeholder',
+        'Сервер буде перезапущено через 5 хвилин. Зупиніться та вийдіть із транспортного засобу.',
+      ),
+    );
   });
 
   it('restarts now with a green toast', async () => {

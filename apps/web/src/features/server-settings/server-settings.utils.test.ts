@@ -37,6 +37,7 @@ const detail: ServerDetailDto = {
   maxPlayers: 60,
   rconIp: '127.0.0.1',
   publicAddress: null,
+  playerMessageLanguage: 'en-US',
   rconPassword: 'current-rcon-secret',
 };
 
@@ -208,7 +209,12 @@ describe('buildUpdateServerPayload', () => {
       detail,
       true,
     );
-    expect(payload).toEqual({ description: 'New', publicAddress: null, isDefault: true });
+    expect(payload).toEqual({
+      description: 'New',
+      publicAddress: null,
+      playerMessageLanguage: 'en-US',
+      isDefault: true,
+    });
   });
 
   it('sends a null description when it is empty', () => {
