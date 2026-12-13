@@ -64,7 +64,7 @@ describe('parsePlayersResponse (assumed reply format)', () => {
   });
 
   it('keeps markup and control text in a name as plain text', () => {
-    const name = '<img src=x onerror=alert(1)> ‮abc';
+    const name = '<img src=x onerror=alert(1)> \u202Eabc';
     const reply = playersReply([`0 192.0.2.10:2304 5 - ${name}`]);
     expect(parsePlayersResponse(reply)?.[0]?.name).toBe(name);
   });

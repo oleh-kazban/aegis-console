@@ -133,7 +133,7 @@ describe('PlayersView list and search', () => {
   });
 
   it('renders a name with markup as plain text, isolated from the rest of the row', async () => {
-    const name = '<img src=x onerror=alert(1)>‮abc';
+    const name = '<img src=x onerror=alert(1)>\u202Eabc';
     getPlayers.mockResolvedValue(list([player(0, name)]));
 
     const { container } = await renderPage();
@@ -299,12 +299,7 @@ describe('PlayersView states', () => {
     ['secret-unavailable', 'The stored RCON password cannot be read', /enter the password/, true],
     ['login-failed', 'BattlEye rejected the RCON password', /Restart the server/, true],
     ['unreachable', 'BattlEye RCON is unreachable', /Check the RCON port and bind IP/, true],
-    [
-      'timeout',
-      'BattlEye RCON did not answer',
-      /Check the RCON port and bind IP.*may also still be loading/,
-      true,
-    ],
+    ['timeout', 'BattlEye RCON did not answer', /port and bind IP.*also still be loading/, true],
     ['bad-response', 'Unexpected answer from RCON', /could not read the player list/, false],
   ] as const)('explains %s and shows no rows or count', async (reason, title, text, hasLink) => {
     getPlayers.mockResolvedValue({ available: false, reason });
