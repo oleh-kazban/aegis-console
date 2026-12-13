@@ -4,6 +4,23 @@ This document records all completed product backlog items and operational featur
 
 ---
 
+## [DSM-00366] Fix the open Dependabot alerts (minimatch, glob)
+
+- **Type**: `Chore`
+- **Priority**: `P2 (Medium)`
+- **Status**: `DONE`
+- **Dependencies**: `None`
+
+### Summary
+
+No open Dependabot alert remains for `minimatch` or `glob`. All five are in development dependencies.
+
+### Delivered Capabilities
+
+Storybook patch upgrade, a pnpm override for `minimatch`, the lockfile.
+
+---
+
 ## [DSM-00364] Warn players with a countdown before a stop or restart
 
 - **Type**: `Story`
