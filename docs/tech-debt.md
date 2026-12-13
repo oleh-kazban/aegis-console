@@ -910,6 +910,12 @@ The audit read the daemon's source (36 files, about 10,300 lines), ran its tests
 - **Recommendation:** strip the Aegis secrets before the DayZ start, the same way as for SteamCMD.
 - **Decision:** no.
 
+#### TD-SRV-026 · RCON settings saved while the server runs break Stop and Restart · Medium
+
+- **Code:** BattlEye reads its config only at start. After a port or password change saved during a run, `shutdownNow` in `apps/server/src/services/server/server-lifecycle.service.ts` signs in with values the server has not loaded, so a graceful Stop or Restart fails until the next start.
+- **Recommendation:** keep the values used at start for the running server, or block the change while it runs.
+- **Decision:** no.
+
 ## 4. Web app (`apps/web`)
 
 The audit ran the 87 test files (874 tests, 96.12% statement coverage), read the structure and the main flows of the source (147 files, about 16,300 lines), and then drove the running app with Playwright against a scratch database: sign-in (wrong and right password), all 18 routes at 1440 and 390 px, creating and saving a server with good and bad input, the `serverDZ.cfg` editor and its unsaved-changes guard, a mod add with bad and good input and a double click, the profile password form, the Steam settings and diagnostics, the notification bell, the help modal, the theme, sign-out, and a run with the API server stopped. **Verified** means seen in the running app, **Code** means read from the source.
