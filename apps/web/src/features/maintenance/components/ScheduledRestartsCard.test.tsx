@@ -27,7 +27,11 @@ function renderCard(detail: Detail = { hostTimeZone: 'UTC' }, now = '2026-11-17T
   );
 }
 
-const tick = (ms: number) => act(() => vi.advanceTimersByTime(ms));
+// A block body, so act takes its synchronous form and has finished when tick returns.
+const tick = (ms: number) =>
+  act(() => {
+    vi.advanceTimersByTime(ms);
+  });
 const click = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
 const row = (time: string) => screen.getByText(time, { selector: 'li span' }).closest('li');
 const nextRow = () => screen.queryByText('Next', { selector: 'li *' })?.closest('li') ?? null;
