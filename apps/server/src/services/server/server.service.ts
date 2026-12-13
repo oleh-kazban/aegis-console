@@ -275,6 +275,7 @@ export class ServerService {
           publicAddress:
             data.publicAddress !== undefined ? data.publicAddress : existing.publicAddress,
           playerMessageLanguage: data.playerMessageLanguage ?? existing.playerMessageLanguage,
+          playerWarningMinutes: data.playerWarningMinutes ?? existing.playerWarningMinutes,
           rconPassword: secretOutcome.rconPassword,
           rconPasswordEncrypted: secretOutcome.rconPasswordEncrypted,
           launchOptions: data.launchOptions ?? readLaunchOptions(existing),

@@ -69,6 +69,7 @@ const mockServerDetail: ServerDetailDto = {
   rconIp: '127.0.0.1',
   publicAddress: null,
   playerMessageLanguage: 'en-US',
+  playerWarningMinutes: [30, 20, 15, 10, 5, 4, 3, 2],
   rconPassword: 'current-rcon-secret',
 };
 
@@ -360,6 +361,14 @@ describe('ServerSettingsView', () => {
     expect(screen.getByLabelText('Active Mission')).toHaveTextContent(
       'C:\\DayZServer\\Namalsk\\mpmissions\\dayzOffline.namalsk',
     );
+  });
+
+  it('has no player warning times field', async () => {
+    renderView();
+
+    await screen.findByDisplayValue('2402');
+
+    expect(screen.queryByLabelText(/Player warning times/i)).not.toBeInTheDocument();
   });
 
   it('allows port and path modifications when server is stopped', async () => {

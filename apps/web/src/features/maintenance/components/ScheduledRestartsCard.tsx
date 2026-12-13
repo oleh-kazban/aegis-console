@@ -4,7 +4,6 @@ import { useTranslation } from 'react-i18next';
 import { useQuery } from '@tanstack/react-query';
 import { Bell, CalendarClock, Clock, Plus, Trash2 } from 'lucide-react';
 
-import { COUNTDOWN_MARKS_SEC } from '@aegis/api-contracts';
 import { Button, Card, Confirmation, EmptyState, Notice, Tag, TimePicker, Toggle } from '@aegis/ui';
 import { serverQueries } from '@aegis/web/core';
 
@@ -22,8 +21,6 @@ const INITIAL_SLOTS: DummyRestartSlot[] = [
   { id: 'slot-3', timeOfDay: '12:00', enabled: true },
   { id: 'slot-4', timeOfDay: '18:00', enabled: true },
 ];
-
-const WARNING_MINUTES = COUNTDOWN_MARKS_SEC.map(seconds => seconds / 60);
 
 /** 'HH:MM' of `now` on the Aegis host's clock; null when the zone is missing or unknown here. */
 function getHostClock(now: number, timeZone: string | undefined): string | null {
@@ -67,6 +64,7 @@ export function ScheduledRestartsCard({ serverId }: { serverId: string }) {
   const focusAddButtonRef = useRef(false);
   const detail = useQuery(serverQueries.detail(serverId));
   const timeZone = detail.data?.hostTimeZone;
+  const warningMinutes = detail.data?.playerWarningMinutes;
   const clock = getHostClock(useNow(true), timeZone);
   const sortedSlots = [...slots].sort((a, b) => a.timeOfDay.localeCompare(b.timeOfDay));
   const nextRun = getNextRun(sortedSlots, clock);
@@ -167,15 +165,19 @@ export function ScheduledRestartsCard({ serverId }: { serverId: string }) {
             </div>
           </div>
 
-          <div className="flex items-center gap-1.5 text-[var(--color-text-muted)]">
-            <Bell className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-            <span>
-              {t('maintenance.scheduledRestarts.warningsSummary', {
-                list: WARNING_MINUTES.slice(0, -1).join(', '),
-                last: WARNING_MINUTES.at(-1),
-              })}
-            </span>
-          </div>
+          {warningMinutes && (
+            <div className="flex items-center gap-1.5 text-[var(--color-text-muted)]">
+              <Bell className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span>
+                {warningMinutes.length > 0
+                  ? t('maintenance.scheduledRestarts.warningsSummary', {
+                      list: warningMinutes.join(', '),
+                      last: 1,
+                    })
+                  : t('maintenance.scheduledRestarts.warningsSummaryFinal')}
+              </span>
+            </div>
+          )}
         </div>
 
         {/* Inline add form */}

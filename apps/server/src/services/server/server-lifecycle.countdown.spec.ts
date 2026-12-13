@@ -198,6 +198,69 @@ describe('ServerLifecycleService countdown warnings (DSM-00364)', () => {
     });
   });
 
+  describe("the server's own warning times (DSM-00367)", () => {
+    it('warns at the listed minutes shorter than the delay, and at 1 minute', async () => {
+      await runningServer();
+      setRow({ playerWarningMinutes: [45, 7] });
+
+      await service.gracefulStop(SERVER_ID, { delaySec: 3600 });
+      await pass(3600);
+
+      expect(sent()).toEqual([
+        [0, stopIn(60)],
+        [900, stopIn(45)],
+        [3180, stopIn(7)],
+        [3540, STOP_FINAL],
+        [3600, '#shutdown'],
+      ]);
+    });
+
+    it('skips listed minutes equal to or longer than the delay', async () => {
+      await runningServer();
+      setRow({ playerWarningMinutes: [10, 5, 2] });
+
+      await service.restart(SERVER_ID, { delaySec: 300 });
+      await pass(300);
+
+      expect(sent()).toEqual([
+        [0, restartIn(5)],
+        [180, restartIn(2)],
+        [240, RESTART_FINAL],
+        [300, '#shutdown'],
+      ]);
+    });
+
+    it('sends only the first message and the 1-minute warning for an empty list', async () => {
+      await runningServer();
+      setRow({ playerWarningMinutes: [] });
+
+      await service.gracefulStop(SERVER_ID, { delaySec: 300 });
+      await pass(300);
+
+      expect(sent()).toEqual([
+        [0, stopIn(5)],
+        [240, STOP_FINAL],
+        [300, '#shutdown'],
+      ]);
+    });
+
+    it('keeps the list a pending countdown was scheduled with', async () => {
+      await runningServer();
+      setRow({ playerWarningMinutes: [3] });
+      await service.gracefulStop(SERVER_ID, { delaySec: 300 });
+
+      setRow({ playerWarningMinutes: [4, 2] });
+      await pass(300);
+
+      expect(sent()).toEqual([
+        [0, stopIn(5)],
+        [120, stopIn(3)],
+        [240, STOP_FINAL],
+        [300, '#shutdown'],
+      ]);
+    });
+  });
+
   describe('end of the countdown', () => {
     it('stops warning after a cancel', async () => {
       await runningServer();
@@ -313,6 +376,28 @@ describe('ServerLifecycleService countdown warnings (DSM-00364)', () => {
         [30, stopIn(2)],
         [90, STOP_FINAL],
         [150, '#shutdown'],
+      ]);
+    });
+
+    it("resumes with the server's listed minutes (DSM-00367)", async () => {
+      setRow({
+        status: 'running',
+        processPid: 4242,
+        processStartToken: 'token-4242',
+        processStartedAt: new Date(START - 60_000),
+        pendingStopAt: new Date(START + 600_000),
+        pendingStopRequestedAt: new Date(START - 300_000),
+        playerWarningMinutes: [15, 7],
+      });
+      processes.alive.set(4242, 'token-4242');
+
+      await service.reconcile();
+      await pass(600);
+
+      expect(sent()).toEqual([
+        [180, stopIn(7)],
+        [540, STOP_FINAL],
+        [600, '#shutdown'],
       ]);
     });
   });

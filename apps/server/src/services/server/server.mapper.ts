@@ -46,6 +46,7 @@ export function toServerDetailDto(s: Server, warnings?: ServerWarningDto[]) {
     rconIp: s.rconIp,
     publicAddress: s.publicAddress,
     playerMessageLanguage: s.playerMessageLanguage,
+    playerWarningMinutes: s.playerWarningMinutes,
     maxPlayers: s.maxPlayers,
     rconPassword: decrypted.secrets.rconPassword,
     isDefault: s.isDefault,

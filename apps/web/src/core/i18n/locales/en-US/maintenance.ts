@@ -114,6 +114,7 @@ export const maintenanceEnUS = {
     nextRunUnknown: 'Host time zone unknown',
     noActiveSchedules: 'None enabled ({{timeZone}})',
     warningsSummary: 'RCON warnings at {{list}} and {{last}} minutes',
+    warningsSummaryFinal: 'RCON warning at 1 minute',
     errorMissing: 'Select a time.',
     errorDuplicate: '{{time}} is already in the list.',
     confirmDeleteTitle: 'Remove the {{time}} restart?',
@@ -129,5 +130,17 @@ export const maintenanceEnUS = {
     toggleAria: 'Toggle scheduled restart at {{time}}',
     deleteAria: 'Remove scheduled restart at {{time}}',
     footer: 'Stopped servers are skipped. Missed runs while Aegis is offline are not replayed.',
+  },
+  playerWarnings: {
+    title: 'Stop and restart notifications',
+    subtitle: 'In-game RCON countdown messages sent to connected players before a stop or restart.',
+    warningsLabel: 'Player warning times (minutes)',
+    warningsHint: 'The 1-minute warning is always sent.',
+    saveButton: 'Save changes',
+    saveErrorTitle: 'Update Failed',
+    validation: {
+      notNumber: 'Enter a whole number of minutes.',
+      range: 'Enter a number from {{min}} to {{max}}.',
+    },
   },
 };

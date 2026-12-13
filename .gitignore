@@ -78,3 +78,6 @@ notes.md
 
 # Outdated material awaiting owner review (delete when confirmed useless)
 .archive/
+
+# Local VS Code workspace file
+*.code-workspace

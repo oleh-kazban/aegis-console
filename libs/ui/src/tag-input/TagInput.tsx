@@ -30,6 +30,7 @@ export function TagInput({
   name,
   label,
   error,
+  helperText,
   placeholder: placeholderProp,
   value,
   onChange,
@@ -221,6 +222,7 @@ export function TagInput({
       ref={containerRef}
       id={inputId}
       label={label}
+      hint={helperText}
       error={displayError ?? undefined}
       disabled={disabled}
       containerClassName={containerClassName}
@@ -277,6 +279,7 @@ export function TagInput({
           aria-invalid={Boolean(displayError)}
           aria-describedby={getFieldDescribedBy({
             id: inputId,
+            hint: helperText,
             error: displayError ?? undefined,
           })}
           className={`min-w-20 flex-1 bg-transparent border-0 p-0 text-xs text-[var(--color-text-main)] placeholder:text-[var(--color-text-muted)] outline-none focus:outline-none focus:ring-0 font-sans disabled:cursor-not-allowed ${className}`.trim()}

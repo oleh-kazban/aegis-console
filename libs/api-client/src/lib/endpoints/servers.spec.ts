@@ -25,6 +25,7 @@ describe('Servers Endpoint', () => {
     rconIp: '127.0.0.1',
     publicAddress: null,
     playerMessageLanguage: 'en-US',
+    playerWarningMinutes: [30, 20, 15, 10, 5, 4, 3, 2],
     rconPassword: null,
     hostTimeZone: 'UTC',
   };

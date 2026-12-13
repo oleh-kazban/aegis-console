@@ -314,6 +314,7 @@ describe('Server Contracts (@aegis/api-contracts)', () => {
       rconIp: '127.0.0.1',
       publicAddress: null,
       playerMessageLanguage: 'en-US',
+      playerWarningMinutes: [30, 20, 15, 10, 5, 4, 3, 2],
       rconPassword: 'secretPassword123',
       hostTimeZone: 'UTC',
     };
@@ -1091,6 +1092,7 @@ describe('create server response contracts', () => {
     rconIp: '127.0.0.1',
     publicAddress: null,
     playerMessageLanguage: 'en-US',
+    playerWarningMinutes: [30, 20, 15, 10, 5, 4, 3, 2],
     rconPassword: null,
     hostTimeZone: 'UTC',
   };

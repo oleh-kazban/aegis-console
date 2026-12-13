@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { apiClient } from '@aegis/api-client';
 import { serverQueryKeys } from '@aegis/web/core';
+import { i18n } from '@aegis/web/core/i18n';
 
 import { SERVER_ID, serverDetail } from '../__fixtures__/servers';
 
@@ -11,7 +12,7 @@ import { ScheduledRestartsCard } from './ScheduledRestartsCard';
 
 // The card starts with 00:00, 06:00, 12:00 and 18:00, all enabled.
 
-type Detail = { hostTimeZone: string | undefined } | null;
+type Detail = { hostTimeZone?: string; playerWarningMinutes?: number[] } | null;
 
 /** `detail: null` leaves the server detail unloaded. */
 function renderCard(detail: Detail = { hostTimeZone: 'UTC' }, now = '2026-11-17T08:00:00Z') {
@@ -61,12 +62,35 @@ describe('ScheduledRestartsCard', () => {
   });
 
   describe('warnings summary (AC-1)', () => {
-    it('lists every countdown minute Aegis sends', () => {
-      renderCard();
+    afterEach(async () => {
+      await i18n.changeLanguage('en-US');
+    });
 
-      expect(
-        screen.getByText('RCON warnings at 30, 20, 15, 10, 5, 4, 3, 2 and 1 minutes'),
-      ).toBeInTheDocument();
+    it.each([
+      [
+        'en-US',
+        [30, 20, 15, 10, 5, 4, 3, 2],
+        'RCON warnings at 30, 20, 15, 10, 5, 4, 3, 2 and 1 minutes',
+      ],
+      ['en-US', [45, 7], 'RCON warnings at 45, 7 and 1 minutes'],
+      ['en-US', [], 'RCON warning at 1 minute'],
+      ['uk-UA', [45, 7], 'Попередження RCON за 45, 7 та 1 хв'],
+      ['uk-UA', [], 'Попередження RCON за 1 хв'],
+    ])(
+      "lists the server's warning minutes plus 1 in %s for %j",
+      async (language, minutes, text) => {
+        await i18n.changeLanguage(language);
+
+        renderCard({ hostTimeZone: 'UTC', playerWarningMinutes: minutes });
+
+        expect(screen.getByText(text)).toBeInTheDocument();
+      },
+    );
+
+    it('shows no warnings line while the server detail is loading', () => {
+      renderCard(null);
+
+      expect(screen.queryByText(/RCON warning/)).not.toBeInTheDocument();
     });
   });
 

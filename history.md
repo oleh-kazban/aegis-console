@@ -4,6 +4,23 @@ This document records all completed product backlog items and operational featur
 
 ---
 
+## [DSM-00367] Set the player warning times per server
+
+- **Type**: `Story`
+- **Priority**: `P2 (Medium)`
+- **Status**: `DONE`
+- **Dependencies**: `DSM-00364`
+
+### Summary
+
+On the Maintenance page, in the Stop and restart notifications card, an admin sets the minutes before a stop or restart at which players are warned. Whole numbers from 2 to 60, no duplicates, shown largest first. The default is 30, 20, 15, 10, 5, 4, 3 and 2. The warning at 1 minute is always sent.
+
+### Delivered Capabilities
+
+Storage, contract, the countdown, the Stop and restart notifications card, the warnings line on the Scheduled restarts card, tests.
+
+---
+
 ## [DSM-00366] Fix the open Dependabot alerts (minimatch, glob)
 
 - **Type**: `Chore`
