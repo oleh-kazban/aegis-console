@@ -1,5 +1,6 @@
 import { and, eq, notInArray } from 'drizzle-orm';
-import { lstat, open, readdir } from 'node:fs/promises';
+import { type BigIntStats, constants } from 'node:fs';
+import { type FileHandle, lstat, open, readdir } from 'node:fs/promises';
 import path from 'node:path';
 
 import { type DsmDatabase, type Server, serverRptCursors } from '@aegis/database';
@@ -17,6 +18,8 @@ const DEFAULT_CHUNK_BYTES = 1024 * 1024;
 const MAX_LINE_LENGTH = 512;
 const HALF_DAY_MS = 12 * 60 * 60 * 1000;
 const NEWLINE = 0x0a;
+// O_NONBLOCK: opening a FIFO must not hang. A flag the platform lacks is `undefined`, which adds 0.
+const OPEN_FLAGS = constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK;
 
 const RPT_NAME = /_(\d{4})-(\d{2})-(\d{2})_(\d{2})-(\d{2})-(\d{2})\.RPT$/i;
 const LINE_TIME = /^ ?(\d{1,2}):(\d{2}):(\d{2})/;
@@ -144,40 +147,65 @@ export class RptIdentityReader {
   private async readFile(
     serverId: string,
     filePath: string,
-    { name, startedAt }: { name: string; startedAt: number },
+    file: { name: string; startedAt: number },
   ): Promise<void> {
-    const info = await lstat(filePath);
-    // `lstat`, so a symlink is not a file here and is never followed.
-    if (!info.isFile() || info.mtimeMs < this.now() - PLAYER_RETENTION_MS) {
-      return;
-    }
-    const saved = this.db
-      .select()
-      .from(serverRptCursors)
-      .where(and(eq(serverRptCursors.serverId, serverId), eq(serverRptCursors.fileName, name)))
-      .get();
-    let cursor: Cursor =
-      saved && saved.offset <= info.size
-        ? { offset: saved.offset, lastLineAt: saved.lastLineAt.getTime() }
-        : { offset: 0, lastLineAt: startedAt };
-    if (cursor.offset >= info.size) {
-      return;
-    }
-
-    const handle = await open(filePath, 'r');
+    let handle: FileHandle;
     try {
-      while (cursor.offset < info.size && !this.stopped) {
-        const buffer = Buffer.alloc(Math.min(this.chunkBytes, info.size - cursor.offset));
+      handle = await open(filePath, OPEN_FLAGS);
+    } catch (err) {
+      // An entry with nothing to read (a link, a folder, an old or finished file) stays silent.
+      if (this.unread(serverId, file, await lstat(filePath, { bigint: true }))) {
+        throw err;
+      }
+      return;
+    }
+    try {
+      const info = await handle.stat({ bigint: true });
+      const unread = this.unread(serverId, file, info);
+      if (!unread) {
+        return;
+      }
+      // Windows has no O_NOFOLLOW: the entry itself, not a link to it, must be the opened file.
+      const entry = await lstat(filePath, { bigint: true });
+      if (!entry.isFile() || entry.dev !== info.dev || entry.ino !== info.ino) {
+        return;
+      }
+      const { size } = unread;
+      let { cursor } = unread;
+      while (cursor.offset < size && !this.stopped) {
+        const buffer = Buffer.alloc(Math.min(this.chunkBytes, size - cursor.offset));
         const { bytesRead } = await handle.read(buffer, 0, buffer.length, cursor.offset);
         const end = buffer.subarray(0, bytesRead).lastIndexOf(NEWLINE) + 1;
         if (end === 0 && bytesRead < this.chunkBytes) {
           return; // A partial last line: wait for its newline.
         }
-        cursor = this.store(serverId, name, buffer.subarray(0, end || bytesRead), cursor);
+        cursor = this.store(serverId, file.name, buffer.subarray(0, end || bytesRead), cursor);
       }
     } finally {
       await handle.close();
     }
+  }
+
+  /** Where to read a file from and up to, or `null` when there is nothing to read. */
+  private unread(
+    serverId: string,
+    { name, startedAt }: { name: string; startedAt: number },
+    info: BigIntStats,
+  ): { cursor: Cursor; size: number } | null {
+    if (!info.isFile() || Number(info.mtimeMs) < this.now() - PLAYER_RETENTION_MS) {
+      return null;
+    }
+    const size = Number(info.size);
+    const saved = this.db
+      .select()
+      .from(serverRptCursors)
+      .where(and(eq(serverRptCursors.serverId, serverId), eq(serverRptCursors.fileName, name)))
+      .get();
+    const cursor: Cursor =
+      saved && saved.offset <= size
+        ? { offset: saved.offset, lastLineAt: saved.lastLineAt.getTime() }
+        : { offset: 0, lastLineAt: startedAt };
+    return cursor.offset < size ? { cursor, size } : null;
   }
 
   /** Records one chunk's sightings and moves the cursor, in one transaction. */

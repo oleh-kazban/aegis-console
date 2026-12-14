@@ -1,9 +1,6 @@
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-
-import { type DatabaseInstance, initDatabase, type Server, servers } from '@aegis/database';
+import { describe, expect, it, vi } from 'vitest';
 
 import { CAN_LINK_FILES } from '../../routes/__fixtures__/players-harness';
 
@@ -15,80 +12,27 @@ import {
   STEAM_BOB,
   STEAM_CARA,
 } from './__fixtures__/rpt';
-import { PlayerRosterService } from './player-roster.service';
-import { parseConnectLine, RptIdentityReader, rptStartTime } from './rpt-identity-reader';
+import {
+  append,
+  at,
+  DAY,
+  FILE,
+  installDir,
+  line,
+  names,
+  NOW,
+  profileDir,
+  reader,
+  roster,
+  server,
+  stored,
+  useRptReaderHarness,
+  warn,
+  write,
+} from './__fixtures__/rpt-reader-harness';
+import { parseConnectLine, rptStartTime } from './rpt-identity-reader';
 
-/** Local time, as the log is written. */
-const at = (day: number, hour: number, minute = 0, second = 0) =>
-  new Date(2026, 11, day, hour, minute, second);
-const NOW = at(12, 12).getTime();
-const DAY = 24 * 60 * 60 * 1000;
-const FILE = rptName('2026-12-10_10-00-00');
-
-let installDir: string;
-let profileDir: string;
-let instance: DatabaseInstance;
-let roster: PlayerRosterService;
-let server: Server;
-let warn: ReturnType<typeof vi.fn<(details: object, message: string) => void>>;
-
-beforeEach(() => {
-  installDir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'aegis-rpt-')));
-  profileDir = path.join(installDir, 'profiles');
-  fs.mkdirSync(profileDir);
-  instance = initDatabase({ dbPath: ':memory:' });
-  const now = new Date();
-  instance.db
-    .insert(servers)
-    .values({
-      id: 'a',
-      name: 'A',
-      installPath: installDir,
-      profilePath: 'profiles',
-      missionPath: 'mpmissions/dayzOffline.chernarusplus',
-      createdAt: now,
-      updatedAt: now,
-    })
-    .run();
-  server = instance.db.select().from(servers).get() as Server;
-  roster = new PlayerRosterService({ db: instance.db });
-  warn = vi.fn();
-});
-
-afterEach(() => {
-  instance.close();
-  fs.rmSync(installDir, { recursive: true, force: true });
-});
-
-const reader = (chunkBytes?: number) =>
-  new RptIdentityReader({
-    db: instance.db,
-    roster,
-    logger: { warn },
-    now: () => NOW,
-    chunkBytes,
-  });
-
-function write(name: string, text: string, modifiedAt = NOW): string {
-  const file = path.join(profileDir, name);
-  fs.writeFileSync(file, text);
-  fs.utimesSync(file, new Date(modifiedAt), new Date(modifiedAt));
-  return file;
-}
-
-function append(file: string, text: string): void {
-  fs.appendFileSync(file, text);
-  fs.utimesSync(file, new Date(NOW), new Date(NOW));
-}
-
-const stored = () =>
-  roster
-    .list('a')
-    .map(({ name, steam64, lastSeenAt }) => ({ name, steam64, lastSeenAt }))
-    .sort((a, b) => a.name.localeCompare(b.name));
-const names = () => stored().map(player => player.name);
-const line = (time: string, name = 'Alice', steam64 = STEAM_ALICE) =>
-  `${connectLine(time, name, steam64)}\n`;
+useRptReaderHarness();
 
 describe('parseConnectLine', () => {
   it.each([
