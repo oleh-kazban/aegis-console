@@ -12,7 +12,7 @@ export const serverQueryKeys = {
   launchCommand: (id: string) => [...serverQueryKeys.all, 'launch-command', id] as const,
   /** Live A2S info of a running server (DSM-00190). */
   query: (id: string) => [...serverQueryKeys.all, 'query', id] as const,
-  /** Players connected to a running server (DSM-00195). */
+  /** Every player of a server: online, stored, banned and whitelisted (DSM-00368). */
   players: (id: string) => [...serverQueryKeys.all, 'players', id] as const,
   /** Process and host samples of a server (DSM-00177); SSE appends to it. */
   telemetry: (id: string) => [...serverQueryKeys.all, 'telemetry', id] as const,
@@ -79,7 +79,7 @@ export const serverQueries = {
       meta: { suppressErrorToast: true },
     }),
   /**
-   * Connected players (DSM-00195). "Unavailable" is a normal answer and a failure shows inline,
+   * The players list (DSM-00368). "Unavailable" is a normal answer and a failure shows inline,
    * so this never toasts. Nothing is cached after the page is left: an old list must not return.
    */
   players: (id: string) =>

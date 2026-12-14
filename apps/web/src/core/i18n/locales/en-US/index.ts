@@ -59,6 +59,17 @@ export type NotificationCode =
   | 'RESTART_SCHEDULE_ENABLED'
   | 'RESTART_SCHEDULE_DISABLED'
   | 'RESTART_SCHEDULE_DELETED'
+  | 'PLAYER_KICKED'
+  | 'PLAYER_BANNED'
+  | 'BAN_SAVED_RELOADED'
+  | 'BAN_SAVED'
+  | 'BAN_SAVED_NOT_RELOADED'
+  | 'BAN_LIFTED_RELOADED'
+  | 'BAN_LIFTED'
+  | 'BAN_LIFTED_NOT_RELOADED'
+  | 'WHITELIST_ADDED'
+  | 'WHITELIST_BULK_ADDED'
+  | 'WHITELIST_REMOVED'
   | 'STEAM_SETTINGS_UPDATED'
   | 'STEAM_SESSION_CLEARED'
   | 'STEAM_AUTH_SUCCESS'
@@ -444,6 +455,26 @@ export const enUSTranslations: TranslationCatalog = {
       title: 'Restart Time Already Scheduled',
       description: 'A restart at {{timeOfDay}} is already scheduled for "{{name}}".',
     },
+    PLAYER_NOT_IN_SLOT: {
+      title: 'Player is no longer there',
+      description: 'Nothing was sent. The player left or the slot holds someone else.',
+    },
+    BAN_ALREADY_EXISTS: {
+      title: 'Player Already Banned',
+      description: 'A ban entry for this GUID or IP address already exists in bans.txt.',
+    },
+    BAN_NOT_FOUND: {
+      title: 'Ban Entry Not Found',
+      description: 'The selected ban entry was already removed or no longer exists.',
+    },
+    WHITELIST_ENTRY_EXISTS: {
+      title: 'Player Already Whitelisted',
+      description: 'This Steam64 or Bohemia UID is already listed in whitelist.txt.',
+    },
+    WHITELIST_ENTRY_NOT_FOUND: {
+      title: 'Whitelist Entry Not Found',
+      description: 'The selected player ID was already removed from whitelist.txt.',
+    },
   },
   validation: {
     REQUIRED: 'This field is required.',
@@ -570,6 +601,50 @@ export const enUSTranslations: TranslationCatalog = {
     RESTART_SCHEDULE_DELETED: {
       title: 'Restart Time Removed',
       description: 'The daily restart at {{time}} has been removed.',
+    },
+    PLAYER_KICKED: {
+      title: 'Player Kicked',
+      description: '{{name}} was kicked from the server.',
+    },
+    PLAYER_BANNED: {
+      title: 'Player Banned',
+      description: '{{name}} was banned.',
+    },
+    BAN_SAVED_RELOADED: {
+      title: 'Ban Added',
+      description: '{{target}} was banned. BattlEye reloaded the bans.',
+    },
+    BAN_SAVED: {
+      title: 'Ban Saved',
+      description: '{{target}} was banned. The ban is saved to bans.txt.',
+    },
+    BAN_SAVED_NOT_RELOADED: {
+      title: 'Ban Saved, Not Reloaded',
+      description: '{{target}} is saved as banned, but the running server did not reload bans.',
+    },
+    BAN_LIFTED_RELOADED: {
+      title: 'Ban Lifted',
+      description: 'Ban lifted. BattlEye reloaded the bans.',
+    },
+    BAN_LIFTED: {
+      title: 'Ban Lifted',
+      description: 'Ban lifted. The change is saved to bans.txt.',
+    },
+    BAN_LIFTED_NOT_RELOADED: {
+      title: 'Lift Saved, Not Reloaded',
+      description: 'The lift is saved, but the running server did not reload bans.',
+    },
+    WHITELIST_ADDED: {
+      title: 'Added to Whitelist',
+      description: 'Player added to whitelist.txt.',
+    },
+    WHITELIST_BULK_ADDED: {
+      title: 'Added to Whitelist',
+      description: 'Entries added to whitelist.txt: {{added}}. Already listed: {{skipped}}.',
+    },
+    WHITELIST_REMOVED: {
+      title: 'Removed from Whitelist',
+      description: 'Entry removed from whitelist.txt.',
     },
     SERVER_FORCE_STOPPED: {
       title: 'Server Force-Stopped',

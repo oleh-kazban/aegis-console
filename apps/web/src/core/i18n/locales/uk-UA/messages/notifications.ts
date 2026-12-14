@@ -82,6 +82,50 @@ export const notificationsUkUA = {
     title: 'Час перезапуску видалено',
     description: 'Щоденний перезапуск о {{time}} видалено.',
   },
+  PLAYER_KICKED: {
+    title: 'Гравця вигнано',
+    description: 'Гравця {{name}} вигнано з сервера.',
+  },
+  PLAYER_BANNED: {
+    title: 'Гравця заблоковано',
+    description: 'Гравця {{name}} заблоковано.',
+  },
+  BAN_SAVED_RELOADED: {
+    title: 'Бан додано',
+    description: '{{target}}: заблоковано. BattlEye перезавантажив бани.',
+  },
+  BAN_SAVED: {
+    title: 'Бан збережено',
+    description: '{{target}}: заблоковано. Бан збережено в bans.txt.',
+  },
+  BAN_SAVED_NOT_RELOADED: {
+    title: 'Бан збережено без перезавантаження',
+    description: '{{target}}: бан збережено, але запущений сервер не перезавантажив бани.',
+  },
+  BAN_LIFTED_RELOADED: {
+    title: 'Бан знято',
+    description: 'Бан знято. BattlEye перезавантажив бани.',
+  },
+  BAN_LIFTED: {
+    title: 'Бан знято',
+    description: 'Бан знято. Зміну збережено в bans.txt.',
+  },
+  BAN_LIFTED_NOT_RELOADED: {
+    title: 'Зняття збережено без перезавантаження',
+    description: 'Зняття бану збережено, але запущений сервер не перезавантажив бани.',
+  },
+  WHITELIST_ADDED: {
+    title: 'Додано в білий список',
+    description: 'Гравця додано до whitelist.txt.',
+  },
+  WHITELIST_BULK_ADDED: {
+    title: 'Додано в білий список',
+    description: 'Додано записів до whitelist.txt: {{added}}. Уже у списку: {{skipped}}.',
+  },
+  WHITELIST_REMOVED: {
+    title: 'Видалено з білого списку',
+    description: 'Запис видалено з whitelist.txt.',
+  },
   SERVER_FORCE_STOPPED: {
     title: 'Сервер примусово зупинено',
     description: 'Процес «{{name}}» завершено. Прогрес після останнього збереження втрачено.',
