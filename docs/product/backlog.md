@@ -2,7 +2,7 @@
 
 > **Project Acronym:** `DSM`
 > **Last Updated:** `2026-12-14`
-> **Next Available ID:** `DSM-00370`
+> **Next Available ID:** `DSM-00371`
 
 ---
 
@@ -262,6 +262,7 @@
 | `DSM-00367` | Set the player warning times per server                                                  | `Story` | `P2 (Medium)`   | `DONE`      | `DSM-00364`                                                     |
 | `DSM-00368` | Players page: one table of online, offline, banned and whitelisted players               | `Story` | `P1 (High)`     | `DONE`      | `DSM-00195`                                                     |
 | `DSM-00369` | Refresh the Players page over SSE instead of polling                                     | `Story` | `P3 (Low)`      | `BACKLOG`   | `DSM-00368`, `DSM-00173`                                        |
+| `DSM-00370` | Push the dashboard server query over SSE instead of polling                              | `Story` | `P3 (Low)`      | `BACKLOG`   | `DSM-00190`, `DSM-00173`                                        |
 
 ---
 
@@ -515,7 +516,7 @@
 - **Type**: `Epic`
 - **Status**: `BACKLOG`
 - **Depends On**: `DSM-00173`–`DSM-00175`
-- **Child Items**: `DSM-00173` (Shared web SSE subscription that updates the query cache), `DSM-00174` (Replay missed SSE events after reconnect (Last-Event-ID)), `DSM-00175` (Move the Steam auth challenge onto the shared SSE subscription), `DSM-00369` (Refresh the Players page over SSE instead of polling).
+- **Child Items**: `DSM-00173` (Shared web SSE subscription that updates the query cache), `DSM-00174` (Replay missed SSE events after reconnect (Last-Event-ID)), `DSM-00175` (Move the Steam auth challenge onto the shared SSE subscription), `DSM-00369` (Refresh the Players page over SSE instead of polling), `DSM-00370` (Push the dashboard server query over SSE instead of polling).
 - **High-Level Requirements**:
   Deliver a resilient Server-Sent Events (SSE) streaming infrastructure in Fastify broadcasting live operational telemetry and background task events to connected web clients (`/api/v1/servers/:id/telemetry/stream`). Implement bounded ring buffers, heartbeat keep-alive pings, and reconnection resume cursors (`Last-Event-ID`). Build the frontend `useServerTelemetry` hook in `apps/web` that feeds incoming telemetry frames directly into the TanStack Query cache without DOM thrashing or redundant polling.
 - **Scope Boundaries**:
@@ -4268,5 +4269,20 @@
 - **Scope Boundaries**:
   - **Included**: The change signal from the player tracker and the moderation actions, the web subscription, a fallback while the stream is down, tests.
   - **Excluded / Deferred**: Reacting to BattlEye's connect and disconnect messages (needs a captured message format); a live ping value.
+
+---
+
+### [DSM-00370] Push the dashboard server query over SSE instead of polling
+
+- **Priority**: `P3 (Low)`
+- **Type**: `Story`
+- **Status**: `BACKLOG`
+- **Parent**: `DSM-00115`
+- **Depends On**: `DSM-00190`, `DSM-00173`
+- **High-Level Requirements**:
+  The dashboard players card stops asking `GET /servers/:id/query` every 5 s. Aegis sends the A2S query to each running server on its own timer and pushes the answer over SSE when it changes, as the telemetry cards already do. A page loads the value once and then only listens. The number of requests no longer grows with the number of open tabs.
+- **Scope Boundaries**:
+  - **Included**: The server-side query timer, the SSE event and its contract, the web subscription, a refetch after a broken stream, tests.
+  - **Excluded / Deferred**: The Players page (`DSM-00369`); removing the query timer itself, because the game cannot push A2S.
 
 ---
