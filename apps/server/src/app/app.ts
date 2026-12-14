@@ -43,7 +43,7 @@ import { registerWorkshopRoutes } from '../routes/workshop';
 import { LoginAttemptGuard } from '../services/identity/attempt-guard';
 import { findLiveSession, touchSession } from '../services/identity/sessions';
 import { clientAddress } from '../services/identity/sign-in';
-import { PlayerListService, type PlayerRconFactory } from '../services/players/player-list.service';
+import type { PlayerRconFactory } from '../services/players/player-list.service';
 import { type A2sQueryFn, ServerQueryService } from '../services/query/server-query.service';
 import { sseHub } from '../services/realtime/sse-hub';
 import { SseTicketStore } from '../services/realtime/sse-ticket-store';
@@ -61,6 +61,7 @@ import { ServerTelemetryService } from '../services/telemetry/server-telemetry.s
 import { sendApiError } from '../utils/api-error';
 import { serializeRequest } from '../utils/log-redaction';
 
+import { registerPlayerServices } from './player-services';
 import { registerRestartScheduling } from './restart-scheduling';
 import { enforceRoleGate } from './role-guards';
 import { registerSecurityHeaders } from './security-headers';
@@ -138,8 +139,10 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
     }),
   );
 
-  const playerList = new PlayerListService({ rcon: options.playerRconFactory, logger: app.log });
-  app.decorate('playerList', playerList);
+  registerPlayerServices(app, dbInstance, {
+    backupRootDir: paths.configBackups,
+    rcon: options.playerRconFactory,
+  });
 
   const processManager = options.processManager ?? createProcessManager();
   const lifecycle = new ServerLifecycleService(
@@ -165,7 +168,7 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
           'status' in data &&
           data.status !== SERVER_STATUS.RUNNING
         ) {
-          playerList.release(data.serverId);
+          app.playerList.release(data.serverId);
         }
         sseHub.broadcast(event, data);
       },
@@ -206,7 +209,6 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
   // Only timers stop; DayZ processes keep running across DSM restarts (DSM-00160 D1).
   app.addHook('onClose', async () => {
     sseHub.setSessionCheck(null);
-    playerList.close();
     await lifecycle.close();
   });
 

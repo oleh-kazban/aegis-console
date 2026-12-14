@@ -136,7 +136,10 @@ describe('PlayerListService unavailable states', () => {
     ['unreachable', 'unreachable'],
   ] as const)('answers for a login that ends in %s with %s', async (error, reason) => {
     rcon.loginResult = { ok: false, error, message: 'x' };
-    await expect(service.get(server())).resolves.toEqual({ available: false, reason });
+    await expect(service.get(server())).resolves.toEqual({
+      available: false,
+      reason,
+    });
     expect(rcon.commands).toEqual([]);
     expect(rcon.open).toBe(0);
   });
@@ -146,7 +149,10 @@ describe('PlayerListService unavailable states', () => {
     ['connection_lost', 'unreachable'],
   ] as const)('discards the session when the command ends in %s', async (error, reason) => {
     rcon.commandResult = () => ({ ok: false, error, message: 'x' });
-    await expect(service.get(server())).resolves.toEqual({ available: false, reason });
+    await expect(service.get(server())).resolves.toEqual({
+      available: false,
+      reason,
+    });
     expect(rcon.open).toBe(0);
     // No retry inside the request.
     expect(rcon.commands).toEqual(['players']);
