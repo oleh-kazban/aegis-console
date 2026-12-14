@@ -6,6 +6,10 @@ import type { DatabaseInstance, DsmDatabase } from '@aegis/database';
 import type { DataPaths } from '../config/data-dir';
 import type { LoginAttemptGuard } from '../services/identity/attempt-guard';
 import type { PlayerListService } from '../services/players/player-list.service';
+import type { PlayerModerationService } from '../services/players/player-moderation.service';
+import type { PlayerRosterService } from '../services/players/player-roster.service';
+import type { PlayerTracker } from '../services/players/player-tracker';
+import type { PlayerWhitelistService } from '../services/players/player-whitelist.service';
 import type { ServerQueryService } from '../services/query/server-query.service';
 import type { SseHub } from '../services/realtime/sse-hub';
 import type { SseTicketStore } from '../services/realtime/sse-ticket-store';
@@ -46,6 +50,10 @@ declare module 'fastify' {
     restartScheduler: RestartSchedulerService;
     serverQuery: ServerQueryService;
     playerList: PlayerListService;
+    playerRoster: PlayerRosterService;
+    playerTracker: PlayerTracker;
+    playerModeration: PlayerModerationService;
+    playerWhitelist: PlayerWhitelistService;
     telemetry: ServerTelemetryService;
     steamSettingsService: SteamSettingsService;
   }

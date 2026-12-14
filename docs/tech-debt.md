@@ -147,7 +147,7 @@ The cross-cutting scan covered every component for deprecated React APIs, hardco
 - **Evidence:** `Tabs.tsx:110` uses `h-8` for the `segmented` variant. The standard for interactive controls is 36 px (`h-9`). One call site uses the variant.
 - **Recommendation:** use `h-9`, or document tabs as a separate control class.
 - **Decision:** yes.
-- **Resolved (UI foundations, part A).** Segmented `Tabs` are `h-9`.
+- **Resolved (UI foundations, part A).** Segmented `Tabs` are 36 px high: the whole list, with `h-7.5` triggers inside `p-0.5` and the border.
 
 #### TD-UI-013 · `customClassName` duplicates `containerClassName` (resolved) · Medium
 

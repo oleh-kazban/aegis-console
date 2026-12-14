@@ -49,6 +49,33 @@ describe('redactUrl (DSM-00348)', () => {
   );
 });
 
+describe('redactUrl ban targets (SR-3)', () => {
+  const base = '/api/v1/servers/11111111-1111-4111-8111-111111111111/bans';
+
+  it.each(['203.0.113.7', '203%2E0%2E113%2E7', '0123456789abcdef0123456789abcdef'])(
+    'hides the target %s of a lift-ban request',
+    target => {
+      expect(redactUrl(`${base}/${target}`)).toBe(`${base}/[REDACTED]`);
+    },
+  );
+
+  it('keeps the query and still redacts its credentials', () => {
+    expect(redactUrl(`${base}/203.0.113.7?token=abc&x=1`)).toBe(
+      `${base}/[REDACTED]?token=[REDACTED]&x=1`,
+    );
+  });
+
+  it('leaves the ban list path alone', () => {
+    expect(redactUrl(base)).toBe(base);
+  });
+
+  it('applies to the request log fields', () => {
+    const request = { method: 'DELETE', url: `${base}/203.0.113.7`, host: 'h', ip: '::1' };
+
+    expect(serializeRequest(request as unknown as FastifyRequest).url).toBe(`${base}/[REDACTED]`);
+  });
+});
+
 describe('serializeRequest', () => {
   it("keeps Fastify's default request fields with a redacted URL", () => {
     const request = {

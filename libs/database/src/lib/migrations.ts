@@ -585,6 +585,46 @@ export const migrations: DsmMigration[] = [
       }
     },
   },
+  {
+    id: '0022_server_players',
+    name: 'Persist seen players per server for offline lookup and moderation',
+    up: (sqlite: Database.Database) => {
+      sqlite.exec(`
+        CREATE TABLE IF NOT EXISTS server_players (
+          id TEXT PRIMARY KEY,
+          server_id TEXT NOT NULL REFERENCES servers(id) ON DELETE CASCADE,
+          guid TEXT NOT NULL,
+          last_name TEXT NOT NULL,
+          last_ip TEXT NOT NULL,
+          first_seen_at INTEGER NOT NULL,
+          last_seen_at INTEGER NOT NULL
+        );
+        CREATE UNIQUE INDEX IF NOT EXISTS uidx_server_players_server_guid
+          ON server_players (server_id, guid);
+        CREATE INDEX IF NOT EXISTS idx_server_players_server_last_seen
+          ON server_players (server_id, last_seen_at DESC);
+      `);
+    },
+  },
+  {
+    id: '0023_player_identity',
+    name: 'Store the Steam64 of seen players and how far each RPT log was read',
+    up: (sqlite: Database.Database) => {
+      const columns = sqlite.pragma('table_info(server_players)') as { name: string }[];
+      if (!columns.some(column => column.name === 'steam64')) {
+        sqlite.exec('ALTER TABLE server_players ADD COLUMN steam64 TEXT;');
+      }
+      sqlite.exec(`
+        CREATE TABLE IF NOT EXISTS server_rpt_cursors (
+          server_id TEXT NOT NULL REFERENCES servers(id) ON DELETE CASCADE,
+          file_name TEXT NOT NULL,
+          "offset" INTEGER NOT NULL,
+          last_line_at INTEGER NOT NULL,
+          PRIMARY KEY (server_id, file_name)
+        );
+      `);
+    },
+  },
 ];
 
 export function runMigrations(sqlite: Database.Database, options?: MigrationOptions): void {

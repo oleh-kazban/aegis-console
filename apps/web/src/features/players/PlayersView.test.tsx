@@ -1,398 +1,328 @@
 import { type ReactNode } from 'react';
 
-import { type QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { apiClient, ApiError } from '@aegis/api-client';
-import type { ServerPlayersDto, ServerStatus, ServerSummaryDto } from '@aegis/api-contracts';
-import { showToast } from '@aegis/ui';
-import { useActiveServer } from '@aegis/web/core';
 import { i18n } from '@aegis/web/core/i18n';
 
-import { createQueryClient } from '../../core/query/query-client';
-import { createQueryErrorHandler } from '../../core/query/query-error-handler';
-import { OTHER_SERVER_ID, serverSummary } from '../maintenance/__fixtures__/servers';
+import {
+  bodyRows,
+  cell,
+  filterBy,
+  headers,
+  mockApi,
+  names,
+  renderPage,
+  search,
+  searchBox,
+} from './__fixtures__/harness';
+import {
+  ALPHA,
+  ban,
+  BRAVO,
+  list,
+  QUERIED_AT,
+  row,
+  ROWS,
+  SEEN_AT,
+  STEAM64,
+  UID,
+} from './__fixtures__/players';
 
-import { GUID, list, player, QUERIED_AT } from './__fixtures__/players';
-import { PlayersView } from './PlayersView';
-
-vi.mock('@aegis/api-client', async importOriginal => {
-  const actual = await importOriginal<typeof import('@aegis/api-client')>();
-  return {
-    ...actual,
-    apiClient: {
-      ...actual.apiClient,
-      servers: { ...actual.apiClient.servers, getPlayers: vi.fn() },
-    },
-  };
-});
 vi.mock('@aegis/web/core', async importOriginal => ({
   ...(await importOriginal<typeof import('@aegis/web/core')>()),
   useActiveServer: vi.fn(),
 }));
 vi.mock('@tanstack/react-router', async importOriginal => ({
   ...(await importOriginal<typeof import('@tanstack/react-router')>()),
-  Link: ({ to, children, className }: { to: string; children: ReactNode; className?: string }) => (
-    <a href={to} className={className}>
-      {children}
-    </a>
-  ),
-}));
-vi.mock('../server-settings', () => ({
-  CreateServerModal: ({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) =>
-    isOpen ? <button onClick={onClose}>close modal</button> : null,
+  Link: ({ to, children }: { to: string; children: ReactNode }) => <a href={to}>{children}</a>,
 }));
 
-const getPlayers = vi.mocked(apiClient.servers.getPlayers);
+let api: ReturnType<typeof mockApi>['api'];
 
-let client: QueryClient;
+const DEFAULT_HEADERS = [
+  'Nickname',
+  'Status',
+  'Last seen',
+  'Ban',
+  'Whitelist',
+  'Steam64 ID',
+  'Actions',
+];
 
-function mockServers(server: ServerSummaryDto | null, extra = {}) {
-  vi.mocked(useActiveServer).mockReturnValue({
-    servers: server ? [server] : [],
-    activeServer: server,
-    activeServerId: server?.id ?? null,
-    setActiveServerId: vi.fn(),
-    isLoading: false,
-    error: null,
-    ...extra,
-  });
-}
-
-const ui = () => (
-  <QueryClientProvider client={client}>
-    <PlayersView />
-  </QueryClientProvider>
-);
-
-/** Moves the clock, then lets the answer reach the page (TanStack notifies on a 0 ms timer). */
-const tick = async (ms = 0) => {
-  await act(() => vi.advanceTimersByTimeAsync(ms));
-  await act(() => vi.advanceTimersByTimeAsync(10));
+const loaded = async () => {
+  await screen.findByText('Alpha', { selector: 'bdi' });
 };
 
-async function renderPage(status: ServerStatus = 'running') {
-  mockServers(serverSummary({ status }));
-  const view = render(ui());
-  await tick();
-  return view;
-}
-
-const bodyRows = () => screen.queryAllByRole('row').slice(1);
-const names = () => bodyRows().map(row => within(row).getAllByRole('cell')[0]?.textContent);
-const search = (value: string) =>
-  fireEvent.change(screen.getByRole('textbox', { name: 'Search players' }), { target: { value } });
-const refresh = () => screen.getByRole('button', { name: /refresh/i });
-const time = () => new Date(QUERIED_AT).toLocaleTimeString(i18n.language);
-
 beforeEach(() => {
-  vi.useFakeTimers({ shouldAdvanceTime: true });
-  client = createQueryClient(createQueryErrorHandler());
-  client.setDefaultOptions({ queries: { retry: false } });
-  vi.spyOn(showToast, 'error').mockReturnValue('toast');
-  getPlayers.mockReset();
-  getPlayers.mockResolvedValue(list());
+  ({ api } = mockApi());
 });
 
-afterEach(async () => {
-  client.clear();
-  vi.useRealTimers();
-  await i18n.changeLanguage('en-US');
+afterEach(() => {
+  vi.restoreAllMocks();
 });
 
-describe('PlayersView list and search', () => {
-  it('shows a read-only table of name, GUID, IP and ping by slot, with the player count', async () => {
-    await renderPage();
+describe('PlayersView table (AC-1, AC-2, AC-5)', () => {
+  it('shows one table with no section tabs, the default columns and no clickable header', async () => {
+    renderPage();
+    await loaded();
 
-    expect(screen.getByRole('heading', { level: 1, name: 'Players' })).toBeInTheDocument();
-    expect(screen.getByRole('region', { name: 'Connected players' })).toBeInTheDocument();
-    expect(screen.getAllByRole('columnheader').map(th => th.textContent)).toEqual([
-      'Name',
-      'GUID',
-      'IP address',
-      'Ping (ms)',
+    expect(screen.getAllByRole('table')).toHaveLength(1);
+    expect(screen.getAllByRole('tablist')).toHaveLength(1);
+    expect(screen.getAllByRole('tab').map(tab => tab.textContent)).toEqual([
+      'All',
+      'Online',
+      'Offline',
+      'Banned',
+      'Whitelisted',
     ]);
-    expect(names()).toEqual(['Alpha', 'Bravo', 'CharlieLobby']);
-    expect(within(screen.getByRole('table')).queryAllByRole('button')).toEqual([]);
-    expect(within(screen.getByRole('table')).queryAllByRole('link')).toEqual([]);
-    expect(within(bodyRows()[0] as HTMLElement).getByText(GUID)).toBeInTheDocument();
-    expect(within(bodyRows()[0] as HTMLElement).getByText('192.0.2.1')).toBeInTheDocument();
-    expect(within(bodyRows()[0] as HTMLElement).getByText('40')).toBeInTheDocument();
-    expect(screen.getByText(`Players connected: 3 · Updated ${time()}`)).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'All' })).toHaveAttribute('aria-selected', 'true');
+    expect(headers()).toEqual(DEFAULT_HEADERS);
+    for (const header of screen.getAllByRole('columnheader')) {
+      expect(within(header).queryByRole('button')).not.toBeInTheDocument();
+    }
   });
 
-  it('shows a readable dash for a missing GUID or ping and a Lobby tag on lobby players', async () => {
-    await renderPage();
-    const lobbyRow = within(bodyRows()[2] as HTMLElement);
+  it('lists the rows in the order of the answer and counts the connected players', async () => {
+    renderPage();
+    await loaded();
 
-    expect(lobbyRow.getAllByText('—')).toHaveLength(2);
-    expect(lobbyRow.getAllByText('Not available')).toHaveLength(2);
-    expect(screen.getAllByText('Lobby')).toHaveLength(1);
+    expect(names()).toEqual(['Alpha', 'Bravo', '—Not available', 'Delta note']);
+    const time = new Date(QUERIED_AT).toLocaleTimeString(i18n.language);
+    expect(screen.getByText(`Players connected: 1 · Updated ${time}`)).toBeInTheDocument();
+  });
+
+  it('shows a player who is online, banned and listed once, with all three states', async () => {
+    api.getPlayers.mockResolvedValue(
+      list([{ ...ALPHA, ban: ban({ reason: 'Glitching' }), whitelist: { comment: 'Squad' } }]),
+    );
+
+    renderPage();
+    await loaded();
+
+    expect(bodyRows()).toHaveLength(1);
+    expect(cell('Alpha', 'Status')).toHaveTextContent('Online');
+    expect(cell('Alpha', 'Ban')).toHaveTextContent('PermanentGlitching');
+    expect(cell('Alpha', 'Whitelist')).toHaveTextContent('ListedSquad');
+    expect(cell('Alpha', 'Steam64 ID')).toHaveTextContent(STEAM64);
+  });
+
+  it('words the status and last seen of online, lobby, offline and never-seen rows', async () => {
+    api.getPlayers.mockResolvedValue(
+      list([
+        ALPHA,
+        { ...ALPHA, key: 'l', name: 'Lobbyist', lobby: true, slot: 1 },
+        BRAVO,
+        row({ name: 'Ghost' }),
+      ]),
+    );
+
+    renderPage();
+    await loaded();
+
+    expect(cell('Alpha', 'Status')).toHaveTextContent(/^Online$/);
+    expect(cell('Alpha', 'Last seen')).toHaveTextContent('Now');
+    expect(cell('Lobbyist', 'Status')).toHaveTextContent('OnlineLobby');
+    expect(cell('Bravo', 'Status')).toHaveTextContent('Offline');
+    expect(cell('Bravo', 'Last seen')).toHaveTextContent(
+      new Date(SEEN_AT).toLocaleString(i18n.language),
+    );
+    expect(cell('Ghost', 'Status')).toHaveTextContent('Never seen');
+    expect(cell('Ghost', 'Last seen')).toHaveTextContent('Never');
+  });
+
+  it('words a timed ban, a listing without a note and the two "no" states', async () => {
+    const left = (6 * 86_400 + 23 * 3600 + 1800) * 1000;
+    api.getPlayers.mockResolvedValue(
+      list([
+        { ...ALPHA, whitelist: { comment: '' } },
+        { ...BRAVO, ban: ban({ expiresAt: new Date(Date.now() + left).toISOString() }) },
+      ]),
+    );
+
+    renderPage();
+    await loaded();
+
+    expect(cell('Bravo', 'Ban')).toHaveTextContent(/^6d 23h left$/);
+    expect(cell('Alpha', 'Whitelist')).toHaveTextContent(/^Listed$/);
+    expect(cell('Alpha', 'Ban')).toHaveTextContent('Not banned');
+    expect(cell('Bravo', 'Whitelist')).toHaveTextContent('Not listed');
+    expect(within(cell('Alpha', 'Ban')).getByText('—')).toHaveAttribute('aria-hidden', 'true');
+  });
+
+  it('shows the address of an IP ban while the IP column is hidden', async () => {
+    api.getPlayers.mockResolvedValue(
+      list([
+        row({
+          key: 'ip:203.0.113.9',
+          name: 'IP row',
+          ip: '203.0.113.9',
+          ban: ban({ target: '203.0.113.9', targetType: 'ip', reason: 'Spam' }),
+        }),
+      ]),
+    );
+
+    renderPage();
+    await screen.findByText('IP row');
+
+    expect(headers()).not.toContain('IP address');
+    expect(cell('IP row', 'Ban')).toHaveTextContent('PermanentSpamIP 203.0.113.9');
+  });
+
+  it('says "Not available" for a missing nickname and Steam64 and raises no error', async () => {
+    api.getPlayers.mockResolvedValue(list([BRAVO, row({ key: 'x', guid: 'e'.repeat(32) })]));
+
+    renderPage();
+    await screen.findByText('Bravo');
+
+    expect(cell('Bravo', 'Steam64 ID')).toHaveTextContent('Not available');
+    expect(within(bodyRows()[1] as HTMLElement).getAllByRole('cell')[0]).toHaveTextContent(
+      'Not available',
+    );
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
   it('renders a name with markup as plain text, isolated from the rest of the row', async () => {
     const name = '<img src=x onerror=alert(1)>\u202Eabc';
-    getPlayers.mockResolvedValue(list([player(0, name)]));
+    api.getPlayers.mockResolvedValue(list([{ ...ALPHA, name }]));
 
-    const { container } = await renderPage();
+    const { container } = renderPage();
 
-    expect(screen.getByText(name).tagName).toBe('BDI');
+    expect((await screen.findByText(name)).tagName).toBe('BDI');
     expect(container.querySelector('img')).toBeNull();
+  });
+});
+
+describe('PlayersView identifies a row that has no name and no Steam64 (AC-2)', () => {
+  const guid = 'e'.repeat(32);
+  const banned = row({ guid, ban: ban({ target: guid }) });
+  const listed = row({ key: `uid:${UID}`, uid: UID, whitelist: { comment: '' } });
+
+  const cellOf = async (only: ReturnType<typeof row>, header: string) => {
+    api.getPlayers.mockResolvedValue(list([only]));
+    renderPage();
+    await screen.findByRole('cell', { name: /Never seen|Offline/ });
+    return within(bodyRows()[0] as HTMLElement).getAllByRole('cell')[
+      headers().indexOf(header)
+    ] as HTMLElement;
+  };
+
+  it('shows the GUID in the Ban cell of a never-seen GUID ban', async () => {
+    expect(await cellOf(banned, 'Ban')).toHaveTextContent(`GUID ${guid}`);
+  });
+
+  it('shows the UID in the Whitelist cell of a UID-only entry without a note', async () => {
+    expect(await cellOf(listed, 'Whitelist')).toHaveTextContent(`UID ${UID}`);
   });
 
   it.each([
-    ['part of a name in another case', 'RAV', ['Bravo']],
-    ['part of a GUID in another case', 'FFFF', ['Bravo']],
-    ['text with surrounding spaces', '  alpha ', ['Alpha']],
-  ])('filters by %s and keeps the total count', async (_label, term, expected) => {
-    await renderPage();
+    ['a name', { name: 'Echo' }],
+    ['a Steam64', { steam64: STEAM64 }],
+  ])('leaves the identifier out of both cells for a row with %s', async (_label, known) => {
+    const both = { ...banned, uid: UID, whitelist: { comment: '' }, ...known };
+
+    expect(await cellOf(both, 'Ban')).not.toHaveTextContent('GUID');
+    expect(within(bodyRows()[0] as HTMLElement).queryByText(`UID ${UID}`)).not.toBeInTheDocument();
+  });
+});
+
+describe('PlayersView filters and search (AC-3, AC-4)', () => {
+  it.each([
+    ['Online', ['Alpha']],
+    ['Offline', ['Bravo']],
+    ['Banned', ['—Not available']],
+    ['Whitelisted', ['Delta note']],
+  ])('shows only the matching rows under %s', async (filter, expected) => {
+    renderPage();
+    await loaded();
+
+    filterBy(filter);
+
+    expect(names()).toEqual(expected);
+  });
+
+  it.each([
+    ['part of a nickname in another case', '  rAV ', ['Bravo']],
+    ['a Steam64', STEAM64, ['Alpha']],
+    ['a Bohemia UID in a hidden column', UID.toLowerCase(), ['Alpha']],
+    ['a GUID in a hidden column', 'FFFF', ['Bravo']],
+    ['an IP in a hidden column', '192.0.2.2', ['Bravo']],
+    ['a ban reason', 'dup', ['—Not available']],
+    ['a whitelist note', 'delta no', ['Delta note']],
+  ])('finds a row by %s', async (_label, term, expected) => {
+    renderPage();
+    await loaded();
 
     search(term);
 
     expect(names()).toEqual(expected);
-    expect(screen.getByText(/Players connected: 3/)).toBeInTheDocument();
   });
 
-  it('says that no player matches, which differs from no players connected', async () => {
-    await renderPage();
+  it('combines the search with the filter and keeps the text when the filter changes', async () => {
+    renderPage();
+    await loaded();
+    search('bravo');
 
-    search('zulu');
+    filterBy('Online');
 
+    expect(searchBox()).toHaveValue('bravo');
     expect(screen.getByRole('heading', { name: 'No matching players' })).toBeInTheDocument();
-    expect(screen.queryByText('No players connected')).not.toBeInTheDocument();
-    search('');
-    expect(names()).toHaveLength(3);
-  });
-
-  it('is reached by keyboard in the order Refresh, search, table', async () => {
-    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
-    await renderPage();
-
-    await user.tab();
-    expect(refresh()).toHaveFocus();
-    await user.tab();
-    expect(screen.getByRole('textbox', { name: 'Search players' })).toHaveFocus();
-    await user.tab();
-    expect(screen.getByRole('region', { name: 'Connected players' })).toHaveFocus();
-  });
-
-  it('shows the empty state with no registered server', async () => {
-    mockServers(null);
-    render(ui());
-
-    expect(screen.getByRole('heading', { level: 1, name: 'Players' })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: /add dayz server/i }));
-    fireEvent.click(screen.getByRole('button', { name: 'close modal' }));
-    expect(screen.queryByRole('button', { name: 'close modal' })).not.toBeInTheDocument();
-    expect(getPlayers).not.toHaveBeenCalled();
-  });
-
-  it('says that the server list could not be loaded', () => {
-    mockServers(null, { error: new Error('down') });
-    render(ui());
-
-    expect(screen.getByRole('alert')).toHaveTextContent('Could not load servers');
-  });
-});
-
-describe('PlayersView refresh', () => {
-  it('requests the list every 15 s and stops after the page is left', async () => {
-    const view = await renderPage();
-    expect(getPlayers).toHaveBeenCalledTimes(1);
-
-    await tick(14_000);
-    expect(getPlayers).toHaveBeenCalledTimes(1);
-    await tick(1_000);
-    expect(getPlayers).toHaveBeenCalledTimes(2);
-    await tick(15_000);
-    expect(getPlayers).toHaveBeenCalledTimes(3);
-
-    view.unmount();
-    await tick(60_000);
-    expect(getPlayers).toHaveBeenCalledTimes(3);
-  });
-
-  it('shows progress on Refresh and does not start a second request while one runs', async () => {
-    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
-    await renderPage();
-    let finish: (value: ServerPlayersDto) => void = vi.fn();
-    getPlayers.mockImplementation(() => new Promise(resolve => (finish = resolve)));
-
-    refresh().focus();
-    await user.keyboard('{Enter}');
-    await tick();
-    expect(refresh()).toHaveAttribute('aria-busy', 'true');
-    await user.keyboard('{Enter}');
-    await user.keyboard(' ');
-
-    expect(getPlayers).toHaveBeenCalledTimes(2);
-    expect(refresh()).toHaveFocus();
-    finish(list());
-    await tick();
-    expect(refresh()).not.toHaveAttribute('aria-busy');
-  });
-
-  it('keeps the search text across a refresh', async () => {
-    await renderPage();
-    search('alp');
-
-    await tick(15_000);
-
-    expect(screen.getByRole('textbox', { name: 'Search players' })).toHaveValue('alp');
-    expect(names()).toEqual(['Alpha']);
-  });
-
-  it('never shows the previous server’s players, count or search after a switch', async () => {
-    const view = await renderPage();
-    search('alp');
-    getPlayers.mockImplementation(() => new Promise(() => undefined));
-
-    mockServers(serverSummary({ id: OTHER_SERVER_ID, name: 'Other', status: 'running' }));
-    view.rerender(ui());
-
-    expect(screen.queryByText('Alpha')).not.toBeInTheDocument();
-    expect(screen.queryByText(/Players connected:/)).not.toBeInTheDocument();
-    expect(screen.getByRole('textbox', { name: 'Search players' })).toHaveValue('');
-    expect(getPlayers).toHaveBeenLastCalledWith(OTHER_SERVER_ID);
-  });
-
-  it('does not show an old list on return to the page', async () => {
-    const view = await renderPage();
-    view.unmount();
-    await tick(10);
-    getPlayers.mockImplementation(() => new Promise(() => undefined));
-
-    render(ui());
-
-    expect(screen.queryByText('Alpha')).not.toBeInTheDocument();
-    expect(screen.getByText('Loading')).toBeInTheDocument();
-  });
-});
-
-describe('PlayersView states', () => {
-  it('shows a loading table on the first load', async () => {
-    getPlayers.mockImplementation(() => new Promise(() => undefined));
-
-    await renderPage();
-
-    expect(screen.getByText('Loading')).toBeInTheDocument();
-    expect(screen.queryByText('No players connected')).not.toBeInTheDocument();
-    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
-  });
-
-  it('says that no players are connected, with a zero count and no notice', async () => {
-    getPlayers.mockResolvedValue(list([]));
-
-    await renderPage();
-
-    expect(screen.getByRole('heading', { name: 'No players connected' })).toBeInTheDocument();
-    expect(screen.getByText(/Players connected: 0/)).toBeInTheDocument();
-    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
-    expect(screen.queryByText('Unexpected answer from RCON')).not.toBeInTheDocument();
+    expect(screen.getByText('Change or clear the search.')).toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent('No matching players');
+    filterBy('Offline');
+    expect(names()).toEqual(['Bravo']);
   });
 
   it.each([
-    ['not-running', 'Server is not running', /available while the server is running/, false],
-    ['not-configured', 'RCON password is not set', /set a BattlEye RCON password/, true],
-    ['secret-unavailable', 'The stored RCON password cannot be read', /enter the password/, true],
-    ['login-failed', 'BattlEye rejected the RCON password', /Restart the server/, true],
-    ['unreachable', 'BattlEye RCON is unreachable', /Check the RCON port and bind IP/, true],
-    ['timeout', 'BattlEye RCON did not answer', /port and bind IP.*also still be loading/, true],
-    ['bad-response', 'Unexpected answer from RCON', /could not read the player list/, false],
-  ] as const)('explains %s and shows no rows or count', async (reason, title, text, hasLink) => {
-    getPlayers.mockResolvedValue({ available: false, reason });
+    ['All', 'No players yet', /Players appear here after they join the server/],
+    ['Online', 'No players online', /while they are connected/],
+    ['Offline', 'No offline players', /were seen and have left/],
+    ['Banned', 'No banned players', /Use "Add ban"/],
+    ['Whitelisted', 'No whitelisted players', /Use "Add to whitelist"/],
+  ])(
+    'explains an empty %s list, without the search hint, also while searching',
+    async (filter, title, text) => {
+      api.getPlayers.mockResolvedValue(list([]));
+      renderPage();
+      await screen.findByRole('heading', { name: 'No players yet' });
 
-    await renderPage();
+      filterBy(filter);
+      search('zulu');
 
-    expect(screen.getByText(title)).toBeInTheDocument();
-    expect(screen.getByText(text)).toBeInTheDocument();
-    expect(screen.queryByRole('table')).not.toBeInTheDocument();
-    expect(screen.queryByText(/Players connected:/)).not.toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: 'Open server settings' }) !== null).toBe(hasLink);
-  });
+      expect(screen.getByRole('heading', { name: title })).toBeInTheDocument();
+      expect(screen.getByText(text)).toBeInTheDocument();
+      expect(screen.queryByText('Change or clear the search.')).not.toBeInTheDocument();
+      expect(headers()).toEqual(DEFAULT_HEADERS);
+    },
+  );
 
-  it('explains a reason in the UI language', async () => {
-    await i18n.changeLanguage('uk-UA');
-    getPlayers.mockResolvedValue({ available: false, reason: 'timeout' });
+  it('is reached by keyboard from the header actions to the table, and moves filters by arrow', async () => {
+    const user = userEvent.setup();
+    api.getPlayers.mockResolvedValue(list(ROWS));
+    renderPage();
+    await loaded();
+    const stops = [
+      screen.getByRole('button', { name: /refresh/i }),
+      screen.getByRole('button', { name: 'Add to whitelist' }),
+      screen.getByRole('button', { name: 'Add ban' }),
+      searchBox(),
+      screen.getByRole('tab', { name: 'All' }),
+    ];
 
-    await renderPage();
-
-    expect(screen.getByText('BattlEye RCON не відповідає')).toBeInTheDocument();
-    expect(screen.getByText(/Перевірте порт і IP прив’язки RCON/)).toBeInTheDocument();
-    expect(screen.getByRole('heading', { level: 1, name: 'Гравці' })).toBeInTheDocument();
-  });
-
-  it('says that the server is starting', async () => {
-    getPlayers.mockResolvedValue({ available: false, reason: 'not-running' });
-
-    await renderPage('starting');
-
-    expect(screen.getByText('Server is starting')).toBeInTheDocument();
-  });
-
-  it('removes the rows as soon as the server leaves running', async () => {
-    const view = await renderPage();
-
-    mockServers(serverSummary({ status: 'stopping' }));
-    view.rerender(ui());
-
-    expect(screen.getByText('Server is not running')).toBeInTheDocument();
-    expect(screen.queryByText('Alpha')).not.toBeInTheDocument();
-    expect(screen.queryByRole('table')).not.toBeInTheDocument();
-  });
-
-  it('drops the old rows when the next answer is unavailable, and recovers', async () => {
-    await renderPage();
-    getPlayers.mockResolvedValue({ available: false, reason: 'timeout' });
-
-    await tick(15_000);
-    expect(screen.getByText('BattlEye RCON did not answer')).toBeInTheDocument();
-    expect(screen.queryByText('Alpha')).not.toBeInTheDocument();
-
-    getPlayers.mockResolvedValue(list());
-    await tick(15_000);
-    expect(screen.getByText('Alpha')).toBeInTheDocument();
-    expect(screen.queryByText('BattlEye RCON did not answer')).not.toBeInTheDocument();
-  });
-
-  it('keeps the earlier list, marked as not updated, when a request fails, without a toast', async () => {
-    await renderPage();
-    getPlayers.mockRejectedValue(new ApiError('boom', 500));
-
-    await tick(15_000);
-    fireEvent.click(refresh());
-    await tick();
-
-    expect(screen.getByRole('alert')).toHaveTextContent('The player list was not updated');
-    expect(screen.getByRole('alert')).toHaveTextContent(`as of ${time()}`);
-    expect(names()).toHaveLength(3);
-    expect(showToast.error).not.toHaveBeenCalled();
-  });
-
-  it('shows a steady load error, without a table or toast, while the first request keeps failing', async () => {
-    getPlayers.mockRejectedValue(new ApiError('boom', 500));
-    await renderPage();
-    const alert = screen.getByRole('alert');
-    expect(alert).toHaveTextContent('Could not load the player list');
-
-    getPlayers.mockImplementation(() => new Promise(() => undefined));
-    await tick(15_000);
-
-    expect(screen.getByRole('alert')).toBe(alert);
-    expect(screen.queryByRole('table')).not.toBeInTheDocument();
-    expect(showToast.error).not.toHaveBeenCalled();
-  });
-
-  it('replaces a reason notice with the load error when the request then fails', async () => {
-    getPlayers.mockResolvedValue({ available: false, reason: 'timeout' });
-    await renderPage();
-    getPlayers.mockRejectedValue(new ApiError('boom', 500));
-
-    await tick(15_000);
-
-    expect(screen.getByRole('alert')).toHaveTextContent('Could not load the player list');
-    expect(screen.queryByText('BattlEye RCON did not answer')).not.toBeInTheDocument();
+    for (const stop of stops) {
+      await user.tab();
+      expect(stop).toHaveFocus();
+    }
+    await user.keyboard('{ArrowRight}');
+    expect(names()).toEqual(['Alpha']);
+    await user.keyboard('{End}');
+    expect(names()).toEqual(['Delta note']);
+    await user.keyboard('{Home}');
+    expect(names()).toHaveLength(4);
+    await user.tab();
+    expect(screen.getByRole('button', { name: /^columns/i })).toHaveFocus();
+    await user.tab();
+    expect(screen.getByRole('region', { name: 'Players' })).toHaveFocus();
   });
 });

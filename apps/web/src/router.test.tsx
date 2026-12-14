@@ -115,9 +115,9 @@ describe('Router Topology & Navigation', () => {
     });
   });
 
-  it('renders the Players page on /players', async () => {
+  it.each(['/players', '/players?tab=bans'])('renders the Players page on %s', async path => {
     vi.spyOn(apiClient.servers, 'list').mockResolvedValue([]);
-    renderRoute('/players', mockAdminAuth);
+    renderRoute(path, mockAdminAuth);
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Players' })).toBeInTheDocument();
     expect(await screen.findByRole('button', { name: /add dayz server/i })).toBeInTheDocument();

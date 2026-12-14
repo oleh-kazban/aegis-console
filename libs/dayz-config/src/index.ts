@@ -8,3 +8,4 @@ export * from './lib/rules';
 export * from './lib/template';
 export * from './lib/tokenizer';
 export * from './lib/types';
+export * from './lib/whitelist';

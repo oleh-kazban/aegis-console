@@ -51,6 +51,7 @@ The dashboard header pictures are static files in `public/assets/images/hero/`: 
 | `core/i18n`          | i18next setup and the message catalog                                                                        |
 | `core/navigation`    | Route paths, scopes, breadcrumbs and the sidebar configuration                                               |
 | `core/features`      | Module feature flags                                                                                         |
+| `core/table-columns` | Saved column choice of a table (order and visibility) and the pinned action column on phones                 |
 | `core/storage`       | Typed `localStorage` and `sessionStorage` drivers, validated with Zod                                        |
 | `core/layout`        | The layout store (mobile sidebar)                                                                            |
 | `core/markdown`      | A sanitized Markdown viewer, used by the help modal                                                          |

@@ -115,7 +115,7 @@ export function TabTrigger({
 
   const sizeStyles =
     variant === 'segmented'
-      ? 'h-9 px-3 rounded-lg focus-visible:focus-ring'
+      ? 'h-7.5 px-3 rounded-lg focus-visible:focus-inset-ring'
       : 'px-1.5 py-3 focus-visible:focus-inset-ring';
 
   return (
@@ -149,7 +149,7 @@ export function TabTrigger({
 function getTabListBaseStyles(variant: 'segmented' | 'underline', bordered: boolean): string {
   if (variant === 'segmented') {
     // eslint-disable-next-line aegis/no-arbitrary-value -- scrollbar-width has no Tailwind utility
-    return 'inline-flex max-w-full overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden items-center gap-1 p-1 rounded-xl bg-[var(--color-surface-subtle)] border border-[var(--color-border)] shadow-xs';
+    return 'inline-flex max-w-full overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden items-center gap-1 p-0.5 rounded-xl bg-[var(--color-surface-subtle)] border border-[var(--color-border)] shadow-xs';
   }
   const borderClass = bordered ? 'border-b border-[var(--color-border)]' : '';
   // eslint-disable-next-line aegis/no-arbitrary-value -- scrollbar-width has no Tailwind utility

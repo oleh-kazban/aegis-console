@@ -133,11 +133,19 @@ What does not exist yet:
 - Every server message is acknowledged with its sequence number. The text is discarded.
 - A held session sends an empty command every 30 s (BattlEye's idle limit is 45 s) and closes itself when one gets no answer. Short sessions have no keep-alive.
 
-Aegis sends these commands: `#shutdown` in the graceful stop, `say -1` for the stop warnings and their cancel notice, `players` for the player list, and the empty keep-alive. The broadcast command has no `#`: `#say -1` reaches nobody. Kicks, bans and messages typed by an operator are not built, except the text that replaces the first stop warning.
+Aegis sends these commands: `#shutdown` in the graceful stop, `say -1` for the stop warnings and their cancel notice, `players` for the player list, and the empty keep-alive. The broadcast command has no `#`: `#say -1` reaches nobody. Player moderation sends `kick <slot>`, `ban <slot> <minutes>` and `loadBans`. Messages typed by an operator are not built, except the text that replaces the first stop warning.
+
+**Kick and ban.** BattlEye addresses a player by slot, and slots can change. The request carries the GUID the operator saw. Aegis runs `players` right before the command and sends nothing unless that slot still holds the GUID (`PLAYER_NOT_IN_SLOT`). The slot can still change in the milliseconds between the two commands.
+
+**Editing `bans.txt` and `whitelist.txt`.** Aegis edits line by line. Comments, blank lines, unknown lines, non-ASCII text and line endings stay byte for byte. Only new input is validated. Adding a ban replaces the expired lines of the same target; an active one refuses the request. Lifting removes every line of the target. Each write is atomic and backed up, and a symlinked file or `BattlEye` folder is refused. After a ban change Aegis sends `loadBans` to a running server and reports `reloaded`, `not-reloaded` (starting, stopping or the command failed) or `not-running`.
+
+**Confirmed on a live Windows server (2026-12-14).** `kick <slot> <reason>` and `ban <slot> <minutes> <reason>` disconnect the player and show the reason in the game. A new ban is in `bans.txt` at once. After Aegis removes the line and sends `loadBans`, the player can join again without a restart.
+
+**Not verified against a real server.** Whether BattlEye later overwrites Aegis edits, what it replies on success and failure (a failure reply is not detected), whether slots are reused, and which ID and line format DayZ accepts in `whitelist.txt`.
 
 **Stop and restart warnings.** A delayed stop or restart sends an announcement at the start (the delay in minutes, rounded up), repeats it at the server's warning times (`player_warning_minutes`, set in the Stop and restart notifications card on the Maintenance page, default 30, 20, 15, 10, 5, 4, 3 and 2 minutes; only the marks below the delay), and always sends a final message with 1 minute left. A running countdown keeps the times it started with; after an Aegis restart, the resumed countdown uses the server's current times (`DSM-00367`). A delay of 60 s or less sends only the final message, at once. A custom operator message replaces the first message only (the announcement, or the final message of a short delay). The texts are in `libs/api-contracts` (`player-messages.ts`), in the server's player message language (`en-US` by default, or `uk-UA`). The stop fails when the first message cannot be sent; a later one that fails is only logged. Cancelling or replacing the stop, or the server leaving `running`, ends the countdown. A pending stop restored after an Aegis restart sends only the marks still ahead.
 
-**Player list.** `PlayerListService` holds one session per running server, opened by the first request and closed when the server leaves `running`, after 5 minutes without a request, or when Aegis shuts down. Nothing reconnects without a request. The graceful stop and the warnings keep their own short sessions. An unavailable list is a `200` answer with a reason.
+**Player list.** `PlayerListService` holds one session per running server, opened by the first page request, moderation command or background roster poll, and closed when the server leaves `running`, after 5 minutes without use, or when Aegis shuts down. Overlapping calls share one login. A repeating failure is logged once per reason. The background poll runs every 60 s and re-reads each server first, so a stopped server is not polled. The graceful stop and the warnings keep their own short sessions. An unavailable list is a `200` answer with a reason.
 
 **The `players` reply format** (`libs/rcon/src/lib/players.ts`) parsed correctly on a live Windows server with one connected player. The raw reply was not captured, so the example below is not a capture:
 
@@ -155,6 +163,7 @@ Any reply that does not match completely gives `bad-response`, never a shorter o
 ## 7. Logs
 
 - **RPT** (the engine log, `*.RPT` in the profile directory): the daemon finds the newest file, reads its tail on demand and follows it live (`log.lines` events). If the server has not written a file yet, the follower waits. The `LogViewer` colors a line as an error or a warning by matching the words `error`, `exception`, `fatal`, `crash`, `warning` and the script markers `(E)` and `(W)`. The page itself is a placeholder.
+- **Player identities:** every 15 s Aegis reads what was appended to the RPT files of each server and records the Steam64 from the line `Player "<name>" (steamID=<17 digits> pos=<...>) is connected`, with the GUID and UID derived from it ([player identity](player-identity.md)). This works without RCON and without an open page. `server_console.log` is not read for it. _Not verified:_ whether the line comes from the base game or a mod, and what `pos=` can contain.
 - **ADM and script logs:** _planned_ (`DSM-00212`, `DSM-00213`). The `adminLog` launch option already makes the server write the ADM file.
 
 ## 8. Web and server drift check

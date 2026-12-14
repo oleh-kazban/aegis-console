@@ -1,89 +1,124 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 
 import { useQuery } from '@tanstack/react-query';
-import { Link } from '@tanstack/react-router';
-import { RefreshCw, Search } from 'lucide-react';
+import { Ban, RefreshCw, ShieldCheck } from 'lucide-react';
 
 import {
   SERVER_PLAYERS_UNAVAILABLE_REASON as REASON,
   SERVER_STATUS,
+  type ServerPlayerRowDto,
+  type ServerPlayersDto,
   type ServerPlayersUnavailableReason,
   type ServerSummaryDto,
 } from '@aegis/api-contracts';
-import { Button, Input, Notice, StatusTag } from '@aegis/ui';
+import { Button, Notice, StatusTag } from '@aegis/ui';
 import { EmptyServersState, PageContainer } from '@aegis/web/components';
-import { getServerStatusPresentation, serverQueries, useActiveServer } from '@aegis/web/core';
+import {
+  getServerStatusPresentation,
+  serverQueries,
+  useActiveServer,
+  useTableColumns,
+} from '@aegis/web/core';
 
 import { CreateServerModal } from '../server-settings';
 
+import {
+  DEFAULT_PLAYER_COLUMNS,
+  PLAYER_COLUMNS_STORAGE_KEY,
+  TRAILING_PLAYER_COLUMN_IDS,
+} from './players.columns';
+import {
+  filterPlayerRows,
+  getEmptyState,
+  type PlayerAction,
+  type PlayerDialog,
+  type PlayerFilter,
+  rowDialog,
+  toStoppedRows,
+} from './players.rows';
+import { PlayersDialogs } from './PlayersDialogs';
+import { PlayersNotices } from './PlayersNotices';
 import { PlayersTable } from './PlayersTable';
+import { PlayersToolbar } from './PlayersToolbar';
+import { useDirectWhitelist } from './useDirectWhitelist';
 
-const SETTINGS_REASONS: readonly ServerPlayersUnavailableReason[] = [
-  REASON.NOT_CONFIGURED,
-  REASON.SECRET_UNAVAILABLE,
-  REASON.LOGIN_FAILED,
-  REASON.UNREACHABLE,
-  // On Windows a closed or wrong RCON port gives no socket error, only silence.
-  REASON.TIMEOUT,
-];
-
-function UnavailableNotice({
-  reason,
-  isStarting,
-}: {
-  reason: ServerPlayersUnavailableReason;
-  isStarting: boolean;
-}) {
-  const { t } = useTranslation();
-  const title =
-    reason === REASON.NOT_RUNNING && isStarting
-      ? t('players.unavailable.not-running.starting')
-      : t(`players.unavailable.${reason}.title`);
-
-  return (
-    <Notice
-      variant={reason === REASON.NOT_RUNNING ? 'info' : 'warning'}
-      title={title}
-      action={
-        SETTINGS_REASONS.includes(reason) ? (
-          <Link
-            to="/settings/server"
-            search
-            className="inline-flex min-h-6 items-center underline text-[var(--color-text-main)] focus-visible:focus-ring"
-          >
-            {t('players.openSettings')}
-          </Link>
-        ) : undefined
-      }
-    >
-      {t(`players.unavailable.${reason}.description`)}
-    </Notice>
-  );
-}
-
-/** Keyed by server id, so search text and rows never carry over to another server. */
-function PlayersPanel({ server }: { server: ServerSummaryDto | null }) {
-  const { t, i18n } = useTranslation();
-  const [search, setSearch] = useState('');
-  const { data, isError, isFetching, errorUpdateCount, refetch } = useQuery(
-    serverQueries.players(server?.id ?? ''),
-  );
-
-  // The live server status wins over a cached answer: rows leave as soon as the server stops.
+function deriveListState(server: ServerSummaryDto | null, data: ServerPlayersDto | undefined) {
   const isStopped = server !== null && server.status !== SERVER_STATUS.RUNNING;
-  // While a retry of a failed first request runs, TanStack reports "pending" again.
-  const requestFailed = !isStopped && (isError || (!data && errorUpdateCount > 0));
   let reason: ServerPlayersUnavailableReason | null = null;
   if (isStopped) {
     reason = REASON.NOT_RUNNING;
-  } else if (!requestFailed && data && !data.available) {
+  } else if (data && !data.available) {
     reason = data.reason;
   }
-  const list = !isStopped && data?.available ? data : undefined;
-  const showTable = Boolean(list) || (!isStopped && !data && !requestFailed);
-  const time = list ? new Date(list.queriedAt).toLocaleTimeString(i18n.language) : '';
+  const rows = data?.rows ?? [];
+  return {
+    reason,
+    rows: isStopped ? toStoppedRows(rows) : rows,
+    queriedAt: !isStopped && data?.available ? data.queriedAt : null,
+    bansAvailable: data?.bansAvailable ?? true,
+    whitelistAvailable: data?.whitelistAvailable ?? true,
+  };
+}
+
+/**
+ * The open dialog. When it closes and the control that opened it is gone with its row, focus moves
+ * to the search field instead of the page body.
+ */
+function usePlayerDialog(dataUpdatedAt: number) {
+  const [dialog, setDialog] = useState<PlayerDialog | null>(null);
+  const searchRef = useRef<HTMLInputElement>(null);
+  const closedAtRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    if (dialog || closedAtRef.current === null) return;
+    if (document.activeElement === document.body) {
+      searchRef.current?.focus();
+      closedAtRef.current = null;
+    } else if (closedAtRef.current !== dataUpdatedAt) {
+      closedAtRef.current = null;
+    }
+  }, [dialog, dataUpdatedAt]);
+
+  const close = () => {
+    closedAtRef.current = dataUpdatedAt;
+    setDialog(null);
+  };
+  return { dialog, open: setDialog, close, searchRef };
+}
+
+/** Keyed by server id, so search text, filter, dialogs and rows never carry over. */
+function PlayersPanel({ server }: { server: ServerSummaryDto | null }) {
+  const { t, i18n } = useTranslation();
+  const [search, setSearch] = useState('');
+  const [filter, setFilter] = useState<PlayerFilter>('all');
+  const serverId = server?.id ?? '';
+  const { data, dataUpdatedAt, isError, isFetching, errorUpdateCount, refetch } = useQuery(
+    serverQueries.players(serverId),
+  );
+  const { dialog, open, close, searchRef } = usePlayerDialog(dataUpdatedAt);
+  const columns = useTableColumns(
+    PLAYER_COLUMNS_STORAGE_KEY,
+    DEFAULT_PLAYER_COLUMNS,
+    TRAILING_PLAYER_COLUMN_IDS,
+  );
+  const directWhitelist = useDirectWhitelist(serverId);
+
+  const { reason, rows, queriedAt, bansAvailable, whitelistAvailable } = deriveListState(
+    server,
+    data,
+  );
+  const files = { bansAvailable, whitelistAvailable };
+  const requestFailed = isError || (!data && errorUpdateCount > 0);
+  const inFilter = filterPlayerRows(rows, filter, '');
+  const shown = filterPlayerRows(inFilter, 'all', search);
+  const time = new Date(queriedAt ?? dataUpdatedAt).toLocaleTimeString(i18n.language);
   const status = server ? getServerStatusPresentation(server.status) : null;
+
+  const handleAction = (action: PlayerAction, row: ServerPlayerRowDto) => {
+    if (action === 'addToWhitelist' && directWhitelist.add(row)) return;
+    open(rowDialog(action, row));
+  };
 
   return (
     <div className="space-y-6">
@@ -107,51 +142,86 @@ function PlayersPanel({ server }: { server: ServerSummaryDto | null }) {
               />
             </p>
           </div>
-          <Button
-            variant="secondary"
-            leftIcon={RefreshCw}
-            isLoading={isFetching}
-            onClick={() => void refetch({ cancelRefetch: false })}
-          >
-            {t('common.actions.refresh')}
-          </Button>
+          <div className="flex flex-wrap items-center gap-3">
+            <Button
+              variant="secondary"
+              leftIcon={RefreshCw}
+              isLoading={isFetching}
+              onClick={() => void refetch({ cancelRefetch: false })}
+            >
+              {t('common.actions.refresh')}
+            </Button>
+            <Button
+              variant="secondary"
+              leftIcon={ShieldCheck}
+              onClick={() => open({ kind: 'addWhitelist' })}
+            >
+              {t('players.addToWhitelist')}
+            </Button>
+            <Button variant="primary" leftIcon={Ban} onClick={() => open({ kind: 'addBan' })}>
+              {t('players.addBan')}
+            </Button>
+          </div>
         </div>
       )}
 
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <Input
-          aria-label={t('players.searchLabel')}
-          placeholder={t('players.searchPlaceholder')}
-          leftIcon={Search}
-          containerClassName="w-full sm:max-w-sm"
-          value={search}
-          onChange={e => setSearch(e.target.value)}
-        />
-        {list && (
-          <p className="text-xs text-[var(--color-text-secondary)] tabular-nums">
-            {t('players.count', { count: list.players.length })} · {t('players.updated', { time })}
-          </p>
-        )}
-      </div>
+      <PlayersNotices
+        reason={reason}
+        isStarting={server?.status === SERVER_STATUS.STARTING}
+        requestFailed={requestFailed}
+        hasData={Boolean(data)}
+        time={time}
+        bansUnreadable={!bansAvailable}
+        whitelistUnreadable={!whitelistAvailable}
+        whitelistDisabled={
+          data?.whitelistEnabled === false &&
+          (filter === 'whitelisted' || rows.some(row => row.whitelist))
+        }
+      />
 
-      {reason && (
-        <UnavailableNotice
-          key="unavailable"
-          reason={reason}
-          isStarting={server?.status === SERVER_STATUS.STARTING}
+      <PlayersToolbar
+        searchRef={searchRef}
+        search={search}
+        onSearchChange={setSearch}
+        filter={filter}
+        onFilterChange={setFilter}
+        columns={columns.columns}
+        onColumnVisibilityChange={columns.setVisibility}
+        onColumnsReorder={columns.reorder}
+        onResetColumns={columns.reset}
+        onShowAllColumns={columns.showAll}
+      />
+
+      {queriedAt && (
+        <p className="text-xs text-[var(--color-text-secondary)] tabular-nums">
+          {t('players.count', { count: rows.filter(row => row.online).length })} ·{' '}
+          {t('players.updated', { time })}
+        </p>
+      )}
+
+      {(data || !requestFailed) && (
+        <PlayersTable
+          rows={shown}
+          columns={columns.visibleColumns}
+          isLoading={!data}
+          emptyState={getEmptyState({
+            ...files,
+            filter,
+            hasSearch: search.trim() !== '',
+            inFilterCount: inFilter.length,
+            liveAvailable: reason === null,
+          })}
+          announceEmpty={
+            Boolean(data) && shown.length === 0 && (filter !== 'all' || search.trim() !== '')
+          }
+          now={dataUpdatedAt}
+          files={files}
+          busyKeys={directWhitelist.busyKeys}
+          onAction={handleAction}
         />
       )}
-      {requestFailed && (
-        <Notice
-          key="failed"
-          variant="danger"
-          title={list ? t('players.stale.title') : t('players.loadError.title')}
-        >
-          {list ? t('players.stale.description', { time }) : t('players.loadError.description')}
-        </Notice>
-      )}
 
-      {showTable && <PlayersTable players={list?.players} search={search} />}
+      {server && dialog && <PlayersDialogs serverId={server.id} dialog={dialog} onClose={close} />}
     </div>
   );
 }

@@ -286,12 +286,14 @@ describe('Tabs', () => {
     });
   });
 
-  it('renders segmented tabs at the 36px control height (h-9)', () => {
+  // jsdom has no layout, so the height is pinned by its parts: 30px + 2 * 2px + 2 * 1px = 36px.
+  it('renders the whole segmented tab list at the 36px control height', () => {
     render(<Tabs items={defaultItems} variant="segmented" aria-label="t" />);
 
+    expect(screen.getByRole('tablist')).toHaveClass('p-0.5', 'border');
     for (const tab of screen.getAllByRole('tab')) {
-      expect(tab).toHaveClass('h-9');
-      expect(tab).not.toHaveClass('h-8');
+      expect(tab).toHaveClass('h-7.5');
+      expect(tab).not.toHaveClass('h-9');
     }
   });
 

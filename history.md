@@ -4,6 +4,23 @@ This document records all completed product backlog items and operational featur
 
 ---
 
+## [DSM-00368] Players page: one table of online, offline, banned and whitelisted players
+
+- **Type**: `Story`
+- **Priority**: `P1 (High)`
+- **Status**: `DONE`
+- **Dependencies**: `DSM-00195`
+
+### Summary
+
+`/players` shows one table of every player the server knows: online, offline, banned and whitelisted. Quick filters (All, Online, Offline, Banned, Whitelisted), one search and a column picker narrow it, the row menu holds the actions of that player, and "Add ban" and "Add to whitelist" sit in the page header. Filter and search are not kept in the URL, and nothing carries over on a server switch.
+
+### Delivered Capabilities
+
+The merged list on `/players`, row action menu (`DSM-00197` to `DSM-00199`, `DSM-00204`), en-US / uk-UA strings, tests.
+
+---
+
 ## [DSM-00367] Set the player warning times per server
 
 - **Type**: `Story`
@@ -494,6 +511,91 @@ While a server runs, the backend tails its newest `.RPT` file in the profiles di
 ### Delivered Capabilities
 
 File locator, tail from offset, bounded buffer, event and contract, tests with temp files.
+
+---
+
+## [DSM-00204] Manage the server whitelist
+
+- **Type**: `Story`
+- **Priority**: `P2 (Medium)`
+- **Status**: `DONE`
+- **Dependencies**: `DSM-00123, DSM-00368`
+
+### Summary
+
+The players table on `/players` lets operators view, search, add (including optional `// nickname` comments and bulk paste), and remove `whitelist.txt` entries. When `enableWhitelist = 1` is not active in `serverDZ.cfg`, an info notice explains this with a link to `/settings/server`.
+
+### Delivered Capabilities
+
+Whitelist file read/write (atomic, preserving comments), whitelist column, filter and actions on `/players`, config status notice, toasts, tests.
+
+---
+
+## [DSM-00201] Spike: resolve Steam64 and DayZ IDs for connected players
+
+- **Type**: `Spike`
+- **Priority**: `P2 (Medium)`
+- **Status**: `DONE`
+- **Dependencies**: `DSM-00194`
+
+### Summary
+
+Determine how to map BattlEye GUIDs to Steam64 and DayZ (Bohemia) IDs from available sources (ADM connect lines, GUID derivation from Steam64) and how reliable each is. Output: ADR ([player identity](../architecture/player-identity.md)).
+
+### Delivered Capabilities
+
+Research, prototype, ADR.
+
+---
+
+## [DSM-00199] List and lift bans
+
+- **Type**: `Story`
+- **Priority**: `P2 (Medium)`
+- **Status**: `DONE`
+- **Dependencies**: `DSM-00198, DSM-00368`
+
+### Summary
+
+The players table on `/players` shows active BattlEye bans (GUID/IP, reason, remaining duration or permanent), lets operators lift a ban after confirmation, and supports adding an offline ban by GUID. Reading/writing `bans.txt` keeps bans usable while the server is stopped, syncing via RCON `loadBans` when running.
+
+### Delivered Capabilities
+
+`bans.txt` / RCON ban list parser, unban and add-ban endpoints, RCON `loadBans` sync, ban column, filter and actions on `/players`, tests.
+
+---
+
+## [DSM-00198] Ban a player with duration and reason
+
+- **Type**: `Story`
+- **Priority**: `P1 (High)`
+- **Status**: `DONE`
+- **Dependencies**: `DSM-00195`
+
+### Summary
+
+Operators ban a connected player by GUID with a duration preset (1 h, 1 d, 7 d, permanent) and a reason after confirmation.
+
+### Delivered Capabilities
+
+Endpoint, ban dialog, toasts, tests.
+
+---
+
+## [DSM-00197] Kick a player with a reason
+
+- **Type**: `Story`
+- **Priority**: `P1 (High)`
+- **Status**: `DONE`
+- **Dependencies**: `DSM-00195`
+
+### Summary
+
+Operators kick a player from their row with a reason after confirmation; the table refreshes.
+
+### Delivered Capabilities
+
+Endpoint, confirmation dialog, toasts, tests.
 
 ---
 
