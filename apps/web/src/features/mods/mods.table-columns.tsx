@@ -21,6 +21,7 @@ import {
   type useSortableList,
 } from '@aegis/ui';
 import { i18n } from '@aegis/web/core/i18n';
+import { PINNED_CELL, PINNED_HEAD, PINNED_MENU } from '@aegis/web/core/table-columns';
 
 import {
   formatModTimestamp,
@@ -147,14 +148,6 @@ interface ModColumnDefinition {
   cellClassName?: string;
   renderCell: (ctx: ModCellContext) => ReactNode;
 }
-
-// TD-UI-054: on phones the switch and the row menu stay at the right edge while the rest of the
-// table scrolls under them. A pinned cell needs its own background. The menu column has a fixed
-// width, so the switch column can sit right next to it.
-const PINNED = 'max-md:sticky max-md:z-10';
-const PINNED_HEAD = `${PINNED} max-md:bg-[var(--color-surface-subtle)]`;
-const PINNED_CELL = `${PINNED} max-md:bg-[var(--color-surface)]`;
-const PINNED_MENU = 'max-md:right-0 max-md:w-14 max-md:min-w-14 max-md:px-2 max-md:last:pr-2';
 
 export const MOD_COLUMN_REGISTRY: Record<ModColumnId, ModColumnDefinition> = {
   order: {

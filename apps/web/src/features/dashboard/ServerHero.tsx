@@ -7,11 +7,15 @@ import { Check, Copy } from 'lucide-react';
 
 import type { ServerSummaryDto } from '@aegis/api-contracts';
 import { Button, HeroBanner, StatusTag } from '@aegis/ui';
-import { getServerStatusPresentation, notifyError, serverQueries } from '@aegis/web/core';
+import {
+  formatUptime,
+  getServerStatusPresentation,
+  notifyError,
+  serverQueries,
+} from '@aegis/web/core';
 
 import { useNow } from '../maintenance';
 
-import { formatUptime } from './format-uptime';
 import { ServerPowerButtons } from './ServerPowerButtons';
 import { useHeroImage } from './use-hero-image';
 
