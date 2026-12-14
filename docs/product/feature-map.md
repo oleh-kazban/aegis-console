@@ -77,13 +77,13 @@ This map answers one question: what works today, and what does not. Statuses com
 
 ## Operations
 
-| Capability                                 | PBI         | Status      | Notes                  |
-| :----------------------------------------- | :---------- | :---------- | :--------------------- |
-| Players workbench, kick and ban, whitelist | `DSM-00116` | Partial     | List only              |
-| Restart scheduler, join locks              | `DSM-00140` | Planned     |                        |
-| Backups, restore, wipe                     | `DSM-00118` | Placeholder | `/settings/backups`    |
-| Scheduled in-game broadcasts               | `DSM-00149` | Planned     |                        |
-| Automation page                            | -           | Placeholder | `/settings/automation` |
+| Capability                                 | PBI         | Status      | Notes                                                                                                                                               |
+| :----------------------------------------- | :---------- | :---------- | :-------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Players workbench, kick and ban, whitelist | `DSM-00116` | Partial     | One table with filters, search, columns, kick, ban, whitelist and stored players. No broadcast or direct messages, player country or priority queue |
+| Restart scheduler, join locks              | `DSM-00140` | Planned     |                                                                                                                                                     |
+| Backups, restore, wipe                     | `DSM-00118` | Placeholder | `/settings/backups`                                                                                                                                 |
+| Scheduled in-game broadcasts               | `DSM-00149` | Planned     |                                                                                                                                                     |
+| Automation page                            | -           | Placeholder | `/settings/automation`                                                                                                                              |
 
 ## Economy and world
 

@@ -1,8 +1,8 @@
 # Product Backlog: DayZ Server Manager (`DSM`)
 
 > **Project Acronym:** `DSM`
-> **Last Updated:** `2026-12-13`
-> **Next Available ID:** `DSM-00369`
+> **Last Updated:** `2026-12-14`
+> **Next Available ID:** `DSM-00370`
 
 ---
 
@@ -99,14 +99,14 @@
 | `DSM-00194` | List connected players via RCON                                                          | `Story` | `P1 (High)`     | `DONE`      | `DSM-00165`                                                     |
 | `DSM-00195` | Players page: read-only table of connected players                                       | `Story` | `P1 (High)`     | `DONE`      | `DSM-00194`                                                     |
 | `DSM-00196` | Broadcast a global in-game message                                                       | `Story` | `P1 (High)`     | `BACKLOG`   | `DSM-00165`, `DSM-00195`                                        |
-| `DSM-00197` | Kick a player with a reason                                                              | `Story` | `P1 (High)`     | `BACKLOG`   | `DSM-00195`                                                     |
-| `DSM-00198` | Ban a player with duration and reason                                                    | `Story` | `P1 (High)`     | `BACKLOG`   | `DSM-00195`                                                     |
-| `DSM-00199` | List and lift bans                                                                       | `Story` | `P2 (Medium)`   | `BACKLOG`   | `DSM-00198`                                                     |
+| `DSM-00197` | Kick a player with a reason                                                              | `Story` | `P1 (High)`     | `DONE`      | `DSM-00195`                                                     |
+| `DSM-00198` | Ban a player with duration and reason                                                    | `Story` | `P1 (High)`     | `DONE`      | `DSM-00195`                                                     |
+| `DSM-00199` | List and lift bans                                                                       | `Story` | `P2 (Medium)`   | `DONE`      | `DSM-00198`                                                     |
 | `DSM-00200` | Send a direct message to one player                                                      | `Story` | `P2 (Medium)`   | `BACKLOG`   | `DSM-00195`                                                     |
-| `DSM-00201` | Spike: resolve Steam64 and DayZ IDs for connected players                                | `Spike` | `P2 (Medium)`   | `BACKLOG`   | `DSM-00194`                                                     |
+| `DSM-00201` | Spike: resolve Steam64 and DayZ IDs for connected players                                | `Spike` | `P2 (Medium)`   | `DONE`      | `DSM-00194`                                                     |
 | `DSM-00202` | Show Steam64 and Steam persona / avatar for players                                      | `Story` | `P3 (Low)`      | `BACKLOG`   | `DSM-00201`                                                     |
 | `DSM-00203` | Show player country from IP                                                              | `Story` | `P3 (Low)`      | `BACKLOG`   | `DSM-00195`                                                     |
-| `DSM-00204` | Manage the server whitelist                                                              | `Story` | `P2 (Medium)`   | `BACKLOG`   | `DSM-00123`                                                     |
+| `DSM-00204` | Manage the server whitelist                                                              | `Story` | `P2 (Medium)`   | `DONE`      | `DSM-00123`                                                     |
 | `DSM-00205` | Manage the priority queue list                                                           | `Story` | `P2 (Medium)`   | `BACKLOG`   | `DSM-00123`                                                     |
 | `DSM-00206` | Stream the active RPT log over SSE                                                       | `Story` | `P1 (High)`     | `DONE`      | `DSM-00162`                                                     |
 | `DSM-00207` | LogViewer component in @aegis/ui                                                         | `Task`  | `P1 (High)`     | `DONE`      | `None`                                                          |
@@ -260,7 +260,8 @@
 | `DSM-00365` | Show that a server is still loading until the mission is ready                           | `Bug`   | `P2 (Medium)`   | `TODO`      | `DSM-00191`                                                     |
 | `DSM-00366` | Fix the open Dependabot alerts (minimatch, glob)                                         | `Chore` | `P2 (Medium)`   | `DONE`      | `None`                                                          |
 | `DSM-00367` | Set the player warning times per server                                                  | `Story` | `P2 (Medium)`   | `DONE`      | `DSM-00364`                                                     |
-| `DSM-00368` | Players page tabbed workbench: Online, Bans, Whitelist                                   | `Story` | `P1 (High)`     | `BACKLOG`   | `DSM-00195`                                                     |
+| `DSM-00368` | Players page: one table of online, offline, banned and whitelisted players               | `Story` | `P1 (High)`     | `DONE`      | `DSM-00195`                                                     |
+| `DSM-00369` | Refresh the Players page over SSE instead of polling                                     | `Story` | `P3 (Low)`      | `BACKLOG`   | `DSM-00368`, `DSM-00173`                                        |
 
 ---
 
@@ -514,7 +515,7 @@
 - **Type**: `Epic`
 - **Status**: `BACKLOG`
 - **Depends On**: `DSM-00173`–`DSM-00175`
-- **Child Items**: `DSM-00173` (Shared web SSE subscription that updates the query cache), `DSM-00174` (Replay missed SSE events after reconnect (Last-Event-ID)), `DSM-00175` (Move the Steam auth challenge onto the shared SSE subscription).
+- **Child Items**: `DSM-00173` (Shared web SSE subscription that updates the query cache), `DSM-00174` (Replay missed SSE events after reconnect (Last-Event-ID)), `DSM-00175` (Move the Steam auth challenge onto the shared SSE subscription), `DSM-00369` (Refresh the Players page over SSE instead of polling).
 - **High-Level Requirements**:
   Deliver a resilient Server-Sent Events (SSE) streaming infrastructure in Fastify broadcasting live operational telemetry and background task events to connected web clients (`/api/v1/servers/:id/telemetry/stream`). Implement bounded ring buffers, heartbeat keep-alive pings, and reconnection resume cursors (`Last-Event-ID`). Build the frontend `useServerTelemetry` hook in `apps/web` that feeds incoming telemetry frames directly into the TanStack Query cache without DOM thrashing or redundant polling.
 - **Scope Boundaries**:
@@ -530,7 +531,7 @@
 - **Type**: `Epic`
 - **Status**: `BACKLOG`
 - **Depends On**: `DSM-00194`–`DSM-00205`
-- **Child Items**: `DSM-00194` (List connected players via RCON), `DSM-00195` (Players page: read-only table of connected players), `DSM-00368` (Players page tabbed workbench: Online, Bans, Whitelist), `DSM-00196` (Broadcast a global in-game message), `DSM-00197` (Kick a player with a reason), `DSM-00198` (Ban a player with duration and reason), `DSM-00199` (List and lift bans), `DSM-00200` (Send a direct message to one player), `DSM-00201` (Spike: resolve Steam64 and DayZ IDs for connected players), `DSM-00202` (Show Steam64 and Steam persona / avatar for players), `DSM-00203` (Show player country from IP), `DSM-00204` (Manage the server whitelist), `DSM-00205` (Manage the priority queue list).
+- **Child Items**: `DSM-00194` (List connected players via RCON), `DSM-00195` (Players page: read-only table of connected players), `DSM-00368` (Players page: one table of online, offline, banned and whitelisted players), `DSM-00196` (Broadcast a global in-game message), `DSM-00197` (Kick a player with a reason), `DSM-00198` (Ban a player with duration and reason), `DSM-00199` (List and lift bans), `DSM-00200` (Send a direct message to one player), `DSM-00201` (Spike: resolve Steam64 and DayZ IDs for connected players), `DSM-00202` (Show Steam64 and Steam persona / avatar for players), `DSM-00203` (Show player country from IP), `DSM-00204` (Manage the server whitelist), `DSM-00205` (Manage the priority queue list).
 - **High-Level Requirements**:
   Deliver the operational player moderation workbench at `/players`. Display the real-time connected player table with Steam avatar/persona, Steam64, DayZ Bohemia ID, and BattlEye GUID resolution alongside connection duration, IP/country geolocation, and network ping. Provide live in-game broadcast messaging (`say` global or direct message), player kick and ban actions (custom kick reasons, ban duration presets, reason tracking), whitelist configuration, and priority queue management with role-based authorization guards.
 - **Scope Boundaries**:
@@ -1811,7 +1812,7 @@
 
 - **Priority**: `P1 (High)`
 - **Type**: `Story`
-- **Status**: `BACKLOG`
+- **Status**: `DONE`
 - **Parent**: `DSM-00116`
 - **Depends On**: `DSM-00195`
 - **High-Level Requirements**:
@@ -1826,7 +1827,7 @@
 
 - **Priority**: `P1 (High)`
 - **Type**: `Story`
-- **Status**: `BACKLOG`
+- **Status**: `DONE`
 - **Parent**: `DSM-00116`
 - **Depends On**: `DSM-00195`
 - **High-Level Requirements**:
@@ -1841,13 +1842,13 @@
 
 - **Priority**: `P2 (Medium)`
 - **Type**: `Story`
-- **Status**: `BACKLOG`
+- **Status**: `DONE`
 - **Parent**: `DSM-00116`
 - **Depends On**: `DSM-00198`, `DSM-00368`
 - **High-Level Requirements**:
-  The **Bans** tab on `/players` lists active BattlEye bans (GUID/IP, reason, remaining duration or permanent), lets operators lift a ban after confirmation, and supports adding an offline ban by GUID. Reading/writing `bans.txt` keeps the tab usable while the server is stopped, syncing via RCON `loadBans` when running.
+  The players table on `/players` shows active BattlEye bans (GUID/IP, reason, remaining duration or permanent), lets operators lift a ban after confirmation, and supports adding an offline ban by GUID. Reading/writing `bans.txt` keeps bans usable while the server is stopped, syncing via RCON `loadBans` when running.
 - **Scope Boundaries**:
-  - **Included**: `bans.txt` / RCON ban list parser, unban and add-ban endpoints, RCON `loadBans` sync, Bans tab view, tests.
+  - **Included**: `bans.txt` / RCON ban list parser, unban and add-ban endpoints, RCON `loadBans` sync, ban column, filter and actions on `/players`, tests.
   - **Excluded / Deferred**: Ban import/export.
 
 ---
@@ -1871,11 +1872,11 @@
 
 - **Priority**: `P2 (Medium)`
 - **Type**: `Spike`
-- **Status**: `BACKLOG`
+- **Status**: `DONE`
 - **Parent**: `DSM-00116`
 - **Depends On**: `DSM-00194`
 - **High-Level Requirements**:
-  Determine how to map BattlEye GUIDs to Steam64 and DayZ (Bohemia) IDs from available sources (ADM connect lines, GUID derivation from Steam64) and how reliable each is. Output: ADR.
+  Determine how to map BattlEye GUIDs to Steam64 and DayZ (Bohemia) IDs from available sources (ADM connect lines, GUID derivation from Steam64) and how reliable each is. Output: ADR ([player identity](../architecture/player-identity.md)).
 - **Scope Boundaries**:
   - **Included**: Research, prototype, ADR.
   - **Excluded / Deferred**: Production code.
@@ -1916,13 +1917,13 @@
 
 - **Priority**: `P2 (Medium)`
 - **Type**: `Story`
-- **Status**: `BACKLOG`
+- **Status**: `DONE`
 - **Parent**: `DSM-00116`
 - **Depends On**: `DSM-00123`, `DSM-00368`
 - **High-Level Requirements**:
-  The **Whitelist** tab on `/players` lets operators view, search, add (including optional `// nickname` comments and bulk paste), and remove `whitelist.txt` entries. When `enableWhitelist = 1` is not active in `serverDZ.cfg`, an info notice explains this with a link to `/settings/server`.
+  The players table on `/players` lets operators view, search, add (including optional `// nickname` comments and bulk paste), and remove `whitelist.txt` entries. When `enableWhitelist = 1` is not active in `serverDZ.cfg`, an info notice explains this with a link to `/settings/server`.
 - **Scope Boundaries**:
-  - **Included**: Whitelist file read/write (atomic, preserving comments), Whitelist tab view, config status notice, toasts, tests.
+  - **Included**: Whitelist file read/write (atomic, preserving comments), whitelist column, filter and actions on `/players`, config status notice, toasts, tests.
   - **Excluded / Deferred**: Paid whitelist grants (`DSM-00150`).
 
 ---
@@ -4240,17 +4241,32 @@
 
 ---
 
-### [DSM-00368] Players page tabbed workbench: Online, Bans, Whitelist
+### [DSM-00368] Players page: one table of online, offline, banned and whitelisted players
 
 - **Priority**: `P1 (High)`
 - **Type**: `Story`
-- **Status**: `BACKLOG`
+- **Status**: `DONE`
 - **Parent**: `DSM-00116`
 - **Depends On**: `DSM-00195`
 - **High-Level Requirements**:
-  Structure `/players` into a tabbed workbench using `@aegis/ui` `Tabs` with **Online** (default live RCON roster with toolbar Broadcast action and per-row action menu for Direct Message, Kick, Ban, and Add to Whitelist), **Bans**, and **Whitelist** tabs (extensible with **Priority Queue** in `DSM-00205`). Keep the active tab in URL search state and preserve per-server isolation on server switch.
+  `/players` shows one table of every player the server knows: online, offline, banned and whitelisted. Quick filters (All, Online, Offline, Banned, Whitelisted), one search and a column picker narrow it, the row menu holds the actions of that player, and "Add ban" and "Add to whitelist" sit in the page header. Filter and search are not kept in the URL, and nothing carries over on a server switch.
 - **Scope Boundaries**:
-  - **Included**: Tabbed layout on `/players`, row action menu wiring points (`DSM-00196`–`DSM-00200`, `DSM-00204`), en-US / uk-UA strings, tests.
-  - **Excluded / Deferred**: Individual moderation endpoints and file parsers (owned by `DSM-00196`–`DSM-00200`, `DSM-00204`, `DSM-00205`); player activity chart (tracked in `.agents/incubator.md`).
+  - **Included**: The merged list on `/players`, row action menu (`DSM-00197` to `DSM-00199`, `DSM-00204`), en-US / uk-UA strings, tests.
+  - **Excluded / Deferred**: Individual moderation endpoints and file parsers (owned by `DSM-00196` to `DSM-00200`, `DSM-00204`, `DSM-00205`); player activity chart (tracked in `.agents/incubator.md`).
+
+---
+
+### [DSM-00369] Refresh the Players page over SSE instead of polling
+
+- **Priority**: `P3 (Low)`
+- **Type**: `Story`
+- **Status**: `BACKLOG`
+- **Parent**: `DSM-00115`
+- **Depends On**: `DSM-00368`, `DSM-00173`
+- **High-Level Requirements**:
+  `/players` stops asking every 15 s. Aegis watches the running server itself and sends an SSE signal when a server's players, bans or whitelist change; an open page then reloads the list. A join or leave shows within 15 s. The signal carries only the server ID, so names and IPs travel only through the admin-only request.
+- **Scope Boundaries**:
+  - **Included**: The change signal from the player tracker and the moderation actions, the web subscription, a fallback while the stream is down, tests.
+  - **Excluded / Deferred**: Reacting to BattlEye's connect and disconnect messages (needs a captured message format); a live ping value.
 
 ---
