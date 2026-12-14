@@ -698,6 +698,8 @@ describe('Database Migrations — 0007_server_config_editor', () => {
           '0019_server_player_warning_minutes',
           '0020_server_restart_schedules',
           '0021_restart_schedule_run_state',
+          '0022_server_players',
+          '0023_player_identity',
         ]);
 
         expect(

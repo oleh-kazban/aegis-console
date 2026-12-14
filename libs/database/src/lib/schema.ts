@@ -236,3 +236,41 @@ export const serverRestartSchedules = sqliteTable(
 
 export type ServerRestartSchedule = typeof serverRestartSchedules.$inferSelect;
 export type NewServerRestartSchedule = typeof serverRestartSchedules.$inferInsert;
+
+export const serverPlayers = sqliteTable(
+  'server_players',
+  {
+    id: text('id').primaryKey(),
+    serverId: text('server_id')
+      .notNull()
+      .references(() => servers.id, { onDelete: 'cascade' }),
+    guid: text('guid').notNull(),
+    lastName: text('last_name').notNull(),
+    /** `''` when the player was only seen in a log. */
+    lastIp: text('last_ip').notNull(),
+    steam64: text('steam64'),
+    firstSeenAt: integer('first_seen_at', { mode: 'timestamp_ms' }).notNull(),
+    lastSeenAt: integer('last_seen_at', { mode: 'timestamp_ms' }).notNull(),
+  },
+  table => [
+    uniqueIndex('uidx_server_players_server_guid').on(table.serverId, table.guid),
+    index('idx_server_players_server_last_seen').on(table.serverId, desc(table.lastSeenAt)),
+  ],
+);
+
+export type ServerPlayerRecord = typeof serverPlayers.$inferSelect;
+export type NewServerPlayerRecord = typeof serverPlayers.$inferInsert;
+
+/** How far each RPT log of a server has been read for player identities. */
+export const serverRptCursors = sqliteTable(
+  'server_rpt_cursors',
+  {
+    serverId: text('server_id')
+      .notNull()
+      .references(() => servers.id, { onDelete: 'cascade' }),
+    fileName: text('file_name').notNull(),
+    offset: integer('offset').notNull(),
+    lastLineAt: integer('last_line_at', { mode: 'timestamp_ms' }).notNull(),
+  },
+  table => [primaryKey({ columns: [table.serverId, table.fileName] })],
+);
