@@ -184,7 +184,7 @@ describe('PlayersView table (AC-1, AC-2, AC-5)', () => {
   });
 
   it('renders a name with markup as plain text, isolated from the rest of the row', async () => {
-    const name = '<img src=x onerror=alert(1)>‮abc';
+    const name = '<img src=x onerror=alert(1)>\u202Eabc';
     api.getPlayers.mockResolvedValue(list([{ ...ALPHA, name }]));
 
     const { container } = renderPage();
