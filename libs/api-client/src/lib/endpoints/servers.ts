@@ -1,11 +1,27 @@
 import { z } from 'zod';
 
 import {
+  type AddWhitelistEntriesRequestDto,
+  type AddWhitelistEntriesResponseDto,
+  addWhitelistEntriesResponseSchema,
+  type BanPlayerRequestDto,
+  type BanPlayerResponseDto,
+  banPlayerResponseSchema,
+  type CreateServerBanRequestDto,
+  type CreateServerBanResponseDto,
+  createServerBanResponseSchema,
   type CreateServerDto,
   type CreateServerResponseDto,
   createServerResponseSchema,
+  type KickPlayerRequestDto,
+  type KickPlayerResponseDto,
+  kickPlayerResponseSchema,
   type LaunchCommandPreviewDto,
   launchCommandPreviewSchema,
+  type RemoveServerBanResponseDto,
+  removeServerBanResponseSchema,
+  type RemoveWhitelistEntryResponseDto,
+  removeWhitelistEntryResponseSchema,
   type ServerDetailDto,
   serverDetailSchema,
   type ServerLogKind,
@@ -70,6 +86,50 @@ export function createServersEndpoint(client: HttpClient) {
     /** Players connected to a running server, or why the list is unavailable (DSM-00194). */
     getPlayers: (id: string): Promise<ServerPlayersDto> =>
       client.get(`/api/v1/servers/${id}/players`, serverPlayersSchema),
+
+    /** Kicks a connected player by RCON slot (DSM-00197). */
+    kickPlayer: (
+      id: string,
+      slot: number,
+      dto: KickPlayerRequestDto,
+    ): Promise<KickPlayerResponseDto> =>
+      client.post(`/api/v1/servers/${id}/players/${slot}/kick`, kickPlayerResponseSchema, dto),
+
+    /** Bans a connected player by RCON slot (DSM-00198). */
+    banPlayer: (
+      id: string,
+      slot: number,
+      dto: BanPlayerRequestDto,
+    ): Promise<BanPlayerResponseDto> =>
+      client.post(`/api/v1/servers/${id}/players/${slot}/ban`, banPlayerResponseSchema, dto),
+
+    /** Adds an offline ban by GUID or IP to `bans.txt` and reloads RCON if running (DSM-00199). */
+    addBan: (id: string, dto: CreateServerBanRequestDto): Promise<CreateServerBanResponseDto> =>
+      client.post(`/api/v1/servers/${id}/bans`, createServerBanResponseSchema, dto),
+
+    /** Lifts a ban by GUID or IP from `bans.txt` and reloads RCON if running (DSM-00199). */
+    removeBan: (id: string, target: string): Promise<RemoveServerBanResponseDto> =>
+      client.delete(
+        `/api/v1/servers/${id}/bans/${encodeURIComponent(target)}`,
+        removeServerBanResponseSchema,
+      ),
+
+    /** Appends one or more Steam64 / Bohemia UID entries to `whitelist.txt` (DSM-00204). */
+    addWhitelistEntries: (
+      id: string,
+      dto: AddWhitelistEntriesRequestDto,
+    ): Promise<AddWhitelistEntriesResponseDto> =>
+      client.post(`/api/v1/servers/${id}/whitelist`, addWhitelistEntriesResponseSchema, dto),
+
+    /** Removes a player ID from `whitelist.txt` while preserving comments (DSM-00204). */
+    removeWhitelistEntry: (
+      id: string,
+      playerId: string,
+    ): Promise<RemoveWhitelistEntryResponseDto> =>
+      client.delete(
+        `/api/v1/servers/${id}/whitelist/${encodeURIComponent(playerId)}`,
+        removeWhitelistEntryResponseSchema,
+      ),
 
     /** The latest CPU and memory samples of a running server (DSM-00177, DSM-00178). */
     getTelemetry: (id: string): Promise<ServerTelemetryDto> =>
