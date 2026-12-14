@@ -249,6 +249,59 @@ export function resolveProfileDirectory(
   return verifyExistingSegmentsContained(installReal, profileSegments, platform, 'Profile path');
 }
 
+/**
+ * Real path of `<install>/<profile>/BattlEye` when it exists, or `null` when either the profile
+ * or `BattlEye` folder does not exist yet. Refuses symlinks and containment escapes.
+ */
+export function resolveBattlEyeDirectory(
+  server: Pick<BattlEyeConfigSource, 'installPath' | 'profilePath'>,
+  platform: NodeJS.Platform = process.platform,
+): string | null {
+  const pathImpl = getPlatformPathImpl(platform);
+  const { installReal, profileSegments } = resolveInstallAndProfile(server, platform);
+  const profileReal = verifyExistingSegmentsContained(
+    installReal,
+    profileSegments,
+    platform,
+    'Profile path',
+  );
+  if (!profileReal) {
+    return null;
+  }
+  const battleyeCandidate = pathImpl.join(profileReal, 'BattlEye');
+  const battleyeLstat = safeLstat(battleyeCandidate);
+  if (!battleyeLstat.exists) {
+    return null;
+  }
+  if (battleyeLstat.stat.isSymbolicLink() || !battleyeLstat.stat.isDirectory()) {
+    throw new ConfigStorageError(
+      'CONFIG_PATH_INVALID',
+      'BattlEye directory must be a non-symlink directory.',
+    );
+  }
+  const battleyeReal = safeRealpath(battleyeCandidate);
+  if (!battleyeReal || !isPathContainedWithin(battleyeReal, installReal, platform, false)) {
+    throw new ConfigStorageError(
+      'CONFIG_PATH_INVALID',
+      'BattlEye directory escapes installation directory containment boundaries.',
+    );
+  }
+  return battleyeReal;
+}
+
+/**
+ * Ensures `<install>/<profile>/BattlEye` exists inside the installation containment boundary
+ * and returns its canonical path. Refuses symlinks and containment escapes.
+ */
+export function ensureBattlEyeDirectory(
+  server: Pick<BattlEyeConfigSource, 'installPath' | 'profilePath'>,
+  platform: NodeJS.Platform = process.platform,
+): string {
+  const { installReal, profileSegments } = resolveInstallAndProfile(server, platform);
+  const profileReal = ensureContainedSubdirChain(installReal, profileSegments, platform, false);
+  return ensureContainedSubdirChain(profileReal, ['BattlEye'], platform, true);
+}
+
 function validateAndResolveTargets(
   server: BattlEyeConfigSource,
   platform: NodeJS.Platform,

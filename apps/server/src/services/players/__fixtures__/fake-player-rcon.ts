@@ -45,7 +45,10 @@ export interface FakeSession {
 export class FakePlayerRcon {
   readonly sessions: FakeSession[] = [];
   loginResult: RconLoginResult = { ok: true };
-  commandResult: (target: PlayerTarget) => RconCommandResult = () => ({ ok: true, response: '' });
+  commandResult: (
+    target: PlayerTarget,
+    command: string,
+  ) => RconCommandResult | Promise<RconCommandResult> = () => ({ ok: true, response: '' });
   /** When set, logins wait for it (or for `close`). */
   loginGate: Promise<void> | null = null;
 
@@ -82,7 +85,7 @@ export class FakePlayerRcon {
       },
       command: async text => {
         record.commands.push(text);
-        return this.commandResult(target);
+        return this.commandResult(target, text);
       },
       close: async () => {
         record.closed = true;

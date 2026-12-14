@@ -317,4 +317,24 @@ export const errorsUkUA = {
     title: 'Час перезапуску вже заплановано',
     description: 'Перезапуск о {{timeOfDay}} уже заплановано для «{{name}}».',
   },
+  PLAYER_NOT_IN_SLOT: {
+    title: 'Гравця вже немає',
+    description: 'Нічого не надіслано. Гравець вийшов або слот зайняв інший.',
+  },
+  BAN_ALREADY_EXISTS: {
+    title: 'Гравця вже заблоковано',
+    description: 'Запис блокування для цього GUID або IP-адреси вже існує в bans.txt.',
+  },
+  BAN_NOT_FOUND: {
+    title: 'Запис блокування не знайдено',
+    description: 'Обраний запис блокування вже видалено або його більше не існує.',
+  },
+  WHITELIST_ENTRY_EXISTS: {
+    title: 'Гравець уже в білому списку',
+    description: 'Цей Steam64 або Bohemia UID уже є у файлі whitelist.txt.',
+  },
+  WHITELIST_ENTRY_NOT_FOUND: {
+    title: 'Запис білого списку не знайдено',
+    description: 'Обраний ідентифікатор гравця вже видалено з whitelist.txt.',
+  },
 };

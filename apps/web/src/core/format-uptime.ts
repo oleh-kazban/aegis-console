@@ -1,4 +1,4 @@
-import { i18n } from '@aegis/web/core';
+import { i18n } from './i18n';
 
 const UNITS = [
   ['d', 86400],

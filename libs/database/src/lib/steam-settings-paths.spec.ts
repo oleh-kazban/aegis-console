@@ -111,6 +111,8 @@ describe('Migration 0016_steam_settings_nullable_paths', () => {
       '0019_server_player_warning_minutes',
       '0020_server_restart_schedules',
       '0021_restart_schedule_run_state',
+      '0022_server_players',
+      '0023_player_identity',
     ]);
     expect(migrations.at(-1)?.name).toBeTruthy();
   });

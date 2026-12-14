@@ -1,90 +1,147 @@
+import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { Search, Users } from 'lucide-react';
+import { Ban, Search, ShieldCheck, ShieldOff, UserMinus, Users } from 'lucide-react';
 
-import type { ServerPlayerDto } from '@aegis/api-contracts';
+import type { ServerPlayerRowDto } from '@aegis/api-contracts';
 import {
   Table,
   TableBody,
   TableCell,
+  type TableColumnItem,
   TableEmpty,
   TableHead,
   TableHeader,
   TableRow,
-  Tag,
 } from '@aegis/ui';
 
-const COLUMN_COUNT = 4;
+import type { PlayerColumnId } from './players.columns';
+import {
+  getRowActions,
+  type PlayerAction,
+  type PlayerEmptyState,
+  type PlayerFileState,
+  playerLabel,
+} from './players.rows';
+import { PLAYER_COLUMN_REGISTRY } from './players.table-columns';
 
-function NoValue() {
-  const { t } = useTranslation();
-  return (
-    <>
-      <span aria-hidden="true">—</span>
-      <span className="sr-only">{t('players.noValue')}</span>
-    </>
-  );
+const ACTION_ICONS: Record<PlayerAction, ReactNode> = {
+  addToWhitelist: <ShieldCheck className="w-4 h-4" />,
+  removeFromWhitelist: <ShieldOff className="w-4 h-4" />,
+  kick: <UserMinus className="w-4 h-4" />,
+  ban: <Ban className="w-4 h-4" />,
+  liftBan: <ShieldOff className="w-4 h-4" />,
+};
+
+const DESTRUCTIVE: readonly PlayerAction[] = ['removeFromWhitelist', 'ban'];
+
+function emptyIcon(state: PlayerEmptyState): ReactNode {
+  if (state === 'noMatch') return <Search className="w-5 h-5" />;
+  if (state === 'banned' || state === 'bansUnknown') return <Ban className="w-5 h-5" />;
+  if (state === 'whitelisted' || state === 'whitelistUnknown') {
+    return <ShieldCheck className="w-5 h-5" />;
+  }
+  return <Users className="w-5 h-5" />;
 }
 
-function matches(player: ServerPlayerDto, term: string): boolean {
-  return [player.name, player.guid ?? ''].some(value => value.toLowerCase().includes(term));
-}
-
-/** Read-only list of connected players. `players` is `undefined` while the first answer loads. */
 export function PlayersTable({
-  players,
-  search,
+  rows,
+  columns,
+  isLoading,
+  emptyState,
+  announceEmpty,
+  now,
+  files,
+  busyKeys,
+  onAction,
 }: {
-  players: ServerPlayerDto[] | undefined;
-  search: string;
+  rows: ServerPlayerRowDto[];
+  /** Visible columns, in order. */
+  columns: TableColumnItem[];
+  isLoading: boolean;
+  emptyState: PlayerEmptyState;
+  /** Set when a search or filter is why there are no rows. */
+  announceEmpty: boolean;
+  now: number;
+  files: PlayerFileState;
+  /** Rows with a direct write in progress. */
+  busyKeys: ReadonlySet<string>;
+  onAction: (action: PlayerAction, row: ServerPlayerRowDto) => void;
 }) {
   const { t } = useTranslation();
-  const term = search.trim().toLowerCase();
-  const rows = (players ?? [])
-    .filter(player => matches(player, term))
-    .sort((a, b) => a.slot - b.slot);
-  const noMatch = Boolean(players?.length) && rows.length === 0;
+  const emptyTitle =
+    emptyState === 'noMatch' ? t('players.noMatch.title') : t(`players.empty.${emptyState}.title`);
+  const emptyDescription =
+    emptyState === 'noMatch'
+      ? t('players.noMatch.description')
+      : t(`players.empty.${emptyState}.description`);
+
+  const menuOptions = (row: ServerPlayerRowDto) =>
+    getRowActions(row, files).map(action => ({
+      id: action,
+      label: t(`players.actions.${action}`),
+      icon: ACTION_ICONS[action],
+      destructive: DESTRUCTIVE.includes(action),
+      onSelect: () => onAction(action, row),
+    }));
 
   return (
     <>
       <span role="status" className="sr-only">
-        {noMatch ? t('players.noMatch.title') : ''}
+        {announceEmpty ? emptyTitle : ''}
       </span>
       <Table aria-label={t('players.tableLabel')}>
         <TableHeader>
           <TableRow>
-            <TableHead>{t('players.columns.name')}</TableHead>
-            <TableHead>{t('players.columns.guid')}</TableHead>
-            <TableHead>{t('players.columns.ip')}</TableHead>
-            <TableHead align="right">{t('players.columns.ping')}</TableHead>
+            {columns.map(column => {
+              const definition = PLAYER_COLUMN_REGISTRY[column.id as PlayerColumnId];
+              return (
+                <TableHead
+                  key={column.id}
+                  align={definition.align}
+                  className={definition.headClassName}
+                >
+                  {column.label}
+                </TableHead>
+              );
+            })}
           </TableRow>
         </TableHeader>
-        <TableBody isLoading={!players} loadingColumns={COLUMN_COUNT}>
+        <TableBody isLoading={isLoading} loadingColumns={columns.length}>
           {rows.length === 0 ? (
             <TableEmpty
-              colSpan={COLUMN_COUNT}
-              icon={noMatch ? <Search className="w-5 h-5" /> : <Users className="w-5 h-5" />}
-              title={noMatch ? t('players.noMatch.title') : t('players.empty.title')}
-              description={
-                noMatch ? t('players.noMatch.description') : t('players.empty.description')
-              }
+              colSpan={columns.length}
+              icon={emptyIcon(emptyState)}
+              title={emptyTitle}
+              description={emptyDescription}
             />
           ) : (
-            rows.map(player => (
-              <TableRow key={player.slot}>
-                <TableCell className="min-w-40 wrap-anywhere">
-                  <bdi>{player.name}</bdi>
-                  {player.lobby && <Tag className="ml-2">{t('players.lobby')}</Tag>}
-                </TableCell>
-                <TableCell className="font-mono whitespace-nowrap">
-                  {player.guid ?? <NoValue />}
-                </TableCell>
-                <TableCell className="font-mono whitespace-nowrap">{player.ip}</TableCell>
-                <TableCell align="right" className="tabular-nums">
-                  {player.ping ?? <NoValue />}
-                </TableCell>
-              </TableRow>
-            ))
+            rows.map(row => {
+              const context = {
+                ...files,
+                row,
+                now,
+                menuLabel: t('players.actions.menuLabel', { name: playerLabel(row) }),
+                menuOptions: menuOptions(row),
+                menuDisabled: busyKeys.has(row.key),
+              };
+              return (
+                <TableRow key={row.key}>
+                  {columns.map(column => {
+                    const definition = PLAYER_COLUMN_REGISTRY[column.id as PlayerColumnId];
+                    return (
+                      <TableCell
+                        key={column.id}
+                        align={definition.align}
+                        className={definition.cellClassName}
+                      >
+                        {definition.renderCell(context)}
+                      </TableCell>
+                    );
+                  })}
+                </TableRow>
+              );
+            })
           )}
         </TableBody>
       </Table>

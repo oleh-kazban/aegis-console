@@ -6,6 +6,7 @@ import {
 } from '@aegis/api-contracts';
 import type { StatusTagStatus, TableColumnItem } from '@aegis/ui';
 import { i18n } from '@aegis/web/core/i18n';
+import { reconcileColumns } from '@aegis/web/core/table-columns';
 
 export type ModColumnId =
   | 'order'
@@ -64,8 +65,6 @@ export const DEFAULT_MOD_COLUMNS: TableColumnItem[] = [
   modColumn('actions', true, false),
 ];
 
-const DEFAULT_COLUMN_BY_ID = new Map(DEFAULT_MOD_COLUMNS.map(col => [col.id, col]));
-
 const modDateFormatters = new Map<string, Intl.DateTimeFormat>();
 
 function modDateFormatter(language: string): Intl.DateTimeFormat {
@@ -114,79 +113,10 @@ export function getTargetLabel(target: ModLoadTarget): {
   return { label: i18n.t('mods.targets.clientOptional'), color: 'default' };
 }
 
-function normalizeStoredColumns(stored: unknown): {
-  normalized: TableColumnItem[];
-  seen: Set<string>;
-} {
-  if (!Array.isArray(stored)) {
-    return { normalized: [], seen: new Set() };
-  }
-
-  const seen = new Set<string>();
-  const normalized: TableColumnItem[] = [];
-
-  for (const item of stored) {
-    if (!item || typeof item !== 'object') continue;
-    const rawId = (item as { id?: unknown }).id;
-    if (typeof rawId !== 'string' || seen.has(rawId)) continue;
-    const def = DEFAULT_COLUMN_BY_ID.get(rawId);
-    if (!def) continue;
-
-    seen.add(rawId);
-    const isLocked = LOCKED_MOD_COLUMN_IDS.has(rawId);
-    const rawVisible = (item as { isVisible?: unknown }).isVisible;
-    let isVisible = def.isVisible;
-    if (isLocked) {
-      isVisible = true;
-    } else if (typeof rawVisible === 'boolean') {
-      isVisible = rawVisible;
-    }
-
-    normalized.push(modColumn(rawId as ModColumnId, isVisible, !isLocked));
-  }
-
-  return { normalized, seen };
-}
-
-function appendMissingColumns(columns: TableColumnItem[], seen: Set<string>): TableColumnItem[] {
-  const missing = DEFAULT_MOD_COLUMNS.filter(def => !seen.has(def.id));
-  if (missing.length === 0) return columns;
-
-  const result = [...columns];
-  const missingBody = missing.filter(def => def.id !== 'enabled' && def.id !== 'actions');
-  const trailingIndex = result.findIndex(col => col.id === 'enabled' || col.id === 'actions');
-
-  if (trailingIndex === -1) {
-    result.push(...missingBody);
-  } else {
-    result.splice(trailingIndex, 0, ...missingBody);
-  }
-
-  if (!seen.has('enabled')) {
-    const enabledCol = DEFAULT_COLUMN_BY_ID.get('enabled');
-    if (enabledCol) {
-      const actionsIndex = result.findIndex(col => col.id === 'actions');
-      if (actionsIndex === -1) {
-        result.push(enabledCol);
-      } else {
-        result.splice(actionsIndex, 0, enabledCol);
-      }
-    }
-  }
-
-  if (!seen.has('actions')) {
-    const actionsCol = DEFAULT_COLUMN_BY_ID.get('actions');
-    if (actionsCol) {
-      result.push(actionsCol);
-    }
-  }
-
-  return result;
-}
+export const TRAILING_MOD_COLUMN_IDS = ['enabled', 'actions'] as const;
 
 export function reconcileModColumns(stored: unknown): TableColumnItem[] {
-  const { normalized, seen } = normalizeStoredColumns(stored);
-  return appendMissingColumns(normalized, seen);
+  return reconcileColumns(stored, DEFAULT_MOD_COLUMNS, TRAILING_MOD_COLUMN_IDS);
 }
 
 function toTimestampMs(value: string | Date | null): number | null {
