@@ -13,7 +13,7 @@ export function formatSseEvent(event: string, data: unknown): string {
 export interface SseResponse {
   write: (chunk: string) => void;
   end: () => void;
-  /** Runs once when the response closes or errors. */
+  /** Runs once when the response closes or errors; at once if it is already closed. */
   onClose: (listener: () => void) => void;
 }
 
@@ -36,7 +36,7 @@ export function openSseResponse(reply: FastifyReply, greeting: string): SseRespo
   write(greeting);
 
   const listeners: (() => void)[] = [];
-  let closed = false;
+  let closed = raw.destroyed || raw.socket?.destroyed === true;
   const close = () => {
     if (closed) return;
     closed = true;
@@ -55,7 +55,8 @@ export function openSseResponse(reply: FastifyReply, greeting: string): SseRespo
       }
     },
     onClose: listener => {
-      listeners.push(listener);
+      if (closed) listener();
+      else listeners.push(listener);
     },
   };
 }
