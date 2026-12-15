@@ -247,4 +247,8 @@ export const notificationsUkUA = {
     title: 'Ви вийшли',
     description: 'Ваш поточний сеанс завершено.',
   },
+  LOG_ALERTS_CLEARED: {
+    title: 'Сповіщення очищено',
+    description: 'Сповіщення журналів очищено.',
+  },
 };
