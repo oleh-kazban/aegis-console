@@ -80,6 +80,8 @@ export const apiErrorCodeSchema = z.enum([
   'WHITELIST_ENTRY_NOT_FOUND',
   'SERVER_LOG_FILE_INVALID',
   'SERVER_LOG_NOT_FOUND',
+  'SERVER_LOG_SEARCH_REGEX_INVALID',
+  'SERVER_LOG_STREAM_LIMIT',
 ]);
 export type ApiErrorCode = z.infer<typeof apiErrorCodeSchema>;
 
