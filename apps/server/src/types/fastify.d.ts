@@ -5,6 +5,7 @@ import type { DatabaseInstance, DsmDatabase } from '@aegis/database';
 
 import type { DataPaths } from '../config/data-dir';
 import type { LoginAttemptGuard } from '../services/identity/attempt-guard';
+import type { ServerLogMonitor } from '../services/logs/server-log-monitor';
 import type { PlayerListService } from '../services/players/player-list.service';
 import type { PlayerModerationService } from '../services/players/player-moderation.service';
 import type { PlayerRosterService } from '../services/players/player-roster.service';
@@ -55,6 +56,7 @@ declare module 'fastify' {
     playerModeration: PlayerModerationService;
     playerWhitelist: PlayerWhitelistService;
     telemetry: ServerTelemetryService;
+    logMonitor: ServerLogMonitor;
     steamSettingsService: SteamSettingsService;
   }
 }

@@ -280,11 +280,19 @@ export const errorsUkUA = {
   },
   SERVER_LOG_FILE_INVALID: {
     title: 'Неправильний файл журналу',
-    description: 'Потрібний файл журналу не є файлом .RPT у теці профілю.',
+    description: 'Потрібний файл журналу не є допустимим файлом журналу у теці профілю.',
   },
   SERVER_LOG_NOT_FOUND: {
     title: 'Файл журналу не знайдено',
     description: 'Файлу журналу «{{file}}» для «{{name}}» більше не існує.',
+  },
+  SERVER_LOG_SEARCH_REGEX_INVALID: {
+    title: 'Некоректний регулярний вираз',
+    description: 'Пошуковий шаблон не є коректним регулярним виразом.',
+  },
+  SERVER_LOG_STREAM_LIMIT: {
+    title: 'Забагато потоків журналу',
+    description: 'Відкрито забагато потоків журналу наживо. Закрийте один і повторіть спробу.',
   },
   SERVER_STOP_ALREADY_PENDING: {
     title: 'Зупинку вже заплановано',

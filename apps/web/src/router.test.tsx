@@ -1,82 +1,18 @@
-import { QueryClientProvider } from '@tanstack/react-query';
-import { createMemoryHistory, RouterProvider } from '@tanstack/react-router';
-import { render, screen, waitFor } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { apiClient } from '@aegis/api-client';
 import {
   DEFAULT_MODULE_FLAGS,
-  FeatureFlagsProvider,
   isServerRoute,
   queryClient,
   ROUTE_BREADCRUMBS,
 } from '@aegis/web/core';
 import { i18n } from '@aegis/web/core/i18n';
-import { AuthProvider } from '@aegis/web/features/auth';
 import { authStorage } from '@aegis/web/features/auth/auth.storage';
-import type { AuthContextValue } from '@aegis/web/features/auth/auth.types';
-import { ThemeProvider } from '@aegis/web/features/theme';
 import { createAppRouter } from '@aegis/web/router';
 
-const mockAdminAuth: AuthContextValue = {
-  user: {
-    id: 'usr-1',
-    username: 'admin',
-    email: 'admin@dayz.local',
-    role: 'admin',
-  },
-  isAuthenticated: true,
-  login: async () => {},
-  logout: vi.fn().mockResolvedValue(undefined),
-  adoptSession: () => {},
-};
-
-const mockSetupAuth: AuthContextValue = {
-  ...mockAdminAuth,
-  user: { id: 'usr-setup', username: 'setup-1a2b3c4d5e6f', email: '', role: 'setup' },
-};
-
-const mockGuestAuth: AuthContextValue = {
-  user: null,
-  isAuthenticated: false,
-  login: async () => {},
-  logout: vi.fn().mockResolvedValue(undefined),
-  adoptSession: () => {},
-};
-
-function renderRoute(initialPath: string, auth = mockAdminAuth, flags = DEFAULT_MODULE_FLAGS) {
-  if (auth.user) {
-    authStorage.set(auth.user, false);
-  } else {
-    authStorage.clear();
-  }
-
-  const history = createMemoryHistory({ initialEntries: [initialPath] });
-  const router = createAppRouter(history);
-
-  const rendered = render(
-    <QueryClientProvider client={queryClient}>
-      <ThemeProvider>
-        <AuthProvider>
-          <FeatureFlagsProvider initialFlags={flags}>
-            <RouterProvider
-              router={router}
-              context={{
-                auth,
-                features: {
-                  flags,
-                  isEnabled: flag => Boolean(flags[flag]),
-                },
-              }}
-            />
-          </FeatureFlagsProvider>
-        </AuthProvider>
-      </ThemeProvider>
-    </QueryClientProvider>,
-  );
-
-  return { ...rendered, history, router };
-}
+import { mockAdminAuth, mockGuestAuth, renderRoute } from './__fixtures__/router-harness';
 
 describe('Router Topology & Navigation', () => {
   beforeEach(() => {
@@ -216,7 +152,8 @@ describe('Router Topology & Navigation', () => {
     renderRoute('/logs', mockAdminAuth);
 
     await waitFor(() => {
-      expect(screen.getByRole('heading', { name: /server rpt logs/i })).toBeInTheDocument();
+      expect(screen.getByRole('heading', { name: /server logs/i })).toBeInTheDocument();
+      expect(screen.getByRole('tab', { name: 'RPT', selected: true })).toBeInTheDocument();
     });
   });
 
@@ -224,7 +161,7 @@ describe('Router Topology & Navigation', () => {
     renderRoute('/logs/adm', mockAdminAuth);
 
     await waitFor(() => {
-      expect(screen.getByRole('heading', { name: /administration logs/i })).toBeInTheDocument();
+      expect(screen.getByRole('tab', { name: 'ADM', selected: true })).toBeInTheDocument();
       const breadcrumbNav = screen.getByRole('navigation', { name: 'Breadcrumb' });
       expect(breadcrumbNav).toHaveTextContent('Administration logs');
     });
@@ -341,82 +278,6 @@ describe('Router Topology & Navigation', () => {
         expect(history.location.pathname).toBe('/sign-in');
       });
       expect(screen.getByRole('heading', { name: /welcome back/i })).toBeInTheDocument();
-    });
-  });
-
-  describe('first-time setup route', () => {
-    const setupHeading = { name: 'Create the root account' };
-
-    it.each(['/', '/sign-in', '/dashboard', '/players', '/settings/steam'])(
-      'redirects a signed-in setup user opening %s to /setup',
-      async path => {
-        const { history } = renderRoute(path, mockSetupAuth);
-
-        await waitFor(() => {
-          expect(screen.getByRole('heading', setupHeading)).toBeInTheDocument();
-        });
-        expect(history.location.pathname).toBe('/setup');
-      },
-    );
-
-    it('keeps a signed-in setup user on /setup', async () => {
-      const { history } = renderRoute('/setup', mockSetupAuth);
-
-      await waitFor(() => {
-        expect(screen.getByRole('heading', setupHeading)).toBeInTheDocument();
-      });
-      expect(history.location.pathname).toBe('/setup');
-    });
-
-    it.each([
-      ['admin', mockAdminAuth],
-      [
-        'root',
-        {
-          ...mockAdminAuth,
-          user: { id: 'usr-root', username: 'owner', email: '', role: 'root' as const },
-        },
-      ],
-    ])('redirects a signed-in %s user opening /setup to /dashboard', async (_role, auth) => {
-      const { history } = renderRoute('/setup', auth);
-
-      await waitFor(() => {
-        expect(screen.getByRole('heading', { name: 'Dashboard' })).toBeInTheDocument();
-      });
-      expect(history.location.pathname).toBe('/dashboard');
-      expect(screen.queryByRole('heading', setupHeading)).not.toBeInTheDocument();
-    });
-
-    it('redirects a signed-out visitor opening /setup to /sign-in without a return target', async () => {
-      const { history } = renderRoute('/setup', mockGuestAuth);
-
-      await waitFor(() => {
-        expect(screen.getByRole('heading', { name: /welcome back/i })).toBeInTheDocument();
-      });
-      expect(history.location.pathname).toBe('/sign-in');
-      expect(history.location.search).not.toContain('redirect');
-    });
-
-    it('renders /setup outside the authed shell, without the sidebar navigation', async () => {
-      renderRoute('/setup', mockSetupAuth);
-
-      await waitFor(() => {
-        expect(screen.getByRole('heading', setupHeading)).toBeInTheDocument();
-      });
-      expect(screen.queryByRole('navigation')).not.toBeInTheDocument();
-      expect(screen.queryByRole('navigation', { name: 'Breadcrumb' })).not.toBeInTheDocument();
-    });
-
-    it('registers /setup as a top-level route, not a child of the authed route', () => {
-      const router = createAppRouter();
-      const topRoutes = (router.routeTree.children ?? []) as {
-        id?: string;
-        children?: { id?: string }[];
-      }[];
-
-      expect(topRoutes.map(route => route.id)).toContain('/setup');
-      const authedNode = topRoutes.find(route => route.id === '/authed');
-      expect((authedNode?.children ?? []).map(route => route.id)).not.toContain('/authed/setup');
     });
   });
 });

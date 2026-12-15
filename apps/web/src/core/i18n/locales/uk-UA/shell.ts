@@ -10,6 +10,7 @@ export const shellUkUA = {
     logsRpt: 'Журнали сервера',
     logsAdm: 'Журнали адміністрування',
     logsScript: 'Журнали скриптів',
+    logsCrash: 'Журнали збоїв',
     worldMap: 'Тактична мапа',
     worldLoot: 'Теплова мапа луту',
     economyTypes: 'Редактор types',

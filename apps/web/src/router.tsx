@@ -18,6 +18,7 @@ import {
 
 import { type AuthContextValue, Setup, SignIn } from './features/auth';
 import { Dashboard } from './features/dashboard';
+import { LogsView } from './features/logs';
 import { MaintenanceView } from './features/maintenance';
 import { ModsView } from './features/mods';
 import { RootNotFound } from './features/not-found';
@@ -195,6 +196,14 @@ const auditRoute = createRoute({
 });
 
 // Logs Subsystem
+export interface LogsRouteSearch {
+  file?: string;
+}
+
+const logsRouteSearchSchema = z.object({
+  file: z.string().min(1).optional(),
+});
+
 const logsIndexRoute = createRoute({
   getParentRoute: () => authedRoute,
   path: '/logs',
@@ -206,22 +215,37 @@ const logsIndexRoute = createRoute({
 const logsRptRoute = createRoute({
   getParentRoute: () => authedRoute,
   path: '/logs/rpt',
+  validateSearch: (search: Record<string, unknown>): LogsRouteSearch =>
+    logsRouteSearchSchema.parse(search),
   staticData: { breadcrumb: ROUTE_BREADCRUMBS['/logs/rpt'] },
-  component: () => <PlannedPage page="logsRpt" />,
+  component: () => <LogsView kind="rpt" />,
 });
 
 const logsAdmRoute = createRoute({
   getParentRoute: () => authedRoute,
   path: '/logs/adm',
+  validateSearch: (search: Record<string, unknown>): LogsRouteSearch =>
+    logsRouteSearchSchema.parse(search),
   staticData: { breadcrumb: ROUTE_BREADCRUMBS['/logs/adm'] },
-  component: () => <PlannedPage page="logsAdm" />,
+  component: () => <LogsView kind="adm" />,
 });
 
 const logsScriptRoute = createRoute({
   getParentRoute: () => authedRoute,
   path: '/logs/script',
+  validateSearch: (search: Record<string, unknown>): LogsRouteSearch =>
+    logsRouteSearchSchema.parse(search),
   staticData: { breadcrumb: ROUTE_BREADCRUMBS['/logs/script'] },
-  component: () => <PlannedPage page="logsScript" />,
+  component: () => <LogsView kind="script" />,
+});
+
+const logsCrashRoute = createRoute({
+  getParentRoute: () => authedRoute,
+  path: '/logs/crash',
+  validateSearch: (search: Record<string, unknown>): LogsRouteSearch =>
+    logsRouteSearchSchema.parse(search),
+  staticData: { breadcrumb: ROUTE_BREADCRUMBS['/logs/crash'] },
+  component: () => <LogsView kind="crash" />,
 });
 
 // World Subsystem (Gated by worldMap)
@@ -377,6 +401,7 @@ const routeTree = rootRoute.addChildren([
     logsRptRoute,
     logsAdmRoute,
     logsScriptRoute,
+    logsCrashRoute,
     worldIndexRoute,
     worldMapRoute,
     worldLootRoute,

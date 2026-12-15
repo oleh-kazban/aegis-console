@@ -61,6 +61,7 @@ import { ServerTelemetryService } from '../services/telemetry/server-telemetry.s
 import { sendApiError } from '../utils/api-error';
 import { serializeRequest } from '../utils/log-redaction';
 
+import { registerLogMonitor } from './log-monitor';
 import { registerPlayerServices } from './player-services';
 import { registerRestartScheduling } from './restart-scheduling';
 import { enforceRoleGate } from './role-guards';
@@ -193,9 +194,8 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
   app.addHook('onReady', async () => {
     telemetry.start();
   });
-  app.addHook('onClose', async () => {
-    telemetry.close();
-  });
+  app.addHook('onClose', async () => telemetry.close());
+  registerLogMonitor(app);
   if (!options.skipLifecycleReconcile) {
     // A failed reconciliation must not keep DSM from booting (health then reports the cause).
     app.addHook('onReady', async () => {

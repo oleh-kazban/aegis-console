@@ -10,6 +10,7 @@ import { useActiveServer } from '@aegis/web/core';
 import { useAuth } from '../auth';
 import { CreateServerModal } from '../server-settings';
 
+import { LogAlertsPanel } from './LogAlertsPanel';
 import { PlayersKpiCard } from './PlayersKpiCard';
 import { ServerHero } from './ServerHero';
 import { TelemetryKpiCards } from './TelemetryKpiCards';
@@ -56,6 +57,8 @@ export function Dashboard() {
             <TelemetryKpiCards key={`telemetry-${activeServer.id}`} server={activeServer} />
           </div>
         )}
+
+        {activeServer && <LogAlertsPanel key={`alerts-${activeServer.id}`} server={activeServer} />}
 
         <CreateServerModal isOpen={isCreateModalOpen} onClose={() => setIsCreateModalOpen(false)} />
       </div>

@@ -5,6 +5,7 @@ import { commonUkUA } from './common';
 import { dashboardUkUA } from './dashboard';
 import { faqUkUA } from './faq';
 import { flavorUkUA } from './flavor';
+import { logsUkUA } from './logs';
 import { maintenanceUkUA } from './maintenance';
 import { messagesUkUA } from './messages';
 import { modsUkUA } from './mods';
@@ -28,6 +29,7 @@ export const ukUATranslations: DeepPartial<TranslationCatalog> = {
   dashboard: dashboardUkUA,
   faq: faqUkUA,
   flavor: flavorUkUA,
+  logs: logsUkUA,
   theme: themeUkUA,
   mods: modsUkUA,
   players: playersUkUA,
