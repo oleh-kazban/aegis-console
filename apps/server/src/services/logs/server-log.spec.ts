@@ -3,14 +3,17 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import type { ServerLogLinesEventDto } from '@aegis/api-contracts';
+import type { ServerLogLinesEventDto, ServerLogRotatedEventDto } from '@aegis/api-contracts';
 
 import {
   countLines,
   findNewestLogFile,
   isPlainLogFileName,
+  listLogFiles,
+  LOG_KIND_CONFIG,
   LogFollower,
   readLogTail,
+  resolveLogFileInDir,
   statFile,
 } from './server-log';
 
@@ -56,6 +59,54 @@ describe('findNewestLogFile (DSM-00206)', () => {
   it('returns null without a matching file or directory', async () => {
     expect(await findNewestLogFile(dir)).toBeNull();
     expect(await findNewestLogFile(path.join(dir, 'missing'))).toBeNull();
+  });
+});
+
+describe('listLogFiles and LOG_KIND_CONFIG (DSM-00117)', () => {
+  it('lists matching files newest-first and isolates rpt, adm, script, and crash logs', async () => {
+    write('old.RPT', '1', 1_000_000);
+    write('new.rpt', '22', 3_000_000);
+    write('DayZServer_x64_2026-11-17.ADM', 'adm', 4_000_000);
+    write('script_2026-11-17_10-00-00.log', 's1', 2_000_000);
+    write('script_2026-11-17_12-00-00.log', 's2', 5_000_000);
+    write('crash_2026-11-17_11-00-00.log', 'c1', 6_000_000);
+    write('other.log', 'ignored', 9_000_000);
+
+    expect((await listLogFiles(dir, LOG_KIND_CONFIG.rpt.pattern)).map(f => f.name)).toEqual([
+      'new.rpt',
+      'old.RPT',
+    ]);
+    expect((await listLogFiles(dir, LOG_KIND_CONFIG.adm.pattern)).map(f => f.name)).toEqual([
+      'DayZServer_x64_2026-11-17.ADM',
+    ]);
+    expect((await listLogFiles(dir, LOG_KIND_CONFIG.script.pattern)).map(f => f.name)).toEqual([
+      'script_2026-11-17_12-00-00.log',
+      'script_2026-11-17_10-00-00.log',
+    ]);
+    expect((await listLogFiles(dir, LOG_KIND_CONFIG.crash.pattern)).map(f => f.name)).toEqual([
+      'crash_2026-11-17_11-00-00.log',
+    ]);
+  });
+
+  it('validates and resolves files strictly within dir for the requested kind', async () => {
+    write('script_1.log', 'ok');
+    write('crash_1.log', 'boom');
+
+    const ok = await resolveLogFileInDir(dir, 'script_1.log', 'script');
+    expect(ok).toMatchObject({ ok: true, file: { name: 'script_1.log', size: 2 } });
+
+    expect(await resolveLogFileInDir(dir, 'crash_1.log', 'script')).toEqual({
+      ok: false,
+      reason: 'invalid',
+    });
+    expect(await resolveLogFileInDir(dir, '../script_1.log', 'script')).toEqual({
+      ok: false,
+      reason: 'invalid',
+    });
+    expect(await resolveLogFileInDir(dir, 'script_missing.log', 'script')).toEqual({
+      ok: false,
+      reason: 'not_found',
+    });
   });
 });
 
@@ -286,5 +337,37 @@ describe('LogFollower', () => {
     await Promise.all([overlapping.tick(), overlapping.tick()]);
     expect(events.at(-1)?.lines).toEqual(['tick', 'after stop']);
     expect(events).toHaveLength(2);
+  });
+
+  it('drains the old file, emits onRotated, and tails the newer file after a restart (DSM-00209)', async () => {
+    const oldFile = write('DayZServer_x64_2026-11-17_10-00-00.RPT', 'boot\n', 1_000_000);
+    const lines: ServerLogLinesEventDto[] = [];
+    const rotated: ServerLogRotatedEventDto[] = [];
+    const follow = new LogFollower({
+      file: { name: 'DayZServer_x64_2026-11-17_10-00-00.RPT', path: oldFile },
+      from: 5,
+      resolve: () => findNewestLogFile(dir),
+      onLines: event => lines.push(event),
+      onRotated: event => rotated.push(event),
+      rotationCheckTicks: 1,
+    });
+
+    // Final line on old file + brand-new file written after restart
+    fs.appendFileSync(oldFile, 'shutdown\n');
+    fs.utimesSync(oldFile, new Date(1_500_000), new Date(1_500_000));
+    const newName = 'DayZServer_x64_2026-11-17_12-00-00.RPT';
+    write(newName, 'fresh boot\n', 2_000_000);
+
+    await follow.tick();
+
+    expect(rotated).toHaveLength(1);
+    expect(rotated[0]).toMatchObject({
+      previousFile: 'DayZServer_x64_2026-11-17_10-00-00.RPT',
+      file: { name: newName, size: 11 },
+    });
+    expect(lines).toEqual([
+      { file: 'DayZServer_x64_2026-11-17_10-00-00.RPT', lines: ['shutdown'], offset: 14 },
+      { file: newName, lines: ['fresh boot'], offset: 11 },
+    ]);
   });
 });
