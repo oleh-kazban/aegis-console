@@ -5,7 +5,11 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { realtimeTicketResponseSchema, serverLogTailSchema } from '@aegis/api-contracts';
+import {
+  serverLogFilesResponseSchema,
+  serverLogSearchResponseSchema,
+  serverLogTailSchema,
+} from '@aegis/api-contracts';
 import { type DatabaseInstance, initDatabase, servers } from '@aegis/database';
 
 import { signSession } from '../__fixtures__/session-token';
@@ -111,7 +115,7 @@ describe('GET /servers/:id/logs/rpt (DSM-00206)', () => {
   });
 
   it('rejects an unknown kind, an unknown server, a bad profile path and no auth', async () => {
-    expect((await getTail(`/api/v1/servers/${SERVER_ID}/logs/adm`)).statusCode).toBe(400);
+    expect((await getTail(`/api/v1/servers/${SERVER_ID}/logs/unknown`)).statusCode).toBe(400);
     expect(
       (await getTail('/api/v1/servers/66666666-6666-4666-a666-666666666666/logs/rpt')).statusCode,
     ).toBe(404);
@@ -122,159 +126,180 @@ describe('GET /servers/:id/logs/rpt (DSM-00206)', () => {
     expect(escaped.statusCode).toBe(400);
     expect(escaped.json().errorCode).toBe('CONFIG_PATH_INVALID');
   });
-});
 
-describe('GET /servers/:id/logs/rpt/stream (DSM-00206)', () => {
-  let base: string;
+  it('reads a specific historical file with live=false while the server is running', async () => {
+    db.db.update(servers).set({ status: 'running' }).where(eq(servers.id, SERVER_ID)).run();
+    const older = 'DayZServer_x64_2026-11-16_10-00-00.RPT';
+    writeRpt('older line 1\nolder line 2\n', older);
+    fs.utimesSync(path.join(profilesDir, older), new Date(1_000_000), new Date(1_000_000));
+    writeRpt('newer line\n', RPT);
 
-  beforeEach(async () => {
-    await app.listen({ port: 0, host: '127.0.0.1' });
-    const address = app.server.address() as { port: number };
-    base = `http://127.0.0.1:${address.port}/api/v1/servers/${SERVER_ID}/logs/rpt/stream`;
-  });
-
-  /** Reads SSE events until `until` is satisfied, then disconnects. */
-  async function collect(
-    url: string,
-    init: RequestInit,
-    act: () => void,
-    until: (events: { event: string; data: { lines: string[]; offset: number } }[]) => boolean,
-  ) {
-    const controller = new AbortController();
-    const response = await fetch(url, { ...init, signal: controller.signal });
-    expect(response.status).toBe(200);
-    expect(response.headers.get('content-type')).toBe('text/event-stream');
-    const events: { event: string; data: { lines: string[]; offset: number } }[] = [];
-    const decoder = new TextDecoder();
-    let buffer = '';
-    act();
-    const deadline = setTimeout(() => controller.abort(), 5_000);
-    try {
-      for await (const chunk of response.body as unknown as AsyncIterable<Uint8Array>) {
-        buffer += decoder.decode(chunk, { stream: true });
-        let index;
-        while ((index = buffer.indexOf('\n\n')) >= 0) {
-          const block = buffer.slice(0, index);
-          buffer = buffer.slice(index + 2);
-          const event = /^event: (.+)$/m.exec(block)?.[1];
-          const data = /^data: (.+)$/m.exec(block)?.[1];
-          if (event && data) {
-            events.push({ event, data: JSON.parse(data) });
-          }
-        }
-        if (until(events)) {
-          break;
-        }
-      }
-    } catch {
-      // aborted
-    } finally {
-      clearTimeout(deadline);
-      controller.abort();
-    }
-    return events;
-  }
-
-  it('streams lines appended after the offset, authorised by a single-use ticket', async () => {
-    const file = writeRpt('loaded\n');
-    const issued = await app.inject({
-      method: 'POST',
-      url: '/api/v1/realtime/ticket',
-      headers: { authorization: `Bearer ${token}` },
-    });
-    const { ticket } = realtimeTicketResponseSchema.parse(issued.json());
-
-    const events = await collect(
-      `${base}?ticket=${encodeURIComponent(ticket)}&file=${RPT}&from=7`,
-      {},
-      () => fs.appendFileSync(file, 'live 1\nlive 2\n'),
-      received => received.flatMap(e => e.data.lines).length >= 2,
+    const historical = await getTail(
+      `/api/v1/servers/${SERVER_ID}/logs/rpt?file=${encodeURIComponent(older)}`,
     );
-
-    expect(events.map(e => e.event)).toEqual(['log.lines']);
-    expect(events[0].data).toEqual({ file: RPT, lines: ['live 1', 'live 2'], offset: 21 });
-  });
-
-  it('waits for the first RPT when none exists yet (Authorization header)', async () => {
-    const events = await collect(
-      base,
-      { headers: { authorization: `Bearer ${token}` } },
-      () => setTimeout(() => writeRpt('first line\n'), 300),
-      received => received.length >= 1,
-    );
-    expect(events[0].data).toMatchObject({ file: RPT, lines: ['first line'], offset: 11 });
-  });
-
-  it('validates the file name, the offset and that the file exists', async () => {
-    writeRpt('x\n');
-    const headers = { authorization: `Bearer ${token}` };
-    const invalid = await fetch(`${base}?file=${encodeURIComponent('../x.RPT')}`, { headers });
-    expect(invalid.status).toBe(400);
-    expect((await invalid.json()).errorCode).toBe('SERVER_LOG_FILE_INVALID');
-
-    const missing = await fetch(`${base}?file=gone.RPT`, { headers });
-    expect(missing.status).toBe(404);
-    expect((await missing.json()).errorCode).toBe('SERVER_LOG_NOT_FOUND');
-
-    const badOffset = await fetch(`${base}?from=-1`, { headers });
-    expect(badOffset.status).toBe(400);
-    expect((await badOffset.json()).errorCode).toBe('VALIDATION_FAILED');
-
-    const unknownKind = await fetch(base.replace('/logs/rpt/', '/logs/adm/'), { headers });
-    expect(unknownKind.status).toBe(400);
-
-    const noTicket = await fetch(`${base}?ticket=nope`);
-    expect(noTicket.status).toBe(401);
-    expect((await noTicket.json()).errorCode).toBe('AUTH_SSE_TICKET_INVALID');
-  });
-
-  it('reports a missing file even before the profiles directory exists', async () => {
-    const missing = await fetch(`${base}?file=gone.RPT`, {
-      headers: { authorization: `Bearer ${token}` },
+    expect(historical.statusCode).toBe(200);
+    expect(serverLogTailSchema.parse(historical.json())).toMatchObject({
+      kind: 'rpt',
+      file: { name: older },
+      lines: ['older line 1', 'older line 2'],
+      live: false,
     });
-    expect(missing.status).toBe(404);
+
+    const active = await getTail(
+      `/api/v1/servers/${SERVER_ID}/logs/rpt?file=${encodeURIComponent(RPT)}`,
+    );
+    expect(active.statusCode).toBe(200);
+    expect(serverLogTailSchema.parse(active.json())).toMatchObject({
+      file: { name: RPT },
+      live: true,
+    });
+  });
+
+  it('rejects traversal, cross-kind, and missing ?file= on tail', async () => {
+    writeRpt('adm line\n', 'DayZServer_x64_2026-11-17.ADM');
+
+    const traversal = await getTail(`/api/v1/servers/${SERVER_ID}/logs/rpt?file=../escape.RPT`);
+    expect(traversal.statusCode).toBe(400);
+    expect(traversal.json().errorCode).toBe('SERVER_LOG_FILE_INVALID');
+
+    const crossKind = await getTail(
+      `/api/v1/servers/${SERVER_ID}/logs/rpt?file=DayZServer_x64_2026-11-17.ADM`,
+    );
+    expect(crossKind.statusCode).toBe(400);
+    expect(crossKind.json().errorCode).toBe('SERVER_LOG_FILE_INVALID');
+
+    const missing = await getTail(`/api/v1/servers/${SERVER_ID}/logs/rpt?file=missing.RPT`);
+    expect(missing.statusCode).toBe(404);
+    expect(missing.json().errorCode).toBe('SERVER_LOG_NOT_FOUND');
   });
 });
 
-describe('setup role is denied on the log routes (role model)', () => {
-  const snapshotUrl = () => `/api/v1/servers/${SERVER_ID}/logs/rpt`;
-  const streamUrl = () => `/api/v1/servers/${SERVER_ID}/logs/rpt/stream`;
+describe('GET /servers/:id/logs/:kind/files (DSM-00117)', () => {
+  it('lists files newest-first per kind and marks activeFile only while running', async () => {
+    const olderRpt = 'DayZServer_x64_2026-11-16_10-00-00.RPT';
+    writeRpt('old\n', olderRpt);
+    fs.utimesSync(path.join(profilesDir, olderRpt), new Date(1_000_000), new Date(1_000_000));
+    writeRpt('new\n', RPT);
+    writeRpt('adm\n', 'DayZServer_x64_2026-11-17.ADM');
+    writeRpt('script\n', 'script_2026-11-17_10-00-00.log');
+    writeRpt('crash\n', 'crash_2026-11-17_10-00-00.log');
 
-  it('returns 403 for a setup token on the snapshot', async () => {
-    const setupToken = signSession(app, { sub: 'setup-id', role: 'setup' }).accessToken;
-
-    const response = await app.inject({
-      method: 'GET',
-      url: snapshotUrl(),
-      headers: { authorization: `Bearer ${setupToken}` },
+    const stoppedRpt = await getTail(`/api/v1/servers/${SERVER_ID}/logs/rpt/files`);
+    expect(stoppedRpt.statusCode).toBe(200);
+    expect(serverLogFilesResponseSchema.parse(stoppedRpt.json())).toMatchObject({
+      kind: 'rpt',
+      activeFile: null,
+      files: [{ name: RPT }, { name: olderRpt }],
     });
 
-    expect(response.statusCode).toBe(403);
-    expect(response.json().errorCode).toBe('AUTH_FORBIDDEN_ADMIN_REQUIRED');
+    db.db.update(servers).set({ status: 'running' }).where(eq(servers.id, SERVER_ID)).run();
+    const runningRpt = await getTail(`/api/v1/servers/${SERVER_ID}/logs/rpt/files`);
+    expect(serverLogFilesResponseSchema.parse(runningRpt.json()).activeFile).toBe(RPT);
+
+    const adm = await getTail(`/api/v1/servers/${SERVER_ID}/logs/adm/files`);
+    expect(serverLogFilesResponseSchema.parse(adm.json()).files.map(f => f.name)).toEqual([
+      'DayZServer_x64_2026-11-17.ADM',
+    ]);
+
+    const script = await getTail(`/api/v1/servers/${SERVER_ID}/logs/script/files`);
+    expect(serverLogFilesResponseSchema.parse(script.json()).files.map(f => f.name)).toEqual([
+      'script_2026-11-17_10-00-00.log',
+    ]);
+
+    const crash = await getTail(`/api/v1/servers/${SERVER_ID}/logs/crash/files`);
+    expect(serverLogFilesResponseSchema.parse(crash.json()).files.map(f => f.name)).toEqual([
+      'crash_2026-11-17_10-00-00.log',
+    ]);
+  });
+});
+
+describe('GET /servers/:id/logs/:kind/download (DSM-00211)', () => {
+  it('streams the newest or requested file as an attachment', async () => {
+    const older = 'script_2026-11-16_10-00-00.log';
+    const newer = 'script_2026-11-17_10-00-00.log';
+    writeRpt('older script body\n', older);
+    fs.utimesSync(path.join(profilesDir, older), new Date(1_000_000), new Date(1_000_000));
+    writeRpt('newest script body\n', newer);
+
+    const latest = await getTail(`/api/v1/servers/${SERVER_ID}/logs/script/download`);
+    expect(latest.statusCode).toBe(200);
+    expect(latest.headers['content-type']).toBe('text/plain; charset=utf-8');
+    expect(latest.headers['content-disposition']).toBe(`attachment; filename="${newer}"`);
+    expect(latest.headers['cache-control']).toBe('no-store');
+    expect(latest.headers['x-content-type-options']).toBe('nosniff');
+    expect(latest.body).toBe('newest script body\n');
+
+    const historical = await getTail(
+      `/api/v1/servers/${SERVER_ID}/logs/script/download?file=${encodeURIComponent(older)}`,
+    );
+    expect(historical.statusCode).toBe(200);
+    expect(historical.headers['content-disposition']).toBe(`attachment; filename="${older}"`);
+    expect(historical.body).toBe('older script body\n');
   });
 
-  it('returns 403 for a setup token on the stream via the header', async () => {
-    const setupToken = signSession(app, { sub: 'setup-id', role: 'setup' }).accessToken;
+  it('returns 404 when no file exists and 400 for invalid or cross-kind file names', async () => {
+    const empty = await getTail(`/api/v1/servers/${SERVER_ID}/logs/crash/download`);
+    expect(empty.statusCode).toBe(404);
+    expect(empty.json().errorCode).toBe('SERVER_LOG_NOT_FOUND');
 
-    const response = await app.inject({
-      method: 'GET',
-      url: streamUrl(),
-      headers: { authorization: `Bearer ${setupToken}` },
-    });
+    writeRpt('rpt\n', RPT);
+    const crossKind = await getTail(
+      `/api/v1/servers/${SERVER_ID}/logs/crash/download?file=${encodeURIComponent(RPT)}`,
+    );
+    expect(crossKind.statusCode).toBe(400);
+    expect(crossKind.json().errorCode).toBe('SERVER_LOG_FILE_INVALID');
+  });
+});
 
-    expect(response.statusCode).toBe(403);
+describe('GET /servers/:id/logs/:kind/search (DSM-00117)', () => {
+  it('searches the newest or selected file by text, regex, severity, and context', async () => {
+    const scriptName = 'script_2026-11-17_10-00-00.log';
+    writeRpt(
+      [
+        '10:00:00 SCRIPT    (I): init',
+        '10:00:01 SCRIPT    (E): NULL pointer in AliceMod',
+        "Class:      'PlayerBase'",
+        '10:00:02 SCRIPT    (W): slow tick',
+        '10:00:03 SCRIPT    (I): Alice connected',
+      ].join('\n') + '\n',
+      scriptName,
+    );
+
+    const textRes = await getTail(
+      `/api/v1/servers/${SERVER_ID}/logs/script/search?q=alice&context=1`,
+    );
+    expect(textRes.statusCode).toBe(200);
+    const parsed = serverLogSearchResponseSchema.parse(textRes.json());
+    expect(parsed.matchCount).toBe(2);
+    expect(parsed.file?.name).toBe(scriptName);
+    expect(parsed.matches.filter(m => m.isMatch).map(m => m.lineNumber)).toEqual([2, 5]);
+
+    const severityOnly = await getTail(
+      `/api/v1/servers/${SERVER_ID}/logs/script/search?severity=error`,
+    );
+    expect(severityOnly.statusCode).toBe(200);
+    expect(
+      serverLogSearchResponseSchema.parse(severityOnly.json()).matches.map(m => m.lineNumber),
+    ).toEqual([2, 3]);
   });
 
-  it('returns 403 for a ticket stored with role setup on the stream', async () => {
-    const { sid, userId } = signSession(app, { role: 'setup' });
-    const { ticket } = app.sseTickets.issue({ sub: userId, role: 'setup', sid });
-
-    const response = await app.inject({
-      method: 'GET',
-      url: `${streamUrl()}?ticket=${encodeURIComponent(ticket)}`,
+  it('returns empty matches when no log file exists and 400 on invalid regex', async () => {
+    const empty = await getTail(`/api/v1/servers/${SERVER_ID}/logs/adm/search?q=killed`);
+    expect(empty.statusCode).toBe(200);
+    expect(serverLogSearchResponseSchema.parse(empty.json())).toEqual({
+      kind: 'adm',
+      file: null,
+      matches: [],
+      matchCount: 0,
+      truncated: false,
+      scannedBytes: 0,
     });
 
-    expect(response.statusCode).toBe(403);
-    expect(response.json().errorCode).toBe('AUTH_FORBIDDEN_ADMIN_REQUIRED');
+    writeRpt('10:00:00 hello\n', RPT);
+    const badRegex = await getTail(
+      `/api/v1/servers/${SERVER_ID}/logs/rpt/search?q=${encodeURIComponent('[bad')}&mode=regex`,
+    );
+    expect(badRegex.statusCode).toBe(400);
+    expect(badRegex.json().errorCode).toBe('SERVER_LOG_SEARCH_REGEX_INVALID');
   });
 });

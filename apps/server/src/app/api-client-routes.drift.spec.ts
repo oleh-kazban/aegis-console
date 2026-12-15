@@ -38,15 +38,26 @@ function recordClientCalls(factories: Record<string, EndpointFactory>): {
   const calls = new Map<string, string[]>();
   for (const [factoryName, factory] of Object.entries(factories)) {
     let current: string[] = [];
-    const fakeClient = Object.fromEntries(
-      HTTP_METHODS.map(method => [
-        method,
-        (url: string) => {
-          current.push(normalise(method, url));
-          return Promise.resolve(undefined);
-        },
-      ]),
-    );
+    const fakeClient = {
+      ...Object.fromEntries(
+        HTTP_METHODS.map(method => [
+          method,
+          (url: string) => {
+            current.push(normalise(method, url));
+            return Promise.resolve(undefined);
+          },
+        ]),
+      ),
+      // Downloads and the SSE stream URL are plain GET requests.
+      getBlob: (url: string) => {
+        current.push(normalise('get', url));
+        return Promise.resolve({ blob: new Blob(), contentDisposition: null });
+      },
+      buildUrl: (url: string) => {
+        current.push(normalise('get', url));
+        return url;
+      },
+    };
     const endpoint = factory(fakeClient as never);
     for (const [name, fn] of Object.entries(endpoint)) {
       if (typeof fn !== 'function') continue;

@@ -31,6 +31,7 @@ export type AppRoutePath =
   | '/logs/rpt'
   | '/logs/adm'
   | '/logs/script'
+  | '/logs/crash'
   | '/world/map'
   | '/world/loot'
   | '/economy/types'
@@ -97,6 +98,7 @@ export const ROUTE_BREADCRUMBS = {
   '/logs/rpt': 'shell.nav.logsRpt',
   '/logs/adm': 'shell.nav.logsAdm',
   '/logs/script': 'shell.nav.logsScript',
+  '/logs/crash': 'shell.nav.logsCrash',
   '/world/map': 'shell.nav.worldMap',
   '/world/loot': 'shell.nav.worldLoot',
   '/economy/types': 'shell.nav.economyTypes',

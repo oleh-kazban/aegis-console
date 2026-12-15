@@ -3,7 +3,7 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import { defineConfig, mergeConfig } from 'vitest/config';
 
-import { coverageDirectory, sharedVitestConfig } from '../../vitest.shared.ts';
+import { coverageDirectory, libEntry, sharedVitestConfig } from '../../vitest.shared.ts';
 
 const projectDir = path.dirname(fileURLToPath(import.meta.url));
 
@@ -14,6 +14,7 @@ export default mergeConfig(
     plugins: [react()],
     resolve: {
       alias: {
+        '@aegis/api-contracts': libEntry('api-contracts'),
         '@aegis/ui': path.join(projectDir, 'src'),
       },
     },

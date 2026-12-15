@@ -1,6 +1,14 @@
 import type { ReactNode } from 'react';
 
-export type LogSeverity = 'error' | 'warning';
+import type { LogSeverity } from '@aegis/api-contracts';
+
+export type { LogSeverity };
+
+export interface LogHighlightOptions {
+  query: string;
+  mode?: 'text' | 'regex';
+  caseSensitive?: boolean;
+}
 
 export interface LogViewerProps {
   /**
@@ -9,8 +17,26 @@ export interface LogViewerProps {
    */
   lines: readonly string[];
 
-  /** Line number of `lines[0]` in the file. @default 1 */
+  /** Line number of `lines[0]` in the file when `lineNumbers` is not provided. @default 1 */
   firstLineNumber?: number;
+
+  /**
+   * Explicit per-row line numbers for non-contiguous views such as server-side search results.
+   * `null` leaves the gutter cell blank (e.g. separator rows).
+   */
+  lineNumbers?: readonly (number | null)[];
+
+  /** Pre-computed per-row severities (e.g. with stack-trace inheritance); falls back to `getSeverity`. */
+  severities?: readonly (LogSeverity | null)[];
+
+  /** Row indices rendered as full-width visual dividers (rollover markers or search gaps). */
+  separatorIndices?: ReadonlySet<number>;
+
+  /** Row indices rendered in muted style (e.g. `±2` context lines around search hits). */
+  dimmedIndices?: ReadonlySet<number>;
+
+  /** Optional match highlight applied only to the currently rendered viewport rows. */
+  highlight?: LogHighlightOptions | null;
 
   /**
    * Whether the view sticks to the newest line. Controlled when set; the viewer still reports

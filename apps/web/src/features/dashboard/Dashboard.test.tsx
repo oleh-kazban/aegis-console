@@ -35,6 +35,12 @@ vi.mock('./TelemetryKpiCards', () => ({
   ),
 }));
 
+vi.mock('./LogAlertsPanel', () => ({
+  LogAlertsPanel: ({ server }: { server: ServerSummaryDto }) => (
+    <div>log alerts of {server.name}</div>
+  ),
+}));
+
 describe('Dashboard Component', () => {
   const mockAuthContext = {
     user: {

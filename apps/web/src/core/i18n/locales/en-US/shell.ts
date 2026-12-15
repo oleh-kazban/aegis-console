@@ -10,6 +10,7 @@ export const shellEnUS = {
     logsRpt: 'Server logs',
     logsAdm: 'Administration logs',
     logsScript: 'Script logs',
+    logsCrash: 'Crash logs',
     worldMap: 'Tactical map',
     worldLoot: 'Loot heatmap',
     economyTypes: 'Types workbench',

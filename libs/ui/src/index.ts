@@ -127,8 +127,14 @@ export type { LoaderProps, LoaderSize, LoaderVariant } from './loader';
 export { Loader } from './loader';
 
 // Log Viewer
-export type { LogSeverity, LogViewerProps } from './log-viewer';
-export { detectLogSeverity, LOG_ROW_HEIGHT, LogViewer } from './log-viewer';
+export type { LogHighlightOptions, LogSeverity, LogViewerProps } from './log-viewer';
+export {
+  detectLogSeverity,
+  isLogContinuationLine,
+  LOG_ROW_HEIGHT,
+  LogViewer,
+  resolveEffectiveSeverity,
+} from './log-viewer';
 
 // Menu
 export type {

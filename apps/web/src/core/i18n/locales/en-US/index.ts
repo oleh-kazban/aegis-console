@@ -10,6 +10,7 @@ import { commonEnUS } from './common';
 import { dashboardEnUS } from './dashboard';
 import { faqEnUS } from './faq';
 import { flavorEnUS } from './flavor';
+import { logsEnUS } from './logs';
 import { maintenanceEnUS } from './maintenance';
 import { modsEnUS } from './mods';
 import { playersEnUS } from './players';
@@ -28,6 +29,7 @@ const appEnUS = {
   dashboard: dashboardEnUS,
   faq: faqEnUS,
   flavor: flavorEnUS,
+  logs: logsEnUS,
   theme: themeEnUS,
   mods: modsEnUS,
   players: playersEnUS,
@@ -95,7 +97,8 @@ export type NotificationCode =
   | 'PASSWORD_ROTATED'
   | 'SESSION_REVOKED'
   | 'OTHER_SESSIONS_REVOKED'
-  | 'CURRENT_SESSION_REVOKED';
+  | 'CURRENT_SESSION_REVOKED'
+  | 'LOG_ALERTS_CLEARED';
 
 export type ToastTranslationEntry = {
   title: string;
@@ -417,11 +420,19 @@ export const enUSTranslations: TranslationCatalog = {
     },
     SERVER_LOG_FILE_INVALID: {
       title: 'Invalid Log File',
-      description: 'The requested log file is not an .RPT file in the profiles directory.',
+      description: 'The requested log file is not a valid log file in the profiles directory.',
     },
     SERVER_LOG_NOT_FOUND: {
       title: 'Log File Not Found',
       description: 'The log file "{{file}}" no longer exists for "{{name}}".',
+    },
+    SERVER_LOG_SEARCH_REGEX_INVALID: {
+      title: 'Invalid Search Regex',
+      description: 'The search pattern is not a valid regular expression.',
+    },
+    SERVER_LOG_STREAM_LIMIT: {
+      title: 'Too Many Live Log Streams',
+      description: 'Too many live log streams are open. Close one and try again.',
     },
     SERVER_STOP_ALREADY_PENDING: {
       title: 'Stop Already Scheduled',
@@ -753,6 +764,10 @@ export const enUSTranslations: TranslationCatalog = {
     CURRENT_SESSION_REVOKED: {
       title: 'Signed Out',
       description: 'Your current session was terminated.',
+    },
+    LOG_ALERTS_CLEARED: {
+      title: 'Alerts Cleared',
+      description: 'The log alerts were cleared.',
     },
   },
   serverStatus: {

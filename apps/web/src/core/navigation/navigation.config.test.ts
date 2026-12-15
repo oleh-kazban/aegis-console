@@ -84,7 +84,7 @@ describe('Navigation & Breadcrumb Manifest (ARCH-01 Zero Drift)', () => {
       expect(leafRoutePaths.has(path)).toBe(true);
     }
 
-    expect(manifestPaths).not.toContain('/logs/crash');
+    expect(manifestPaths).toContain('/logs/crash');
   });
 
   it('correctly classifies appliance routes and navigation scope', () => {

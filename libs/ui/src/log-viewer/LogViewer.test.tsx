@@ -256,3 +256,79 @@ describe('LogViewer scroll events', () => {
     expect(onFollowingChange).not.toHaveBeenCalled();
   });
 });
+
+describe('LogViewer non-contiguous lines, separators, and highlighting (DSM-00117)', () => {
+  it('renders explicit lineNumbers, separator rows, dimmed context rows, and pre-computed severities', () => {
+    const lines = [
+      'context before',
+      '10:00:01 Alice joined',
+      '— Switched to DayZServer_x64_new.RPT —',
+      "Class: 'PlayerBase'",
+    ];
+
+    render(
+      <LogViewer
+        ariaLabel="Search results"
+        lines={lines}
+        lineNumbers={[411, 412, null, 1890]}
+        severities={[null, null, null, 'error']}
+        separatorIndices={new Set([2])}
+        dimmedIndices={new Set([0])}
+        following={false}
+      />,
+    );
+
+    expect(screen.getByRole('separator', { name: lines[2] })).toBeInTheDocument();
+    expect(document.querySelector('[data-line="411"]')).toBeInTheDocument();
+    expect(document.querySelector('[data-line="412"]')).toBeInTheDocument();
+    expect(document.querySelector('[data-line="1890"]')).toBeInTheDocument();
+    expect(screen.getByText('context before')).toHaveClass('text-[var(--color-text-muted)]');
+    expect(screen.getByText("Class: 'PlayerBase'")).toHaveClass(
+      'text-[var(--color-status-danger)]',
+    );
+  });
+
+  it('highlights literal and regex matches and guards against invalid or zero-length regexes', () => {
+    const { rerender } = render(
+      <LogViewer
+        ariaLabel="RPT log"
+        lines={['Alice met alice in Chernarus']}
+        highlight={{ query: 'alice', mode: 'text', caseSensitive: false }}
+        following={false}
+      />,
+    );
+
+    expect(document.querySelectorAll('mark')).toHaveLength(2);
+
+    rerender(
+      <LogViewer
+        ariaLabel="RPT log"
+        lines={['id=123 and id=456']}
+        highlight={{ query: 'id=\\d+', mode: 'regex', caseSensitive: true }}
+        following={false}
+      />,
+    );
+    expect(document.querySelectorAll('mark')).toHaveLength(2);
+
+    // Invalid regex and zero-length regex must never throw or hang
+    rerender(
+      <LogViewer
+        ariaLabel="RPT log"
+        lines={['safe line']}
+        highlight={{ query: '[unclosed', mode: 'regex' }}
+        following={false}
+      />,
+    );
+    expect(document.querySelectorAll('mark')).toHaveLength(0);
+
+    rerender(
+      <LogViewer
+        ariaLabel="RPT log"
+        lines={['safe line']}
+        highlight={{ query: '^', mode: 'regex' }}
+        following={false}
+      />,
+    );
+    expect(document.querySelectorAll('mark')).toHaveLength(0);
+  });
+});

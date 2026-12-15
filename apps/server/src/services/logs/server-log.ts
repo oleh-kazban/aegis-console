@@ -1,15 +1,30 @@
-import { open, readdir, stat } from 'node:fs/promises';
+import { lstat, open, readdir } from 'node:fs/promises';
 import path from 'node:path';
 
 import {
   LOG_LINE_MAX_LENGTH,
   LOG_TAIL_MAX_BYTES,
   LOG_TAIL_MAX_LINES,
+  type ServerLogKind,
   type ServerLogLinesEventDto,
+  type ServerLogRotatedEventDto,
 } from '@aegis/api-contracts';
 
+export interface LogKindConfig {
+  readonly pattern: RegExp;
+  readonly label: string;
+}
+
+/** Per-kind filename matchers for DayZ server logs in the profiles directory (DSM-00117). */
+export const LOG_KIND_CONFIG: Record<ServerLogKind, LogKindConfig> = {
+  rpt: { pattern: /\.rpt$/i, label: '.RPT' },
+  adm: { pattern: /\.adm$/i, label: '.ADM' },
+  script: { pattern: /^script.*\.log$/i, label: 'script .log' },
+  crash: { pattern: /^crash.*\.log$/i, label: 'crash .log' },
+};
+
 /** DayZ's engine log: `DayZServer_x64_<date>_<time>.RPT` in the profiles directory. */
-export const RPT_FILE_PATTERN = /\.rpt$/i;
+export const RPT_FILE_PATTERN = LOG_KIND_CONFIG.rpt.pattern;
 
 const NEWLINE = 0x0a;
 const BOM = '﻿';
@@ -23,53 +38,80 @@ export interface LogFileInfo {
   modifiedAt: Date;
 }
 
+/** All files matching `pattern` in `dir`, sorted newest-first (mtime desc, name desc). */
+export async function listLogFiles(
+  dir: string,
+  pattern: RegExp = RPT_FILE_PATTERN,
+): Promise<LogFileInfo[]> {
+  let names: string[];
+  try {
+    names = await readdir(dir);
+  } catch {
+    // The profiles directory may not exist yet: no log files.
+    return [];
+  }
+  const files: LogFileInfo[] = [];
+  for (const name of names) {
+    if (!pattern.test(name)) {
+      continue;
+    }
+    const info = await statFile(path.join(dir, name), name);
+    if (info) {
+      files.push(info);
+    }
+  }
+  // Names are unique within a directory, so the tie-break never returns 0.
+  files.sort(
+    (a, b) => b.modifiedAt.getTime() - a.modifiedAt.getTime() || (b.name > a.name ? 1 : -1),
+  );
+  return files;
+}
+
 /** Newest file matching `pattern` in `dir` (by modification time, then name), or `null`. */
 export async function findNewestLogFile(
   dir: string,
   pattern: RegExp = RPT_FILE_PATTERN,
 ): Promise<LogFileInfo | null> {
-  let names: string[];
-  try {
-    names = await readdir(dir);
-  } catch {
-    // The profiles directory may not exist yet: no log file.
-    return null;
-  }
-  let newest: LogFileInfo | null = null;
-  for (const name of names) {
-    if (!pattern.test(name)) {
-      continue;
-    }
-    const filePath = path.join(dir, name);
-    const info = await statFile(filePath, name);
-    if (!info) {
-      continue;
-    }
-    const newer =
-      !newest ||
-      info.modifiedAt.getTime() > newest.modifiedAt.getTime() ||
-      (info.modifiedAt.getTime() === newest.modifiedAt.getTime() && name > newest.name);
-    if (newer) {
-      newest = info;
-    }
-  }
-  return newest;
+  const files = await listLogFiles(dir, pattern);
+  return files[0] ?? null;
 }
+
+// Reserved Windows device names (`CON.rpt`, `nul.crash`) open a device, not a file.
+const WINDOWS_DEVICE_NAME = /^(?:con|prn|aux|nul|com\d|lpt\d)(?:\.|$)/i;
 
 /** A plain file name (no directories) matching `pattern`: safe to join to the profiles dir. */
 export function isPlainLogFileName(name: string, pattern: RegExp = RPT_FILE_PATTERN): boolean {
   return (
     pattern.test(name) &&
-    !/[\\/\0]/.test(name) &&
+    !/[\\/\0:]/.test(name) &&
+    !WINDOWS_DEVICE_NAME.test(name) &&
     name !== '.' &&
     name !== '..' &&
     path.basename(name) === name
   );
 }
 
+/** Resolves a caller-supplied log filename inside `dir`; the name is validated as a plain file name. */
+export async function resolveLogFileInDir(
+  dir: string,
+  fileName: string,
+  kind: ServerLogKind,
+): Promise<{ ok: true; file: LogFileInfo } | { ok: false; reason: 'invalid' | 'not_found' }> {
+  const { pattern } = LOG_KIND_CONFIG[kind];
+  if (!isPlainLogFileName(fileName, pattern)) {
+    return { ok: false, reason: 'invalid' };
+  }
+  const info = await statFile(path.resolve(dir, fileName), fileName);
+  if (!info) {
+    return { ok: false, reason: 'not_found' };
+  }
+  return { ok: true, file: info };
+}
+
 export async function statFile(filePath: string, name: string): Promise<LogFileInfo | null> {
   try {
-    const info = await stat(filePath);
+    // lstat: a symlink or junction is never a log file.
+    const info = await lstat(filePath);
     return info.isFile() ? { name, path: filePath, size: info.size, modifiedAt: info.mtime } : null;
   } catch {
     // The file vanished (log rotation) or is unreadable: treat as absent.
@@ -194,20 +236,23 @@ export interface LogFollowerOptions {
   file: { name: string; path: string } | null;
   /** Byte offset to continue from (from the initial load). */
   from: number;
-  /** Finds the file to follow while none is known (e.g. the server has not written it yet). */
-  resolve: () => Promise<{ name: string; path: string } | null>;
+  /** Finds the newest file of this kind (for initial discovery and optional rollover). */
+  resolve: () => Promise<LogFileInfo | null>;
   onLines: (event: ServerLogLinesEventDto) => void;
+  /** When set, periodically checks `resolve()` and switches to a newer file on restart (DSM-00209). */
+  onRotated?: (event: ServerLogRotatedEventDto) => void;
   intervalMs?: number;
+  rotationCheckTicks?: number;
   maxBytesPerTick?: number;
   maxLinesPerEvent?: number;
 }
 
 /**
- * Follows a growing log file by polling (DSM-00206): every tick reads what was appended since
- * `offset` and emits complete lines in batches with the byte offset after each batch. Polling is
- * used rather than file watching because watch events for appended files are unreliable on
- * Windows. A partial last line waits for its newline; a file that shrinks is followed again
- * from its start.
+ * Follows a growing log file by polling (DSM-00206, DSM-00209): every tick reads what was appended
+ * since `offset` and emits complete lines in batches with the byte offset after each batch.
+ * Polling is used rather than file watching because watch events for appended files are unreliable
+ * on Windows. A partial last line waits for its newline; a file that shrinks is followed again
+ * from its start; when `onRotated` is provided, switching to a newer file emits a rotation event.
  */
 export class LogFollower {
   private file: { name: string; path: string } | null;
@@ -215,7 +260,9 @@ export class LogFollower {
   private pending: Buffer = Buffer.alloc(0);
   private timer: ReturnType<typeof setInterval> | null = null;
   private busy = false;
+  private ticksSinceRotationCheck = 0;
   private readonly intervalMs: number;
+  private readonly rotationCheckTicks: number;
   private readonly maxBytesPerTick: number;
   private readonly maxLinesPerEvent: number;
 
@@ -223,6 +270,7 @@ export class LogFollower {
     this.file = options.file;
     this.offset = options.file ? options.from : 0;
     this.intervalMs = options.intervalMs ?? 250;
+    this.rotationCheckTicks = options.rotationCheckTicks ?? 4;
     this.maxBytesPerTick = options.maxBytesPerTick ?? 1024 * 1024;
     this.maxLinesPerEvent = options.maxLinesPerEvent ?? 500;
   }
@@ -263,8 +311,42 @@ export class LogFollower {
       if (!this.file) {
         return;
       }
+      this.ticksSinceRotationCheck = 0;
     }
-    const current = await statFile(this.file.path, this.file.name);
+
+    await this.readAndEmitCurrent(this.file);
+
+    if (!this.options.onRotated || !this.file) {
+      return;
+    }
+    this.ticksSinceRotationCheck += 1;
+    if (this.ticksSinceRotationCheck < this.rotationCheckTicks) {
+      return;
+    }
+    this.ticksSinceRotationCheck = 0;
+
+    const newest = await this.options.resolve();
+    if (!newest || newest.name === this.file.name) {
+      return;
+    }
+
+    const previousFile = this.file.name;
+    this.file = newest;
+    this.offset = 0;
+    this.pending = Buffer.alloc(0);
+    this.options.onRotated({
+      previousFile,
+      file: {
+        name: newest.name,
+        size: newest.size,
+        modifiedAt: newest.modifiedAt.toISOString(),
+      },
+    });
+    await this.readAndEmitCurrent(newest);
+  }
+
+  private async readAndEmitCurrent(file: { name: string; path: string }): Promise<void> {
+    const current = await statFile(file.path, file.name);
     if (!current) {
       return; // Gone for now (e.g. being replaced); try again next tick.
     }

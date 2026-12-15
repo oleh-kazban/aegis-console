@@ -25,6 +25,8 @@ const SAME_IN_UKRAINIAN: ReadonlyMap<string, string> = new Map([
   ['Steam', 'brand name'],
   ['SteamCMD', 'tool name'],
   ['RCON', 'protocol name'],
+  ['RPT', 'DayZ engine log file extension, used as is in Ukrainian UIs'],
+  ['ADM', 'DayZ admin log file extension, used as is in Ukrainian UIs'],
   ['GUID', 'BattlEye identifier abbreviation, used as is in Ukrainian UIs'],
   ['BattlEye', 'brand name'],
   ['BattlEye GUID', 'brand name and identifier abbreviation (players table column)'],

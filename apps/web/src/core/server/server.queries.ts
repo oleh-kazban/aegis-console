@@ -3,7 +3,12 @@ import { useCallback } from 'react';
 import { queryOptions, useQueryClient } from '@tanstack/react-query';
 
 import { apiClient } from '@aegis/api-client';
-import type { ServerRestartFailedEventDto } from '@aegis/api-contracts';
+import type {
+  ServerAdmEventsQueryDto,
+  ServerLogKind,
+  ServerLogSearchQueryDto,
+  ServerRestartFailedEventDto,
+} from '@aegis/api-contracts';
 
 export const serverQueryKeys = {
   all: ['servers'] as const,
@@ -16,6 +21,23 @@ export const serverQueryKeys = {
   players: (id: string) => [...serverQueryKeys.all, 'players', id] as const,
   /** Process and host samples of a server (DSM-00177); SSE appends to it. */
   telemetry: (id: string) => [...serverQueryKeys.all, 'telemetry', id] as const,
+  /** Available log files for a server and kind, newest first (DSM-00117). */
+  logFiles: (id: string, kind: ServerLogKind) =>
+    [...serverQueryKeys.all, 'logs', id, kind, 'files'] as const,
+  /** Initial tail of the active or selected log file (DSM-00206, DSM-00117). */
+  logTail: (id: string, kind: ServerLogKind, file?: string) =>
+    [...serverQueryKeys.all, 'logs', id, kind, 'tail', file ?? 'latest'] as const,
+  /** Server-side search over the active or selected log file (DSM-00117). */
+  logSearch: (id: string, kind: ServerLogKind, params: ServerLogSearchQueryDto) =>
+    [...serverQueryKeys.all, 'logs', id, kind, 'search', params] as const,
+  /** Deduplicated issues and boot/crash diagnostics for the active or selected log file (Tier 2). */
+  logSummary: (id: string, kind: ServerLogKind, file?: string) =>
+    [...serverQueryKeys.all, 'logs', id, kind, 'summary', file ?? 'latest'] as const,
+  /** Structured ADM activity & combat events (Tier 2). */
+  admEvents: (id: string, params: ServerAdmEventsQueryDto) =>
+    [...serverQueryKeys.all, 'logs', id, 'adm', 'events', params] as const,
+  /** Recent background log alerts for a server, updated live via `server.log.alert` SSE (Tier 3). */
+  logAlerts: (id: string) => [...serverQueryKeys.all, 'logs', id, 'alerts'] as const,
   restartSchedules: (id: string) => [...serverQueryKeys.all, 'restart-schedules', id] as const,
   /** Client-only: the last scheduled stop that failed when due (SSE, DSM-00171). */
   stopFailure: (id: string) => [...serverQueryKeys.all, 'stop-failure', id] as const,
@@ -139,5 +161,75 @@ export const serverQueries = {
       initialData: null,
       staleTime: Infinity,
       gcTime: Infinity,
+    }),
+  /** Available log files of `kind` for the file selector dropdown (DSM-00117). */
+  logFiles: (id: string, kind: ServerLogKind) =>
+    queryOptions({
+      queryKey: serverQueryKeys.logFiles(id, kind),
+      queryFn: ({ signal }) => apiClient.servers.listLogFiles(id, kind, { signal }),
+      enabled: Boolean(id),
+      staleTime: 5_000,
+      meta: { suppressErrorToast: true },
+    }),
+  /** Initial tail of the active or selected log file (DSM-00206, DSM-00117). */
+  logTail: (id: string, kind: ServerLogKind, file?: string) =>
+    queryOptions({
+      queryKey: serverQueryKeys.logTail(id, kind, file),
+      queryFn: ({ signal }) => apiClient.servers.getLog(id, kind, { file, signal }),
+      enabled: Boolean(id),
+      staleTime: 0,
+      gcTime: 0,
+      meta: { suppressErrorToast: true },
+    }),
+  /** Server-side reverse-chunk search; aborts in-flight disk scans when query changes. */
+  logSearch: (
+    id: string,
+    kind: ServerLogKind,
+    params: ServerLogSearchQueryDto,
+    { enabled }: { enabled: boolean },
+  ) =>
+    queryOptions({
+      queryKey: serverQueryKeys.logSearch(id, kind, params),
+      queryFn: ({ signal }) => apiClient.servers.searchLog(id, kind, params, { signal }),
+      enabled: Boolean(id) && enabled,
+      staleTime: 0,
+      gcTime: 0,
+      retry: false,
+      meta: { suppressErrorToast: true },
+    }),
+  /** Deduplicated issues & boot/crash diagnostics (Tier 2); aborts on tab/file switch. */
+  logSummary: (
+    id: string,
+    kind: ServerLogKind,
+    file: string | undefined,
+    { enabled }: { enabled: boolean },
+  ) =>
+    queryOptions({
+      queryKey: serverQueryKeys.logSummary(id, kind, file),
+      queryFn: ({ signal }) => apiClient.servers.getLogSummary(id, kind, { file, signal }),
+      enabled: Boolean(id) && enabled,
+      staleTime: 10_000,
+      retry: false,
+      meta: { suppressErrorToast: true },
+    }),
+  /** Structured ADM events feed (Tier 2); aborts in-flight scans when filters change. */
+  admEvents: (id: string, params: ServerAdmEventsQueryDto, { enabled }: { enabled: boolean }) =>
+    queryOptions({
+      queryKey: serverQueryKeys.admEvents(id, params),
+      queryFn: ({ signal }) => apiClient.servers.getAdmEvents(id, params, { signal }),
+      enabled: Boolean(id) && enabled,
+      staleTime: 0,
+      gcTime: 0,
+      retry: false,
+      meta: { suppressErrorToast: true },
+    }),
+  /** Recent background log alerts (Tier 3); live `server.log.alert` SSE prepends into this cache. */
+  logAlerts: (id: string) =>
+    queryOptions({
+      queryKey: serverQueryKeys.logAlerts(id),
+      queryFn: ({ signal }) => apiClient.servers.getLogAlerts(id, { signal }),
+      enabled: Boolean(id),
+      staleTime: 30_000,
+      meta: { suppressErrorToast: true },
     }),
 };
