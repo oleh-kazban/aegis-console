@@ -24,6 +24,7 @@ const config: StorybookConfig = {
     config.resolve = config.resolve || {};
     config.resolve.alias = {
       ...(config.resolve.alias || {}),
+      '@aegis/api-contracts': path.resolve(process.cwd(), 'libs/api-contracts/src/index.ts'),
       '@aegis/ui': path.resolve(process.cwd(), 'libs/ui/src'),
     };
 

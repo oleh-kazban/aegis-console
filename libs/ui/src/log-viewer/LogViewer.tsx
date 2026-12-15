@@ -1,14 +1,15 @@
-import { type UIEvent, useLayoutEffect, useRef, useState } from 'react';
+import { type UIEvent, useLayoutEffect, useMemo, useRef, useState } from 'react';
 
 import { ArrowDownToLine } from 'lucide-react';
 
 import { Button } from '../button';
 import { useUiMessages } from '../messages';
 
+import { compileHighlightRegex, renderHighlightedLine } from './highlightLine';
 import { detectLogSeverity } from './logSeverity';
-import type { LogSeverity, LogViewerProps } from './LogViewer.types';
+import type { LogHighlightOptions, LogSeverity, LogViewerProps } from './LogViewer.types';
 
-export type { LogSeverity, LogViewerProps };
+export type { LogHighlightOptions, LogSeverity, LogViewerProps };
 
 /** Every row has this height, so the visible window is plain arithmetic (no measuring). */
 export const LOG_ROW_HEIGHT = 20;
@@ -26,6 +27,23 @@ const SEVERITY_CLASSES: Record<LogSeverity, string> = {
   warning: 'text-[var(--color-status-warning)]',
 };
 
+function computeGutterMaxNumber(
+  linesLength: number,
+  firstLineNumber: number,
+  lineNumbers?: readonly (number | null)[],
+): number {
+  if (!lineNumbers) {
+    return firstLineNumber + Math.max(0, linesLength - 1);
+  }
+  for (let i = lineNumbers.length - 1; i >= 0; i -= 1) {
+    const num = lineNumbers[i];
+    if (typeof num === 'number') {
+      return num;
+    }
+  }
+  return 1;
+}
+
 /**
  * Log viewer for large, growing logs (DSM-00207). Renders only the visible lines, so 100k+
  * lines stay fast; follows the newest line until the user scrolls up, then offers
@@ -42,6 +60,11 @@ const SEVERITY_CLASSES: Record<LogSeverity, string> = {
 export function LogViewer({
   lines,
   firstLineNumber = 1,
+  lineNumbers,
+  severities,
+  separatorIndices,
+  dimmedIndices,
+  highlight,
   following: followingProp,
   onFollowingChange,
   getSeverity = detectLogSeverity,
@@ -66,6 +89,8 @@ export function LogViewer({
       setPausedAt(lines.length);
     }
   }
+
+  const highlightRegex = useMemo(() => compileHighlightRegex(highlight), [highlight]);
 
   const setFollowing = (next: boolean) => {
     if (next === following) {
@@ -105,7 +130,7 @@ export function LogViewer({
 
   const start = Math.max(0, Math.floor((scrollTop - PADDING_Y) / LOG_ROW_HEIGHT) - OVERSCAN);
   const end = Math.min(lines.length, Math.ceil((scrollTop + viewport) / LOG_ROW_HEIGHT) + OVERSCAN);
-  const lastNumber = firstLineNumber + Math.max(0, lines.length - 1);
+  const lastNumber = computeGutterMaxNumber(lines.length, firstLineNumber, lineNumbers);
   const numberWidth = `${String(lastNumber).length}ch`;
   const unseen = following ? 0 : Math.max(0, lines.length - pausedAt);
 
@@ -135,11 +160,34 @@ export function LogViewer({
             <div style={{ transform: `translateY(${PADDING_Y + start * LOG_ROW_HEIGHT}px)` }}>
               {lines.slice(start, end).map((line, offset) => {
                 const index = start + offset;
-                const severity = getSeverity(line);
+                if (separatorIndices?.has(index)) {
+                  return (
+                    <div
+                      key={index}
+                      role="separator"
+                      aria-label={line}
+                      className="flex items-center whitespace-pre bg-[var(--color-surface-hover)] px-3 text-[var(--color-text-muted)]"
+                      style={{ height: LOG_ROW_HEIGHT, lineHeight: `${LOG_ROW_HEIGHT}px` }}
+                    >
+                      {line}
+                    </div>
+                  );
+                }
+
+                const lineNumber = lineNumbers ? lineNumbers[index] : firstLineNumber + index;
+                const severity = severities ? severities[index] : getSeverity(line);
+                const dimmed = dimmedIndices?.has(index) ?? false;
+                let textClass: string | undefined;
+                if (severity) {
+                  textClass = SEVERITY_CLASSES[severity];
+                } else if (dimmed) {
+                  textClass = 'text-[var(--color-text-muted)]';
+                }
+
                 return (
                   <div
                     key={index}
-                    data-line={firstLineNumber + index}
+                    data-line={lineNumber ?? undefined}
                     className="group flex whitespace-pre pr-4 hover:bg-[var(--color-surface-hover)]"
                     style={{ height: LOG_ROW_HEIGHT, lineHeight: `${LOG_ROW_HEIGHT}px` }}
                   >
@@ -148,11 +196,9 @@ export function LogViewer({
                       className="sticky left-0 mr-3 box-content shrink-0 select-none border-r border-[var(--color-border)] bg-[var(--color-surface-subtle)] px-3 text-right text-[var(--color-text-muted)] group-hover:bg-[var(--color-surface-hover)]"
                       style={{ width: numberWidth }}
                     >
-                      {firstLineNumber + index}
+                      {lineNumber ?? ''}
                     </span>
-                    <span className={severity ? SEVERITY_CLASSES[severity] : undefined}>
-                      {line}
-                    </span>
+                    <span className={textClass}>{renderHighlightedLine(line, highlightRegex)}</span>
                   </div>
                 );
               })}

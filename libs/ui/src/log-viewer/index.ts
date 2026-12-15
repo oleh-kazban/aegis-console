@@ -1,3 +1,3 @@
-export { detectLogSeverity } from './logSeverity';
+export { detectLogSeverity, isLogContinuationLine, resolveEffectiveSeverity } from './logSeverity';
 export { LOG_ROW_HEIGHT, LogViewer } from './LogViewer';
-export type { LogSeverity, LogViewerProps } from './LogViewer.types';
+export type { LogHighlightOptions, LogSeverity, LogViewerProps } from './LogViewer.types';
