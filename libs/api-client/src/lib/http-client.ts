@@ -144,6 +144,10 @@ export class HttpClient {
     return this.token;
   }
 
+  buildUrl(endpoint: string): string {
+    return `${this.baseUrl}${endpoint}`;
+  }
+
   private prepareHeaders(init: RequestInit): Record<string, string> {
     const headers: Record<string, string> = {
       ...this.defaultHeaders,
@@ -319,6 +323,49 @@ export class HttpClient {
 
   get<T>(endpoint: string, schema: ZodType<T>, init?: Omit<RequestOptions, 'method'>): Promise<T> {
     return this.request(endpoint, schema, { ...init, method: 'GET' });
+  }
+
+  /** Fetches a binary/file response with auth, refresh-token retry, and structured API errors. */
+  async getBlob(
+    endpoint: string,
+    init: Omit<RequestOptions, 'method'> = {},
+    isRetry = false,
+  ): Promise<{ blob: Blob; contentDisposition: string | null }> {
+    const url = this.buildUrl(endpoint);
+    const { timeoutMs = this.timeoutMs, ...fetchInit } = init;
+    const headers = this.prepareHeaders({ ...fetchInit, method: 'GET' });
+
+    const { response, blob, errorBody } = await this.exchange(
+      url,
+      { ...fetchInit, method: 'GET', headers },
+      timeoutMs,
+      async res => {
+        if (res.ok) {
+          return { response: res, blob: await res.blob(), errorBody: undefined };
+        }
+        if (this.canRefresh(res, endpoint, isRetry)) {
+          return { response: res, blob: undefined, errorBody: undefined };
+        }
+        return { response: res, blob: undefined, errorBody: await res.text() };
+      },
+    );
+
+    if (!response.ok) {
+      if (this.canRefresh(response, endpoint, isRetry)) {
+        const newAccessToken = await this.tryRefreshToken();
+        if (newAccessToken) {
+          this.setToken(newAccessToken);
+          return this.getBlob(endpoint, init, true);
+        }
+        throw this.toApiError(response.status, await response.text());
+      }
+      throw this.toApiError(response.status, errorBody ?? '');
+    }
+
+    return {
+      blob: blob as Blob,
+      contentDisposition: response.headers.get('content-disposition'),
+    };
   }
 
   post<T>(
