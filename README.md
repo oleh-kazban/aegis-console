@@ -1,14 +1,29 @@
 # Aegis: DayZ Server Manager
 
-[![CI](https://img.shields.io/github/actions/workflow/status/oleh-kazban/dayz-server-manager/ci.yaml?branch=master&label=CI&logo=github)](https://github.com/oleh-kazban/dayz-server-manager/actions/workflows/ci.yaml)
-[![PR Validation](https://img.shields.io/github/actions/workflow/status/oleh-kazban/dayz-server-manager/pr-validation.yaml?label=PR%20Validation&logo=github)](https://github.com/oleh-kazban/dayz-server-manager/actions/workflows/pr-validation.yaml)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
+[![CI](https://img.shields.io/github/actions/workflow/status/oleh-kazban/aegis-console/ci.yaml?branch=master&label=CI&logo=github)](https://github.com/oleh-kazban/aegis-console/actions/workflows/ci.yaml)
+[![PR Validation](https://img.shields.io/github/actions/workflow/status/oleh-kazban/aegis-console/pr-validation.yaml?label=PR%20Validation&logo=github)](https://github.com/oleh-kazban/aegis-console/actions/workflows/pr-validation.yaml)
+[![License: Non-Commercial](https://img.shields.io/badge/License-Non--Commercial-blue.svg)](./LICENSE)
 
 Running a DayZ server usually means juggling batch scripts, editing large config files by hand, and hoping a missing bracket does not break the server. When a server crashes at 2 AM or a mod update quietly breaks compatibility, you dig through raw log files to find out why.
 
-**Aegis** is a self-hosted web console for administering DayZ Dedicated Servers, on Windows x64 and Linux x64. It runs on the same machine as the game server, supervises the process, edits its configuration safely, and manages Steam Workshop mods. It is built on four pillars: security, consistency, comfort for the people who run servers, and a modern interface.
+**Aegis** is a self-hosted web console for administering DayZ Dedicated Servers, on Windows x64 and Linux x64. It runs on the same machine as the game server, supervises the process, edits its configuration safely, and manages Steam Workshop mods — with built-in support for **DayZ Expansion** and **Terje** mods. It is built on four pillars: security, consistency, comfort for the people who run servers, and a modern interface.
 
 > **Status: early development.** Aegis is not ready for production use. Part of the console is built, part is a placeholder page, and part is planned. This README says which is which.
+
+## Table of Contents
+
+- [What works today](#what-works-today)
+- [Themes](#themes)
+- [Responsive layout](#responsive-layout)
+- [What is not built yet](#what-is-not-built-yet)
+- [Companion tools](#companion-tools)
+- [Documentation](#documentation)
+- [How it works](#how-it-works)
+- [Technical Stack](#technical-stack)
+- [Getting started (development)](#getting-started-development)
+- [Workspace Commands](#workspace-commands)
+- [Project structure](#project-structure)
+- [License](#license)
 
 ## What works today
 
@@ -138,6 +153,15 @@ These are planned. Some pages exist in the console as placeholders.
 - More languages (Polish, German, Italian and French)
 
 The full list, with status, is the [feature map](docs/product/feature-map.md). Finished work is listed in the [release history](history.md).
+
+---
+
+## Companion tools
+
+Optional standalone repositories that extend Aegis Console without bundling copyrighted game assets or requiring players to download extra mods:
+
+- **[Aegis Map Packer](https://github.com/oleh-kazban/aegis-map-packer)** — Standalone CLI tool (and single-file `.exe` builder) that generates Aegis-compatible DayZ Map Pack (`.zip`) archives with WebP tile pyramids and landmarks directly from your local DayZ + DayZ Tools installation (official or modded PBOs) or custom square map images.
+- **[Aegis Telemetry Mod (`@AegisTelemetry`)](https://github.com/oleh-kazban/aegis-telemetry-mod)** — Lightweight, 100% server-side DayZ mod (`-serverMod=@AegisTelemetry`) that exports live player positions, headings, vitals, optional Terje Medicine/Radiation stats, and active vehicle locations for Aegis's Tactical Map — players never need to subscribe to or download it.
 
 ---
 
@@ -273,4 +297,4 @@ dayz-server-manager/
 
 ## License
 
-This project is licensed under the [MIT License](LICENSE).
+This project is licensed under the [Aegis Non-Commercial License](LICENSE) — free for personal and non-commercial use; commercial use, resale, and paid hosting require prior written permission.
