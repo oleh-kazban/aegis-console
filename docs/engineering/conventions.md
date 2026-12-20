@@ -74,6 +74,7 @@ Rules:
 - Queries toast through the global handler in `core/query`: do not toast a query error in a component. A query that shows its own error text sets `meta: { suppressErrorToast: true }`. A connection problem gives one toast per outage, whatever the flag says, and a user action that fails still gets its own red toast.
 - Never return early from `onError` after setting field errors. The toast is still required, because the field may not be on screen.
 - Every `mutate(...)` with an `onSuccess` also has an `onError`, on the mutation or at the call site.
+- **Destructive operations always ask for confirmation first** (product decision 2026-12-16). Anything that deletes, removes, kicks, bans, overwrites or stops something the operator cannot get back with one click (a map pack, a ban, a mod, a server) opens a confirm dialog that names the target. The request is sent only after the operator confirms. A missing confirm is a blocking defect.
 - Background reads toast only through the global handler: once per outage, or once per message per minute.
 
 ## 7. Forms
