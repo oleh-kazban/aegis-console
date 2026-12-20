@@ -109,6 +109,7 @@ describe('MapPackService.importPackZip validation', () => {
     });
   });
 
+  // Slow by nature: fflate allocates each accepted entry's declared 4 MiB, 2 GiB in all.
   it('rejects an archive that declares more than 2 GiB uncompressed in total', () => {
     const files: Record<string, Uint8Array> = { 'manifest.json': manifestBytes() };
     // Incompressible 22 KiB tiles keep the forged 4 MiB ratio (about 186) under the ratio limit.
@@ -123,7 +124,7 @@ describe('MapPackService.importPackZip validation', () => {
       ...INVALID,
       message: expect.stringMatching(/too large when uncompressed/),
     });
-  });
+  }, 60_000);
 
   it.each([
     ['larger', TILE_BYTES.length - 1],
