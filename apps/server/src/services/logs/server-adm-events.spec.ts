@@ -22,6 +22,21 @@ const writeFile = (name: string, content: string) => {
 };
 
 describe('parseAdmLine (Tier 2)', () => {
+  it.each([
+    ['is connected', 'connect'],
+    ['has been disconnected', 'disconnect'],
+  ])('reads uid and coords from a line where the id block precedes "%s"', (action, type) => {
+    expect(parseAdmLine(`10:00:00 | Player "A" (id=a= pos=<1, 2, 3>) ${action}`, 1)).toMatchObject({
+      type,
+      player: { name: 'A', uid: 'a=', coords: { x: 1, y: 2, z: 3 } },
+    });
+  });
+
+  it('ignores an "is connecting" line', () => {
+    expect(parseAdmLine('10:00:00 | Player "A"(id=a=) is connecting', 1)).toBeNull();
+    expect(parseAdmLine('10:00:00 | Player "A" (id=a=) is connecting', 1)).toBeNull();
+  });
+
   it('parses connect, disconnect, chat, and position heartbeat lines', () => {
     expect(parseAdmLine('19:42:11 | Player "Alice" is connected (id=uidAlice=)', 1)).toMatchObject({
       type: 'connect',

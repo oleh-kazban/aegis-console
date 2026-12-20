@@ -107,6 +107,7 @@ describe('Fastify App', () => {
           dataDir: root,
           database: path.join(root, 'database', 'manager.sqlite'),
           configBackups: path.join(root, 'backups', 'configs'),
+          maps: path.join(root, 'maps'),
         });
       } finally {
         await app.close();

@@ -22,6 +22,9 @@ import type { ServerDzConfigService } from '../services/server/server-dz-config.
 import type { ServerLifecycleService } from '../services/server/server-lifecycle.service';
 import type { SteamSettingsService } from '../services/steam/steam-settings.service';
 import type { ServerTelemetryService } from '../services/telemetry/server-telemetry.service';
+import type { MapPackService } from '../services/world/map-pack.service';
+import type { WorldLootService } from '../services/world/world-loot.service';
+import type { WorldTacticalService } from '../services/world/world-tactical.service';
 declare module 'fastify' {
   interface FastifyInstance {
     authenticate: (request: FastifyRequest, reply: FastifyReply) => Promise<void>;
@@ -58,6 +61,9 @@ declare module 'fastify' {
     telemetry: ServerTelemetryService;
     logMonitor: ServerLogMonitor;
     steamSettingsService: SteamSettingsService;
+    mapPacks: MapPackService;
+    worldTactical: WorldTacticalService;
+    worldLoot: WorldLootService;
   }
 }
 

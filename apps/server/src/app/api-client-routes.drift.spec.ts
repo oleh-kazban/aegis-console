@@ -53,6 +53,10 @@ function recordClientCalls(factories: Record<string, EndpointFactory>): {
         current.push(normalise('get', url));
         return Promise.resolve({ blob: new Blob(), contentDisposition: null });
       },
+      postBinary: (url: string) => {
+        current.push(normalise('post', url));
+        return Promise.resolve(undefined);
+      },
       buildUrl: (url: string) => {
         current.push(normalise('get', url));
         return url;

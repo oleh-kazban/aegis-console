@@ -40,6 +40,7 @@ import { registerSessionsRoutes } from '../routes/sessions';
 import { registerSetupRoutes } from '../routes/setup';
 import { registerSteamRoutes } from '../routes/steam';
 import { registerWorkshopRoutes } from '../routes/workshop';
+import { registerMapsRoutes, registerServerWorldRoutes } from '../routes/world';
 import { LoginAttemptGuard } from '../services/identity/attempt-guard';
 import { findLiveSession, touchSession } from '../services/identity/sessions';
 import { clientAddress } from '../services/identity/sign-in';
@@ -58,6 +59,9 @@ import {
 } from '../services/server/server-lifecycle.service';
 import { SteamSettingsService } from '../services/steam/steam-settings.service';
 import { ServerTelemetryService } from '../services/telemetry/server-telemetry.service';
+import { MapPackService } from '../services/world/map-pack.service';
+import { WorldLootService } from '../services/world/world-loot.service';
+import { WorldTacticalService } from '../services/world/world-tactical.service';
 import { sendApiError } from '../utils/api-error';
 import { serializeRequest } from '../utils/log-redaction';
 
@@ -129,6 +133,10 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
     'steamSettingsService',
     new SteamSettingsService({ db: dbInstance.db, hub: sseHub }),
   );
+  const mapPacks = new MapPackService(paths.maps);
+  app.decorate('mapPacks', mapPacks);
+  app.decorate('worldTactical', new WorldTacticalService(dbInstance.db, mapPacks));
+  app.decorate('worldLoot', new WorldLootService(dbInstance.db, mapPacks));
   app.decorate('serverQuery', new ServerQueryService({ query: options.a2sQuery }));
   app.decorate('modService', new ModService({ db: dbInstance.db, sqlite: dbInstance.sqlite }));
   app.decorate(
@@ -391,6 +399,8 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
   app.register(registerServerRestartSchedulesRoutes, { prefix: '/api/v1/servers' });
   app.register(registerServerLifecycleRoutes, { prefix: '/api/v1/servers' });
   app.register(registerServerLogRoutes, { prefix: '/api/v1/servers' });
+  app.register(registerServerWorldRoutes, { prefix: '/api/v1/servers' });
+  app.register(registerMapsRoutes, { prefix: '/api/v1/maps' });
   app.register(registerRealtimeRoutes, { prefix: '/api/v1/realtime' });
   app.register(registerSteamRoutes, { prefix: '/api/v1/settings/steam' });
   app.register(registerWorkshopRoutes, { prefix: '/api/v1/workshop' });
