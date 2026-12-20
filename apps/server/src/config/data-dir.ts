@@ -4,6 +4,7 @@ export interface DataPaths {
   dataDir: string;
   database: string;
   configBackups: string;
+  maps: string;
 }
 
 /** The one place that knows the layout of the data folder. */
@@ -12,5 +13,6 @@ export function dataPaths(dataDir: string): DataPaths {
     dataDir,
     database: path.join(dataDir, 'database', 'manager.sqlite'),
     configBackups: path.join(dataDir, 'backups', 'configs'),
+    maps: path.join(dataDir, 'maps'),
   };
 }
