@@ -1,5 +1,5 @@
 import { eq } from 'drizzle-orm';
-import { existsSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { z } from 'zod';
 
@@ -16,6 +16,7 @@ import { ServiceError } from '../service-error';
 import type { MapPackService } from './map-pack.service';
 import { type AdmCacheEntry, collectAdmSnapshot, setBoundedCache } from './world-adm-tail';
 import { collectServerMapOverlays } from './world-overlays.service';
+import { readFileCapped } from './world-overlays-common';
 
 const OVERLAYS_CACHE_TTL_MS = 60_000;
 // The mod flushes every 10 s and the UI polls every 15 s.
@@ -200,16 +201,15 @@ function tryReadTelemetrySnapshot(profilePath: string): {
   ageMs: number;
 } | null {
   const snapPath = path.join(profilePath, 'aegis-telemetry', 'players.json');
-  if (!existsSync(snapPath)) return null;
   try {
-    const st = statSync(snapPath);
-    if (st.size > MAX_TELEMETRY_BYTES) return null;
-    const parsed = telemetrySnapshotSchema.safeParse(JSON.parse(readFileSync(snapPath, 'utf8')));
+    const { text, mtimeMs } = readFileCapped(snapPath, MAX_TELEMETRY_BYTES);
+    if (text === null) return null;
+    const parsed = telemetrySnapshotSchema.safeParse(JSON.parse(text));
     if (!parsed.success) return null;
-    const updatedAt = parsed.data.updatedAt ?? new Date(st.mtimeMs).toISOString();
+    const updatedAt = parsed.data.updatedAt ?? new Date(mtimeMs).toISOString();
     // An unparseable mod timestamp falls back to the file mtime.
     const stamp = Date.parse(updatedAt);
-    const ageMs = Date.now() - (Number.isNaN(stamp) ? st.mtimeMs : stamp);
+    const ageMs = Date.now() - (Number.isNaN(stamp) ? mtimeMs : stamp);
     const players: TacticalPlayerDto[] = parsed.data.players.map(p => ({
       id: p.id,
       name: p.name,

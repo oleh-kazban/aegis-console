@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, statSync } from 'node:fs';
+import { closeSync, existsSync, fstatSync, openSync, readSync } from 'node:fs';
 
 import type {
   MapOverlayLayerDto,
@@ -47,10 +47,38 @@ export function toWorldPoint(coords: number[] | undefined): MapOverlayPointDto |
   return { x: Math.round(x * 10) / 10, z: Math.round(z * 10) / 10 };
 }
 
+/**
+ * Checks and reads one open descriptor, so the file cannot be swapped or outgrow the cap in between.
+ * `text` is null for a file over the cap; throws when the file cannot be read.
+ */
+export function readFileCapped(
+  filePath: string,
+  maxBytes: number,
+): { text: string | null; size: number; mtimeMs: number } {
+  // The mode has no effect on a read-only open; CodeQL (js/insecure-temporary-file) requires it.
+  const fd = openSync(filePath, 'r', 0o600);
+  try {
+    const stats = fstatSync(fd);
+    // Windows opens a folder and reports size 0, which would read as an empty file.
+    if (!stats.isFile()) throw new Error('Not a regular file.');
+    const { size, mtimeMs } = stats;
+    if (size > maxBytes) return { text: null, size, mtimeMs };
+    const buf = Buffer.alloc(size);
+    let read = 0;
+    while (read < size) {
+      const n = readSync(fd, buf, read, size - read, read);
+      if (n === 0) break;
+      read += n;
+    }
+    return { text: buf.toString('utf8', 0, read), size, mtimeMs };
+  } finally {
+    closeSync(fd);
+  }
+}
+
 /** Returns null for a file over the config cap; throws when it cannot be read. */
 export function readTextCapped(filePath: string): string | null {
-  if (statSync(filePath).size > MAX_CONFIG_FILE_BYTES) return null;
-  return readFileSync(filePath, 'utf8');
+  return readFileCapped(filePath, MAX_CONFIG_FILE_BYTES).text;
 }
 
 export function readJsonSafe<T>(filePath: string): T | null {

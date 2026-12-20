@@ -1,5 +1,5 @@
 import { eq } from 'drizzle-orm';
-import { existsSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, statSync } from 'node:fs';
 import path from 'node:path';
 
 import type {
@@ -23,6 +23,7 @@ import {
   type ProtoGroupInfo,
   stripXmlComments,
 } from './world-loot-parsers';
+import { readFileCapped } from './world-overlays-common';
 import { resolveServerMissionDir, resolveServerWorldName } from './world-tactical.service';
 
 export {
@@ -136,14 +137,13 @@ function countMatchingBuildings(entry: ParsedTypeEntry, spawnPoints: LootSpawnPo
 
 function readOptionalUtf8(filePath: string): string | null {
   try {
-    const size = statSync(filePath).size;
-    if (size > MAX_CE_FILE_BYTES) {
+    const { text, size } = readFileCapped(filePath, MAX_CE_FILE_BYTES);
+    if (text === null) {
       process.emitWarning(
         `Skipped ${path.basename(filePath)}: ${size} bytes exceeds the CE file cap.`,
       );
-      return null;
     }
-    return readFileSync(filePath, 'utf8');
+    return text;
   } catch {
     return null;
   }

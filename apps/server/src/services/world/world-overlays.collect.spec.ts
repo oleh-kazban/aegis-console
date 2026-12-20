@@ -1,7 +1,8 @@
+import * as fs from 'node:fs';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
   collectExpansionAirdrops,
@@ -15,6 +16,11 @@ import { collectServerMapOverlays } from './world-overlays.service';
 import { parseExpansionPatrols } from './world-overlays-ai';
 import { readDynamicGasSites, readStaticGasSites } from './world-overlays-zones';
 import { parseVanillaPlayerSpawnsXml } from './world-vanilla-overlays';
+
+vi.mock('node:fs', async importOriginal => {
+  const actual = await importOriginal<typeof import('node:fs')>();
+  return { ...actual, openSync: vi.fn(actual.openSync) };
+});
 
 describe('collectServerMapOverlays on disk', () => {
   let mission: string;
@@ -347,6 +353,19 @@ describe('unreadable data files', () => {
 
     expect(readDynamicGasSites(mission)).toEqual([]);
     expect(collectServerMapOverlays(mission, null)).toEqual([]);
+  });
+
+  // A folder in place of the file opens without an error on Windows, so the failure is injected.
+  it('returns no dynamic gas sites when cfgeventspawns.xml cannot be opened', () => {
+    writeFileSync(
+      path.join(mission, 'cfgeventspawns.xml'),
+      '<e><event name="StaticContaminatedArea"><pos x="111" z="222"/></event></e>',
+    );
+    vi.mocked(fs.openSync).mockImplementationOnce(() => {
+      throw Object.assign(new Error('EACCES: permission denied'), { code: 'EACCES' });
+    });
+
+    expect(readDynamicGasSites(mission)).toEqual([]);
   });
 
   it('colours a patrol of an unknown faction from the fallback palette', () => {

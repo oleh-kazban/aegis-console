@@ -60,7 +60,8 @@ function findLatestAdmFile(
 
 /** Reads at most the last `maxBytes` of a file; a partial first line is dropped. */
 function readTailLines(filePath: string, maxBytes: number): string[] {
-  const fd = openSync(filePath, 'r');
+  // The mode has no effect on a read-only open; CodeQL (js/insecure-temporary-file) requires it.
+  const fd = openSync(filePath, 'r', 0o600);
   try {
     const size = fstatSync(fd).size;
     const start = Math.max(0, size - maxBytes);
