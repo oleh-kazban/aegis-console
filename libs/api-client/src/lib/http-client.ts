@@ -381,6 +381,23 @@ export class HttpClient {
     });
   }
 
+  postBinary<T>(
+    endpoint: string,
+    schema: ZodType<T>,
+    options: Omit<RequestOptions, 'method' | 'body'> & { body: BodyInit; contentType: string },
+  ): Promise<T> {
+    const { body, contentType, ...init } = options;
+    return this.request(endpoint, schema, {
+      ...init,
+      method: 'POST',
+      body,
+      headers: {
+        'Content-Type': contentType,
+        ...Object.fromEntries(toHeaderEntries(init.headers)),
+      },
+    });
+  }
+
   put<T>(
     endpoint: string,
     schema: ZodType<T>,

@@ -9,7 +9,6 @@ const CLOCK_PREFIX = /^\s*(\d{1,2}:\d{2}:\d{2}(?:\.\d+)?)\s*\|\s*/;
 const CHAT_LINE = /^Chat\("([^"]+)"\(id=([^)]+)\)\):\s?(.*)$/;
 const PLAYER_PREFIX = /^Player\s+"([^"]+)"\s*/;
 const CONNECT_REST = /^is connected\s+\(id=([^)]+)\)/;
-const DISCONNECT_REST = /^\(id=([^)]+)\)\s+has been disconnected/;
 const PLAYER_META_PREFIX = /^(?:\(DEAD\)\s*)?\(id=([^)\s]+)(?:\s+pos=<([^>]+)>)?\)\s*/;
 const HP_PREFIX = /^\[HP:\s*[-\d.]+\]\s*/;
 const OTHER_PLAYER_PREFIX = /^Player\s+"([^"]+)"\s+\(id=([^)\s]+)(?:\s+pos=<([^>]+)>)?\)\s*/;
@@ -106,6 +105,12 @@ function parseActionRest(
   if (rest.length === 0) {
     return makeBaseEvent({ ...base, type: 'position' });
   }
+  if (rest.startsWith('is connected')) {
+    return makeBaseEvent({ ...base, type: 'connect' });
+  }
+  if (rest.startsWith('has been disconnected')) {
+    return makeBaseEvent({ ...base, type: 'disconnect' });
+  }
   if (rest.startsWith('killed by ')) {
     const details = parseCombatDetails(rest.slice('killed by '.length));
     return { ...makeBaseEvent({ ...base, type: 'kill' }), ...details };
@@ -178,17 +183,6 @@ export function parseAdmLine(line: string, lineNumber: number): ServerAdmEventDt
       timestamp,
       type: 'connect',
       player: { name: playerName, uid: connectMatch[1], coords: null },
-      raw: line,
-    });
-  }
-
-  const disconnectMatch = DISCONNECT_REST.exec(afterName);
-  if (disconnectMatch) {
-    return makeBaseEvent({
-      lineNumber,
-      timestamp,
-      type: 'disconnect',
-      player: { name: playerName, uid: disconnectMatch[1], coords: null },
       raw: line,
     });
   }

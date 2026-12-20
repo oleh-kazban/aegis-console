@@ -42,7 +42,7 @@
 | `DSM-00130` | Multi-Line Release History Sync and Static Content Parser Hardening                      | `Bug`   | `P1 (High)`     | `DONE`      | `DSM-00121`                                                     |
 | `DSM-00131` | Multi-Agent SKILL.md Presets, UI/UX Design, and Security Audit Workflows                 | `Task`  | `P2 (Medium)`   | `DONE`      | `DSM-00104`                                                     |
 | `DSM-00132` | Animated Unread Notification Bell, Notification Store, and Popup Positioning             | `Story` | `P1 (High)`     | `DONE`      | `DSM-00105`, `DSM-00108`, `DSM-00121`                           |
-| `DSM-00133` | SteamCMD Workshop Mod Downloading, Progress Streaming, and `.bikey` Keys (P2) (Epic)     | `Epic`  | `P2 (Medium)`   | `BACKLOG`   | `DSM-00334`–`DSM-00339`                                         |
+| `DSM-00133` | SteamCMD Workshop Mod Downloading, Progress Streaming, and `.bikey` Keys (P2) (Epic)     | `Epic`  | `P2 (Medium)`   | `BACKLOG`   | `DSM-00334`–`DSM-00339`, `DSM-00371`–`DSM-00375`                |
 | `DSM-00134` | Aegis Theme Token Resolution (`@theme inline`), Contrast, and Motion Freeze              | `Bug`   | `P1 (High)`     | `DONE`      | `DSM-00105`, `DSM-00106`, `DSM-00110`                           |
 | `DSM-00135` | DayZ 6-Pair Theme Palette System (Cold, Neutral, Warm) and 3x2 Selector Grid             | `Story` | `P2 (Medium)`   | `DONE`      | `DSM-00110`, `DSM-00134`                                        |
 | `DSM-00136` | Shared CodeMirror 6 `CodeEditor` with Inline Diagnostics and Read-Only Ranges            | `Story` | `P1 (High)`     | `DONE`      | `DSM-00105`                                                     |
@@ -263,6 +263,16 @@
 | `DSM-00368` | Players page: one table of online, offline, banned and whitelisted players               | `Story` | `P1 (High)`     | `DONE`      | `DSM-00195`                                                     |
 | `DSM-00369` | Refresh the Players page over SSE instead of polling                                     | `Story` | `P3 (Low)`      | `BACKLOG`   | `DSM-00368`, `DSM-00173`                                        |
 | `DSM-00370` | Push the dashboard server query over SSE instead of polling                              | `Story` | `P3 (Low)`      | `BACKLOG`   | `DSM-00190`, `DSM-00173`                                        |
+| `DSM-00371` | Link downloaded Workshop mod into server install directory (cross-platform)              | `Story` | `P1 (High)`     | `BACKLOG`   | `DSM-00335`, `DSM-00361`                                        |
+| `DSM-00372` | Remove server mod link and guard shared Workshop cache on uninstall                      | `Story` | `P2 (Medium)`   | `BACKLOG`   | `DSM-00371`, `DSM-00338`                                        |
+| `DSM-00373` | Report on-disk install status for catalogued mods                                        | `Story` | `P1 (High)`     | `BACKLOG`   | `DSM-00119`, `DSM-00361`                                        |
+| `DSM-00374` | Add and download a Workshop mod in one step from AddModModal                             | `Story` | `P2 (Medium)`   | `BACKLOG`   | `DSM-00335`, `DSM-00371`, `DSM-00336`                           |
+| `DSM-00375` | Batch download missing and outdated Workshop mods in one SteamCMD session                | `Story` | `P2 (Medium)`   | `BACKLOG`   | `DSM-00335`, `DSM-00371`, `DSM-00373`                           |
+| `DSM-00376` | DayZ Server Updates and Server/Mod File Integrity Verification (Epic)                    | `Epic`  | `P1 (High)`     | `BACKLOG`   | `DSM-00377`–`DSM-00380`                                         |
+| `DSM-00377` | Check for DayZ Dedicated Server updates against installed Steam build ID                 | `Story` | `P1 (High)`     | `BACKLOG`   | `DSM-00345`                                                     |
+| `DSM-00378` | Update and verify DayZ server files via SteamCMD (`+app_update ... validate`)            | `Story` | `P1 (High)`     | `BACKLOG`   | `DSM-00334`, `DSM-00345`, `DSM-00377`                           |
+| `DSM-00379` | Verify and repair Workshop mod files, links, and `.bikey` signatures                     | `Story` | `P2 (Medium)`   | `BACKLOG`   | `DSM-00335`, `DSM-00371`, `DSM-00337`                           |
+| `DSM-00380` | Server Updates & File Integrity card on `/maintenance` and Verify action in `/mods`      | `Story` | `P2 (Medium)`   | `BACKLOG`   | `DSM-00377`, `DSM-00378`, `DSM-00379`, `DSM-00346`              |
 
 ---
 
@@ -843,8 +853,8 @@
 - **Priority**: `P2 (Medium)`
 - **Type**: `Epic`
 - **Status**: `BACKLOG`
-- **Depends On**: `DSM-00334`–`DSM-00339`
-- **Child Items**: `DSM-00334` (Background task registry with progress events), `DSM-00335` (Download one Workshop mod via SteamCMD), `DSM-00336` (Show mod download progress in the mods list), `DSM-00337` (Copy a mod's .bikey into the server keys folder on enable), `DSM-00338` (Remove a mod's key when it is disabled or removed), `DSM-00339` (Running-tasks indicator in the header).
+- **Depends On**: `DSM-00334`–`DSM-00339`, `DSM-00371`–`DSM-00375`
+- **Child Items**: `DSM-00334` (Background task registry with progress events), `DSM-00335` (Download one Workshop mod via SteamCMD), `DSM-00336` (Show mod download progress in the mods list), `DSM-00337` (Copy a mod's .bikey into the server keys folder on enable), `DSM-00338` (Remove a mod's key when it is disabled or removed), `DSM-00339` (Running-tasks indicator in the header), `DSM-00371` (Link downloaded Workshop mod into server install directory), `DSM-00372` (Remove server mod link and guard shared Workshop cache on uninstall), `DSM-00373` (Report on-disk install status for catalogued mods), `DSM-00374` (Add and download a Workshop mod in one step from AddModModal), `DSM-00375` (Batch download missing and outdated Workshop mods in one SteamCMD session).
 - **High-Level Requirements**:
   Extend `/mods` from catalog & load-order management into automated SteamCMD Workshop binary downloading, async task queue execution with live SSE `task.progress` streaming, and automated `.bikey` public key extraction/symlinking into the active DayZ server `keys/` directory with orphan key cleanup.
 - **Scope Boundaries**:
@@ -4284,5 +4294,155 @@
 - **Scope Boundaries**:
   - **Included**: The server-side query timer, the SSE event and its contract, the web subscription, a refetch after a broken stream, tests.
   - **Excluded / Deferred**: The Players page (`DSM-00369`); removing the query timer itself, because the game cannot push A2S.
+
+---
+
+### [DSM-00371] Link downloaded Workshop mod into server install directory (cross-platform)
+
+- **Priority**: `P1 (High)`
+- **Type**: `Story`
+- **Status**: `BACKLOG`
+- **Parent**: `DSM-00133`
+- **Depends On**: `DSM-00335`, `DSM-00361`
+- **High-Level Requirements**:
+  After SteamCMD downloads a Workshop item to `<steamWorkshopPath>/steamapps/workshop/content/221100/<workshopId>`, Aegis mounts it into `<server.installPath>/@<folderName>` using a directory junction on Windows or symlink on Linux so `DayZServer` and `mod-folders.ts` can boot it immediately without manual file copying. On Linux, normalize mod folder contents (`addons/*.pbo`, `meta.cpp`, keys directory) to lowercase as required by the Linux DayZ server binary, and enforce path containment plus `meta.cpp` `publishedid` verification before creating or replacing a link.
+- **Scope Boundaries**:
+  - **Included**: Cross-platform link/junction creator, Linux lowercase normalizer, path-containment & collision guards, unit tests on fake directories.
+  - **Excluded / Deferred**: Unlinking on uninstall (`DSM-00372`); custom copy-mode fallback UI.
+
+---
+
+### [DSM-00372] Remove server mod link and guard shared Workshop cache on uninstall
+
+- **Priority**: `P2 (Medium)`
+- **Type**: `Story`
+- **Status**: `BACKLOG`
+- **Parent**: `DSM-00133`
+- **Depends On**: `DSM-00371`, `DSM-00338`
+- **High-Level Requirements**:
+  When an operator deletes a Workshop mod from a server, Aegis removes only the `@<folderName>` junction/symlink inside `server.installPath` (alongside its `.bikey` via `DSM-00338`) and leaves the shared SteamCMD Workshop cache intact whenever another configured server references the same `workshopId`. Aegis refuses to delete a real (non-link) local mod directory unless explicitly confirmed.
+- **Scope Boundaries**:
+  - **Included**: Safe unlink logic, multi-server reference check for shared Workshop cache, non-link directory guard, tests.
+  - **Excluded / Deferred**: Orphan Workshop cache garbage collection UI.
+
+---
+
+### [DSM-00373] Report on-disk install status for catalogued mods
+
+- **Priority**: `P1 (High)`
+- **Type**: `Story`
+- **Status**: `BACKLOG`
+- **Parent**: `DSM-00133`
+- **Depends On**: `DSM-00119`, `DSM-00361`
+- **High-Level Requirements**:
+  `GET /api/v1/servers/:id/mods` reports each mod's real on-disk installation state (`installed`, `missing`, `broken_link`, `update_available`) by checking `<server.installPath>/@<folderName>` and `meta.cpp` against the server's catalog. `/mods` displays this status badge per row with a direct **Download / Update** action so operators can distinguish DB-only catalog entries from ready-to-boot mods at a glance.
+- **Scope Boundaries**:
+  - **Included**: Contract field, server disk-state probe, `/mods` status pill & row action, en-US/uk-UA strings, tests.
+  - **Excluded / Deferred**: Batch download orchestration (`DSM-00375`).
+
+---
+
+### [DSM-00374] Add and download a Workshop mod in one step from AddModModal
+
+- **Priority**: `P2 (Medium)`
+- **Type**: `Story`
+- **Status**: `BACKLOG`
+- **Parent**: `DSM-00133`
+- **Depends On**: `DSM-00335`, `DSM-00371`, `DSM-00336`
+- **High-Level Requirements**:
+  The Workshop URL and Workshop Search tabs in `AddModModal` include an _"Install via SteamCMD after adding"_ option (defaulting ON when SteamCMD is healthy, and disabled with an explanation when unavailable per `DSM-00346`). Submitting catalogues the mod and immediately queues SteamCMD download, `@<folderName>` linking (`DSM-00371`), and `.bikey` copy (`DSM-00337`) in a single end-to-end flow.
+- **Scope Boundaries**:
+  - **Included**: Modal toggle, chained add + download dispatch, SteamCMD availability gating, en-US/uk-UA strings, tests.
+  - **Excluded / Deferred**: Automatic Steam Workshop dependency (`Required Items`) resolution.
+
+---
+
+### [DSM-00375] Batch download missing and outdated Workshop mods in one SteamCMD session
+
+- **Priority**: `P2 (Medium)`
+- **Type**: `Story`
+- **Status**: `BACKLOG`
+- **Parent**: `DSM-00133`
+- **Depends On**: `DSM-00335`, `DSM-00371`, `DSM-00373`
+- **High-Level Requirements**:
+  Operators can trigger _"Download missing / Update all"_ from the `/mods` toolbar (or right after importing a preset/collection). Aegis executes all requested `+workshop_download_item 221100 <id>` commands inside a single SteamCMD login session to avoid repeated Steam Guard challenges and rate limits, streaming per-mod progress and linking folders + `.bikey`s as each item completes.
+- **Scope Boundaries**:
+  - **Included**: Batch endpoint, single-session multi-item SteamCMD runner, `/mods` toolbar action, per-item failure reporting, tests.
+  - **Excluded / Deferred**: Scheduled automatic mod updates with server restart.
+
+---
+
+### [DSM-00376] DayZ Server Updates and Server/Mod File Integrity Verification
+
+- **Priority**: `P1 (High)`
+- **Type**: `Epic`
+- **Status**: `BACKLOG`
+- **Depends On**: `DSM-00377`–`DSM-00380`
+- **Child Items**: `DSM-00377` (Check for DayZ Dedicated Server updates against installed Steam build ID), `DSM-00378` (Update and verify DayZ server files via SteamCMD), `DSM-00379` (Verify and repair Workshop mod files, links, and `.bikey` signatures), `DSM-00380` (Server Updates & File Integrity card on `/maintenance` and Verify action in `/mods`).
+- **High-Level Requirements**:
+  Enable operators to check whether a newer DayZ Dedicated Server build is available on Steam (Stable `223350` or Experimental `1042420`), apply server patches safely when stopped, and run full file-integrity verification and repair for both the DayZ server installation and its installed Workshop mods (files, `@ModFolder` links, and `.bikey` keys) with live SSE task progress.
+- **Scope Boundaries**:
+  - **Included**: Steam build ID comparison, SteamCMD `+app_update <appId>` / `validate` runner, Workshop mod `validate` + link/key repair, `/maintenance` and `/mods` UI controls.
+  - **Excluded / Deferred**: Unattended scheduled auto-patching with automatic player warnings and restart.
+
+---
+
+### [DSM-00377] Check for DayZ Dedicated Server updates against installed Steam build ID
+
+- **Priority**: `P1 (High)`
+- **Type**: `Story`
+- **Status**: `BACKLOG`
+- **Parent**: `DSM-00376`
+- **Depends On**: `DSM-00345`
+- **High-Level Requirements**:
+  Provide `GET /api/v1/servers/:id/update-status` (and manual refresh) that reads the locally installed `buildid` and `LastUpdated` timestamp from `<installPath>/steamapps/appmanifest_<appId>.acf` (supporting both Stable `223350` and Experimental `1042420`) and compares it against the latest public Steam branch `buildid`, returning `up_to_date`, `update_available`, or `unknown` with version metadata.
+- **Scope Boundaries**:
+  - **Included**: `.acf` manifest parser, Steam branch build lookup, API contract & endpoint, unit tests with fixture manifests.
+  - **Excluded / Deferred**: Applying the update (`DSM-00378`); UI (`DSM-00380`).
+
+---
+
+### [DSM-00378] Update and verify DayZ server files via SteamCMD (`+app_update ... validate`)
+
+- **Priority**: `P1 (High)`
+- **Type**: `Story`
+- **Status**: `BACKLOG`
+- **Parent**: `DSM-00376`
+- **Depends On**: `DSM-00334`, `DSM-00345`, `DSM-00377`
+- **High-Level Requirements**:
+  Provide `POST /api/v1/servers/:id/update` with `{ mode: 'update' | 'verify' }` that refuses to run while the server is active (`SERVER_RUNNING_CONFIG_LOCKED`), queues a background task (`DSM-00334`), and runs SteamCMD `+force_install_dir <installPath> +app_update <appId> [validate]` while streaming live `task.progress` events. Leaves `profiles/` and `serverDZ.cfg` untouched and reports the updated local `buildid` on completion.
+- **Scope Boundaries**:
+  - **Included**: Endpoint, SteamCMD `app_update` / `validate` runner, running-server lock guard, error codes, tests with a fake SteamCMD.
+  - **Excluded / Deferred**: Automatic pre-update mission backup; UI (`DSM-00380`).
+
+---
+
+### [DSM-00379] Verify and repair Workshop mod files, links, and `.bikey` signatures
+
+- **Priority**: `P2 (Medium)`
+- **Type**: `Story`
+- **Status**: `BACKLOG`
+- **Parent**: `DSM-00376`
+- **Depends On**: `DSM-00335`, `DSM-00371`, `DSM-00337`
+- **High-Level Requirements**:
+  Provide `POST /api/v1/servers/:id/mods/verify` (scoped to one `modId` or all enabled Workshop mods on a stopped server) that runs SteamCMD `+workshop_download_item 221100 <workshopId> validate` in a single session, then re-verifies and repairs each mod's `@<folderName>` junction/symlink (`DSM-00371`), Linux lowercase filenames, and server `keys/*.bikey` files (`DSM-00337`), returning a per-mod verification summary.
+- **Scope Boundaries**:
+  - **Included**: Endpoint, SteamCMD `validate` flag support, post-validate link + `.bikey` reconciliation, per-mod report, tests.
+  - **Excluded / Deferred**: UI triggers (`DSM-00380`).
+
+---
+
+### [DSM-00380] Server Updates & File Integrity card on `/maintenance` and Verify action in `/mods`
+
+- **Priority**: `P2 (Medium)`
+- **Type**: `Story`
+- **Status**: `BACKLOG`
+- **Parent**: `DSM-00376`
+- **Depends On**: `DSM-00377`, `DSM-00378`, `DSM-00379`, `DSM-00346`
+- **High-Level Requirements**:
+  Add a **Server Updates & Integrity** card on `/maintenance` showing the installed vs. latest Steam `buildid`, _"Check for updates"_, _"Update server"_, and _"Verify server files"_ buttons (disabled with an explanation when the server is running or SteamCMD is unavailable via `DSM-00346`, and warning that `validate` may reset modified vanilla depot files). Add a _"Verify files"_ action to `/mods` row menus and toolbar with live progress feedback.
+- **Scope Boundaries**:
+  - **Included**: `/maintenance` card, `/mods` verify triggers, live task progress binding, en-US / uk-UA strings, component tests.
+  - **Excluded / Deferred**: Scheduled automatic patching.
 
 ---
