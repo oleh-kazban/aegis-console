@@ -104,6 +104,23 @@ describe('WorldLootService', () => {
     expect(usages).toContain('Farm');
   });
 
+  it('lists categories, usages and tiers alphabetically, ignoring case', () => {
+    // Each pair sorts the other way round by character code.
+    writeFileSync(
+      path.join(h.missionDir, 'db', 'types.xml'),
+      `<types>
+        <type name="A"><category name="Weapons"/><usage name="Military"/><value name="Tier2"/></type>
+        <type name="B"><category name="food"/><usage name="coast"/><value name="tier1"/></type>
+      </types>`,
+    );
+
+    const { categories, usages, tiers } = load();
+
+    expect(categories).toEqual(['food', 'tools', 'Weapons']);
+    expect(usages).toEqual(['coast', 'Farm', 'Military', 'Village']);
+    expect(tiers).toEqual(['tier1', 'Tier2']);
+  });
+
   it('does not tag the same building twice across repeated loads', () => {
     writeFileSync(path.join(h.missionDir, 'cfgEffectArea.json'), GAS);
     load();

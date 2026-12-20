@@ -195,9 +195,9 @@ function buildLootSummary(
   items.sort((a, b) => a.name.localeCompare(b.name));
 
   return {
-    categories: [...categoriesSet].sort(),
-    usages: [...usagesSet].sort(),
-    tiers: [...tiersSet].sort(),
+    categories: [...categoriesSet].sort((a, b) => a.localeCompare(b)),
+    usages: [...usagesSet].sort((a, b) => a.localeCompare(b)),
+    tiers: [...tiersSet].sort((a, b) => a.localeCompare(b)),
     items,
     zeroSpawnItems,
   };

@@ -26,7 +26,8 @@ function colorForFaction(faction: string | undefined): string {
   const key = (faction ?? 'RANDOM').trim().toLowerCase();
   if (FACTION_COLORS[key]) return FACTION_COLORS[key];
   let hash = 0;
-  for (let i = 0; i < key.length; i++) hash = (hash * 31 + key.charCodeAt(i)) | 0;
+  // Math.imul by 1 wraps the sum to a signed 32-bit integer.
+  for (let i = 0; i < key.length; i++) hash = Math.imul(hash * 31 + key.charCodeAt(i), 1);
   return FALLBACK_COLORS[Math.abs(hash) % FALLBACK_COLORS.length];
 }
 
