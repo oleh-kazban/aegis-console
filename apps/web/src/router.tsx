@@ -26,6 +26,7 @@ import { PlayersView } from './features/players';
 import { ProfileView } from './features/profile';
 import { ServerSettingsView } from './features/server-settings';
 import { SteamSettingsView } from './features/steam';
+import { LootHeatmapView, TacticalMapView } from './features/world';
 import {
   DEFAULT_MODULE_FLAGS,
   type FeatureFlagsContextValue,
@@ -266,7 +267,7 @@ const worldMapRoute = createRoute({
       throw redirect({ to: '/dashboard' });
     }
   },
-  component: () => <PlannedPage page="worldMap" />,
+  component: TacticalMapView,
 });
 
 const worldLootRoute = createRoute({
@@ -278,7 +279,7 @@ const worldLootRoute = createRoute({
       throw redirect({ to: '/dashboard' });
     }
   },
-  component: () => <PlannedPage page="worldLoot" />,
+  component: LootHeatmapView,
 });
 
 // Economy Subsystem (Gated by economyWorkbench)
