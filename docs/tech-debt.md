@@ -916,6 +916,30 @@ The audit read the daemon's source (36 files, about 10,300 lines), ran its tests
 - **Recommendation:** keep the values used at start for the running server, or block the change while it runs.
 - **Decision:** no.
 
+#### TD-SRV-027 · A crafted map pack or mission file can block the server for minutes · Medium
+
+- **Verified:** by reading the code; no crafted file was run. A deflated pack entry with a forged small uncompressed size is still decoded in full, up to about 1032 times the upload size, in a synchronous call (`services/world/map-pack-zip.ts`). The lazy regexes over mission files are quadratic within the 5 MiB cap (`services/world/world-overlays-zones.ts`, `world-vanilla-overlays.ts`).
+- **Impact:** the manager stops responding until the work ends or it is restarted. Both need an administrator to import the pack or place the file.
+- **Recommendation:** inflate with `zlib.inflateRawSync` and `maxOutputLength`, or move the import to a worker thread. Read the XML files with `forEachNamedBlock`.
+
+#### TD-SRV-028 · A failed map pack import rollback can leave the old pack hidden · Low
+
+- **Verified:** by reading `importPackZip` in `services/world/map-pack.service.ts`. If removing the new folder or renaming the backup fails, the old pack stays in `.backup-*` and the second error replaces the first. A crash between the two renames has the same result.
+- **Impact:** the pack is not listed until someone renames the folder back. No data is lost.
+- **Recommendation:** recover `.backup-*` folders at start-up and keep the original error.
+
+#### TD-SRV-029 · The ADM parser does not read the global chat format · Low
+
+- **Verified:** a real ADM log writes `[Chat - Global]("name"(id=…)): text`; `CHAT_LINE` in `services/logs/server-adm-line-parser.ts` expects `Chat("name"(id=…)): text`. The format may come from a mod.
+- **Impact:** such chat lines are probably missing from the ADM events view.
+- **Recommendation:** accept both forms and add a test.
+
+#### TD-SRV-030 · Suspected: a quote in a player name can fake ADM events · Low
+
+- **Suspected:** the ADM parser ends a player name at the first `"`. It is not known whether DayZ allows a quote in a name. Confirm on a real server.
+- **Impact:** if it does, a crafted name could draw a false map pin or death event for another player. Display only.
+- **Recommendation:** if confirmed, anchor the name on the last `"(id=` of the line.
+
 ## 4. Web app (`apps/web`)
 
 The audit ran the 87 test files (874 tests, 96.12% statement coverage), read the structure and the main flows of the source (147 files, about 16,300 lines), and then drove the running app with Playwright against a scratch database: sign-in (wrong and right password), all 18 routes at 1440 and 390 px, creating and saving a server with good and bad input, the `serverDZ.cfg` editor and its unsaved-changes guard, a mod add with bad and good input and a double click, the profile password form, the Steam settings and diagnostics, the notification bell, the help modal, the theme, sign-out, and a run with the API server stopped. **Verified** means seen in the running app, **Code** means read from the source.
@@ -1098,6 +1122,21 @@ The audit ran the 87 test files (874 tests, 96.12% statement coverage), read the
 - **Code:** `features/dashboard` (`ServerPowerButtons`, `ServerHero`) uses `useStartServer`, `useGracefulStop`, `useForceStop`, `StopServerDialog` and `useNow`, which `features/maintenance` exports through its `index.ts`, and reads the `maintenance.*` texts. `docs/architecture/frontend.md` says features do not import each other.
 - **Recommendation:** move the shared hooks to `core/` if a third feature needs them.
 - **Decision (product owner, 2026-12-11):** accepted. The header buttons must behave exactly like the Maintenance tiles, so they share the hooks. The exception is recorded in `frontend.md`.
+
+#### TD-WEB-024 · Map marker details stay English in the Ukrainian UI · Low
+
+- **Verified:** marker `details` text (`Faction:`, `Mode:`, `Radius`, `Trader zone`, `Quest NPC`, `Occupied`, `Empty`), grouped `Fresh Spawn (…)` labels and the fallback names `Dynamic Gas #n`, `Static Gas Zone` and `Effect Area` are built in English by the server.
+- **Recommendation:** send keys and parameters in the contract and translate them in the web app.
+
+#### TD-WEB-025 · A marker tooltip near the map edge hides behind the map controls · Low
+
+- **Verified:** live, on the tactical map: a tooltip that opens upward near the top edge is covered by the toolbar, and by the zoom buttons at the left.
+- **Recommendation:** open the tooltip towards the free side, or draw tooltips above the controls.
+
+#### TD-WEB-026 · The map pack upload box shows the raw accepted types · Low
+
+- **Verified:** live: the box shows `.zip,application/zip`.
+- **Recommendation:** show a readable label.
 
 ## 5. Libraries (`libs/*` except `ui`)
 
