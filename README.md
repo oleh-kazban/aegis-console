@@ -51,6 +51,36 @@ Start, stop, restart and force-stop the server from the browser, with live statu
 
 ![The Maintenance page with a running server and its lifecycle controls](docs/screenshots/server-lifecycle.jpg)
 
+You can also set daily restart times, with countdown warnings sent to players over RCON.
+
+### Players
+
+One table of connected and previously seen players, with search and filters. Kick, ban and manage the whitelist from the browser.
+
+### Server logs
+
+Read the RPT, ADM, script and crash logs in the browser. Search a whole file, with regular expressions if you need them, filter by warnings and errors, see repeated issues grouped, view admin log lines as structured events, and download a file or an incident report.
+
+![The Server logs page showing an ADM log with connects, chat, hits and a kill](docs/screenshots/server-logs.jpg)
+
+### Log rotation and archiving
+
+Old logs are packed into daily `.zip` archives and excess crash dumps are removed, on demand or automatically after a server stop and once a day. A dry run shows what will happen before anything is deleted. Archives can be downloaded, restored into `profiles/` or deleted. Automatic cleanup is off until you enable it.
+
+![The log rotation card with storage totals, the retention policy, a dry-run preview and the list of archives](docs/screenshots/log-rotation.jpg)
+
+### Tactical map
+
+Player positions, combat and death events, and mission overlays such as world events and spawn points, on the terrain of your server's map. Positions come from the admin log, or live from the optional [Aegis Telemetry Mod](#companion-tools), which also reports vehicles. Maps are not bundled: import a map pack made with [Aegis Map Packer](#companion-tools).
+
+![The tactical map of Chernarus with player positions](docs/screenshots/tactical-map.jpg)
+
+### Loot heatmap
+
+See where the central economy can spawn loot. Pick an item to show only its spawn places, filter by category and usage, find items that never spawn, and show gas zones.
+
+![The loot heatmap filtered to the spawn places of the AKM](docs/screenshots/loot-heatmap.jpg)
+
 ### `serverDZ.cfg` editor
 
 Syntax and value checks while you type, a lock so two operators do not edit at once, atomic saves with a backup, and a history of revisions you can restore.
@@ -145,10 +175,10 @@ Below 1024 px the sidebar moves into a menu.
 These are planned. Some pages exist in the console as placeholders.
 
 - Download and update of the game server and of mods with SteamCMD, and `.bikey` key handling
-- The `types.xml` economy workbench and the world map
-- Log viewer pages, host and process telemetry, player management
+- The `types.xml` economy workbench
+- Telemetry history and charts (current CPU and memory are on the dashboard)
 - Operator accounts and the audit log
-- Backups and restore, scheduled restarts, Discord notifications
+- Backups and restore of the server, Discord notifications
 - Installer packages, services (Windows and systemd), and in-app updates
 - More languages (Polish, German, Italian and French)
 
