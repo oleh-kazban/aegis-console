@@ -98,6 +98,12 @@ export const shellEnUS = {
     reconnecting: 'Reconnecting…',
     lost: 'Connection lost',
   },
+  tasks: {
+    indicatorLabel: '{{count}} background task(s) running',
+    runningCount: '{{count}} running',
+    panelTitle: 'Background Tasks',
+    cancelFailed: 'Failed to Cancel Task',
+  },
   errorPage: {
     technicalDetails: 'Technical details',
     technicalDetailsText: 'Technical details text',

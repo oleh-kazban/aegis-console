@@ -30,6 +30,11 @@ import {
   steamCmdWorkingDir,
 } from './steamcmd-paths';
 import {
+  runSteamCmdSession,
+  type SteamCmdSessionResult,
+  type SteamCmdSessionRun,
+} from './steamcmd-session';
+import {
   runSteamCmdSignIn,
   type SignInOptions,
   type SignInResult,
@@ -388,6 +393,114 @@ export class SteamRunnerService {
       const error = new Error(`Failed to clear session tokens: ${(err as Error).message}`);
       (error as unknown as { errorCode: string }).errorCode = 'SESSION_CLEAR_FAILED';
       throw error;
+    }
+  }
+
+  /**
+   * Executes a single-session SteamCMD command sequence (mod downloads, server update/verify,
+   * `app_info_print`) reusing this runner's Steam Guard challenge registry, password decryption,
+   * secret redaction, and single-flight concurrency lock.
+   */
+  public async runSession(params: {
+    settings: SteamSettings;
+    vaultKey?: Buffer;
+    /** Commands placed before `+login` (e.g. `+force_install_dir <dir>`). */
+    preLoginArgs?: string[];
+    /** Commands placed after `+login <user>` and before `+quit`. */
+    commands: string[];
+    forceAnonymous?: boolean;
+    signal?: AbortSignal;
+    onLine?: (line: string) => void;
+    onStatusChange?: (status: SteamSessionStatusType) => void;
+  }): Promise<SteamCmdSessionResult> {
+    const {
+      settings,
+      vaultKey,
+      preLoginArgs = [],
+      commands,
+      forceAnonymous,
+      signal,
+      onLine,
+      onStatusChange,
+    } = params;
+
+    this.acquireOperation('Another Steam task is currently active.');
+    const binaryPath = await this.resolveBinaryPath(settings.steamCmdPath).catch(this.failRun);
+    const useAccount =
+      !forceAnonymous && settings.authMode === 'account' && Boolean(settings.steamUsername);
+
+    let hasSession = false;
+    if (useAccount) {
+      if (this.rejectUnsafeUsername(settings, onStatusChange)) {
+        throw Object.assign(new Error(UNSAFE_USERNAME_REASON), { errorCode: 'STEAM_LOGIN_FAILED' });
+      }
+      hasSession = await hasSteamSession(
+        await getSteamSessionDirs(binaryPath),
+        settings.steamUsername ?? '',
+      );
+      if (
+        !hasSession &&
+        settings.steamPasswordEncrypted &&
+        this.rejectUnusablePassword(settings, vaultKey, onStatusChange)
+      ) {
+        throw Object.assign(new Error(UNUSABLE_PASSWORD_REASON), {
+          errorCode: 'STEAM_LOGIN_FAILED',
+        });
+      }
+    }
+
+    const args: string[] = ['+@ShutdownOnFailedCommand', '1'];
+    if (useAccount && !settings.steamPasswordEncrypted) {
+      args.push('+@NoPromptForPassword', '1');
+    }
+    args.push(...preLoginArgs);
+    args.push('+login', useAccount ? (settings.steamUsername ?? 'anonymous') : 'anonymous');
+    args.push(...commands, '+quit');
+
+    const cwd = await steamCmdWorkingDir(settings.steamMetaPath, binaryPath);
+    const challengeId = crypto.randomUUID();
+
+    let run: SteamCmdSessionRun;
+    try {
+      run = runSteamCmdSession({
+        binaryPath,
+        args,
+        cwd,
+        accountSignIn: useAccount,
+        getPassword:
+          useAccount && !hasSession ? this.passwordGetter(settings, vaultKey) : undefined,
+        signal,
+        onLine,
+        onLoginSuccess: () => {
+          if (useAccount) {
+            onStatusChange?.('AUTHENTICATED');
+            this.hub.broadcast(STEAM_AUTH_STATUS_EVENT, { status: 'AUTHENTICATED' });
+          }
+          this.challenges.cleanup(challengeId);
+        },
+        onChallenge: type => {
+          run.extendLoginTimeout();
+          this.challenges.detected(challengeId, type, run.child, onStatusChange);
+        },
+        onLoginFailure: (code, reason) => {
+          if (useAccount) {
+            this.handleSignInFailure(code, reason, challengeId, onStatusChange);
+          }
+        },
+      });
+    } catch (err) {
+      this.releaseOperation();
+      throw err;
+    }
+
+    this.activeDiagnosticProcess = run.child;
+    run.child.once('close', () => this.releaseOperation());
+    run.child.once('error', () => this.releaseOperation());
+
+    try {
+      return await run.done;
+    } finally {
+      this.challenges.cleanup(challengeId);
     }
   }
 }

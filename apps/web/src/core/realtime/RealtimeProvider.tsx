@@ -12,6 +12,7 @@ import {
   STEAM_AUTH_CHALLENGE_EXPIRED_EVENT,
   STEAM_AUTH_FAILED_EVENT,
   STEAM_AUTH_STATUS_EVENT,
+  TASK_PROGRESS_EVENT,
 } from '@aegis/api-contracts';
 
 import { applyRealtimeStateChange } from './connection-restored';
@@ -32,6 +33,7 @@ import { applyServerStatusChanged } from './server-status.realtime';
 import { applyServerStopFailed } from './server-stop-failed.realtime';
 import { applyServerTelemetry } from './server-telemetry.realtime';
 import { requestSseTicket } from './sse-ticket';
+import { applyTaskProgress } from './task-progress.realtime';
 
 /** Events delivered only to `useRealtimeEvent` listeners (features own the handling). */
 const LISTENER_ONLY_EVENTS = [
@@ -73,6 +75,7 @@ export function RealtimeProvider({ children, createEventSource }: RealtimeProvid
       [SERVER_RESTART_FAILED_EVENT]: data => applyServerRestartFailed(queryClient, data),
       [SERVER_TELEMETRY_EVENT]: data => applyServerTelemetry(queryClient, data),
       [SERVER_LOG_ALERT_EVENT]: data => applyServerLogAlert(queryClient, data),
+      [TASK_PROGRESS_EVENT]: data => applyTaskProgress(queryClient, data),
     };
     const connection = new RealtimeConnection({
       getTicket: requestSseTicket,

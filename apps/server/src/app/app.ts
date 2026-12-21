@@ -40,6 +40,7 @@ import { registerServersRoutes } from '../routes/servers';
 import { registerSessionsRoutes } from '../routes/sessions';
 import { registerSetupRoutes } from '../routes/setup';
 import { registerSteamRoutes } from '../routes/steam';
+import { registerTaskRoutes } from '../routes/tasks';
 import { registerWorkshopRoutes } from '../routes/workshop';
 import { registerMapsRoutes, registerServerWorldRoutes } from '../routes/world';
 import { LoginAttemptGuard } from '../services/identity/attempt-guard';
@@ -62,6 +63,7 @@ import {
 } from '../services/server/server-lifecycle.service';
 import { SteamHealthService } from '../services/steam/steam-health.service';
 import { SteamSettingsService } from '../services/steam/steam-settings.service';
+import { BackgroundTaskRegistry } from '../services/tasks/task-registry.service';
 import { ServerTelemetryService } from '../services/telemetry/server-telemetry.service';
 import { MapPackService } from '../services/world/map-pack.service';
 import { WorldLootService } from '../services/world/world-loot.service';
@@ -142,6 +144,8 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
   app.decorate('serverDzConfig', serverDzConfig);
   const steamHealth = new SteamHealthService(dbInstance.db);
   app.decorate('steamHealth', steamHealth);
+  const taskRegistry = new BackgroundTaskRegistry(sseHub);
+  app.decorate('taskRegistry', taskRegistry);
   app.decorate(
     'steamSettingsService',
     new SteamSettingsService({
@@ -228,6 +232,7 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
     }
   });
   app.addHook('onClose', async () => {
+    taskRegistry.close();
     logCleanupScheduler.close();
     telemetry.close();
   });
@@ -432,6 +437,7 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
   app.register(registerMapsRoutes, { prefix: '/api/v1/maps' });
   app.register(registerRealtimeRoutes, { prefix: '/api/v1/realtime' });
   app.register(registerSteamRoutes, { prefix: '/api/v1/settings/steam' });
+  app.register(registerTaskRoutes, { prefix: '/api/v1/tasks' });
   app.register(registerWorkshopRoutes, { prefix: '/api/v1/workshop' });
 
   return app;

@@ -99,6 +99,12 @@ export const shellUkUA = {
     reconnecting: 'Перепідключення…',
     lost: 'З’єднання втрачено',
   },
+  tasks: {
+    indicatorLabel: 'Виконується фонових завдань: {{count}}',
+    runningCount: 'Виконується: {{count}}',
+    panelTitle: 'Фонові завдання',
+    cancelFailed: 'Не вдалося скасувати завдання',
+  },
   errorPage: {
     technicalDetails: 'Технічні подробиці',
     technicalDetailsText: 'Текст технічних подробиць',

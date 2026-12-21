@@ -73,6 +73,7 @@ const ADMIN_GUARDED_ROUTES = [
   'POST /api/v1/settings/steam/install',
   'POST /api/v1/settings/steam/session/clear',
   'POST /api/v1/settings/steam/session/login',
+  'POST /api/v1/tasks/:taskId/cancel',
   'POST /api/v1/workshop/lookup',
   'PUT /api/v1/servers/:id/config/server-dz',
   'PUT /api/v1/servers/:id/mods/reorder',
