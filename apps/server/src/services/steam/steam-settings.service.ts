@@ -3,6 +3,9 @@ import { eq } from 'drizzle-orm';
 import {
   type ApiErrorCode,
   STEAM_AUTH_STATUS_EVENT,
+  type SteamCmdDetectResponseDto,
+  type SteamCmdHealthDto,
+  type SteamCmdInstallResultDto,
   type SteamDiagnosticsResultDto,
   type SteamSettingsDto,
   steamSettingsSchema,
@@ -21,6 +24,9 @@ import {
 import { toSafeIso } from '../../utils/iso-date';
 import { ServiceError } from '../service-error';
 
+import { detectSteamCmdCandidates, type DetectSteamCmdOptions } from './steam-detect.service';
+import { SteamHealthService } from './steam-health.service';
+import { installSteamCmd, type InstallSteamCmdOptions } from './steam-install.service';
 import {
   type PathValidationResult,
   type SteamPathService,
@@ -38,6 +44,10 @@ export interface SteamSettingsServiceDeps {
   hub: { broadcast: (event: string, data: unknown) => void };
   pathService?: SteamPathService;
   runner?: SteamRunnerService;
+  health?: SteamHealthService;
+  steamCmdDir?: string;
+  detectFn?: (options: DetectSteamCmdOptions) => Promise<SteamCmdDetectResponseDto['candidates']>;
+  installFn?: (options: InstallSteamCmdOptions) => Promise<string>;
 }
 
 type SteamPathField = 'steamCmdPath' | 'steamWorkshopPath' | 'steamMetaPath';
@@ -202,7 +212,11 @@ function resolveEncryptionSecrets(
 
 /** Steam settings rules: defaults, path checks, vault encryption, session and diagnostics. */
 export class SteamSettingsService {
-  constructor(private readonly deps: SteamSettingsServiceDeps) {}
+  private readonly healthService: SteamHealthService;
+
+  constructor(private readonly deps: SteamSettingsServiceDeps) {
+    this.healthService = deps.health ?? new SteamHealthService(deps.db);
+  }
 
   // Resolved per call so spies on the shared instances keep working.
   private get paths(): SteamPathService {
@@ -215,6 +229,44 @@ export class SteamSettingsService {
 
   async get(): Promise<SteamSettingsDto> {
     return await this.toDto(this.getOrCreateDefaultSettings());
+  }
+
+  async getHealth(): Promise<SteamCmdHealthDto> {
+    return await this.healthService.getHealth();
+  }
+
+  async detectSteamCmd(): Promise<SteamCmdDetectResponseDto> {
+    const managedDir = this.deps.steamCmdDir ?? '';
+    const detect = this.deps.detectFn ?? detectSteamCmdCandidates;
+    const candidates = await detect({ managedDir });
+    return { candidates };
+  }
+
+  async installSteamCmd(): Promise<SteamCmdInstallResultDto> {
+    const targetDir = this.deps.steamCmdDir;
+    if (!targetDir) {
+      throw new ServiceError(
+        500,
+        'STEAMCMD_INSTALL_FAILED',
+        'Managed SteamCMD directory is not configured.',
+      );
+    }
+
+    const install = this.deps.installFn ?? installSteamCmd;
+    const installedPath = await install({ targetDir });
+
+    this.getOrCreateDefaultSettings();
+    this.deps.db
+      .update(steamSettings)
+      .set({
+        steamCmdPath: installedPath,
+        updatedAt: new Date(),
+      })
+      .where(eq(steamSettings.id, 'default'))
+      .run();
+
+    const health = await this.healthService.refresh();
+    return { success: true, installedPath, health };
   }
 
   async update(data: UpdateSteamSettingsDto): Promise<SteamSettingsDto> {
@@ -257,6 +309,7 @@ export class SteamSettingsService {
       .where(eq(steamSettings.id, 'default'))
       .run();
 
+    await this.healthService.refresh();
     return await this.toDto(this.getOrCreateDefaultSettings());
   }
 
