@@ -1,11 +1,11 @@
 # Feature Map
 
-|              |                                                                       |
-| :----------- | :-------------------------------------------------------------------- |
-| **Status**   | Draft for product owner review                                        |
-| **Verified** | Against commit `0d38c16`: backlog statuses, server routes, web routes |
-| **Audience** | Maintainers and AI agents                                             |
-| **Related**  | [Vision and scope](vision-and-scope.md), [Backlog](backlog.md)        |
+|              |                                                                                                                  |
+| :----------- | :--------------------------------------------------------------------------------------------------------------- |
+| **Status**   | Draft for product owner review                                                                                   |
+| **Verified** | Against commit `ee28fac`: web routes and server code. Where a backlog status lags behind the code, the code wins |
+| **Audience** | Maintainers and AI agents                                                                                        |
+| **Related**  | [Vision and scope](vision-and-scope.md), [Backlog](backlog.md)                                                   |
 
 This map answers one question: what works today, and what does not. Statuses come from the [backlog](backlog.md) and were cross-checked against the code.
 
@@ -66,33 +66,33 @@ This map answers one question: what works today, and what does not. Statuses com
 
 ## Monitoring
 
-| Capability                               | PBI                       | Status      | Notes                                                                                                                                                                                                      |
-| :--------------------------------------- | :------------------------ | :---------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Dashboard                                | `DSM-00112`               | Partial     | Server header with status, address, ports and uptime (`DSM-00184`). Start, stop, restart and force-stop are built (`DSM-00187`). CPU and memory cards are built (`DSM-00185`)                              |
-| Shared SSE subscription                  | `DSM-00115` (1 of 3 done) | Partial     | Event replay after reconnect is planned                                                                                                                                                                    |
-| Log streaming (backend)                  | `DSM-00117`               | Partial     | Log tail and live stream endpoints exist (`/servers/:id/logs/:kind`). The `LogViewer` component is in progress                                                                                             |
-| Log pages (`/logs/rpt`, `adm`, `script`) | `DSM-00117`               | Placeholder |                                                                                                                                                                                                            |
-| Host and process telemetry, history      | `DSM-00122`, `DSM-00139`  | Partial     | Process and host CPU and memory are sampled and pushed live, the host also while the server is stopped (`DSM-00177` to `DSM-00179`). History, a selectable interval and the `/system` charts are not built |
-| Audit trail                              | -                         | Placeholder | `/audit`. No backlog epic found; see the open questions                                                                                                                                                    |
+| Capability                            | PBI                        | Status      | Notes                                                                                                                                                                                                                                               |
+| :------------------------------------ | :------------------------- | :---------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Dashboard                             | `DSM-00112`                | Partial     | Server header with status, address, ports and uptime (`DSM-00184`). Start, stop, restart and force-stop (`DSM-00187`), CPU and memory cards (`DSM-00185`) and the player count (`DSM-00186`). The alerts and tasks panel (`DSM-00188`) is not built |
+| Shared SSE subscription               | `DSM-00115` (1 of 3 done)  | Partial     | Event replay after reconnect is planned                                                                                                                                                                                                             |
+| Server logs: RPT, ADM, script, crash  | `DSM-00117`                | Built       | `/logs/rpt`, `/logs/adm`, `/logs/script`, `/logs/crash`: live tail, whole-file search, severity filters, issues summary, structured ADM events, downloads                                                                                           |
+| Log rotation, archiving and retention | `DSM-00381` to `DSM-00389` | Built       | Card on `/maintenance`: policy, dry run, manual and automatic cleanup, download, restore and delete of archives                                                                                                                                     |
+| Host and process telemetry, history   | `DSM-00122`, `DSM-00139`   | Partial     | Process and host CPU and memory are sampled and pushed live, the host also while the server is stopped (`DSM-00177` to `DSM-00179`). History, a selectable interval and the `/system` charts are not built                                          |
+| Audit trail                           | -                          | Placeholder | `/audit`. No backlog epic found; see the open questions                                                                                                                                                                                             |
 
 ## Operations
 
-| Capability                                 | PBI         | Status      | Notes                                                                                                                                               |
-| :----------------------------------------- | :---------- | :---------- | :-------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Players workbench, kick and ban, whitelist | `DSM-00116` | Partial     | One table with filters, search, columns, kick, ban, whitelist and stored players. No broadcast or direct messages, player country or priority queue |
-| Restart scheduler, join locks              | `DSM-00140` | Planned     |                                                                                                                                                     |
-| Backups, restore, wipe                     | `DSM-00118` | Placeholder | `/settings/backups`                                                                                                                                 |
-| Scheduled in-game broadcasts               | `DSM-00149` | Planned     |                                                                                                                                                     |
-| Automation page                            | -           | Placeholder | `/settings/automation`                                                                                                                              |
+| Capability                                 | PBI         | Status      | Notes                                                                                                                                                                        |
+| :----------------------------------------- | :---------- | :---------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Players workbench, kick and ban, whitelist | `DSM-00116` | Partial     | One table with filters, search, columns, kick, ban, ban list, whitelist and stored players. No broadcast or direct messages, Steam persona, player country or priority queue |
+| Restart scheduler, join locks              | `DSM-00140` | Partial     | Daily restart times with countdown warnings, each can be switched off or deleted. No join lock or backup before a restart                                                    |
+| Backups, restore, wipe                     | `DSM-00118` | Placeholder | `/settings/backups`                                                                                                                                                          |
+| Scheduled in-game broadcasts               | `DSM-00149` | Planned     |                                                                                                                                                                              |
+| Automation page                            | -           | Placeholder | `/settings/automation`                                                                                                                                                       |
 
 ## Economy and world
 
-| Capability                 | PBI         | Status      | Notes                                                |
-| :------------------------- | :---------- | :---------- | :--------------------------------------------------- |
-| `types.xml` workbench      | `DSM-00120` | Placeholder | `/economy/types`, behind the `economyWorkbench` flag |
-| `cfgspawnabletypes` editor | `DSM-00120` | Placeholder | `/economy/cfgspawnabletypes`                         |
-| World map                  | `DSM-00141` | Placeholder | `/world/map`, behind the `worldMap` flag             |
-| Loot heatmap               | `DSM-00142` | Placeholder | `/world/loot`                                        |
+| Capability                 | PBI         | Status      | Notes                                                                                                                 |
+| :------------------------- | :---------- | :---------- | :-------------------------------------------------------------------------------------------------------------------- |
+| `types.xml` workbench      | `DSM-00120` | Placeholder | `/economy/types`, behind the `economyWorkbench` flag                                                                  |
+| `cfgspawnabletypes` editor | `DSM-00120` | Placeholder | `/economy/cfgspawnabletypes`                                                                                          |
+| World map (tactical map)   | `DSM-00141` | Built       | `/world/map`: imported map packs, player positions from the ADM log or the telemetry mod, mission overlays, measuring |
+| Loot heatmap               | `DSM-00142` | Built       | `/world/loot`: spawn density, item finder, category and usage filters, zero-spawn items, gas zones                    |
 
 ## Integrations and appliance
 
@@ -106,7 +106,7 @@ This map answers one question: what works today, and what does not. Statuses com
 
 ## Totals
 
-The backlog holds 257 items: 48 `DONE`, 1 `IN_PROGRESS`, 2 `TODO`, 1 `CANCELLED`, and 205 `BACKLOG`.
+The backlog holds 267 items: 93 `DONE`, 4 `TODO`, 1 `CANCELLED`, and 169 `BACKLOG`. Several epics and stories that are built, such as the log pages and the world pages, are still marked `BACKLOG` there.
 
 ## Open questions
 
