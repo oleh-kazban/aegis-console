@@ -49,3 +49,8 @@ export const taskProgressEventSchema = z.object({
   task: backgroundTaskSchema,
 });
 export type TaskProgressEventDto = z.infer<typeof taskProgressEventSchema>;
+
+export const taskAcceptedResponseSchema = z.object({
+  task: backgroundTaskSchema,
+});
+export type TaskAcceptedResponseDto = z.infer<typeof taskAcceptedResponseSchema>;

@@ -322,6 +322,11 @@ export const errorsUkUA = {
     title: 'Не вдалося встановити SteamCMD',
     description: '{{message}}',
   },
+  STEAM_WORKSHOP_PATH_NOT_CONFIGURED: {
+    title: 'Шлях Workshop не налаштовано',
+    description:
+      'Укажіть теку завантажень Workshop у налаштуваннях Steam перед завантаженням модів.',
+  },
   SERVER_STOP_ALREADY_PENDING: {
     title: 'Зупинку вже заплановано',
     description: 'Для «{{name}}» уже заплановано зупинку. Скасуйте її, перш ніж планувати іншу.',

@@ -454,6 +454,10 @@ export const enUSTranslations: TranslationCatalog = {
       title: 'SteamCMD Installation Failed',
       description: '{{message}}',
     },
+    STEAM_WORKSHOP_PATH_NOT_CONFIGURED: {
+      title: 'Workshop Path Not Configured',
+      description: 'Configure the Workshop Staging Path in Steam Settings before downloading mods.',
+    },
     SERVER_STOP_ALREADY_PENDING: {
       title: 'Stop Already Scheduled',
       description:
