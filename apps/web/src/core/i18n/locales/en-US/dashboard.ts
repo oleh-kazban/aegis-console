@@ -47,4 +47,10 @@ export const dashboardEnUS = {
     m: 'm',
     s: 's',
   },
+  steamHealth: {
+    title: 'SteamCMD Unavailable',
+    description: 'Mod downloads and server updates are disabled until SteamCMD is configured.',
+    configure: 'Configure Steam',
+    dismiss: 'Dismiss SteamCMD warning',
+  },
 };

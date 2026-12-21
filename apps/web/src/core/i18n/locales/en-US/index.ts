@@ -450,6 +450,10 @@ export const enUSTranslations: TranslationCatalog = {
       title: 'Archive Not Found',
       description: 'The requested log archive could not be found on disk.',
     },
+    STEAMCMD_INSTALL_FAILED: {
+      title: 'SteamCMD Installation Failed',
+      description: '{{message}}',
+    },
     SERVER_STOP_ALREADY_PENDING: {
       title: 'Stop Already Scheduled',
       description:

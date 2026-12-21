@@ -318,6 +318,10 @@ export const errorsUkUA = {
     title: 'Архів не знайдено',
     description: 'Запитаний архів журналів не знайдено на диску.',
   },
+  STEAMCMD_INSTALL_FAILED: {
+    title: 'Не вдалося встановити SteamCMD',
+    description: '{{message}}',
+  },
   SERVER_STOP_ALREADY_PENDING: {
     title: 'Зупинку вже заплановано',
     description: 'Для «{{name}}» уже заплановано зупинку. Скасуйте її, перш ніж планувати іншу.',
