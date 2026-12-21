@@ -303,3 +303,14 @@ export const importServerModsResponseSchema = z.object({
   updateAvailableCount: z.number().int().nonnegative(),
 });
 export type ImportServerModsResponseDto = z.infer<typeof importServerModsResponseSchema>;
+
+export const batchDownloadModsSchema = z.object({
+  modIds: z.array(z.uuid()).max(200).optional(),
+  scope: z.enum(['missing_and_outdated', 'selected']).default('missing_and_outdated'),
+});
+export type BatchDownloadModsDto = z.input<typeof batchDownloadModsSchema>;
+
+export const verifyServerModsSchema = z.object({
+  modId: z.uuid().optional(),
+});
+export type VerifyServerModsDto = z.input<typeof verifyServerModsSchema>;

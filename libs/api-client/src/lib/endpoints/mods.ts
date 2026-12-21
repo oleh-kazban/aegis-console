@@ -5,6 +5,7 @@ import {
   type BatchAddServerModsDto,
   type BatchAddServerModsResponseDto,
   batchAddServerModsResponseSchema,
+  type BatchDownloadModsDto,
   type ExportServerModsQueryDto,
   type ImportServerModsDto,
   type ImportServerModsResponseDto,
@@ -16,7 +17,10 @@ import {
   serverModSchema,
   type ServerModsListResponseDto,
   serverModsListResponseSchema,
+  type TaskAcceptedResponseDto,
+  taskAcceptedResponseSchema,
   type UpdateServerModDto,
+  type VerifyServerModsDto,
   type WorkshopLookupRequestDto,
   type WorkshopLookupResponseDto,
   workshopLookupResponseSchema,
@@ -73,6 +77,22 @@ export function createModsEndpoint(client: HttpClient) {
         undefined,
         { timeoutMs: WORKSHOP_TIMEOUT_MS },
       ),
+
+    download: (serverId: string, modId: string): Promise<TaskAcceptedResponseDto> =>
+      client.post(`/api/v1/servers/${serverId}/mods/${modId}/download`, taskAcceptedResponseSchema),
+
+    downloadBatch: (
+      serverId: string,
+      dto?: BatchDownloadModsDto,
+    ): Promise<TaskAcceptedResponseDto> =>
+      client.post(
+        `/api/v1/servers/${serverId}/mods/download-batch`,
+        taskAcceptedResponseSchema,
+        dto ?? {},
+      ),
+
+    verify: (serverId: string, dto?: VerifyServerModsDto): Promise<TaskAcceptedResponseDto> =>
+      client.post(`/api/v1/servers/${serverId}/mods/verify`, taskAcceptedResponseSchema, dto ?? {}),
 
     importPreset: (
       serverId: string,
