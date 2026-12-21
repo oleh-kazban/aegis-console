@@ -60,6 +60,7 @@ import {
   type ReadinessProbe,
   ServerLifecycleService,
 } from '../services/server/server-lifecycle.service';
+import { SteamHealthService } from '../services/steam/steam-health.service';
 import { SteamSettingsService } from '../services/steam/steam-settings.service';
 import { ServerTelemetryService } from '../services/telemetry/server-telemetry.service';
 import { MapPackService } from '../services/world/map-pack.service';
@@ -139,9 +140,16 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
     backupRootDir: paths.configBackups,
   });
   app.decorate('serverDzConfig', serverDzConfig);
+  const steamHealth = new SteamHealthService(dbInstance.db);
+  app.decorate('steamHealth', steamHealth);
   app.decorate(
     'steamSettingsService',
-    new SteamSettingsService({ db: dbInstance.db, hub: sseHub }),
+    new SteamSettingsService({
+      db: dbInstance.db,
+      hub: sseHub,
+      health: steamHealth,
+      steamCmdDir: paths.steamCmd,
+    }),
   );
   const mapPacks = new MapPackService(paths.maps);
   app.decorate('mapPacks', mapPacks);
@@ -213,6 +221,11 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
   app.addHook('onReady', async () => {
     telemetry.start();
     logCleanupScheduler.start();
+    try {
+      await steamHealth.refresh();
+    } catch (error) {
+      app.log.error(error, 'Failed to check SteamCMD health on startup');
+    }
   });
   app.addHook('onClose', async () => {
     logCleanupScheduler.close();

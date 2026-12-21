@@ -181,3 +181,45 @@ export const steamDiagnosticsResultSchema = z.object({
   timestamp: z.iso.datetime(),
 });
 export type SteamDiagnosticsResultDto = z.infer<typeof steamDiagnosticsResultSchema>;
+
+export const STEAMCMD_HEALTH_STATUSES = [
+  'ready',
+  'not_configured',
+  'not_found',
+  'not_executable',
+] as const;
+export const steamCmdHealthStatusSchema = z.enum(STEAMCMD_HEALTH_STATUSES);
+export type SteamCmdHealthStatus = z.infer<typeof steamCmdHealthStatusSchema>;
+
+export const steamCmdHealthSchema = z.object({
+  status: steamCmdHealthStatusSchema,
+  configuredPath: z.string().nullable(),
+  resolvedPath: z.string().nullable(),
+  workshopPathConfigured: z.boolean(),
+  reason: z.string().nullable(),
+  checkedAt: z.iso.datetime(),
+});
+export type SteamCmdHealthDto = z.infer<typeof steamCmdHealthSchema>;
+
+export const STEAMCMD_CANDIDATE_SOURCES = ['managed', 'path', 'default', 'steam_library'] as const;
+export const steamCmdCandidateSourceSchema = z.enum(STEAMCMD_CANDIDATE_SOURCES);
+export type SteamCmdCandidateSource = z.infer<typeof steamCmdCandidateSourceSchema>;
+
+export const steamCmdCandidateSchema = z.object({
+  path: z.string().min(1),
+  source: steamCmdCandidateSourceSchema,
+  executable: z.boolean(),
+});
+export type SteamCmdCandidateDto = z.infer<typeof steamCmdCandidateSchema>;
+
+export const steamCmdDetectResponseSchema = z.object({
+  candidates: z.array(steamCmdCandidateSchema),
+});
+export type SteamCmdDetectResponseDto = z.infer<typeof steamCmdDetectResponseSchema>;
+
+export const steamCmdInstallResultSchema = z.object({
+  success: z.boolean(),
+  installedPath: z.string().min(1),
+  health: steamCmdHealthSchema,
+});
+export type SteamCmdInstallResultDto = z.infer<typeof steamCmdInstallResultSchema>;

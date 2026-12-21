@@ -13,6 +13,7 @@ import { CreateServerModal } from '../server-settings';
 import { LogAlertsPanel } from './LogAlertsPanel';
 import { PlayersKpiCard } from './PlayersKpiCard';
 import { ServerHero } from './ServerHero';
+import { SteamHealthBanner } from './SteamHealthBanner';
 import { TelemetryKpiCards } from './TelemetryKpiCards';
 
 export function Dashboard() {
@@ -44,6 +45,8 @@ export function Dashboard() {
             </Button>
           )}
         </div>
+
+        <SteamHealthBanner />
 
         {!isServersLoading && servers.length === 0 && (
           <EmptyServersState onAddServer={() => setIsCreateModalOpen(true)} />
