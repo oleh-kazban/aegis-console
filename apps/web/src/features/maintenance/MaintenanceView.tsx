@@ -5,6 +5,7 @@ import { useNavigate } from '@tanstack/react-router';
 import { EmptyServersState, PageContainer } from '@aegis/web/components';
 import { useActiveServer } from '@aegis/web/core';
 
+import { LogRetentionCard } from './components/LogRetentionCard';
 import { PlayerWarningsCard } from './components/PlayerWarningsCard';
 import { ScheduledRestartsCard } from './components/ScheduledRestartsCard';
 import { ServerLifecycleCard } from './components/ServerLifecycleCard';
@@ -56,6 +57,7 @@ export function MaintenanceView() {
         <ServerLifecycleCard server={activeServer} />
         <ScheduledRestartsCard key={activeServer.id} serverId={activeServer.id} />
         <PlayerWarningsCard key={`warnings-${activeServer.id}`} serverId={activeServer.id} />
+        <LogRetentionCard key={`log-retention-${activeServer.id}`} serverId={activeServer.id} />
       </div>
     </PageContainer>
   );
