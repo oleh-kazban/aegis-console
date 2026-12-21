@@ -36,6 +36,7 @@ import { registerServerPlayersRoutes } from '../routes/server-players';
 import { registerServerQueryRoutes } from '../routes/server-query';
 import { registerServerRestartSchedulesRoutes } from '../routes/server-restart-schedules';
 import { registerServerTelemetryRoutes } from '../routes/server-telemetry';
+import { registerServerUpdateRoutes } from '../routes/server-updates';
 import { registerServersRoutes } from '../routes/servers';
 import { registerSessionsRoutes } from '../routes/sessions';
 import { registerSetupRoutes } from '../routes/setup';
@@ -62,6 +63,7 @@ import {
   ServerLifecycleService,
 } from '../services/server/server-lifecycle.service';
 import { ModSyncService } from '../services/steam/mod-sync.service';
+import { ServerUpdateService } from '../services/steam/server-update.service';
 import { SteamHealthService } from '../services/steam/steam-health.service';
 import { SteamSettingsService } from '../services/steam/steam-settings.service';
 import { BackgroundTaskRegistry } from '../services/tasks/task-registry.service';
@@ -148,6 +150,10 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
   const taskRegistry = new BackgroundTaskRegistry(sseHub);
   app.decorate('taskRegistry', taskRegistry);
   app.decorate('modSync', new ModSyncService({ db: dbInstance.db, steamHealth, taskRegistry }));
+  app.decorate(
+    'serverUpdate',
+    new ServerUpdateService({ db: dbInstance.db, steamHealth, taskRegistry }),
+  );
   app.decorate(
     'steamSettingsService',
     new SteamSettingsService({
@@ -434,6 +440,7 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
   app.register(registerServerRestartSchedulesRoutes, { prefix: '/api/v1/servers' });
   app.register(registerServerLifecycleRoutes, { prefix: '/api/v1/servers' });
   app.register(registerServerLogRetentionRoutes, { prefix: '/api/v1/servers' });
+  app.register(registerServerUpdateRoutes, { prefix: '/api/v1/servers' });
   app.register(registerServerLogRoutes, { prefix: '/api/v1/servers' });
   app.register(registerServerWorldRoutes, { prefix: '/api/v1/servers' });
   app.register(registerMapsRoutes, { prefix: '/api/v1/maps' });

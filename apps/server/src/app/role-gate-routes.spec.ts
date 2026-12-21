@@ -67,6 +67,7 @@ const ADMIN_GUARDED_ROUTES = [
   'POST /api/v1/servers/:id/start',
   'POST /api/v1/servers/:id/stop',
   'POST /api/v1/servers/:id/stop/cancel',
+  'POST /api/v1/servers/:id/update',
   'POST /api/v1/servers/:id/validate-paths',
   'POST /api/v1/servers/:id/whitelist',
   'POST /api/v1/settings/steam/challenge/abort',
