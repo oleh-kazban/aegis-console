@@ -85,6 +85,9 @@ export const apiErrorCodeSchema = z.enum([
   'MAP_PACK_NOT_FOUND',
   'MAP_PACK_INVALID',
   'MAP_TILE_NOT_FOUND',
+  'SERVER_LOG_CLEANUP_IN_PROGRESS',
+  'SERVER_LOG_ARCHIVE_INVALID',
+  'SERVER_LOG_ARCHIVE_NOT_FOUND',
 ]);
 export type ApiErrorCode = z.infer<typeof apiErrorCodeSchema>;
 
