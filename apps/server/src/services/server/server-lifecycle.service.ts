@@ -106,6 +106,8 @@ export interface ServerLifecycleOptions {
     event: string,
     data: ServerStatusChangedEventDto | ServerStopFailedEventDto | ServerRestartFailedEventDto,
   ) => void;
+  /** Optional hook run after a server reaches `stopped`; never awaited by a stop or restart. */
+  onServerStopped?: (serverId: string) => Promise<void>;
 }
 
 export interface GracefulStopOptions {
@@ -626,9 +628,24 @@ export class ServerLifecycleService {
     }
   }
 
+  private async runPostStopHook(serverId: string): Promise<void> {
+    if (!this.options.onServerStopped) {
+      return;
+    }
+    try {
+      await this.options.onServerStopped(serverId);
+    } catch (error) {
+      this.options.logger?.warn(
+        { serverId, error: error instanceof Error ? error.message : String(error) },
+        'Post-stop hook failed',
+      );
+    }
+  }
+
   /** DSM-00168: the stop of a restart completed; start again and report a failed start. */
   private async restartAfterStop(serverId: string): Promise<void> {
     this.options.logger?.info({ serverId }, 'Restarting DayZ server after the graceful stop');
+    void this.runPostStopHook(serverId);
     try {
       await this.start(serverId);
     } catch (error) {
@@ -812,6 +829,7 @@ export class ServerLifecycleService {
       ...this.lastExit(SERVER_EXIT_REASON.FORCE_STOPPED),
     });
     this.options.logger?.info({ serverId }, 'DayZ server force-stopped');
+    void this.runPostStopHook(serverId);
     return this.requireServer(serverId);
   }
 
@@ -849,6 +867,8 @@ export class ServerLifecycleService {
     });
     if (exited && wasStopping && server.restartRequested) {
       void this.restartAfterStop(server.id);
+    } else if (exited && wasStopping) {
+      void this.runPostStopHook(server.id);
     }
   }
 
@@ -973,6 +993,8 @@ export class ServerLifecycleService {
     );
     if (stopped && restart) {
       void this.restartAfterStop(serverId);
+    } else if (stopped) {
+      void this.runPostStopHook(serverId);
     }
   }
 
@@ -1069,6 +1091,8 @@ export class ServerLifecycleService {
     // DSM-00168: the graceful stop of a restart completed.
     if (exited && server.status === SERVER_STATUS.STOPPING && server.restartRequested) {
       void this.restartAfterStop(serverId);
+    } else if (exited && status === SERVER_STATUS.STOPPED) {
+      void this.runPostStopHook(serverId);
     }
   }
 
