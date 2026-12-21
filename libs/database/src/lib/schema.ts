@@ -274,3 +274,24 @@ export const serverRptCursors = sqliteTable(
   },
   table => [primaryKey({ columns: [table.serverId, table.fileName] })],
 );
+
+/** Per-server DayZ log retention, archiving, and crash-dump pruning policy (DSM-00382). */
+export const serverLogRetentionPolicies = sqliteTable('server_log_retention_policies', {
+  serverId: text('server_id')
+    .primaryKey()
+    .references(() => servers.id, { onDelete: 'cascade' }),
+  enabled: integer('enabled', { mode: 'boolean' }).notNull().default(false),
+  hotRetentionDays: integer('hot_retention_days').notNull().default(7),
+  archiveEnabled: integer('archive_enabled', { mode: 'boolean' }).notNull().default(true),
+  archiveRetentionDays: integer('archive_retention_days').default(30),
+  maxArchiveBytes: integer('max_archive_bytes'),
+  maxCrashDumps: integer('max_crash_dumps').notNull().default(5),
+  runOnStop: integer('run_on_stop', { mode: 'boolean' }).notNull().default(true),
+  dailySweepEnabled: integer('daily_sweep_enabled', { mode: 'boolean' }).notNull().default(true),
+  lastRunAt: integer('last_run_at', { mode: 'timestamp_ms' }),
+  lastRunSummaryJson: text('last_run_summary_json'),
+  updatedAt: integer('updated_at', { mode: 'timestamp_ms' }).notNull(),
+});
+
+export type ServerLogRetentionPolicyRecord = typeof serverLogRetentionPolicies.$inferSelect;
+export type NewServerLogRetentionPolicyRecord = typeof serverLogRetentionPolicies.$inferInsert;

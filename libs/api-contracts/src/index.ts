@@ -4,6 +4,7 @@ export * from './lib/error.contract';
 export * from './lib/health.contract';
 export * from './lib/launch.contract';
 export * from './lib/log.contract';
+export * from './lib/log-retention.contract';
 export * from './lib/log-severity';
 export * from './lib/mod.contract';
 export * from './lib/path-rules';

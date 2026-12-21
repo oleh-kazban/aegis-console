@@ -1,3 +1,5 @@
+import type { ReactNode } from 'react';
+
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -13,6 +15,23 @@ let mockSearch: { serverId?: string; file?: string } = {};
 vi.mock('@tanstack/react-router', () => ({
   useNavigate: () => navigateMock,
   useSearch: () => mockSearch,
+  Link: ({
+    to,
+    hash,
+    search,
+    children,
+    title,
+  }: {
+    to: string;
+    hash?: string;
+    search?: Record<string, string>;
+    children: ReactNode;
+    title?: string;
+  }) => (
+    <a href={`${to}?${new URLSearchParams(search)}#${hash}`} title={title}>
+      {children}
+    </a>
+  ),
 }));
 
 const activeServer: ServerSummaryDto = {
@@ -105,6 +124,56 @@ describe('LogsView (DSM-00117)', () => {
 
   afterEach(() => {
     vi.restoreAllMocks();
+  });
+
+  const storage = (hot: number, archives: number) => {
+    const empty = { fileCount: 0, totalBytes: 0 };
+    return {
+      categories: { rpt: empty, adm: empty, script: empty, crash: empty, dump: empty },
+      hot: { fileCount: hot, totalBytes: 1024 },
+      archives: { fileCount: archives, totalBytes: 1024 },
+      totalBytes: 2048,
+      scannedAt: '2026-12-17T00:00:00.000Z',
+    };
+  };
+
+  it.each([
+    [3, 2, /^5 files · 2(\.0)? KB$/],
+    [1, 0, /^1 file · /],
+  ])(
+    'shows a storage badge for %i hot and %i archive files that links to /maintenance (DSM-00388)',
+    async (hot, archives, label) => {
+      vi.spyOn(apiClient.servers, 'getLogStorage').mockResolvedValue(storage(hot, archives));
+      renderLogs();
+
+      const badge = await screen.findByRole('link', { name: label });
+      expect(badge).toHaveAttribute(
+        'href',
+        `/maintenance?serverId=${activeServer.id}#log-retention`,
+      );
+    },
+  );
+
+  it('links the badge without a serverId when the URL has none', async () => {
+    mockSearch = {};
+    vi.spyOn(apiClient.servers, 'getLogStorage').mockResolvedValue(storage(1, 1));
+    renderLogs();
+
+    expect(await screen.findByRole('link', { name: /2 files/ })).toHaveAttribute(
+      'href',
+      '/maintenance?#log-retention',
+    );
+  });
+
+  it('shows no storage badge when storage cannot be loaded', async () => {
+    const storageSpy = vi
+      .spyOn(apiClient.servers, 'getLogStorage')
+      .mockRejectedValue(new Error('offline'));
+    renderLogs();
+
+    await screen.findByText('12:00:00 Server started');
+    expect(storageSpy).toHaveBeenCalled();
+    expect(screen.queryByRole('link')).not.toBeInTheDocument();
   });
 
   it('renders all four tabs, loads the tail, and switches tabs preserving serverId', async () => {

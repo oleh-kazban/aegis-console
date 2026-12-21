@@ -143,5 +143,10 @@ export const logsEnUS = {
     healthyDescription: 'Engine, script, and crash logs have no active fault signals.',
     stormLabel: 'Error storm ({{count}} errors)',
   },
+  storageBadge: {
+    label_one: '{{count}} file · {{size}}',
+    label_other: '{{count}} files · {{size}}',
+    tooltip: 'Manage log rotation and archiving on Maintenance',
+  },
   viewerAriaLabel: '{{kind}} server log',
 };

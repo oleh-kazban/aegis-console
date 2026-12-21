@@ -13,15 +13,25 @@ import {
   type CreateServerDto,
   type CreateServerResponseDto,
   createServerResponseSchema,
+  type DeleteLogArchiveResponseDto,
+  deleteLogArchiveResponseSchema,
   type KickPlayerRequestDto,
   type KickPlayerResponseDto,
   kickPlayerResponseSchema,
   type LaunchCommandPreviewDto,
   launchCommandPreviewSchema,
+  type LogCleanupPreviewDto,
+  logCleanupPreviewSchema,
+  type LogCleanupSummaryDto,
+  logCleanupSummarySchema,
+  type LogRetentionPolicyDto,
+  logRetentionPolicySchema,
   type RemoveServerBanResponseDto,
   removeServerBanResponseSchema,
   type RemoveWhitelistEntryResponseDto,
   removeWhitelistEntryResponseSchema,
+  type RestoreLogArchiveResponseDto,
+  restoreLogArchiveResponseSchema,
   type ServerAdmEventsQueryDto,
   type ServerAdmEventsResponseDto,
   serverAdmEventsResponseSchema,
@@ -29,12 +39,16 @@ import {
   serverDetailSchema,
   type ServerLogAlertsResponseDto,
   serverLogAlertsResponseSchema,
+  type ServerLogArchivesResponseDto,
+  serverLogArchivesResponseSchema,
   type ServerLogFilesResponseDto,
   serverLogFilesResponseSchema,
   type ServerLogKind,
   type ServerLogSearchQueryDto,
   type ServerLogSearchResponseDto,
   serverLogSearchResponseSchema,
+  type ServerLogStorageDto,
+  serverLogStorageSchema,
   type ServerLogSummaryResponseDto,
   serverLogSummaryResponseSchema,
   type ServerLogTailDto,
@@ -48,6 +62,7 @@ import {
   type ServerTelemetryDto,
   serverTelemetrySchema,
   type StopServerRequestDto,
+  type UpdateLogRetentionPolicyDto,
   type UpdateServerDto,
   type ValidateServerPathsRequestDto,
   type ValidateServerPathsResponseDto,
@@ -218,6 +233,78 @@ export function createServersEndpoint(client: HttpClient) {
     /** Clears in-memory log alerts for a server (Tier 3). */
     clearLogAlerts: (id: string): Promise<ServerLogAlertsResponseDto> =>
       client.delete(`/api/v1/servers/${id}/logs/alerts`, serverLogAlertsResponseSchema),
+
+    /** Live size and file-count breakdown for DayZ logs, crash dumps, and archives (DSM-00383). */
+    getLogStorage: (id: string, options?: { signal?: AbortSignal }): Promise<ServerLogStorageDto> =>
+      client.get(`/api/v1/servers/${id}/logs/storage`, serverLogStorageSchema, {
+        signal: options?.signal,
+      }),
+
+    /** Per-server DayZ log retention and archiving policy (DSM-00384). */
+    getLogRetention: (
+      id: string,
+      options?: { signal?: AbortSignal },
+    ): Promise<LogRetentionPolicyDto> =>
+      client.get(`/api/v1/servers/${id}/logs/retention`, logRetentionPolicySchema, {
+        signal: options?.signal,
+      }),
+
+    /** Updates the per-server DayZ log retention and archiving policy (DSM-00384). */
+    updateLogRetention: (
+      id: string,
+      dto: UpdateLogRetentionPolicyDto,
+    ): Promise<LogRetentionPolicyDto> =>
+      client.put(`/api/v1/servers/${id}/logs/retention`, logRetentionPolicySchema, dto),
+
+    /** Dry-run preview of logs, crash dumps, and archives eligible for cleanup (DSM-00383). */
+    previewLogCleanup: (
+      id: string,
+      dto?: UpdateLogRetentionPolicyDto,
+    ): Promise<LogCleanupPreviewDto> =>
+      client.post(`/api/v1/servers/${id}/logs/cleanup/preview`, logCleanupPreviewSchema, dto),
+
+    /** Executes log archiving and pruning immediately for a server (DSM-00384). */
+    runLogCleanup: (id: string): Promise<LogCleanupSummaryDto> =>
+      client.post(`/api/v1/servers/${id}/logs/cleanup`, logCleanupSummarySchema),
+
+    /** Lists historical daily `.zip` log archives for a server, newest first (DSM-00385). */
+    listLogArchives: (
+      id: string,
+      options?: { signal?: AbortSignal },
+    ): Promise<ServerLogArchivesResponseDto> =>
+      client.get(`/api/v1/servers/${id}/logs/archives`, serverLogArchivesResponseSchema, {
+        signal: options?.signal,
+      }),
+
+    /** Downloads a historical daily `.zip` log archive (DSM-00385). */
+    downloadLogArchive: async (
+      id: string,
+      fileName: string,
+      options?: { signal?: AbortSignal },
+    ): Promise<{ blob: Blob; fileName: string }> => {
+      const { blob, contentDisposition } = await client.getBlob(
+        `/api/v1/servers/${id}/logs/archives/${encodeURIComponent(fileName)}/download`,
+        { signal: options?.signal },
+      );
+      return {
+        blob,
+        fileName: parseAttachmentFileName(contentDisposition, fileName),
+      };
+    },
+
+    /** Restores logs from a historical `.zip` archive back into `profiles/` without deleting the archive. */
+    restoreLogArchive: (id: string, fileName: string): Promise<RestoreLogArchiveResponseDto> =>
+      client.post(
+        `/api/v1/servers/${id}/logs/archives/${encodeURIComponent(fileName)}/restore`,
+        restoreLogArchiveResponseSchema,
+      ),
+
+    /** Deletes a single historical log archive (DSM-00385). */
+    deleteLogArchive: (id: string, fileName: string): Promise<DeleteLogArchiveResponseDto> =>
+      client.delete(
+        `/api/v1/servers/${id}/logs/archives/${encodeURIComponent(fileName)}`,
+        deleteLogArchiveResponseSchema,
+      ),
 
     /** Builds the SSE stream URL for live tailing (authenticated via single-use ticket). */
     getLogStreamUrl: (

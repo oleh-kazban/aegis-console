@@ -1,4 +1,5 @@
 import type { FastifyInstance, FastifyPluginAsync, FastifyReply } from 'fastify';
+import { rm } from 'node:fs/promises';
 
 import {
   createServerSchema,
@@ -11,6 +12,7 @@ import {
 import type { Server } from '@aegis/database';
 
 import { requireAdmin } from '../app/role-guards';
+import { resolveServerArchiveDir } from '../services/logs/server-log-inventory';
 import { toServerDetailDto, toServerSummaryDto } from '../services/server/server.mapper';
 import { sendApiError, sendServiceFailure } from '../utils/api-error';
 import { parseOrSend } from '../utils/request-parse';
@@ -118,6 +120,17 @@ export const registerServersRoutes: FastifyPluginAsync = async fastify => {
         fastify.serverService.remove(existing);
       } catch (err) {
         return sendServiceFailure(reply, err);
+      }
+
+      // Best-effort cleanup of archived logs owned by the deleted server.
+      try {
+        const archiveDir = resolveServerArchiveDir(fastify.dataPaths.logArchives, existing.id);
+        await rm(archiveDir, { recursive: true, force: true });
+      } catch (err) {
+        fastify.log.warn(
+          { err, serverId: existing.id },
+          'Failed to remove log archive directory for deleted server',
+        );
       }
 
       return reply.send({ success: true });

@@ -17,6 +17,10 @@ describe('dataPaths', () => {
     expect(dataPaths(dataDir).configBackups).toBe(path.join(dataDir, 'backups', 'configs'));
   });
 
+  it('puts the log archives under archives/logs', () => {
+    expect(dataPaths(dataDir).logArchives).toBe(path.join(dataDir, 'archives', 'logs'));
+  });
+
   it('is pure: it does not read the working directory', () => {
     const cwdSpy = vi.spyOn(process, 'cwd');
 

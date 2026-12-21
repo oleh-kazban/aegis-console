@@ -29,6 +29,7 @@ import { registerProfileRoutes } from '../routes/profile';
 import { registerRealtimeRoutes } from '../routes/realtime';
 import { registerServerConfigRoutes } from '../routes/server-config';
 import { registerServerLifecycleRoutes } from '../routes/server-lifecycle';
+import { registerServerLogRetentionRoutes } from '../routes/server-log-retention';
 import { registerServerLogRoutes } from '../routes/server-logs';
 import { registerServerModsRoutes } from '../routes/server-mods';
 import { registerServerPlayersRoutes } from '../routes/server-players';
@@ -44,6 +45,8 @@ import { registerMapsRoutes, registerServerWorldRoutes } from '../routes/world';
 import { LoginAttemptGuard } from '../services/identity/attempt-guard';
 import { findLiveSession, touchSession } from '../services/identity/sessions';
 import { clientAddress } from '../services/identity/sign-in';
+import { ServerLogCleanupService } from '../services/logs/server-log-cleanup';
+import { ServerLogCleanupScheduler } from '../services/logs/server-log-cleanup-scheduler';
 import type { PlayerRconFactory } from '../services/players/player-list.service';
 import { type A2sQueryFn, ServerQueryService } from '../services/query/server-query.service';
 import { sseHub } from '../services/realtime/sse-hub';
@@ -110,6 +113,13 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
   const dbInstance =
     options.db ?? initDatabase({ dbPath: paths.database, vaultKeyDir: paths.dataDir });
   app.decorate('dataPaths', paths);
+  const logCleanup = new ServerLogCleanupService(dbInstance.db, paths.logArchives);
+  const logCleanupScheduler = new ServerLogCleanupScheduler({
+    db: dbInstance.db,
+    cleanup: logCleanup,
+    logger: app.log,
+  });
+  app.decorate('logCleanup', logCleanup);
   app.decorate('db', dbInstance.db);
   app.decorate('sqlite', dbInstance.sqlite);
   app.decorate('closeDb', () => dbInstance.close());
@@ -181,6 +191,7 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
         }
         sseHub.broadcast(event, data);
       },
+      onServerStopped: serverId => logCleanupScheduler.handleServerStopped(serverId),
     },
   );
   app.decorate('lifecycle', lifecycle);
@@ -201,8 +212,12 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
   app.decorate('telemetry', telemetry);
   app.addHook('onReady', async () => {
     telemetry.start();
+    logCleanupScheduler.start();
   });
-  app.addHook('onClose', async () => telemetry.close());
+  app.addHook('onClose', async () => {
+    logCleanupScheduler.close();
+    telemetry.close();
+  });
   registerLogMonitor(app);
   if (!options.skipLifecycleReconcile) {
     // A failed reconciliation must not keep DSM from booting (health then reports the cause).
@@ -398,6 +413,7 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
   app.register(registerServerTelemetryRoutes, { prefix: '/api/v1/servers' });
   app.register(registerServerRestartSchedulesRoutes, { prefix: '/api/v1/servers' });
   app.register(registerServerLifecycleRoutes, { prefix: '/api/v1/servers' });
+  app.register(registerServerLogRetentionRoutes, { prefix: '/api/v1/servers' });
   app.register(registerServerLogRoutes, { prefix: '/api/v1/servers' });
   app.register(registerServerWorldRoutes, { prefix: '/api/v1/servers' });
   app.register(registerMapsRoutes, { prefix: '/api/v1/maps' });

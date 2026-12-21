@@ -155,5 +155,12 @@ export const logsUkUA = {
     healthyDescription: 'У журналах рушія, скриптів і збоїв немає активних ознак проблем.',
     stormLabel: 'Шквал помилок ({{count}})',
   },
+  storageBadge: {
+    label_one: '{{count}} файл · {{size}}',
+    label_few: '{{count}} файли · {{size}}',
+    label_many: '{{count}} файлів · {{size}}',
+    label_other: '{{count}} файлів · {{size}}',
+    tooltip: 'Керувати ротацією та архівуванням журналів у розділі Обслуговування',
+  },
   viewerAriaLabel: 'Журнал сервера {{kind}}',
 };

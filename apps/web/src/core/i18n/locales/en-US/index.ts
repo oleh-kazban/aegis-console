@@ -438,6 +438,18 @@ export const enUSTranslations: TranslationCatalog = {
       title: 'Too Many Live Log Streams',
       description: 'Too many live log streams are open. Close one and try again.',
     },
+    SERVER_LOG_CLEANUP_IN_PROGRESS: {
+      title: 'Log Cleanup Already Running',
+      description: 'A log cleanup or restore is already running for this server.',
+    },
+    SERVER_LOG_ARCHIVE_INVALID: {
+      title: 'Invalid Log Archive',
+      description: 'The log archive name or content is not valid.',
+    },
+    SERVER_LOG_ARCHIVE_NOT_FOUND: {
+      title: 'Archive Not Found',
+      description: 'The requested log archive could not be found on disk.',
+    },
     SERVER_STOP_ALREADY_PENDING: {
       title: 'Stop Already Scheduled',
       description:

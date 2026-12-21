@@ -53,7 +53,10 @@ jobs:
       - name: Setup workspace
         uses: ./.github/actions/setup-workspace
 
+      # Type information for the whole monorepo does not fit in Node's default 4 GB heap.
       - name: Type-Aware Lint
+        env:
+          NODE_OPTIONS: --max-old-space-size=6144
         run: pnpm lint:types
 
   test-web:
