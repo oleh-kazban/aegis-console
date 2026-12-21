@@ -23,6 +23,7 @@ import type { ServerDzConfigService } from '../services/server/server-dz-config.
 import type { ServerLifecycleService } from '../services/server/server-lifecycle.service';
 import type { SteamHealthService } from '../services/steam/steam-health.service';
 import type { SteamSettingsService } from '../services/steam/steam-settings.service';
+import type { BackgroundTaskRegistry } from '../services/tasks/task-registry.service';
 import type { ServerTelemetryService } from '../services/telemetry/server-telemetry.service';
 import type { MapPackService } from '../services/world/map-pack.service';
 import type { WorldLootService } from '../services/world/world-loot.service';
@@ -65,6 +66,7 @@ declare module 'fastify' {
     logCleanup: ServerLogCleanupService;
     steamHealth: SteamHealthService;
     steamSettingsService: SteamSettingsService;
+    taskRegistry: BackgroundTaskRegistry;
     mapPacks: MapPackService;
     worldTactical: WorldTacticalService;
     worldLoot: WorldLootService;
