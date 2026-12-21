@@ -19,6 +19,8 @@ export const modsUkUA = {
     description:
       'Прибрати «{{name}}» із {{serverName}}? Порядок завантаження буде перераховано автоматично.',
     confirm: 'Прибрати мод',
+    deleteCacheLabel:
+      'Також видалити кешовані файли Workshop із диска (не використовуються іншими серверами)',
   },
   banners: {
     lockedTitle: 'Сервер активний – налаштування модів заблоковано',
@@ -295,5 +297,10 @@ export const modsUkUA = {
     removeFailed: 'Не вдалося прибрати мод',
     reorderFailed: 'Не вдалося зберегти порядок завантаження',
     updateCheckFailed: 'Не вдалося перевірити оновлення',
+  },
+  diskStatus: {
+    missing: 'Немає на диску',
+    broken_link: 'Пошкоджене посилання',
+    key_missing: 'Немає .bikey',
   },
 };

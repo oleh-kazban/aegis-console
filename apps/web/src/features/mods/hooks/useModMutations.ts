@@ -31,8 +31,15 @@ export function useModMutations(serverId: string, options: { onDeleted?: () => v
   });
 
   const deleteMutation = useMutation({
-    mutationFn: (mod: ServerModDto) => apiClient.mods.delete(serverId, mod.id),
-    onSuccess: (_res, mod) => {
+    mutationFn: (input: ServerModDto | { mod: ServerModDto; deleteCache?: boolean }) => {
+      const mod = 'mod' in input ? input.mod : input;
+      const deleteCache = 'mod' in input ? input.deleteCache : undefined;
+      return deleteCache
+        ? apiClient.mods.delete(serverId, mod.id, { deleteCache: true })
+        : apiClient.mods.delete(serverId, mod.id);
+    },
+    onSuccess: (_res, input) => {
+      const mod = 'mod' in input ? input.mod : input;
       options.onDeleted?.();
       invalidateMods();
       notifySuccess('MOD_DELETED', { name: mod.name });

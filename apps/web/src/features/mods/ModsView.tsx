@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { isServerActiveStatus, type ServerModDto } from '@aegis/api-contracts';
-import { Confirmation, Notice, useSortableList } from '@aegis/ui';
+import { Checkbox, Confirmation, Notice, useSortableList } from '@aegis/ui';
 import { EmptyServersState, PageContainer } from '@aegis/web/components';
 import { useActiveServer } from '@aegis/web/core';
 
@@ -31,6 +31,7 @@ export function ModsView() {
   const [isExportModalOpen, setIsExportModalOpen] = useState(false);
   const [editingMod, setEditingMod] = useState<ServerModDto | null>(null);
   const [deletingMod, setDeletingMod] = useState<ServerModDto | null>(null);
+  const [deleteWorkshopCache, setDeleteWorkshopCache] = useState(false);
 
   const serverId = activeServerId ?? '';
 
@@ -55,7 +56,12 @@ export function ModsView() {
     deleteMutation,
     reorderMutation,
     checkUpdatesMutation,
-  } = useModMutations(serverId, { onDeleted: () => setDeletingMod(null) });
+  } = useModMutations(serverId, {
+    onDeleted: () => {
+      setDeletingMod(null);
+      setDeleteWorkshopCache(false);
+    },
+  });
 
   const sortable = useSortableList({
     items: mods,
@@ -159,7 +165,10 @@ export function ModsView() {
           onMarkSynced={mod => markSyncedMutation.mutate(mod)}
           onMoveUp={mod => sortable.moveItem(mod.id, 'up')}
           onMoveDown={mod => sortable.moveItem(mod.id, 'down')}
-          onDelete={setDeletingMod}
+          onDelete={mod => {
+            setDeleteWorkshopCache(false);
+            setDeletingMod(mod);
+          }}
           onOpenAddModal={() => setIsAddModOpen(true)}
         />
 
@@ -200,16 +209,34 @@ export function ModsView() {
         {deletingMod && (
           <Confirmation
             title={t('mods.remove.title')}
-            description={t('mods.remove.description', {
-              name: deletingMod.name,
-              serverName: activeServer.name,
-            })}
+            description={
+              <div className="space-y-3">
+                <p>
+                  {t('mods.remove.description', {
+                    name: deletingMod.name,
+                    serverName: activeServer.name,
+                  })}
+                </p>
+                {deletingMod.canDeleteWorkshopCache && (
+                  <Checkbox
+                    label={t('mods.remove.deleteCacheLabel')}
+                    checked={deleteWorkshopCache}
+                    onChange={e => setDeleteWorkshopCache(e.target.checked)}
+                  />
+                )}
+              </div>
+            }
             variant="danger"
             confirmLabel={t('mods.remove.confirm')}
             cancelLabel={t('common.actions.cancel')}
             isLoading={deleteMutation.isPending}
-            onConfirm={() => deleteMutation.mutate(deletingMod)}
-            onCancel={() => setDeletingMod(null)}
+            onConfirm={() =>
+              deleteMutation.mutate({ mod: deletingMod, deleteCache: deleteWorkshopCache })
+            }
+            onCancel={() => {
+              setDeletingMod(null);
+              setDeleteWorkshopCache(false);
+            }}
           />
         )}
       </div>
