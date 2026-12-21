@@ -20,6 +20,7 @@ export const modsEnUS = {
     description:
       'Remove "{{name}}" from {{serverName}}? Load order will be re-indexed automatically.',
     confirm: 'Remove Mod',
+    deleteCacheLabel: 'Also delete cached Workshop files from disk (unused by other servers)',
   },
   banners: {
     lockedTitle: 'Server is Active — Mod Configuration Locked',
@@ -270,5 +271,10 @@ export const modsEnUS = {
     removeFailed: 'Failed to Remove Mod',
     reorderFailed: 'Failed to Save Load Order',
     updateCheckFailed: 'Update Check Failed',
+  },
+  diskStatus: {
+    missing: 'Missing on disk',
+    broken_link: 'Broken link',
+    key_missing: 'Missing .bikey',
   },
 };

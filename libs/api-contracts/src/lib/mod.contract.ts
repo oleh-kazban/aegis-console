@@ -42,6 +42,23 @@ export const MOD_SYNC_STATUS_VALUES = [
 export const modSyncStatusSchema = z.enum(MOD_SYNC_STATUS_VALUES);
 export type ModSyncStatus = z.infer<typeof modSyncStatusSchema>;
 
+export const MOD_INSTALL_STATUS = {
+  INSTALLED: 'installed',
+  MISSING: 'missing',
+  BROKEN_LINK: 'broken_link',
+  KEY_MISSING: 'key_missing',
+} as const;
+
+export const MOD_INSTALL_STATUS_VALUES = [
+  MOD_INSTALL_STATUS.INSTALLED,
+  MOD_INSTALL_STATUS.MISSING,
+  MOD_INSTALL_STATUS.BROKEN_LINK,
+  MOD_INSTALL_STATUS.KEY_MISSING,
+] as const;
+
+export const modInstallStatusSchema = z.enum(MOD_INSTALL_STATUS_VALUES);
+export type ModInstallStatus = z.infer<typeof modInstallStatusSchema>;
+
 export const workshopIdSchema = z
   .string()
   .trim()
@@ -80,6 +97,8 @@ export const serverModSchema = z.object({
   syncedWorkshopUpdatedAt: z.iso.datetime().nullable(),
   lastSyncedAt: z.iso.datetime().nullable(),
   syncStatus: modSyncStatusSchema,
+  installStatus: modInstallStatusSchema.optional(),
+  canDeleteWorkshopCache: z.boolean().optional(),
   enabled: z.boolean(),
   loadOrder: z.number().int().nonnegative(),
   createdAt: z.iso.datetime(),
@@ -265,6 +284,15 @@ export const exportServerModsQuerySchema = z.object({
     .transform(val => val === true || val === 'true' || val === '1'),
 });
 export type ExportServerModsQueryDto = z.input<typeof exportServerModsQuerySchema>;
+
+export const deleteServerModQuerySchema = z.object({
+  deleteCache: z
+    .union([z.boolean(), z.enum(['true', 'false', '1', '0'])])
+    .optional()
+    .default(false)
+    .transform(val => val === true || val === 'true' || val === '1'),
+});
+export type DeleteServerModQueryDto = z.input<typeof deleteServerModQuerySchema>;
 
 export const importServerModsResponseSchema = z.object({
   added: z.array(serverModSchema),

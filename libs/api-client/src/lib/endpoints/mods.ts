@@ -51,8 +51,17 @@ export function createModsEndpoint(client: HttpClient) {
     update: (serverId: string, modId: string, dto: UpdateServerModDto): Promise<ServerModDto> =>
       client.patch(`/api/v1/servers/${serverId}/mods/${modId}`, serverModSchema, dto),
 
-    delete: (serverId: string, modId: string): Promise<{ success: boolean }> =>
-      client.delete(`/api/v1/servers/${serverId}/mods/${modId}`, deleteModResponseSchema),
+    delete: (
+      serverId: string,
+      modId: string,
+      options?: { deleteCache?: boolean },
+    ): Promise<{ success: boolean }> => {
+      const qs = options?.deleteCache ? '?deleteCache=true' : '';
+      return client.delete(
+        `/api/v1/servers/${serverId}/mods/${modId}${qs}`,
+        deleteModResponseSchema,
+      );
+    },
 
     reorder: (serverId: string, dto: ReorderServerModsDto): Promise<ServerModsListResponseDto> =>
       client.put(`/api/v1/servers/${serverId}/mods/reorder`, serverModsListResponseSchema, dto),

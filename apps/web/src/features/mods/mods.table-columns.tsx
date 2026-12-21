@@ -247,7 +247,18 @@ export const MOD_COLUMN_REGISTRY: Record<ModColumnId, ModColumnDefinition> = {
     sortKey: 'syncStatus',
     renderCell: ({ mod }) => {
       const badge = getSyncBadgeProps(mod.syncStatus);
-      return <StatusTag status={badge.status} label={badge.label} />;
+      const diskIssue =
+        mod.installStatus && mod.installStatus !== 'installed' ? mod.installStatus : null;
+      return (
+        <div className="flex flex-wrap items-center gap-1.5">
+          <StatusTag status={badge.status} label={badge.label} />
+          {diskIssue && (
+            <Tag variant="subtle" color={diskIssue === 'broken_link' ? 'danger' : 'warning'}>
+              {i18n.t(`mods.diskStatus.${diskIssue}`)}
+            </Tag>
+          )}
+        </div>
+      );
     },
   },
   remoteUpdatedAt: {

@@ -1569,7 +1569,10 @@ describe('Server Mods Helpers & Routes (/api/v1/servers/:id/mods)', () => {
 
       expect(res.statusCode).toBe(200);
       expect(res.json()).toEqual({
-        mods: [cfDto, scriptsDto],
+        mods: [
+          { ...cfDto, installStatus: 'missing', canDeleteWorkshopCache: true },
+          { ...scriptsDto, installStatus: 'missing', canDeleteWorkshopCache: false },
+        ],
         launchPreview: {
           modFlag: '-mod=@CF',
           serverModFlag: '',
