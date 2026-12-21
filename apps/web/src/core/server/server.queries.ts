@@ -38,6 +38,12 @@ export const serverQueryKeys = {
     [...serverQueryKeys.all, 'logs', id, 'adm', 'events', params] as const,
   /** Recent background log alerts for a server, updated live via `server.log.alert` SSE (Tier 3). */
   logAlerts: (id: string) => [...serverQueryKeys.all, 'logs', id, 'alerts'] as const,
+  /** Live DayZ log, crash dump, and archive storage breakdown (DSM-00383). */
+  logStorage: (id: string) => [...serverQueryKeys.all, 'logs', id, 'storage'] as const,
+  /** Per-server DayZ log retention and archiving policy (DSM-00384). */
+  logRetention: (id: string) => [...serverQueryKeys.all, 'logs', id, 'retention'] as const,
+  /** Historical daily `.zip` log archives for a server (DSM-00385). */
+  logArchives: (id: string) => [...serverQueryKeys.all, 'logs', id, 'archives'] as const,
   restartSchedules: (id: string) => [...serverQueryKeys.all, 'restart-schedules', id] as const,
   /** Client-only: the last scheduled stop that failed when due (SSE, DSM-00171). */
   stopFailure: (id: string) => [...serverQueryKeys.all, 'stop-failure', id] as const,
@@ -230,6 +236,33 @@ export const serverQueries = {
       queryFn: ({ signal }) => apiClient.servers.getLogAlerts(id, { signal }),
       enabled: Boolean(id),
       staleTime: 30_000,
+      meta: { suppressErrorToast: true },
+    }),
+  /** Live DayZ log, crash dump, and archive storage breakdown (DSM-00383). */
+  logStorage: (id: string) =>
+    queryOptions({
+      queryKey: serverQueryKeys.logStorage(id),
+      queryFn: ({ signal }) => apiClient.servers.getLogStorage(id, { signal }),
+      enabled: Boolean(id),
+      staleTime: 15_000,
+      meta: { suppressErrorToast: true },
+    }),
+  /** Per-server DayZ log retention and archiving policy (DSM-00384). */
+  logRetention: (id: string) =>
+    queryOptions({
+      queryKey: serverQueryKeys.logRetention(id),
+      queryFn: ({ signal }) => apiClient.servers.getLogRetention(id, { signal }),
+      enabled: Boolean(id),
+      staleTime: 0,
+      meta: { suppressErrorToast: true },
+    }),
+  /** Historical daily `.zip` log archives for a server (DSM-00385). */
+  logArchives: (id: string) =>
+    queryOptions({
+      queryKey: serverQueryKeys.logArchives(id),
+      queryFn: ({ signal }) => apiClient.servers.listLogArchives(id, { signal }),
+      enabled: Boolean(id),
+      staleTime: 15_000,
       meta: { suppressErrorToast: true },
     }),
 };

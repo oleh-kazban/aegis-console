@@ -306,6 +306,18 @@ export const errorsUkUA = {
     title: 'Тайл мапи не знайдено',
     description: 'Запитаний тайл мапи не існує.',
   },
+  SERVER_LOG_CLEANUP_IN_PROGRESS: {
+    title: 'Очищення журналів уже триває',
+    description: 'Для цього сервера вже виконується очищення або відновлення журналів.',
+  },
+  SERVER_LOG_ARCHIVE_INVALID: {
+    title: 'Некоректний архів журналів',
+    description: 'Назва або вміст архіву журналів недійсні.',
+  },
+  SERVER_LOG_ARCHIVE_NOT_FOUND: {
+    title: 'Архів не знайдено',
+    description: 'Запитаний архів журналів не знайдено на диску.',
+  },
   SERVER_STOP_ALREADY_PENDING: {
     title: 'Зупинку вже заплановано',
     description: 'Для «{{name}}» уже заплановано зупинку. Скасуйте її, перш ніж планувати іншу.',

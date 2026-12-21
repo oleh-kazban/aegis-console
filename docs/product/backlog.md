@@ -1,8 +1,8 @@
 # Product Backlog: DayZ Server Manager (`DSM`)
 
 > **Project Acronym:** `DSM`
-> **Last Updated:** `2026-12-14`
-> **Next Available ID:** `DSM-00371`
+> **Last Updated:** `2026-12-17`
+> **Next Available ID:** `DSM-00390`
 
 ---
 
@@ -273,6 +273,15 @@
 | `DSM-00378` | Update and verify DayZ server files via SteamCMD (`+app_update ... validate`)            | `Story` | `P1 (High)`     | `BACKLOG`   | `DSM-00334`, `DSM-00345`, `DSM-00377`                           |
 | `DSM-00379` | Verify and repair Workshop mod files, links, and `.bikey` signatures                     | `Story` | `P2 (Medium)`   | `BACKLOG`   | `DSM-00335`, `DSM-00371`, `DSM-00337`                           |
 | `DSM-00380` | Server Updates & File Integrity card on `/maintenance` and Verify action in `/mods`      | `Story` | `P2 (Medium)`   | `BACKLOG`   | `DSM-00377`, `DSM-00378`, `DSM-00379`, `DSM-00346`              |
+| `DSM-00381` | Cross-Platform DayZ Log Rotation, Archiving, and Retention (Epic)                        | `Epic`  | `P1 (High)`     | `DONE`      | `DSM-00382`–`DSM-00389`                                         |
+| `DSM-00382` | Add log retention policy table and API contracts (migration)                             | `Task`  | `P1 (High)`     | `DONE`      | `None`                                                          |
+| `DSM-00383` | Discover and inventory DayZ server logs with cross-platform safety guards                | `Story` | `P1 (High)`     | `DONE`      | `DSM-00382`                                                     |
+| `DSM-00384` | Archive old DayZ server logs to daily `.zip` bundles and prune expired files             | `Story` | `P1 (High)`     | `DONE`      | `DSM-00383`                                                     |
+| `DSM-00385` | List, download, and delete historical log archives                                       | `Story` | `P2 (Medium)`   | `DONE`      | `DSM-00384`                                                     |
+| `DSM-00386` | Automate log cleanup on server stop and daily background sweep                           | `Story` | `P2 (Medium)`   | `DONE`      | `DSM-00384`, `DSM-00162`                                        |
+| `DSM-00387` | Log Rotation & Archiving card on `/maintenance`                                          | `Story` | `P1 (High)`     | `DONE`      | `DSM-00383`, `DSM-00384`, `DSM-00385`                           |
+| `DSM-00388` | Storage summary badge on `/logs` linking to `/maintenance`                               | `Story` | `P3 (Low)`      | `DONE`      | `DSM-00383`, `DSM-00387`                                        |
+| `DSM-00389` | Restore a historical log archive into the profiles folder                                | `Story` | `P2 (Medium)`   | `DONE`      | `DSM-00385`                                                     |
 
 ---
 
@@ -4444,5 +4453,140 @@
 - **Scope Boundaries**:
   - **Included**: `/maintenance` card, `/mods` verify triggers, live task progress binding, en-US / uk-UA strings, component tests.
   - **Excluded / Deferred**: Scheduled automatic patching.
+
+---
+
+### [DSM-00381] Cross-Platform DayZ Log Rotation, Archiving, and Retention
+
+- **Priority**: `P1 (High)`
+- **Type**: `Epic`
+- **Status**: `DONE`
+- **Depends On**: `DSM-00382`–`DSM-00389`
+- **Child Items**: `DSM-00382` (Add log retention policy table and API contracts), `DSM-00383` (Discover and inventory DayZ server logs with cross-platform safety guards), `DSM-00384` (Archive old DayZ server logs to daily `.zip` bundles and prune expired files), `DSM-00385` (List, download, and delete historical log archives), `DSM-00386` (Automate log cleanup on server stop and daily background sweep), `DSM-00387` (Log Rotation & Archiving card on `/maintenance`), `DSM-00388` (Storage summary badge on `/logs` linking to `/maintenance`), `DSM-00389` (Restore a historical log archive into the profiles folder).
+- **High-Level Requirements**:
+  Provide deterministic, cross-platform (Windows + Linux) log housekeeping for every registered DayZ server across native DayZ server logs in `<server.profilesPath>` (`.RPT`, `.ADM`, `script_*.log`, `crash_*.log`) and binary crash dumps (`.mdmp`). Enforce a two-tier lifecycle — Hot uncompressed logs for recent days, daily `.zip` archives via pure-JS `fflate`, and age/size-based pruning plus a count-based cap for `.mdmp` dumps — without relying on OS file locks.
+- **Scope Boundaries**:
+  - **Included**: Per-server retention schema & contracts, flat root `profiles/` scanner & dry-run planner, atomic zip-then-unlink archiver, archive browse/download/delete/restore, post-stop and scheduled automation, `/maintenance` management card, and `/logs` storage summary pill.
+  - **Excluded / Deferred**: Third-party mod log subdirectories (e.g. `ExpansionMod/Logs`, `VPPAdminTools/Logging`); remote/S3 off-host archive shipping; in-app inspection of files inside `.zip` archives without downloading.
+
+---
+
+### [DSM-00382] Add log retention policy table and API contracts (migration)
+
+- **Priority**: `P1 (High)`
+- **Type**: `Task`
+- **Status**: `DONE`
+- **Parent**: `DSM-00381`
+- **Depends On**: `None`
+- **High-Level Requirements**:
+  Add a Drizzle SQLite migration creating `server_log_retention_policies` (keyed by `serverId` with cascade delete) storing per-server retention defaults (`enabled`, `hotRetentionDays`, `archiveEnabled`, `archiveRetentionDays`, `maxArchiveBytes`, `maxCrashDumps`, `runOnStop`, `dailySweepEnabled`, `lastRunAt`, `lastRunSummaryJson`) and define the shared Zod schemas and DTOs in `@aegis/api-contracts` plus typed client methods in `@aegis/api-client`.
+- **Scope Boundaries**:
+  - **Included**: Drizzle schema + migration, repository helpers, Zod request/response contracts for policy, storage inventory, cleanup preview/result, and archive listing, unit tests.
+  - **Excluded / Deferred**: Filesystem scanning (`DSM-00383`), archiving/pruning execution (`DSM-00384`).
+
+---
+
+### [DSM-00383] Discover and inventory DayZ server logs with cross-platform safety guards
+
+- **Priority**: `P1 (High)`
+- **Type**: `Story`
+- **Status**: `DONE`
+- **Parent**: `DSM-00381`
+- **Depends On**: `DSM-00382`
+- **High-Level Requirements**:
+  Implement a cross-platform log discovery and dry-run planner for the flat `<server.profilesPath>` root using a strict case-insensitive allowlist (`*.rpt`, `*.adm`, `script_*.log`, `crash_*.log`, and `*.mdmp`), reusing `LOG_KIND_CONFIG` and plain-filename guards from `server-log.ts`. Enforce `realpathSync` root containment, `lstat` symlink/junction rejection, and an active-file guard (always skip the newest file per log family + any file modified within a 10-minute safety window when the server is not confirmed stopped). Expose `GET /api/v1/servers/:id/logs/storage` and `POST /api/v1/servers/:id/logs/cleanup/preview`.
+- **Scope Boundaries**:
+  - **Included**: Flat-root scanner, dry-run eligibility planner, containment & active-file guards, storage & preview endpoints, cross-platform unit tests (including symlink escape and active-file protection tests).
+  - **Excluded / Deferred**: Mod log subdirectories; writing archives or deleting files (`DSM-00384`).
+
+---
+
+### [DSM-00384] Archive old DayZ server logs to daily `.zip` bundles and prune expired files
+
+- **Priority**: `P1 (High)`
+- **Type**: `Story`
+- **Status**: `DONE`
+- **Parent**: `DSM-00381`
+- **Depends On**: `DSM-00383`
+- **High-Level Requirements**:
+  Add `fflate` and implement the atomic two-tier cleanup runner with a per-server concurrency lock. Eligible DayZ text logs older than `hotRetentionDays` are bundled by date into `logs-YYYY-MM-DD.zip` inside a dedicated archive directory, written to a `.tmp` file and atomically renamed before unlinking source files; if archiving fails, source files remain untouched. Binary `.mdmp` crash dumps are pruned by count (`maxCrashDumps`), and archives are pruned by age (`archiveRetentionDays`) and oldest-first size cap (`maxArchiveBytes`). Expose `GET`/`PUT /api/v1/servers/:id/logs/retention` and `POST /api/v1/servers/:id/logs/cleanup`.
+- **Scope Boundaries**:
+  - **Included**: `fflate` integration, atomic zip-then-unlink engine, `.mdmp` count pruning, archive age/size eviction, per-server mutex, policy CRUD + manual cleanup endpoints, failure-safety tests.
+  - **Excluded / Deferred**: Archive download/delete endpoints (`DSM-00385`), lifecycle/scheduled triggers (`DSM-00386`).
+
+---
+
+### [DSM-00385] List, download, and delete historical log archives
+
+- **Priority**: `P2 (Medium)`
+- **Type**: `Story`
+- **Status**: `DONE`
+- **Parent**: `DSM-00381`
+- **Depends On**: `DSM-00384`
+- **High-Level Requirements**:
+  Expose `GET /api/v1/servers/:id/logs/archives` (returning filename, date, compressed size, file count, createdAt), `GET /api/v1/servers/:id/logs/archives/:fileName/download` (streaming `application/zip` with `Content-Disposition: attachment`), and `DELETE /api/v1/servers/:id/logs/archives/:fileName`. Enforce strict plain-filename validation (`^logs-\d{4}-\d{2}-\d{2}(?:-\d+)?\.zip$`), symlink rejection, and resolved-path containment on every archive operation.
+- **Scope Boundaries**:
+  - **Included**: Archive listing, streamed download, single-archive delete, path-traversal & containment tests.
+  - **Excluded / Deferred**: Reading individual files inside a `.zip` in the browser.
+
+---
+
+### [DSM-00386] Automate log cleanup on server stop and daily background sweep
+
+- **Priority**: `P2 (Medium)`
+- **Type**: `Story`
+- **Status**: `DONE`
+- **Parent**: `DSM-00381`
+- **Depends On**: `DSM-00384`, `DSM-00162`
+- **High-Level Requirements**:
+  Hook the cleanup runner into the server lifecycle `stopped` transition (including the stop-to-start window during scheduled restarts) when `enabled` and `runOnStop` are active, running with full-stop confidence (zero open file handles on Windows or Linux). Add a lightweight daily background sweep for long-running servers using the live active-file and 10-minute `mtime` safety guard. Persist `lastRunAt` and `lastRunSummaryJson`, and surface failures without blocking server restarts: log a warning, persist them in the last-run summary and show them on the `/maintenance` card (there is no server-side notification system).
+- **Scope Boundaries**:
+  - **Included**: Post-stop lifecycle hook, daily sweep timer with clean teardown on shutdown, non-blocking error handling, tests.
+  - **Excluded / Deferred**: Custom cron expression editor.
+
+---
+
+### [DSM-00387] Log Rotation & Archiving card on `/maintenance`
+
+- **Priority**: `P1 (High)`
+- **Type**: `Story`
+- **Status**: `DONE`
+- **Parent**: `DSM-00381`
+- **Depends On**: `DSM-00383`, `DSM-00384`, `DSM-00385`
+- **High-Level Requirements**:
+  Add a **Log Rotation & Archiving** card (`LogRetentionCard`) to `/maintenance` showing the live storage breakdown (RPT, ADM, script, crash logs, crash dumps, and archives), per-server retention controls (hot days, archive toggle/days/size cap, `.mdmp` cap, auto-run on stop), a dry-run preview (_eligible file count & MB_), a manual **"Run cleanup now"** button with result toast and last-run summary, and an expandable historical archives list with Download and confirmed Delete actions.
+- **Scope Boundaries**:
+  - **Included**: `LogRetentionCard` and subcomponents, React Query hooks, change-aware save & validation, `en-US` / `uk-UA` i18n strings, component tests.
+  - **Excluded / Deferred**: `/logs` header storage badge (`DSM-00388`).
+
+---
+
+### [DSM-00388] Storage summary badge on `/logs` linking to `/maintenance`
+
+- **Priority**: `P3 (Low)`
+- **Type**: `Story`
+- **Status**: `DONE`
+- **Parent**: `DSM-00381`
+- **Depends On**: `DSM-00383`, `DSM-00387`
+- **High-Level Requirements**:
+  Display a compact, non-intrusive storage summary pill in the `/logs` header (e.g. `142 files · 1.8 GB`) backed by `GET /api/v1/servers/:id/logs/storage`, linking directly to the Log Rotation & Archiving card on `/maintenance` so operators reviewing logs have one-click visibility into disk usage and housekeeping.
+- **Scope Boundaries**:
+  - **Included**: Header storage badge, router link with anchor/section focus, `en-US` / `uk-UA` strings, unit test.
+  - **Excluded / Deferred**: Inline cleanup controls inside `/logs`.
+
+---
+
+### [DSM-00389] Restore a historical log archive into the profiles folder
+
+- **Priority**: `P2 (Medium)`
+- **Type**: `Story`
+- **Status**: `DONE`
+- **Parent**: `DSM-00381`
+- **Depends On**: `DSM-00385`
+- **High-Level Requirements**:
+  Expose `POST /api/v1/servers/:id/logs/archives/:fileName/restore` (admin only) and a confirmed **Restore** action in the archives list, so an operator can inspect archived logs in `/logs`, for example during an incident investigation. Extraction is streamed (bounded memory), writes each allow-listed file atomically, never overwrites an existing file, keeps the archive, and holds the per-server cleanup lock. Restored files are a temporary aid: later cleanups may archive or delete them again.
+- **Scope Boundaries**:
+  - **Included**: Restore endpoint, streamed atomic extraction, confirmation and result toast, `en-US` / `uk-UA` strings, unit tests.
+  - **Excluded / Deferred**: Protecting restored files from later cleanup.
 
 ---

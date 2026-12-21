@@ -113,6 +113,7 @@ describe('Migration 0016_steam_settings_nullable_paths', () => {
       '0021_restart_schedule_run_state',
       '0022_server_players',
       '0023_player_identity',
+      '0024_log_retention_policies',
     ]);
     expect(migrations.at(-1)?.name).toBeTruthy();
   });

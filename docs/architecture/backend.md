@@ -84,6 +84,9 @@ Routes live in `apps/server/src/routes/`, one file per area, each registered wit
 | `GET /api/v1/servers/:id/logs/adm/events`                                                                           | The ADM log as structured events (connects, combat, building, chat; positions only when asked)                                                                                                                                                                     |
 | `GET /api/v1/servers/:id/logs/incident-export`                                                                      | Redacted snapshot of the recent RPT, script and crash logs (IPs, credentials, webhooks, home paths, Steam ids and player names removed; ADM is not included)                                                                                                       |
 | `GET`, `DELETE /api/v1/servers/:id/logs/alerts`                                                                     | Recent log alerts of a server (newest first, at most 50, in memory); clear them                                                                                                                                                                                    |
+| `GET /api/v1/servers/:id/logs/storage`, `POST .../logs/cleanup/preview`                                             | Size of logs, dumps and archives; dry run of the cleanup policy (admin only)                                                                                                                                                                                       |
+| `GET`, `PUT /api/v1/servers/:id/logs/retention`, `POST .../logs/cleanup`                                            | Log retention policy; run the saved policy now (admin only; `409 SERVER_LOG_CLEANUP_IN_PROGRESS`)                                                                                                                                                                  |
+| `GET .../logs/archives`, `GET .../:fileName/download`, `DELETE`, `POST .../:fileName/restore`                       | List, download, delete and restore daily log archives (admin only)                                                                                                                                                                                                 |
 | `POST /api/v1/realtime/ticket`, `GET /api/v1/realtime/sse`                                                          | SSE ticket and the broadcast stream                                                                                                                                                                                                                                |
 | `GET`, `PATCH /api/v1/settings/steam`                                                                               | Steam settings                                                                                                                                                                                                                                                     |
 | `POST /api/v1/settings/steam/session/login`, `session/clear`, `challenge/respond`, `challenge/abort`, `diagnostics` | SteamCMD session and diagnostics                                                                                                                                                                                                                                   |
@@ -207,6 +210,15 @@ Config files are limited to 64 KiB (`SERVER_CONFIG_MAX_BYTES`). The config route
 - `nextRunAt` in the list response is the earliest enabled run that is not cancelled or skipped.
 - A time that daylight saving skips runs once, one hour later on the clock. A repeated time runs once, the first time.
 
+### Log retention
+
+`ServerLogCleanupService` applies a per-server policy to the DayZ logs in the flat profiles root. `ServerLogCleanupScheduler` runs it after a server stops (never blocking a restart) and in a daily sweep.
+
+- Old logs are zipped by day into the Aegis data directory. A source file is deleted only after its archive is flushed to disk and renamed into place. Logs older than the archive retention are deleted without archiving.
+- While the server, or another server that shares its profiles directory, is not confirmed stopped, the newest log of each kind and recently written files are kept.
+- Cleanup and restore share one lock per server. Restore streams each file, never overwrites one, and does not protect restored files from later cleanups.
+- A run that fails or has errors is stored in the last run summary, which the maintenance card shows.
+
 ## 8. Logging
 
 Fastify's logger (pino) writes to standard output at `LOG_LEVEL`. The request serializer redacts the query values `ticket`, `token`, `access_token`, `refresh_token` and `sessionToken`, so a credential in a URL never reaches the log. Parameter names are matched after percent-decoding and without regard to case, so `?%74icket=` is redacted too. A name that does not decode to one of these names is left unchanged. Credentials are never logged elsewhere.
@@ -222,5 +234,4 @@ Each route and service has a spec next to it (`*.spec.ts`). Route tests build th
 - No static serving of the web app (see section 1).
 - The profile routes are registered twice, under `/api/v1/profile` and `/api/v1/auth/profile`.
 - Only login, refresh, the setup route and change-password are rate limited.
-- Log rotation and archiving of old log files are not built; they are a separate item in the [backlog](../product/backlog.md).
 - The defaults `HOST=0.0.0.0` and `CORS_ORIGIN` for the dev servers are not production settings (see the open deployment question in the [overview](overview.md#open)).

@@ -1,13 +1,14 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { useNavigate, useSearch } from '@tanstack/react-router';
-import { AlertTriangle, Code2, FileText, ShieldAlert } from 'lucide-react';
+import { useQuery } from '@tanstack/react-query';
+import { Link, useNavigate, useSearch } from '@tanstack/react-router';
+import { AlertTriangle, Code2, FileText, HardDrive, ShieldAlert } from 'lucide-react';
 
 import type { ServerLogKind } from '@aegis/api-contracts';
-import { type TabItem, Tabs } from '@aegis/ui';
+import { formatFileSize, type TabItem, Tabs } from '@aegis/ui';
 import { EmptyServersState, PageContainer } from '@aegis/web/components';
-import { useActiveServer } from '@aegis/web/core';
+import { serverQueries, useActiveServer } from '@aegis/web/core';
 
 import { CreateServerModal } from '../server-settings';
 
@@ -33,6 +34,7 @@ export function LogsView({ kind }: LogsViewProps) {
   const search = useSearch({ strict: false }) as { serverId?: string; file?: string };
   const { activeServer, servers, isLoading } = useActiveServer();
   const [createOpen, setCreateOpen] = useState(false);
+  const storageQuery = useQuery(serverQueries.logStorage(activeServer?.id ?? ''));
 
   const tabItems: TabItem[] = [
     { id: 'rpt', label: t('logs.tabs.rpt'), icon: <FileText className="h-4 w-4" /> },
@@ -60,12 +62,36 @@ export function LogsView({ kind }: LogsViewProps) {
     });
   };
 
+  const totalFiles =
+    storageQuery.data !== undefined
+      ? storageQuery.data.hot.fileCount + storageQuery.data.archives.fileCount
+      : null;
+
   const header = (
-    <header className="flex flex-col gap-1">
-      <h1 className="text-2xl font-semibold tracking-tight text-[var(--color-text-main)]">
-        {t('logs.title')}
-      </h1>
-      <p className="text-sm text-[var(--color-text-muted)]">{t('logs.subtitle')}</p>
+    <header className="flex flex-wrap items-start justify-between gap-3">
+      <div className="flex flex-col gap-1">
+        <h1 className="text-2xl font-semibold tracking-tight text-[var(--color-text-main)]">
+          {t('logs.title')}
+        </h1>
+        <p className="text-sm text-[var(--color-text-muted)]">{t('logs.subtitle')}</p>
+      </div>
+      {activeServer && storageQuery.data && totalFiles !== null && (
+        <Link
+          to="/maintenance"
+          hash="log-retention"
+          search={search.serverId ? { serverId: search.serverId } : {}}
+          title={t('logs.storageBadge.tooltip')}
+          className="inline-flex items-center gap-1.5 rounded-full border border-[var(--color-border)] bg-[var(--color-surface-subtle)] px-3 py-1 text-xs font-medium tabular-nums text-[var(--color-text-secondary)] transition-colors hover:border-[var(--color-primary)] hover:text-[var(--color-text-main)]"
+        >
+          <HardDrive className="h-3.5 w-3.5 text-[var(--color-text-muted)]" aria-hidden="true" />
+          <span>
+            {t('logs.storageBadge.label', {
+              count: totalFiles,
+              size: formatFileSize(storageQuery.data.totalBytes),
+            })}
+          </span>
+        </Link>
+      )}
     </header>
   );
 
