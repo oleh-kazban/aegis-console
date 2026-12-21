@@ -88,6 +88,7 @@ export const apiErrorCodeSchema = z.enum([
   'SERVER_LOG_CLEANUP_IN_PROGRESS',
   'SERVER_LOG_ARCHIVE_INVALID',
   'SERVER_LOG_ARCHIVE_NOT_FOUND',
+  'STEAMCMD_INSTALL_FAILED',
 ]);
 export type ApiErrorCode = z.infer<typeof apiErrorCodeSchema>;
 
