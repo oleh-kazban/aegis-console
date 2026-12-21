@@ -248,4 +248,29 @@ export const maintenanceEnUS = {
       confirmDelete: 'Delete archive',
     },
   },
+  updates: {
+    title: 'Server Updates & File Integrity',
+    subtitle:
+      'Compare installed DayZ Dedicated Server build against Steam, apply patches, and verify vanilla files.',
+    status: {
+      up_to_date: 'Up to date',
+      update_available: 'Update available',
+      unknown: 'Build unknown',
+    },
+    buildSummary: 'Installed: {{installed}} · Latest: {{latest}} ({{branch}})',
+    checkAction: 'Check for updates',
+    updateAction: 'Update server',
+    verifyAction: 'Verify server files',
+    stopRequired: 'Stop the server before updating or verifying server files.',
+    checkedTitle: 'Update Check Complete',
+    checkFailed: 'Failed to Check for Updates',
+    updateStartedTitle: 'Server Update Started',
+    verifyStartedTitle: 'Server Verification Started',
+    taskStartedDescription:
+      'SteamCMD is running in the background. Track progress in the header or below.',
+    actionFailed: 'Failed to Start Server Update',
+    verifyConfirmTitle: 'Verify DayZ Server Files?',
+    verifyConfirmDescription:
+      'SteamCMD will validate all vanilla DayZ server depot files. Any manually modified vanilla depot files may be reset; profiles/ and serverDZ.cfg are untouched.',
+  },
 };

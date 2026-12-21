@@ -17,6 +17,7 @@ export * from './lib/restart-schedule.contract';
 export * from './lib/server.contract';
 export * from './lib/server-config.contract';
 export * from './lib/server-defaults';
+export * from './lib/server-update.contract';
 export * from './lib/session.contract';
 export * from './lib/setup.contract';
 export * from './lib/steam.contract';

@@ -61,7 +61,12 @@ import {
   serverSummarySchema,
   type ServerTelemetryDto,
   serverTelemetrySchema,
+  type ServerUpdateStatusDto,
+  serverUpdateStatusSchema,
   type StopServerRequestDto,
+  type TaskAcceptedResponseDto,
+  taskAcceptedResponseSchema,
+  type TriggerServerUpdateDto,
   type UpdateLogRetentionPolicyDto,
   type UpdateServerDto,
   type ValidateServerPathsRequestDto,
@@ -405,5 +410,20 @@ export function createServersEndpoint(client: HttpClient) {
     /** Kills the process tree without a save flush (DSM-00162); resolves with the server `stopped`. */
     forceStop: (id: string): Promise<ServerDetailDto> =>
       client.post(`/api/v1/servers/${id}/force-stop`, serverDetailSchema),
+
+    /** Checks local DayZ server buildid against latest Steam branch buildid (DSM-00377). */
+    getUpdateStatus: (
+      id: string,
+      options?: { refresh?: boolean; signal?: AbortSignal },
+    ): Promise<ServerUpdateStatusDto> =>
+      client.get(
+        `/api/v1/servers/${id}/update-status${options?.refresh ? '?refresh=true' : ''}`,
+        serverUpdateStatusSchema,
+        { signal: options?.signal, timeoutMs: 120_000 },
+      ),
+
+    /** Starts a stopped-only SteamCMD DayZ server update or file integrity verification (DSM-00378). */
+    triggerUpdate: (id: string, dto: TriggerServerUpdateDto): Promise<TaskAcceptedResponseDto> =>
+      client.post(`/api/v1/servers/${id}/update`, taskAcceptedResponseSchema, dto),
   };
 }
