@@ -2,8 +2,10 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 
 import { apiClient } from '@aegis/api-client';
 import type { ServerModDto, ServerModsListResponseDto } from '@aegis/api-contracts';
+import { showToast } from '@aegis/ui';
 import { i18n, notifyApiError, notifySuccess } from '@aegis/web/core';
 
+import { TASKS_QUERY_KEY } from '../../../core/realtime/task-progress.realtime';
 import { modsQueryKeys, useInvalidateMods } from '../mods.queries';
 
 export function useModMutations(serverId: string, options: { onDeleted?: () => void } = {}) {
@@ -90,11 +92,53 @@ export function useModMutations(serverId: string, options: { onDeleted?: () => v
     onError: (err: Error) => notifyApiError(err, i18n.t('mods.errors.updateCheckFailed')),
   });
 
+  const downloadMutation = useMutation({
+    mutationFn: (mod: ServerModDto) => apiClient.mods.download(serverId, mod.id),
+    onSuccess: (_res, mod) => {
+      void queryClient.invalidateQueries({ queryKey: TASKS_QUERY_KEY });
+      showToast.info(
+        i18n.t('mods.sync.downloadStartedTitle'),
+        i18n.t('mods.sync.downloadStartedDescription', { name: mod.name }),
+      );
+    },
+    onError: (err: Error) => notifyApiError(err, i18n.t('mods.sync.downloadFailed')),
+  });
+
+  const downloadBatchMutation = useMutation({
+    mutationFn: () => apiClient.mods.downloadBatch(serverId, { scope: 'missing_and_outdated' }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: TASKS_QUERY_KEY });
+      showToast.info(
+        i18n.t('mods.sync.batchStartedTitle'),
+        i18n.t('mods.sync.batchStartedDescription'),
+      );
+    },
+    onError: (err: Error) => notifyApiError(err, i18n.t('mods.sync.downloadFailed')),
+  });
+
+  const verifyMutation = useMutation({
+    mutationFn: (mod?: ServerModDto) =>
+      apiClient.mods.verify(serverId, mod ? { modId: mod.id } : {}),
+    onSuccess: (_res, mod) => {
+      void queryClient.invalidateQueries({ queryKey: TASKS_QUERY_KEY });
+      showToast.info(
+        i18n.t('mods.sync.verifyStartedTitle'),
+        mod
+          ? i18n.t('mods.sync.verifySingleDescription', { name: mod.name })
+          : i18n.t('mods.sync.verifyAllDescription'),
+      );
+    },
+    onError: (err: Error) => notifyApiError(err, i18n.t('mods.sync.verifyFailed')),
+  });
+
   return {
     toggleMutation,
     markSyncedMutation,
     deleteMutation,
     reorderMutation,
     checkUpdatesMutation,
+    downloadMutation,
+    downloadBatchMutation,
+    verifyMutation,
   };
 }

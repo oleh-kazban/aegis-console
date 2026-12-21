@@ -79,6 +79,7 @@ function ModTableRow({
   index,
   totalMods,
   isServerLocked,
+  isWorkshopReady,
   canReorder,
   isDragging,
   dropIndicator,
@@ -87,6 +88,8 @@ function ModTableRow({
   onToggleEnabled,
   onEdit,
   onMarkSynced,
+  onDownload,
+  onVerify,
   onMoveUp,
   onMoveDown,
   onDelete,
@@ -97,11 +100,14 @@ function ModTableRow({
     index,
     totalMods,
     isServerLocked,
+    isWorkshopReady,
     canReorder,
     handleProps,
     onToggleEnabled,
     onEdit,
     onMarkSynced,
+    onDownload,
+    onVerify,
     onMoveUp,
     onMoveDown,
     onDelete,
@@ -132,11 +138,14 @@ export function ModsTable({
   totalMods,
   hasAnyMods,
   isServerLocked,
+  isWorkshopReady,
   canReorder,
   sortable,
   onToggleEnabled,
   onEdit,
   onMarkSynced,
+  onDownload,
+  onVerify,
   onMoveUp,
   onMoveDown,
   onDelete,
@@ -149,11 +158,14 @@ export function ModsTable({
   totalMods: number;
   hasAnyMods: boolean;
   isServerLocked: boolean;
+  isWorkshopReady?: boolean;
   canReorder: boolean;
   sortable: ReturnType<typeof useSortableList<ServerModDto>>;
   onToggleEnabled: (mod: ServerModDto, enabled: boolean) => void;
   onEdit: (mod: ServerModDto) => void;
   onMarkSynced: (mod: ServerModDto) => void;
+  onDownload?: (mod: ServerModDto) => void;
+  onVerify?: (mod: ServerModDto) => void;
   onMoveUp: (mod: ServerModDto) => void;
   onMoveDown: (mod: ServerModDto) => void;
   onDelete: (mod: ServerModDto) => void;
@@ -203,6 +215,7 @@ export function ModsTable({
               index={idx}
               totalMods={totalMods}
               isServerLocked={isServerLocked}
+              isWorkshopReady={isWorkshopReady}
               canReorder={canReorder}
               isDragging={isItemDragging(mod.id)}
               dropIndicator={getItemDropIndicator(mod.id)}
@@ -211,6 +224,8 @@ export function ModsTable({
               onToggleEnabled={enabled => onToggleEnabled(mod, enabled)}
               onEdit={() => onEdit(mod)}
               onMarkSynced={() => onMarkSynced(mod)}
+              onDownload={onDownload ? () => onDownload(mod) : undefined}
+              onVerify={onVerify ? () => onVerify(mod) : undefined}
               onMoveUp={() => onMoveUp(mod)}
               onMoveDown={() => onMoveDown(mod)}
               onDelete={() => onDelete(mod)}

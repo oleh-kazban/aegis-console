@@ -1,12 +1,17 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { useQuery } from '@tanstack/react-query';
+
+import { apiClient } from '@aegis/api-client';
 import { isServerActiveStatus, type ServerModDto } from '@aegis/api-contracts';
-import { Checkbox, Confirmation, Notice, useSortableList } from '@aegis/ui';
+import { Checkbox, Confirmation, Notice, ProgressBar, useSortableList } from '@aegis/ui';
 import { EmptyServersState, PageContainer } from '@aegis/web/components';
 import { useActiveServer } from '@aegis/web/core';
 
+import { TASKS_QUERY_KEY } from '../../core/realtime/task-progress.realtime';
 import { CreateServerModal } from '../server-settings';
+import { useSteamCmdHealth } from '../steam';
 
 import { AddModModal } from './components/AddModModal';
 import { EditModModal } from './components/EditModModal';
@@ -34,6 +39,27 @@ export function ModsView() {
   const [deleteWorkshopCache, setDeleteWorkshopCache] = useState(false);
 
   const serverId = activeServerId ?? '';
+  const { isReady: isSteamCmdReady, isWorkshopReady } = useSteamCmdHealth();
+  let steamDisabledReason: string | undefined;
+  if (!isSteamCmdReady) {
+    steamDisabledReason = t('steam.health.unavailableTooltip');
+  } else if (!isWorkshopReady) {
+    steamDisabledReason = t('steam.health.workshopPathMissingTooltip');
+  }
+
+  const { data: tasksData } = useQuery({
+    queryKey: TASKS_QUERY_KEY,
+    queryFn: () => apiClient.tasks.list(),
+    staleTime: 30_000,
+  });
+  const activeModTask = (tasksData?.tasks ?? []).find(
+    task =>
+      task.state === 'running' &&
+      task.serverId === serverId &&
+      (task.kind === 'mod_download' ||
+        task.kind === 'mod_batch_download' ||
+        task.kind === 'mod_verify'),
+  );
 
   const {
     modsResponse,
@@ -56,6 +82,9 @@ export function ModsView() {
     deleteMutation,
     reorderMutation,
     checkUpdatesMutation,
+    downloadMutation,
+    downloadBatchMutation,
+    verifyMutation,
   } = useModMutations(serverId, {
     onDeleted: () => {
       setDeletingMod(null);
@@ -120,12 +149,34 @@ export function ModsView() {
           serverStatus={activeServer.status}
           isServerLocked={isServerLocked}
           isCheckingUpdates={checkUpdatesMutation.isPending}
+          isDownloadingBatch={downloadBatchMutation.isPending}
+          isVerifyingMods={verifyMutation.isPending}
+          isWorkshopReady={isWorkshopReady}
+          steamDisabledReason={steamDisabledReason}
           hasWorkshopMods={hasWorkshopMods}
           onCheckUpdates={() => checkUpdatesMutation.mutate()}
+          onDownloadBatch={() => downloadBatchMutation.mutate()}
+          onVerifyAll={() => verifyMutation.mutate(undefined)}
           onOpenImportModal={() => setIsImportModalOpen(true)}
           onOpenExportModal={() => setIsExportModalOpen(true)}
           onOpenAddModal={() => setIsAddModOpen(true)}
         />
+
+        {activeModTask && (
+          <Notice variant="info" title={activeModTask.label}>
+            <div className="space-y-2 pt-1">
+              <p className="text-xs text-[var(--color-text-secondary)]">
+                {activeModTask.message ?? activeModTask.progress.phase}
+              </p>
+              <ProgressBar
+                value={activeModTask.progress.percent ?? 0}
+                size="sm"
+                showValue={activeModTask.progress.percent !== null}
+                aria-label={activeModTask.label}
+              />
+            </div>
+          </Notice>
+        )}
 
         <ModsStatusBanners
           serverStatus={activeServer.status}
@@ -158,11 +209,14 @@ export function ModsView() {
           totalMods={mods.length}
           hasAnyMods={mods.length > 0}
           isServerLocked={isServerLocked}
+          isWorkshopReady={isWorkshopReady}
           canReorder={canReorder}
           sortable={sortable}
           onToggleEnabled={(mod, enabled) => toggleMutation.mutate({ modId: mod.id, enabled })}
           onEdit={setEditingMod}
           onMarkSynced={mod => markSyncedMutation.mutate(mod)}
+          onDownload={mod => downloadMutation.mutate(mod)}
+          onVerify={mod => verifyMutation.mutate(mod)}
           onMoveUp={mod => sortable.moveItem(mod.id, 'up')}
           onMoveDown={mod => sortable.moveItem(mod.id, 'down')}
           onDelete={mod => {

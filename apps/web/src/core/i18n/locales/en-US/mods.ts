@@ -277,4 +277,23 @@ export const modsEnUS = {
     broken_link: 'Broken link',
     key_missing: 'Missing .bikey',
   },
+  sync: {
+    downloadAction: 'Download / Update',
+    downloadAll: 'Download / Update All',
+    verifyAction: 'Verify files',
+    verifyAll: 'Verify Mods',
+    installAfterAdd: 'Install via SteamCMD after adding',
+    installAfterAddHint:
+      'Downloads Workshop files, links @folder, and copies .bikey signatures automatically.',
+    downloadStartedTitle: 'Mod Download Started',
+    downloadStartedDescription: 'SteamCMD is downloading and linking "{{name}}" in the background.',
+    batchStartedTitle: 'Batch Mod Download Started',
+    batchStartedDescription:
+      'SteamCMD is downloading missing and outdated mods in a single session.',
+    verifyStartedTitle: 'Mod Verification Started',
+    verifySingleDescription: 'Validating files, link, and .bikey keys for "{{name}}".',
+    verifyAllDescription: 'Validating files, links, and .bikey keys for all enabled Workshop mods.',
+    downloadFailed: 'Failed to Start Mod Download',
+    verifyFailed: 'Failed to Start Mod Verification',
+  },
 };

@@ -4,9 +4,11 @@ import {
   ArrowDown,
   ArrowUp,
   CheckCircle2,
+  Download,
   ExternalLink,
   GripVertical,
   Pencil,
+  ShieldCheck,
   Trash2,
 } from 'lucide-react';
 
@@ -57,9 +59,12 @@ export function buildModRowMenuOptions(params: {
   index: number;
   totalMods: number;
   isServerLocked: boolean;
+  isWorkshopReady?: boolean;
   canReorder: boolean;
   onEdit: () => void;
   onMarkSynced: () => void;
+  onDownload?: () => void;
+  onVerify?: () => void;
   onMoveUp: () => void;
   onMoveDown: () => void;
   onDelete: () => void;
@@ -69,9 +74,12 @@ export function buildModRowMenuOptions(params: {
     index,
     totalMods,
     isServerLocked,
+    isWorkshopReady = false,
     canReorder,
     onEdit,
     onMarkSynced,
+    onDownload,
+    onVerify,
     onMoveUp,
     onMoveDown,
     onDelete,
@@ -88,6 +96,24 @@ export function buildModRowMenuOptions(params: {
   ];
 
   if (mod.sourceType === MOD_SOURCE_TYPE.WORKSHOP) {
+    if (onDownload) {
+      options.push({
+        id: 'download',
+        label: i18n.t('mods.sync.downloadAction'),
+        icon: <Download className="w-3.5 h-3.5" />,
+        disabled: isServerLocked || !isWorkshopReady,
+        onSelect: onDownload,
+      });
+    }
+    if (onVerify) {
+      options.push({
+        id: 'verify',
+        label: i18n.t('mods.sync.verifyAction'),
+        icon: <ShieldCheck className="w-3.5 h-3.5" />,
+        disabled: isServerLocked || !isWorkshopReady,
+        onSelect: onVerify,
+      });
+    }
     options.push({
       id: 'mark-synced',
       label: i18n.t('mods.table.markSynced'),
@@ -130,11 +156,14 @@ export interface ModCellContext {
   index: number;
   totalMods: number;
   isServerLocked: boolean;
+  isWorkshopReady?: boolean;
   canReorder: boolean;
   handleProps: SortableHandleProps;
   onToggleEnabled: (enabled: boolean) => void;
   onEdit: () => void;
   onMarkSynced: () => void;
+  onDownload?: () => void;
+  onVerify?: () => void;
   onMoveUp: () => void;
   onMoveDown: () => void;
   onDelete: () => void;
@@ -324,9 +353,12 @@ export const MOD_COLUMN_REGISTRY: Record<ModColumnId, ModColumnDefinition> = {
       index,
       totalMods,
       isServerLocked,
+      isWorkshopReady,
       canReorder,
       onEdit,
       onMarkSynced,
+      onDownload,
+      onVerify,
       onMoveUp,
       onMoveDown,
       onDelete,
@@ -338,9 +370,12 @@ export const MOD_COLUMN_REGISTRY: Record<ModColumnId, ModColumnDefinition> = {
           index,
           totalMods,
           isServerLocked,
+          isWorkshopReady,
           canReorder,
           onEdit,
           onMarkSynced,
+          onDownload,
+          onVerify,
           onMoveUp,
           onMoveDown,
           onDelete,

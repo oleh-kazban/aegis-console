@@ -303,4 +303,23 @@ export const modsUkUA = {
     broken_link: 'Пошкоджене посилання',
     key_missing: 'Немає .bikey',
   },
+  sync: {
+    downloadAction: 'Завантажити / Оновити',
+    downloadAll: 'Завантажити / Оновити всі',
+    verifyAction: 'Перевірити файли',
+    verifyAll: 'Перевірити моди',
+    installAfterAdd: 'Встановити через SteamCMD після додавання',
+    installAfterAddHint:
+      'Автоматично завантажує файли Workshop, створює посилання @теки та копіює .bikey.',
+    downloadStartedTitle: 'Завантаження мода розпочато',
+    downloadStartedDescription: 'SteamCMD завантажує й підключає «{{name}}» у фоні.',
+    batchStartedTitle: 'Пакетне завантаження модів розпочато',
+    batchStartedDescription: 'SteamCMD завантажує відсутні й застарілі моди в одному сеансі.',
+    verifyStartedTitle: 'Перевірку модів розпочато',
+    verifySingleDescription: 'Перевіряємо файли, посилання та .bikey для «{{name}}».',
+    verifyAllDescription:
+      'Перевіряємо файли, посилання та .bikey для всіх увімкнених модів Workshop.',
+    downloadFailed: 'Не вдалося запустити завантаження мода',
+    verifyFailed: 'Не вдалося запустити перевірку модів',
+  },
 };

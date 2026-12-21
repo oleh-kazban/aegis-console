@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 
-import { useMutation } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 
 import { apiClient, ApiError } from '@aegis/api-client';
 import type {
@@ -11,6 +11,8 @@ import type {
 } from '@aegis/api-contracts';
 import { i18n, notifyApiError, notifySuccess } from '@aegis/web/core';
 
+import { TASKS_QUERY_KEY } from '../../../../core/realtime/task-progress.realtime';
+import { useSteamCmdHealth } from '../../../steam';
 import { useInvalidateMods } from '../../mods.queries';
 
 import { toBatchAddMods, toggleIdInSet } from './add-mod.utils';
@@ -26,7 +28,9 @@ export function useUrlLookup({
   loadTarget: ModLoadTarget;
   onClose: () => void;
 }) {
+  const queryClient = useQueryClient();
   const invalidateMods = useInvalidateMods(serverId);
+  const { isWorkshopReady } = useSteamCmdHealth();
   const lookupInFlightRef = useRef(false);
   const addInFlightRef = useRef(false);
   const [input, setInput] = useState('');
@@ -34,6 +38,8 @@ export function useUrlLookup({
   const [lookupResult, setLookupResult] = useState<WorkshopLookupResponseDto | null>(null);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [markAsInstalled, setMarkAsInstalled] = useState(false);
+  const [installOverride, setInstallOverride] = useState<boolean | null>(null);
+  const installAfterAdd = isWorkshopReady && (installOverride ?? true);
 
   const lookupMutation = useMutation({
     mutationFn: (value: string) => apiClient.mods.lookupWorkshop({ input: value }),
@@ -62,6 +68,12 @@ export function useUrlLookup({
     onSuccess: created => {
       invalidateMods();
       notifySuccess('MOD_ADDED', { name: created.name });
+      if (installAfterAdd && isWorkshopReady) {
+        void apiClient.mods
+          .download(serverId, created.id)
+          .then(() => queryClient.invalidateQueries({ queryKey: TASKS_QUERY_KEY }))
+          .catch((err: unknown) => notifyApiError(err, i18n.t('mods.sync.downloadFailed')));
+      }
       onClose();
     },
     onError: (err: Error) => notifyApiError(err, i18n.t('mods.addMod.url.addFailed')),
@@ -78,6 +90,15 @@ export function useUrlLookup({
         addedCount: result.added.length,
         skippedCount: result.skippedCount,
       });
+      if (installAfterAdd && isWorkshopReady && result.added.length > 0) {
+        void apiClient.mods
+          .downloadBatch(serverId, {
+            scope: 'selected',
+            modIds: result.added.map(m => m.id),
+          })
+          .then(() => queryClient.invalidateQueries({ queryKey: TASKS_QUERY_KEY }))
+          .catch((err: unknown) => notifyApiError(err, i18n.t('mods.sync.downloadFailed')));
+      }
       onClose();
     },
     onError: (err: Error) => notifyApiError(err, i18n.t('mods.addMod.url.collectionFailed')),
@@ -142,6 +163,9 @@ export function useUrlLookup({
     selectedItems,
     markAsInstalled,
     setMarkAsInstalled,
+    installAfterAdd,
+    setInstallAfterAdd: setInstallOverride,
+    isWorkshopReady,
     isLookingUp: lookupMutation.isPending,
     isSubmitting: addSingleMutation.isPending || batchAddMutation.isPending,
     handleLookup,
