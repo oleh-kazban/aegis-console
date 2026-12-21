@@ -4,6 +4,8 @@ import type { FastifyInstance, FastifyPluginAsync, FastifyReply } from 'fastify'
 import {
   addServerModSchema,
   batchAddServerModsSchema,
+  type DeleteServerModQueryDto,
+  deleteServerModQuerySchema,
   type ExportServerModsQueryDto,
   exportServerModsQuerySchema,
   importServerModsSchema,
@@ -156,17 +158,20 @@ export const registerServerModsRoutes: FastifyPluginAsync = async fastify => {
     },
   );
 
-  fastify.delete<{ Params: { id: string; modId: string } }>(
+  fastify.delete<{ Params: { id: string; modId: string }; Querystring: DeleteServerModQueryDto }>(
     '/:id/mods/:modId',
     { onRequest: [fastify.authenticate, requireAdmin] },
     async (request, reply) => {
       const resolved = resolveServerAndModOrSendError(fastify, request.params, reply);
       if (!resolved) return;
 
+      const query = parseOrSend(reply, deleteServerModQuerySchema, request.query);
+      if (!query) return;
+
       const { server, mod } = resolved;
       try {
         modService.assertConfigUnlocked(server);
-        modService.remove(server, mod);
+        modService.remove(server, mod, { deleteCache: query.deleteCache });
         return reply.send({ success: true });
       } catch (err) {
         return sendServiceFailure(reply, err);
