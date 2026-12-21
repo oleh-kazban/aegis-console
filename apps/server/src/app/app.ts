@@ -61,6 +61,7 @@ import {
   type ReadinessProbe,
   ServerLifecycleService,
 } from '../services/server/server-lifecycle.service';
+import { ModSyncService } from '../services/steam/mod-sync.service';
 import { SteamHealthService } from '../services/steam/steam-health.service';
 import { SteamSettingsService } from '../services/steam/steam-settings.service';
 import { BackgroundTaskRegistry } from '../services/tasks/task-registry.service';
@@ -146,6 +147,7 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
   app.decorate('steamHealth', steamHealth);
   const taskRegistry = new BackgroundTaskRegistry(sseHub);
   app.decorate('taskRegistry', taskRegistry);
+  app.decorate('modSync', new ModSyncService({ db: dbInstance.db, steamHealth, taskRegistry }));
   app.decorate(
     'steamSettingsService',
     new SteamSettingsService({
