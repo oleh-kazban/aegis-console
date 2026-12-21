@@ -625,6 +625,28 @@ export const migrations: DsmMigration[] = [
       `);
     },
   },
+  {
+    id: '0024_log_retention_policies',
+    name: 'Add per-server DayZ log retention and archiving policy table',
+    up: (sqlite: Database.Database) => {
+      sqlite.exec(`
+        CREATE TABLE IF NOT EXISTS server_log_retention_policies (
+          server_id TEXT PRIMARY KEY REFERENCES servers(id) ON DELETE CASCADE,
+          enabled INTEGER NOT NULL DEFAULT 0,
+          hot_retention_days INTEGER NOT NULL DEFAULT 7,
+          archive_enabled INTEGER NOT NULL DEFAULT 1,
+          archive_retention_days INTEGER DEFAULT 30,
+          max_archive_bytes INTEGER,
+          max_crash_dumps INTEGER NOT NULL DEFAULT 5,
+          run_on_stop INTEGER NOT NULL DEFAULT 1,
+          daily_sweep_enabled INTEGER NOT NULL DEFAULT 1,
+          last_run_at INTEGER,
+          last_run_summary_json TEXT,
+          updated_at INTEGER NOT NULL
+        );
+      `);
+    },
+  },
 ];
 
 export function runMigrations(sqlite: Database.Database, options?: MigrationOptions): void {
