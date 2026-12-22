@@ -104,6 +104,9 @@ export const shellUkUA = {
     runningCount: 'Виконується: {{count}}',
     panelTitle: 'Фонові завдання',
     cancelFailed: 'Не вдалося скасувати завдання',
+    succeededTitle: 'Фонове завдання завершено',
+    failedTitle: 'Фонове завдання не вдалося',
+    partialTitle: 'Фонове завдання завершено з помилками',
   },
   errorPage: {
     technicalDetails: 'Технічні подробиці',

@@ -335,6 +335,11 @@ export const errorsUkUA = {
     title: 'Немає запланованої зупинки',
     description: '«{{name}}» не має запланованої зупинки, яку можна скасувати.',
   },
+  SERVER_STEAMCMD_TASK_RUNNING: {
+    title: 'Працює завдання SteamCMD',
+    description:
+      'Не можна запустити чи змінити «{{name}}», поки оновлення, завантаження або перевірка SteamCMD змінює його файли. Дочекайтеся завершення.',
+  },
   SERVER_RCON_NOT_CONFIGURED: {
     title: 'RCON не налаштовано',
     description:

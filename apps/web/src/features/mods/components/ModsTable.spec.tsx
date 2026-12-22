@@ -203,6 +203,33 @@ describe('ModsTable', () => {
     expect(props.onDelete).toHaveBeenCalledWith(cf);
   });
 
+  it('calls onDownload and onVerify with the row mod from the workshop row menu', async () => {
+    const props = renderTable({
+      isWorkshopReady: true,
+      onDownload: vi.fn(),
+      onVerify: vi.fn(),
+    });
+    const openMenu = () => fireEvent.click(screen.getByRole('button', { name: 'Actions for CF' }));
+
+    openMenu();
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Download / Update' }));
+    expect(props.onDownload).toHaveBeenCalledExactlyOnceWith(cf);
+
+    openMenu();
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Verify files' }));
+    expect(props.onVerify).toHaveBeenCalledExactlyOnceWith(cf);
+  });
+
+  it('offers no download or verify action when the callbacks are not provided', async () => {
+    renderTable();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Actions for CF' }));
+    await screen.findByRole('menuitem', { name: 'Edit' });
+
+    expect(screen.queryByRole('menuitem', { name: 'Download / Update' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('menuitem', { name: 'Verify files' })).not.toBeInTheDocument();
+  });
+
   it('calls onMoveDown for the first row and onMoveUp for the last row', async () => {
     const props = renderTable();
 

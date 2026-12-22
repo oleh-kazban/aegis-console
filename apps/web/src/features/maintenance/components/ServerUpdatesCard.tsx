@@ -76,7 +76,7 @@ export function ServerUpdatesCard({
     onSuccess: (_res, mode) => {
       setIsVerifyConfirmOpen(false);
       void queryClient.invalidateQueries({ queryKey: TASKS_QUERY_KEY });
-      showToast.info(
+      showToast.success(
         mode === 'verify'
           ? t('maintenance.updates.verifyStartedTitle')
           : t('maintenance.updates.updateStartedTitle'),

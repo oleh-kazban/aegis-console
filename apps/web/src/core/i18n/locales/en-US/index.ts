@@ -467,6 +467,11 @@ export const enUSTranslations: TranslationCatalog = {
       title: 'No Scheduled Stop',
       description: '"{{name}}" has no scheduled stop to cancel.',
     },
+    SERVER_STEAMCMD_TASK_RUNNING: {
+      title: 'SteamCMD Task Running',
+      description:
+        'Cannot start or change "{{name}}" while a SteamCMD update, download or verification is changing its files. Wait for it to finish.',
+    },
     SERVER_RCON_NOT_CONFIGURED: {
       title: 'RCON Not Configured',
       description:

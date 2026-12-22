@@ -96,7 +96,7 @@ export function useModMutations(serverId: string, options: { onDeleted?: () => v
     mutationFn: (mod: ServerModDto) => apiClient.mods.download(serverId, mod.id),
     onSuccess: (_res, mod) => {
       void queryClient.invalidateQueries({ queryKey: TASKS_QUERY_KEY });
-      showToast.info(
+      showToast.success(
         i18n.t('mods.sync.downloadStartedTitle'),
         i18n.t('mods.sync.downloadStartedDescription', { name: mod.name }),
       );
@@ -108,7 +108,7 @@ export function useModMutations(serverId: string, options: { onDeleted?: () => v
     mutationFn: () => apiClient.mods.downloadBatch(serverId, { scope: 'missing_and_outdated' }),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: TASKS_QUERY_KEY });
-      showToast.info(
+      showToast.success(
         i18n.t('mods.sync.batchStartedTitle'),
         i18n.t('mods.sync.batchStartedDescription'),
       );
@@ -121,7 +121,7 @@ export function useModMutations(serverId: string, options: { onDeleted?: () => v
       apiClient.mods.verify(serverId, mod ? { modId: mod.id } : {}),
     onSuccess: (_res, mod) => {
       void queryClient.invalidateQueries({ queryKey: TASKS_QUERY_KEY });
-      showToast.info(
+      showToast.success(
         i18n.t('mods.sync.verifyStartedTitle'),
         mod
           ? i18n.t('mods.sync.verifySingleDescription', { name: mod.name })

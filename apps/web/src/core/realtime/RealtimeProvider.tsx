@@ -52,7 +52,7 @@ export interface RealtimeProviderProps {
 /**
  * Opens the tab's single SSE subscription for the signed-in shell and routes events into the
  * query cache (DSM-00173). Mounted in AuthedLayout, so signing out unmounts it and closes the
- * connection. Background events never toast.
+ * connection. Background events never toast, except task end events.
  */
 export function RealtimeProvider({ children, createEventSource }: RealtimeProviderProps) {
   const queryClient = useQueryClient();

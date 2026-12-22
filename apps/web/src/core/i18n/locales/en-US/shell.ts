@@ -103,6 +103,9 @@ export const shellEnUS = {
     runningCount: '{{count}} running',
     panelTitle: 'Background Tasks',
     cancelFailed: 'Failed to Cancel Task',
+    succeededTitle: 'Background task finished',
+    failedTitle: 'Background task failed',
+    partialTitle: 'Background task finished with failures',
   },
   errorPage: {
     technicalDetails: 'Technical details',
