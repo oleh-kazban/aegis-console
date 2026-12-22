@@ -54,6 +54,15 @@ describe('steamcmd-output-parser', () => {
     });
   });
 
+  it.each([
+    '',
+    'Loading Steam API...OK',
+    'Update state (0x61) downloading',
+    'Downloading item abc ...',
+  ])('returns null for a line that is not a progress line: %j', line => {
+    expect(parseSteamCmdProgressLine(line)).toBeNull();
+  });
+
   it('parses local appmanifest_<appId>.acf buildid and LastUpdated', () => {
     const acf = `
       "AppState"

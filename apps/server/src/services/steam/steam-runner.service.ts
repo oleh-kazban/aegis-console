@@ -155,6 +155,15 @@ export class SteamRunnerService {
     return { run, challengeId };
   }
 
+  /** Holds the runner for a SteamCMD install, so no session or sign-in starts while files are replaced. */
+  public beginInstall(): void {
+    this.acquireOperation('SteamCMD is being installed.');
+  }
+
+  public endInstall(): void {
+    this.releaseOperation();
+  }
+
   private releaseOperation(): void {
     this.activeDiagnosticProcess = null;
     this.isRunningOperation = false;
@@ -236,7 +245,7 @@ export class SteamRunnerService {
     const timestamp = new Date().toISOString();
     logs.push(`[${timestamp}] Starting SteamCMD diagnostics probe`);
 
-    const pathStats = await this.validateAllPaths(settings, logs);
+    const pathStats = await this.validateAllPaths(settings, logs).catch(this.failRun);
     if (!pathStats.steamCmdValid) {
       this.isRunningOperation = false;
       return {
@@ -260,15 +269,15 @@ export class SteamRunnerService {
     const hasPassword = Boolean(settings.steamPasswordEncrypted && vaultKey);
     const args = this.buildProbeArgs(settings, hasPassword);
     const accountSignIn = settings.authMode === 'account' && Boolean(settings.steamUsername);
-    const hasSession = await hasSteamSession(
-      await getSteamSessionDirs(binaryPath),
-      settings.steamUsername ?? '',
-    );
+    const hasSession = await getSteamSessionDirs(binaryPath)
+      .then(dirs => hasSteamSession(dirs, settings.steamUsername ?? ''))
+      .catch(this.failRun);
     logs.push(`[${new Date().toISOString()}] Saved session found: ${hasSession ? 'yes' : 'no'}`);
     logs.push(
       `[${new Date().toISOString()}] Executing probe: ${binaryPath} +login [mode=${settings.authMode}] +quit`,
     );
 
+    const cwd = await steamCmdWorkingDir(settings.steamMetaPath, binaryPath).catch(this.failRun);
     const startTime = Date.now();
     try {
       const refused = accountSignIn
@@ -277,7 +286,6 @@ export class SteamRunnerService {
       if (refused) {
         throw new Error(refused);
       }
-      const cwd = await steamCmdWorkingDir(settings.steamMetaPath, binaryPath);
       const execResult = await this.executeChildProbe({
         binaryPath,
         args,
@@ -323,6 +331,18 @@ export class SteamRunnerService {
     };
   }
 
+  private async prepareLogin(
+    settings: SteamSettings,
+  ): Promise<{ binaryPath: string; hasSession: boolean; cwd: string }> {
+    const binaryPath = await this.resolveBinaryPath(settings.steamCmdPath);
+    const hasSession = await hasSteamSession(
+      await getSteamSessionDirs(binaryPath),
+      settings.steamUsername ?? '',
+    );
+    const cwd = await steamCmdWorkingDir(settings.steamMetaPath, binaryPath);
+    return { binaryPath, hasSession, cwd };
+  }
+
   /**
    * Spawns an interactive authenticated SteamCMD run and monitors for 2FA prompts (REQ-05).
    */
@@ -335,11 +355,7 @@ export class SteamRunnerService {
     if (this.rejectUnsafeUsername(settings, onStatusChange)) {
       return;
     }
-    const binaryPath = await this.resolveBinaryPath(settings.steamCmdPath).catch(this.failRun);
-    const hasSession = await hasSteamSession(
-      await getSteamSessionDirs(binaryPath),
-      settings.steamUsername ?? '',
-    );
+    const { binaryPath, hasSession, cwd } = await this.prepareLogin(settings).catch(this.failRun);
     if (
       !hasSession &&
       settings.steamPasswordEncrypted &&
@@ -355,7 +371,7 @@ export class SteamRunnerService {
     const { run, challengeId } = this.startSignIn({
       binaryPath,
       args,
-      cwd: await steamCmdWorkingDir(settings.steamMetaPath, binaryPath),
+      cwd,
       logs: [],
       getPassword: hasSession ? undefined : this.passwordGetter(settings, vaultKey),
       accountSignIn: true,
@@ -396,36 +412,14 @@ export class SteamRunnerService {
     }
   }
 
-  /**
-   * Executes a single-session SteamCMD command sequence (mod downloads, server update/verify,
-   * `app_info_print`) reusing this runner's Steam Guard challenge registry, password decryption,
-   * secret redaction, and single-flight concurrency lock.
-   */
-  public async runSession(params: {
+  private async prepareSession(params: {
     settings: SteamSettings;
     vaultKey?: Buffer;
-    /** Commands placed before `+login` (e.g. `+force_install_dir <dir>`). */
-    preLoginArgs?: string[];
-    /** Commands placed after `+login <user>` and before `+quit`. */
-    commands: string[];
     forceAnonymous?: boolean;
-    signal?: AbortSignal;
-    onLine?: (line: string) => void;
     onStatusChange?: (status: SteamSessionStatusType) => void;
-  }): Promise<SteamCmdSessionResult> {
-    const {
-      settings,
-      vaultKey,
-      preLoginArgs = [],
-      commands,
-      forceAnonymous,
-      signal,
-      onLine,
-      onStatusChange,
-    } = params;
-
-    this.acquireOperation('Another Steam task is currently active.');
-    const binaryPath = await this.resolveBinaryPath(settings.steamCmdPath).catch(this.failRun);
+  }): Promise<{ binaryPath: string; useAccount: boolean; hasSession: boolean; cwd: string }> {
+    const { settings, vaultKey, forceAnonymous, onStatusChange } = params;
+    const binaryPath = await this.resolveBinaryPath(settings.steamCmdPath);
     const useAccount =
       !forceAnonymous && settings.authMode === 'account' && Boolean(settings.steamUsername);
 
@@ -448,6 +442,49 @@ export class SteamRunnerService {
         });
       }
     }
+    const cwd = await steamCmdWorkingDir(settings.steamMetaPath, binaryPath);
+    return { binaryPath, useAccount, hasSession, cwd };
+  }
+
+  /**
+   * Executes a single-session SteamCMD command sequence (mod downloads, server update/verify,
+   * `app_info_print`) reusing this runner's Steam Guard challenge registry, password decryption,
+   * secret redaction, and single-flight concurrency lock.
+   */
+  public async runSession(params: {
+    settings: SteamSettings;
+    vaultKey?: Buffer;
+    /** Commands placed before `+login` (e.g. `+force_install_dir <dir>`). */
+    preLoginArgs?: string[];
+    /** Commands placed after `+login <user>` and before `+quit`. */
+    commands: string[];
+    /** Secrets present in `commands`; redacted from every line and the returned output. */
+    secrets?: string[];
+    forceAnonymous?: boolean;
+    signal?: AbortSignal;
+    onLine?: (line: string) => void;
+    onStatusChange?: (status: SteamSessionStatusType) => void;
+  }): Promise<SteamCmdSessionResult> {
+    const {
+      settings,
+      vaultKey,
+      preLoginArgs = [],
+      commands,
+      secrets,
+      forceAnonymous,
+      signal,
+      onLine,
+      onStatusChange,
+    } = params;
+
+    this.acquireOperation('Another Steam task is currently active.');
+    // Any rejection before the spawn must free the runner, or it stays busy until restart.
+    const { binaryPath, useAccount, hasSession, cwd } = await this.prepareSession({
+      settings,
+      vaultKey,
+      forceAnonymous,
+      onStatusChange,
+    }).catch(this.failRun);
 
     const args: string[] = ['+@ShutdownOnFailedCommand', '1'];
     if (useAccount && !settings.steamPasswordEncrypted) {
@@ -457,7 +494,6 @@ export class SteamRunnerService {
     args.push('+login', useAccount ? (settings.steamUsername ?? 'anonymous') : 'anonymous');
     args.push(...commands, '+quit');
 
-    const cwd = await steamCmdWorkingDir(settings.steamMetaPath, binaryPath);
     const challengeId = crypto.randomUUID();
 
     let run: SteamCmdSessionRun;
@@ -467,6 +503,7 @@ export class SteamRunnerService {
         args,
         cwd,
         accountSignIn: useAccount,
+        secrets,
         getPassword:
           useAccount && !hasSession ? this.passwordGetter(settings, vaultKey) : undefined,
         signal,

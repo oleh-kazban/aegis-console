@@ -53,6 +53,8 @@ export interface SteamCmdSessionOptions {
   cwd?: string;
   getPassword?: () => string | null;
   accountSignIn: boolean;
+  /** Secrets already on the command line (e.g. the branch password), redacted like the password. */
+  secrets?: string[];
   /** Login-phase timeout (default 90s); disarmed once logged in. */
   loginTimeoutMs?: number;
   /** Post-login inactivity/stall timeout (default 5 min). Reset on every output line. */
@@ -156,7 +158,7 @@ export function runSteamCmdSession(options: SteamCmdSessionOptions): SteamCmdSes
 
   child.stdin?.on('error', () => undefined);
 
-  const secrets: string[] = [];
+  const secrets: string[] = [...(options.secrets ?? [])];
   let failureTail = '';
   let logTail = '';
   let lineBuffer = '';
@@ -176,14 +178,14 @@ export function runSteamCmdSession(options: SteamCmdSessionOptions): SteamCmdSes
     clearTimeout(stallTimer);
   };
 
-  const resetStallTimer = () => {
+  const resetStallTimer = (ms = stallTimeoutMs) => {
     if (!loggedIn || closed) return;
     clearTimeout(stallTimer);
     stallTimer = setTimeout(() => {
       if (closed) return;
       stalled = true;
       killSteamCmd(child);
-    }, stallTimeoutMs);
+    }, ms);
   };
 
   const failLogin = (code: SteamSignInFailureCode, reason?: string) => {
@@ -212,7 +214,7 @@ export function runSteamCmdSession(options: SteamCmdSessionOptions): SteamCmdSes
   if (accountSignIn) {
     armLoginTimer(loginTimeoutMs);
   } else {
-    resetStallTimer();
+    resetStallTimer(loginTimeoutMs);
   }
 
   const onAbort = () => {
