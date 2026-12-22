@@ -150,7 +150,10 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
   app.decorate('serverDzConfig', serverDzConfig);
   const steamHealth = new SteamHealthService(dbInstance.db);
   app.decorate('steamHealth', steamHealth);
-  app.decorate('modSync', new ModSyncService({ db: dbInstance.db, steamHealth, taskRegistry }));
+  app.decorate(
+    'modSync',
+    new ModSyncService({ db: dbInstance.db, steamHealth, taskRegistry, logger: app.log }),
+  );
   app.decorate(
     'serverUpdate',
     new ServerUpdateService({

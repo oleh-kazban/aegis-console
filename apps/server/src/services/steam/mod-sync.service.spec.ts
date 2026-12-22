@@ -15,7 +15,8 @@ import {
 
 import { BackgroundTaskRegistry } from '../tasks/task-registry.service';
 
-import { ModSyncService } from './mod-sync.service';
+import { REASON_TEXT } from './mod-failure';
+import { type ModSyncLogger, ModSyncService } from './mod-sync.service';
 import { SteamHealthService } from './steam-health.service';
 import type { SteamRunnerService } from './steam-runner.service';
 
@@ -232,32 +233,39 @@ describe('ModSyncService', () => {
           const t = await runTask({ action, modCount: 1, lines: [], result: { code: 8 } });
           expect(t).toMatchObject({ state: 'failed', errorCode: 'STEAM_WORKSHOP_API_ERROR' });
           expect(t?.partial).toBeUndefined();
-          expect(t?.message).toContain('CF (SteamCMD exited with code 8)');
+          expect(t?.message).toBe(
+            `Failed to ${action} mod(s):\n1 mod: SteamCMD exited with code 8 — CF`,
+          );
         });
 
         it('reports a partial outcome naming the exit code for the mod without a result (batch)', async () => {
           const t = await runTask({ action, modCount: 2, lines: [ok(0)], result: { code: 8 } });
           expect(t).toMatchObject({ state: 'succeeded', partial: true });
-          expect(t?.message).toBe(`1/2 mods ${past}; 1 failed (Expansion).`);
+          expect(t?.message).toBe(
+            `1/2 mods ${past}; 1 failed.\n1 mod: SteamCMD exited with code 8 — Expansion`,
+          );
         });
 
         it('fails the task when SteamCMD exits 0 but no mod has a result line', async () => {
           const t = await runTask({ action, modCount: 2, lines: [], result: { code: 0 } });
           expect(t).toMatchObject({ state: 'failed', errorCode: 'STEAM_WORKSHOP_API_ERROR' });
-          expect(t?.message).toContain('CF (no result from SteamCMD)');
-          expect(t?.message).toContain('Expansion (no result from SteamCMD)');
+          expect(t?.message).toBe(
+            `Failed to ${action} mod(s):\n2 mods: no result from SteamCMD — CF, Expansion`,
+          );
         });
 
         it('reports a partial outcome when SteamCMD exits 0 and one mod has no result line', async () => {
           const t = await runTask({ action, modCount: 2, lines: [ok(1)], result: { code: 0 } });
           expect(t?.partial).toBe(true);
-          expect(t?.message).toBe(`1/2 mods ${past}; 1 failed (CF).`);
+          expect(t?.message).toBe(
+            `1/2 mods ${past}; 1 failed.\n1 mod: no result from SteamCMD — CF`,
+          );
         });
 
         it('reports a partial outcome when one mod has an error line and the other succeeds', async () => {
           const t = await runTask({ action, modCount: 2, lines: [ok(0), err(1)], result: {} });
           expect(t?.partial).toBe(true);
-          expect(t?.message).toBe(`1/2 mods ${past}; 1 failed (Expansion).`);
+          expect(t?.message).toBe(`1/2 mods ${past}; 1 failed.\n1 mod: Timeout — Expansion`);
         });
 
         it('succeeds with the normal message when every mod succeeded even if SteamCMD exited non-zero', async () => {
@@ -441,7 +449,13 @@ describe('ModSyncService', () => {
     const SERVER_ID = '00000000-0000-4000-8000-000000000001';
     const modId = (n: number) => `00000000-0000-4000-8000-00000000002${n}`;
 
-    function harness(opts: { workshopPath?: string | null; serverStatus?: Server['status'] } = {}) {
+    function harness(
+      opts: {
+        workshopPath?: string | null;
+        serverStatus?: Server['status'];
+        logger?: ModSyncLogger;
+      } = {},
+    ) {
       const dbInst = initDatabase({ dbPath: ':memory:', vaultKeyDir: tmpDir });
       dbInst.db
         .update(steamSettings)
@@ -501,14 +515,16 @@ describe('ModSyncService', () => {
           },
         ),
       } as unknown as SteamRunnerService;
-      const taskRegistry = new BackgroundTaskRegistry({ broadcast: vi.fn() });
+      const broadcast = vi.fn();
+      const taskRegistry = new BackgroundTaskRegistry({ broadcast });
       const service = new ModSyncService({
         db: dbInst.db,
         steamHealth: new SteamHealthService(dbInst.db, 'win32'),
         taskRegistry,
         runner,
+        logger: opts.logger,
       });
-      return { dbInst, server, addMod, service, sessions, taskRegistry, runner, busy };
+      return { dbInst, server, addMod, service, sessions, taskRegistry, runner, busy, broadcast };
     }
 
     const mount = (folder: string) =>
@@ -658,7 +674,9 @@ describe('ModSyncService', () => {
 
         const done = taskRegistry.get(task.id);
         expect(done).toMatchObject({ state: 'failed', errorCode: 'STEAM_WORKSHOP_API_ERROR' });
-        expect(done?.message).toContain('Mod 1 (');
+        expect(done?.message).toMatch(
+          /^Failed to download mod\(s\):\n1 mod: the downloaded Workshop content was not found — Mod 1$/,
+        );
         expect(fs.existsSync(path.join(installPath, '@Mod1'))).toBe(false);
       } finally {
         dbInst.close();
@@ -694,7 +712,9 @@ describe('ModSyncService', () => {
           const done = taskRegistry.get(task.id);
           const past = action === 'verify' ? 'verified' : 'installed';
           expect(done).toMatchObject({ state: 'succeeded', partial: true });
-          expect(done?.message).toBe(`1/2 mods ${past}; 1 failed (Mod 2).`);
+          expect(done?.message).toBe(
+            `1/2 mods ${past}; 1 failed.\n1 mod: the downloaded Workshop content was not found — Mod 2`,
+          );
           expect(fs.lstatSync(path.join(installPath, '@Mod1')).isSymbolicLink()).toBe(true);
           expect(fs.existsSync(path.join(installPath, '@Mod2'))).toBe(false);
         } finally {
@@ -702,6 +722,502 @@ describe('ModSyncService', () => {
         }
       });
     }
+
+    describe('failure visibility', () => {
+      const okLine = (n: number) => `Success. Downloaded item ${n}00 to "x"`;
+      const contentOf = (n: number) =>
+        path.join(workshopPath, 'steamapps', 'workshop', 'content', '221100', `${n}00`);
+      const makeLogger = () => ({ info: vi.fn(), warn: vi.fn() });
+
+      /** Mods 1..count have Workshop content; those in `real` also have a real folder in the install path. */
+      async function runBatch(opts: {
+        count: number;
+        real?: number[];
+        names?: (n: number) => string;
+        lines?: string[];
+        result?: Record<string, unknown>;
+        logger?: ModSyncLogger;
+        steamUsername?: string;
+        onHarness?: (h: ReturnType<typeof harness>) => void;
+      }) {
+        const h = harness({ logger: opts.logger });
+        opts.onHarness?.(h);
+        if (opts.steamUsername) {
+          h.dbInst.db
+            .update(steamSettings)
+            .set({ steamUsername: opts.steamUsername })
+            .where(eq(steamSettings.id, 'default'))
+            .run();
+        }
+        const mods: ServerMod[] = [];
+        for (let n = 1; n <= opts.count; n++) {
+          mods.push(h.addMod(n, opts.names ? { name: opts.names(n) } : {}));
+          fs.mkdirSync(contentOf(n), { recursive: true });
+        }
+        for (const n of opts.real ?? []) mount(`@Mod${n}`);
+        vi.mocked(h.runner.runSession).mockImplementationOnce(async ({ onLine }) => {
+          for (const l of opts.lines ?? Array.from({ length: opts.count }, (_, i) => okLine(i + 1)))
+            onLine?.(l);
+          return { code: 0, output: '', cancelled: false, stalled: false, ...opts.result };
+        });
+        try {
+          const started = await h.service.downloadBatch(h.server, {
+            scope: 'selected',
+            modIds: mods.map(m => m.id),
+          });
+          await vi.waitFor(() => expect(h.taskRegistry.get(started.id)?.state).not.toBe('running'));
+          return { ...h, started, task: h.taskRegistry.get(started.id), mods };
+        } finally {
+          h.dbInst.close();
+        }
+      }
+
+      it('groups real-folder failures by reason with three names and "and N more" (AC-1)', async () => {
+        const { task } = await runBatch({ count: 5, real: [2, 3, 4, 5] });
+
+        expect(task).toMatchObject({ state: 'succeeded', partial: true });
+        expect(task?.message).toBe(
+          `1/5 mods installed; 4 failed.\n4 mods: ${REASON_TEXT.REAL_FOLDER_EXISTS} — Mod 2, Mod 3, Mod 4 and 1 more`,
+        );
+      });
+
+      it('fails the task with the same grouped lines when every mod hit a real folder (AC-1, AC-5)', async () => {
+        const { task } = await runBatch({ count: 2, real: [1, 2] });
+
+        expect(task).toMatchObject({ state: 'failed', errorCode: 'STEAM_WORKSHOP_API_ERROR' });
+        expect(task?.message).toBe(
+          `Failed to download mod(s):\n2 mods: ${REASON_TEXT.REAL_FOLDER_EXISTS} — Mod 1, Mod 2`,
+        );
+      });
+
+      it('reports two mods with the same display name as two failures (AC-2)', async () => {
+        const { task } = await runBatch({ count: 3, real: [1, 2], names: () => 'Same' });
+
+        expect(task?.message).toBe(
+          `1/3 mods installed; 2 failed.\n2 mods: ${REASON_TEXT.REAL_FOLDER_EXISTS} — Same, Same`,
+        );
+        expect(task?.progress.items?.filter(i => i.outcome === 'failed')).toHaveLength(2);
+      });
+
+      it('reports unreported same-named mods separately, keyed by workshop id (AC-2)', async () => {
+        const { task } = await runBatch({ count: 2, names: () => 'Same', lines: [], result: {} });
+
+        expect(task?.message).toBe(
+          'Failed to download mod(s):\n2 mods: no result from SteamCMD — Same, Same',
+        );
+      });
+
+      it('publishes per-mod items keyed by workshop id, queued at start and settled at the end (AC-3)', async () => {
+        const { started, task, mods } = await runBatch({ count: 3, real: [2] });
+
+        expect(started.progress.items?.map(i => [i.workshopId, i.stage])).toEqual([
+          ['100', 'queued'],
+          ['200', 'queued'],
+          ['300', 'queued'],
+        ]);
+        expect(task?.progress.items).toEqual([
+          { modId: mods[0].id, workshopId: '100', name: 'Mod 1', stage: 'done', outcome: 'done' },
+          {
+            modId: mods[1].id,
+            workshopId: '200',
+            name: 'Mod 2',
+            stage: 'failed',
+            outcome: 'failed',
+            failedAtStage: 'linking',
+            reasonCode: 'REAL_FOLDER_EXISTS',
+            reason: REASON_TEXT.REAL_FOLDER_EXISTS,
+          },
+          { modId: mods[2].id, workshopId: '300', name: 'Mod 3', stage: 'done', outcome: 'done' },
+        ]);
+      });
+
+      it('publishes the linking and keys stages in the task items while a mod is finalized (AC-3)', async () => {
+        const seen: (string | undefined)[] = [];
+        const original = ModSyncService.prototype.finalizeMod;
+        try {
+          await runBatch({
+            count: 1,
+            onHarness: h => {
+              vi.spyOn(h.service, 'finalizeMod').mockImplementation(
+                (server, mod, roots, onStage) => {
+                  original.call(h.service, server, mod, roots, stage => {
+                    onStage?.(stage);
+                    seen.push(h.taskRegistry.list()[0]?.progress.items?.[0]?.stage);
+                  });
+                },
+              );
+            },
+          });
+        } finally {
+          vi.restoreAllMocks();
+        }
+
+        expect(seen).toEqual(['linking', 'keys']);
+      });
+
+      it('records a SteamCMD error line as a failed item at the downloading stage', async () => {
+        const { task } = await runBatch({
+          count: 2,
+          lines: [okLine(1), 'ERROR! Download item 200 failed (Timeout).'],
+        });
+
+        expect(task?.progress.items?.[1]).toMatchObject({
+          outcome: 'failed',
+          failedAtStage: 'downloading',
+          reasonCode: 'STEAMCMD_ITEM_ERROR',
+          reason: 'Timeout',
+        });
+      });
+
+      describe('SteamCMD error reason text', () => {
+        /** Runs one mod whose SteamCMD error line carries `reason`; records the task message after each line. */
+        async function runErrorLine(reason: string) {
+          const messages: (string | null | undefined)[] = [];
+          const { task } = await runBatch({
+            count: 1,
+            onHarness: h => {
+              vi.mocked(h.runner.runSession).mockImplementationOnce(async ({ onLine }) => {
+                onLine?.(`ERROR! Download item 100 failed (${reason}).`);
+                messages.push(h.taskRegistry.list()[0]?.message);
+                return { code: 0, output: '', cancelled: false, stalled: false };
+              });
+            },
+          });
+          return { task, progressMessage: messages[0], reason: task?.progress.items?.[0]?.reason };
+        }
+
+        it('shows a reason with control characters on one line in the item and the progress message', async () => {
+          const { progressMessage, reason } = await runErrorLine('a\nb\rc\td\u0000e\u001bf');
+
+          expect(reason).toBe('a b c d e f');
+          expect(progressMessage).toBe('Failed Mod 1: a b c d e f');
+          expect(progressMessage).not.toMatch(/\p{Cc}/u);
+        });
+
+        it('caps a long reason at 300 characters in both the item and the progress message', async () => {
+          const { progressMessage, reason } = await runErrorLine('y\n'.repeat(400));
+
+          expect(reason).toHaveLength(300);
+          expect(reason).not.toMatch(/\p{Cc}/u);
+          expect(progressMessage).toBe(`Failed Mod 1: ${reason}`);
+        });
+      });
+
+      describe('two server mods sharing one workshop id', () => {
+        /** Both mods target Workshop item 100; only that one item is downloaded. */
+        async function runShared(action: 'download' | 'verify') {
+          const h = harness();
+          try {
+            // The unique index already blocks duplicates in the database; drop it to test the defensive path.
+            h.dbInst.sqlite.exec('DROP INDEX uq_server_mods_server_workshop');
+            h.addMod(1);
+            h.addMod(2, { workshopId: '100' });
+            fs.mkdirSync(contentOf(1), { recursive: true });
+            const totals: (number | undefined)[] = [];
+            vi.mocked(h.runner.runSession).mockImplementationOnce(async ({ onLine }) => {
+              totals.push(h.taskRegistry.list()[0]?.progress.totalItems);
+              onLine?.('Downloading item 100 ...');
+              totals.push(h.taskRegistry.list()[0]?.progress.totalItems);
+              onLine?.(okLine(1));
+              totals.push(h.taskRegistry.list()[0]?.progress.totalItems);
+              return { code: 0, output: '', cancelled: false, stalled: false };
+            });
+            const started =
+              action === 'verify'
+                ? await h.service.verifyMods(h.server, {})
+                : await h.service.downloadBatch(h.server, {
+                    scope: 'selected',
+                    modIds: [modId(1), modId(2)],
+                  });
+            await vi.waitFor(() =>
+              expect(h.taskRegistry.get(started.id)?.state).not.toBe('running'),
+            );
+            return { started, task: h.taskRegistry.get(started.id), totals };
+          } finally {
+            h.dbInst.close();
+          }
+        }
+
+        it.each(['download', 'verify'] as const)(
+          'counts the unique workshop id once from the start and never shrinks the total (%s)',
+          async action => {
+            const { started, task, totals } = await runShared(action);
+
+            expect(started.progress.totalItems).toBe(1);
+            expect(totals).toEqual([1, 1, 1]);
+            expect(task?.progress).toMatchObject({
+              totalItems: 1,
+              completedItems: 1,
+              percent: 100,
+            });
+          },
+        );
+      });
+
+      it('keeps absolute paths and secrets out of the item reasons and the message (AC-4, AC-6)', async () => {
+        const { task } = await runBatch({ count: 2, real: [1, 2] });
+
+        const visible = JSON.stringify([task?.message, task?.progress.items]);
+        expect(visible).not.toContain(tmpDir);
+        expect(visible).not.toContain(path.basename(tmpDir));
+      });
+
+      describe('server log (AC-4)', () => {
+        it('warns once per failed mod and logs one info summary', async () => {
+          const logger = makeLogger();
+          const { server, mods } = await runBatch({ count: 3, real: [2, 3], logger });
+
+          expect(logger.warn).toHaveBeenCalledTimes(2);
+          const [fields, msg] = logger.warn.mock.calls[0];
+          expect(msg).toEqual(expect.any(String));
+          expect(fields).toMatchObject({
+            serverId: server.id,
+            modId: mods[1].id,
+            workshopId: '200',
+            modName: 'Mod 2',
+            stage: 'linking',
+            reasonCode: 'REAL_FOLDER_EXISTS',
+            reason: REASON_TEXT.REAL_FOLDER_EXISTS,
+            code: 0,
+            cancelled: false,
+            stalled: false,
+          });
+          expect(fields.taskId).toEqual(expect.any(String));
+          expect(logger.info).toHaveBeenCalledTimes(1);
+          expect(logger.info.mock.calls[0][0]).toMatchObject({
+            serverId: server.id,
+            kind: 'mod_batch_download',
+            done: 1,
+            failed: 2,
+            code: 0,
+            cancelled: false,
+            stalled: false,
+          });
+        });
+
+        it('puts the absolute path only in the detail field', async () => {
+          const logger = makeLogger();
+          await runBatch({ count: 1, real: [1], logger });
+
+          const [fields] = logger.warn.mock.calls[0];
+          expect(fields.detail).toContain(installPath);
+          expect(fields.reason).not.toContain(installPath);
+        });
+
+        it('logs the SteamCMD exit state for a mod without a result', async () => {
+          const logger = makeLogger();
+          await runBatch({ count: 1, lines: [], result: { code: 8 }, logger });
+
+          expect(logger.warn.mock.calls[0][0]).toMatchObject({
+            reasonCode: 'STEAMCMD_EXIT',
+            stage: 'queued',
+            code: 8,
+          });
+        });
+
+        it('logs no secret, settings or command line', async () => {
+          const logger = makeLogger();
+          await runBatch({ count: 2, real: [1], logger, steamUsername: 'secret-account' });
+
+          const logged = JSON.stringify([...logger.warn.mock.calls, ...logger.info.mock.calls]);
+          expect(logged).not.toContain('secret-account');
+          expect(logged).not.toContain('steamPassword');
+          expect(logged).not.toContain('+workshop_download_item');
+          expect(logged).not.toContain('+force_install_dir');
+        });
+
+        it('logs only the summary when nothing failed', async () => {
+          const logger = makeLogger();
+          await runBatch({ count: 1, logger });
+
+          expect(logger.warn).not.toHaveBeenCalled();
+          expect(logger.info).toHaveBeenCalledTimes(1);
+        });
+
+        it('logs nothing when the run was cancelled', async () => {
+          const logger = makeLogger();
+          await runBatch({ count: 1, lines: [], result: { cancelled: true, code: 1 }, logger });
+
+          expect(logger.warn).not.toHaveBeenCalled();
+          expect(logger.info).not.toHaveBeenCalled();
+        });
+
+        it('logs nothing when the sign-in failed', async () => {
+          const logger = makeLogger();
+          await runBatch({
+            count: 1,
+            lines: [],
+            result: { loginFailure: 'STEAM_LOGIN_FAILED', code: 5 },
+            logger,
+          });
+
+          expect(logger.warn).not.toHaveBeenCalled();
+          expect(logger.info).not.toHaveBeenCalled();
+        });
+
+        it('logs only the summary when SteamCMD stalled before any mod failed', async () => {
+          const logger = makeLogger();
+          await runBatch({ count: 1, lines: [], result: { stalled: true, code: 1 }, logger });
+
+          expect(logger.warn).not.toHaveBeenCalled();
+          expect(logger.info).toHaveBeenCalledTimes(1);
+          expect(logger.info.mock.calls[0][0]).toMatchObject({ stalled: true, done: 0, failed: 0 });
+        });
+
+        it('logs the mods that failed before a stall, then the summary, without blaming the unreported mod', async () => {
+          const logger = makeLogger();
+          const { mods } = await runBatch({
+            count: 2,
+            lines: ['ERROR! Download item 100 failed (Timeout).'],
+            result: { stalled: true, code: 1 },
+            logger,
+          });
+
+          expect(logger.warn).toHaveBeenCalledTimes(1);
+          expect(logger.warn.mock.calls[0][0]).toMatchObject({
+            modId: mods[0].id,
+            workshopId: '100',
+            reasonCode: 'STEAMCMD_ITEM_ERROR',
+            reason: 'Timeout',
+            stalled: true,
+          });
+          expect(logger.info).toHaveBeenCalledTimes(1);
+          expect(logger.info.mock.calls[0][0]).toMatchObject({ stalled: true, done: 0, failed: 1 });
+        });
+
+        it('works without a logger', async () => {
+          const { task } = await runBatch({ count: 1, real: [1] });
+          expect(task?.state).toBe('failed');
+        });
+      });
+
+      describe('finalizeMod', () => {
+        const roots = () => ({ workshopRoot: workshopPath, workshopAppId: 221100 });
+
+        it('reports linking then keys for an enabled mod and links it', () => {
+          const { dbInst, server, addMod, service } = harness();
+          try {
+            const mod = addMod(1);
+            fs.mkdirSync(path.join(contentOf(1), 'keys'), { recursive: true });
+            fs.writeFileSync(path.join(contentOf(1), 'keys', 'a.bikey'), 'K');
+            const stages: string[] = [];
+
+            service.finalizeMod(server, mod, roots(), stage => stages.push(stage));
+
+            expect(stages).toEqual(['linking', 'keys']);
+            expect(fs.lstatSync(path.join(installPath, '@Mod1')).isSymbolicLink()).toBe(true);
+          } finally {
+            dbInst.close();
+          }
+        });
+
+        it('skips the keys stage for a disabled mod', () => {
+          const { dbInst, server, addMod, service } = harness();
+          try {
+            const mod = addMod(1, { enabled: false });
+            fs.mkdirSync(contentOf(1), { recursive: true });
+            const stages: string[] = [];
+
+            service.finalizeMod(server, mod, roots(), stage => stages.push(stage));
+
+            expect(stages).toEqual(['linking']);
+          } finally {
+            dbInst.close();
+          }
+        });
+
+        it('runs without a stage callback', () => {
+          const { dbInst, server, addMod, service } = harness();
+          try {
+            const mod = addMod(1);
+            fs.mkdirSync(contentOf(1), { recursive: true });
+            expect(() => service.finalizeMod(server, mod, roots())).not.toThrow();
+          } finally {
+            dbInst.close();
+          }
+        });
+
+        it('throws a step error REAL_FOLDER_EXISTS at the linking stage and keeps the real folder', () => {
+          const { dbInst, server, addMod, service } = harness();
+          try {
+            const mod = addMod(1);
+            fs.mkdirSync(contentOf(1), { recursive: true });
+            mount('@Mod1');
+
+            expect(() => service.finalizeMod(server, mod, roots())).toThrow(
+              expect.objectContaining({
+                name: 'ModStepError',
+                stage: 'linking',
+                reasonCode: 'REAL_FOLDER_EXISTS',
+                reason: REASON_TEXT.REAL_FOLDER_EXISTS,
+              }),
+            );
+            expect(fs.lstatSync(path.join(installPath, '@Mod1')).isSymbolicLink()).toBe(false);
+          } finally {
+            dbInst.close();
+          }
+        });
+
+        it('throws CONTENT_MISSING when the downloaded content is absent', () => {
+          const { dbInst, server, addMod, service } = harness();
+          try {
+            const mod = addMod(1);
+
+            expect(() => service.finalizeMod(server, mod, roots())).toThrow(
+              expect.objectContaining({ stage: 'linking', reasonCode: 'CONTENT_MISSING' }),
+            );
+          } finally {
+            dbInst.close();
+          }
+        });
+
+        it('throws KEYS_FAILED at the keys stage when the keys cannot be copied', () => {
+          const { dbInst, server, addMod, service } = harness();
+          try {
+            const mod = addMod(1);
+            fs.mkdirSync(path.join(contentOf(1), 'keys'), { recursive: true });
+            fs.writeFileSync(path.join(contentOf(1), 'keys', 'a.bikey'), 'K');
+            // A file where the server keys directory should be makes the key copy fail.
+            fs.writeFileSync(path.join(installPath, 'keys'), 'not a directory');
+
+            expect(() => service.finalizeMod(server, mod, roots())).toThrow(
+              expect.objectContaining({ stage: 'keys', reasonCode: 'KEYS_FAILED' }),
+            );
+          } finally {
+            dbInst.close();
+          }
+        });
+
+        it('throws MOD_REMOVED when the mod row is gone', () => {
+          const { dbInst, server, addMod, service } = harness();
+          try {
+            const mod = addMod(1);
+            dbInst.db.delete(serverMods).where(eq(serverMods.id, mod.id)).run();
+
+            expect(() => service.finalizeMod(server, mod, roots())).toThrow(
+              expect.objectContaining({ reasonCode: 'MOD_REMOVED' }),
+            );
+          } finally {
+            dbInst.close();
+          }
+        });
+
+        it('does nothing for a row without a Workshop id', () => {
+          const { dbInst, server, addMod, service } = harness();
+          try {
+            const local = addMod(1, { sourceType: 'local', workshopId: null });
+            const stages: string[] = [];
+
+            service.finalizeMod(server, local, roots(), stage => stages.push(stage));
+
+            expect(stages).toEqual([]);
+            expect(fs.existsSync(path.join(installPath, '@Mod1'))).toBe(false);
+          } finally {
+            dbInst.close();
+          }
+        });
+      });
+    });
 
     describe('start guard and finalize re-read', () => {
       const setActive = (dbInst: ReturnType<typeof initDatabase>, status: Server['status']) =>
@@ -841,7 +1357,9 @@ describe('ModSyncService', () => {
         });
 
         expect(t).toMatchObject({ state: 'failed', errorCode: 'STEAM_WORKSHOP_API_ERROR' });
-        expect(t?.message).toContain('Mod 1 (mod was removed or disabled during the run)');
+        expect(t?.message).toBe(
+          'Failed to download mod(s):\n1 mod: the mod was removed or disabled during the run — Mod 1',
+        );
         expect(fs.existsSync(path.join(installPath, '@Mod1'))).toBe(false);
         expect(fs.existsSync(path.join(installPath, 'keys', 'm1.bikey'))).toBe(false);
       });
@@ -858,7 +1376,9 @@ describe('ModSyncService', () => {
         });
 
         expect(t).toMatchObject({ state: 'failed', errorCode: 'STEAM_WORKSHOP_API_ERROR' });
-        expect(t?.message).toContain('Mod 1 (mod was removed or disabled during the run)');
+        expect(t?.message).toBe(
+          'Failed to download mod(s):\n1 mod: the mod was removed or disabled during the run — Mod 1',
+        );
         expect(fs.existsSync(path.join(installPath, '@Mod1'))).toBe(false);
         expect(fs.existsSync(path.join(installPath, 'keys', 'm1.bikey'))).toBe(false);
       });

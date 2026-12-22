@@ -2,8 +2,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 import {
+  type ApiErrorCode,
   MOD_INSTALL_STATUS,
   MOD_LOAD_TARGET,
+  type ModFailureReasonCode,
   modFolderNameSchema,
   type ModInstallStatus,
   type ModLoadTarget,
@@ -90,6 +92,19 @@ export function normalizeLinuxModCase(rootDir: string): void {
   walk(rootDir);
 }
 
+/** A link failure that also names its per-mod reason code; the message may hold paths (log only). */
+export class ModLinkError extends ServiceError {
+  constructor(
+    statusCode: number,
+    errorCode: ApiErrorCode,
+    message: string,
+    readonly reasonCode: ModFailureReasonCode,
+  ) {
+    super(statusCode, errorCode, message);
+    this.name = 'ModLinkError';
+  }
+}
+
 export interface LinkWorkshopModOptions {
   installPath: string;
   folderName: string;
@@ -107,33 +122,41 @@ export function linkWorkshopMod(options: LinkWorkshopModOptions): string {
   const folderName = options.folderName.trim();
   const parsedFolder = modFolderNameSchema.safeParse(folderName);
   if (!parsedFolder.success) {
-    throw new ServiceError(400, 'VALIDATION_FAILED', `Invalid mod folder name '${folderName}'.`);
+    throw new ModLinkError(
+      400,
+      'VALIDATION_FAILED',
+      `Invalid mod folder name '${folderName}'.`,
+      'LINK_FAILED',
+    );
   }
 
   const installReal = safeRealpath(options.installPath);
   if (!installReal) {
-    throw new ServiceError(
+    throw new ModLinkError(
       400,
       'STORAGE_PATH_INVALID',
       `Server install path does not exist: '${options.installPath}'.`,
+      'LINK_FAILED',
     );
   }
 
   const workshopReal = safeRealpath(options.workshopDir);
   if (!workshopReal || !safeStat(workshopReal).exists) {
-    throw new ServiceError(
+    throw new ModLinkError(
       404,
       'MOD_NOT_FOUND',
       `Downloaded Workshop content not found at '${options.workshopDir}'.`,
+      'CONTENT_MISSING',
     );
   }
 
   const publishedId = readModPublishedId(workshopReal);
   if (publishedId && publishedId !== options.workshopId) {
-    throw new ServiceError(
+    throw new ModLinkError(
       409,
       'VALIDATION_FAILED',
       `Workshop folder meta.cpp publishedid (${publishedId}) does not match expected ${options.workshopId}.`,
+      'META_MISMATCH',
     );
   }
 
@@ -143,20 +166,22 @@ export function linkWorkshopMod(options: LinkWorkshopModOptions): string {
 
   const linkPath = path.join(installReal, folderName);
   if (!isPathContainedWithin(linkPath, installReal, platform, false)) {
-    throw new ServiceError(
+    throw new ModLinkError(
       400,
       'STORAGE_PATH_INVALID',
       `Mod link path escapes server install directory: '${folderName}'.`,
+      'LINK_FAILED',
     );
   }
 
   const existing = safeLstat(linkPath);
   if (existing.exists) {
     if (!existing.stat.isSymbolicLink()) {
-      throw new ServiceError(
+      throw new ModLinkError(
         409,
         'MOD_ALREADY_INSTALLED',
         `Cannot link '${folderName}': a real directory already exists at '${linkPath}'.`,
+        'REAL_FOLDER_EXISTS',
       );
     }
     fs.unlinkSync(linkPath);

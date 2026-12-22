@@ -2,9 +2,11 @@ import { and, eq, inArray, ne } from 'drizzle-orm';
 
 import {
   type BackgroundTaskDto,
+  type BackgroundTaskKind,
   isServerActiveStatus,
   MOD_INSTALL_STATUS,
   MOD_SOURCE_TYPE,
+  type ModTaskStage,
 } from '@aegis/api-contracts';
 import {
   type DsmDatabase,
@@ -24,18 +26,38 @@ import {
   workshopItemContentPath,
 } from '../server/mod-link.service';
 import { ServiceError } from '../service-error';
-import type { BackgroundTaskRegistry, TaskPartialOutcome } from '../tasks/task-registry.service';
+import type {
+  BackgroundTaskRegistry,
+  TaskPartialOutcome,
+  TaskRunContext,
+} from '../tasks/task-registry.service';
 
+import { ModBatchProgress } from './mod-batch-progress';
+import {
+  classifyFinalizeError,
+  formatFailureGroups,
+  formatFailureSummary,
+  ModStepError,
+  REASON_TEXT,
+  sanitizeReason,
+} from './mod-failure';
 import type { SteamHealthService } from './steam-health.service';
 import { type SteamRunnerService, steamRunnerService } from './steam-runner.service';
 import { parseSteamCmdProgressLine } from './steamcmd-output-parser';
 import { assertServerIdleForSteamCmdTask } from './task-start-guard';
+
+/** The slice of a pino logger the batch outcome log needs. */
+export interface ModSyncLogger {
+  info(obj: object, msg: string): void;
+  warn(obj: object, msg: string): void;
+}
 
 export interface ModSyncServiceDeps {
   db: DsmDatabase;
   steamHealth: SteamHealthService;
   taskRegistry: BackgroundTaskRegistry;
   runner?: SteamRunnerService;
+  logger?: ModSyncLogger;
 }
 
 /**
@@ -73,9 +95,12 @@ export class ModSyncService {
       label: `Download ${mod.name}`,
       initialPhase: 'signing_in',
       totalItems: 1,
+      initialItems: new ModBatchProgress([mod]).snapshotItems(),
       run: async ctx =>
         await this.executeWorkshopSession({
           server,
+          kind: 'mod_download',
+          taskId: ctx.taskId,
           mods: [mod],
           settings,
           workshopRoot,
@@ -137,6 +162,7 @@ export class ModSyncService {
       targets.map(m => m.workshopId),
     );
 
+    const initialBatch = new ModBatchProgress(targets);
     return this.deps.taskRegistry.startSteamCmdTask({
       kind: 'mod_batch_download',
       serverId: server.id,
@@ -147,10 +173,13 @@ export class ModSyncService {
       ),
       label: `Download ${targets.length} mod${targets.length === 1 ? '' : 's'}`,
       initialPhase: 'signing_in',
-      totalItems: targets.length,
+      totalItems: initialBatch.total,
+      initialItems: initialBatch.snapshotItems(),
       run: async ctx =>
         await this.executeWorkshopSession({
           server,
+          kind: 'mod_batch_download',
+          taskId: ctx.taskId,
           mods: targets,
           settings,
           workshopRoot,
@@ -190,6 +219,7 @@ export class ModSyncService {
       targets.map(m => m.workshopId),
     );
 
+    const initialBatch = new ModBatchProgress(targets);
     return this.deps.taskRegistry.startSteamCmdTask({
       kind: 'mod_verify',
       serverId: server.id,
@@ -203,10 +233,13 @@ export class ModSyncService {
           ? `Verify ${targets[0].name}`
           : `Verify ${targets.length} enabled mods`,
       initialPhase: 'signing_in',
-      totalItems: targets.length,
+      totalItems: initialBatch.total,
+      initialItems: initialBatch.snapshotItems(),
       run: async ctx =>
         await this.executeWorkshopSession({
           server,
+          kind: 'mod_verify',
+          taskId: ctx.taskId,
           mods: targets,
           settings,
           workshopRoot,
@@ -293,21 +326,14 @@ export class ModSyncService {
 
   private async executeWorkshopSession(params: {
     server: Server;
+    kind: BackgroundTaskKind;
+    taskId: string;
     mods: ServerMod[];
     settings: SteamSettings;
     workshopRoot: string;
     validate: boolean;
     signal: AbortSignal;
-    onProgress: (
-      patch: {
-        percent?: number | null;
-        phase?: string;
-        currentItem?: string | null;
-        completedItems?: number;
-        totalItems?: number;
-      },
-      message?: string | null,
-    ) => void;
+    onProgress: TaskRunContext['updateProgress'];
   }): Promise<string | TaskPartialOutcome> {
     const { server, mods, settings, workshopRoot, validate, signal, onProgress } = params;
     const workshopAppId = settings.workshopAppId;
@@ -324,9 +350,7 @@ export class ModSyncService {
       if (validate) commands.push('validate');
     }
 
-    const succeededIds = new Set<string>();
-    const failedItems: { name: string; reason: string }[] = [];
-    const progressState = { completedCount: 0, total: mods.length };
+    const batch = new ModBatchProgress(mods);
 
     const vaultKey = settings.steamPasswordEncrypted ? resolveVaultKey() : undefined;
 
@@ -351,28 +375,61 @@ export class ModSyncService {
           workshopAppId,
           validate,
           modByWorkshopId,
-          succeededIds,
-          failedItems,
-          progressState,
+          batch,
           onProgress,
         }),
     });
 
-    return this.formatWorkshopOutcome({
-      result,
-      validate,
-      succeededIds,
-      failedItems,
-      total: mods.length,
-      requestedMods: [...modByWorkshopId.entries()].map(([id, m]) => ({ id, name: m.name })),
-    });
+    const verdict = !result.cancelled && !result.stalled && !result.loginFailure;
+    if (verdict) batch.finalizeUnreported(result);
+    if (!result.cancelled && !result.loginFailure) {
+      this.logBatchOutcome({ ...params, batch, result });
+    }
+
+    return this.formatWorkshopOutcome({ result, validate, batch });
   }
 
-  private finalizeModOnDisk(
+  /** One warn per failed mod and one info summary. Paths and raw errors appear only in `detail`. */
+  private logBatchOutcome(params: {
+    server: Server;
+    kind: BackgroundTaskKind;
+    taskId: string;
+    batch: ModBatchProgress;
+    result: { code: number | null; cancelled: boolean; stalled: boolean };
+  }): void {
+    const logger = this.deps.logger;
+    if (!logger) return;
+    const { server, kind, taskId, batch, result } = params;
+    const exit = { code: result.code, cancelled: result.cancelled, stalled: result.stalled };
+    for (const { item, detail } of batch.failedRecords()) {
+      logger.warn(
+        {
+          taskId,
+          serverId: server.id,
+          modId: item.modId,
+          workshopId: item.workshopId,
+          modName: item.name,
+          stage: item.failedAtStage,
+          reasonCode: item.reasonCode,
+          reason: item.reason,
+          detail,
+          ...exit,
+        },
+        'Workshop mod failed',
+      );
+    }
+    const { done, failed } = batch.counts();
+    logger.info(
+      { taskId, serverId: server.id, kind, done, failed, ...exit },
+      'Workshop batch ended',
+    );
+  }
+
+  public finalizeMod(
     server: Server,
     startedMod: ServerMod,
-    workshopRoot: string,
-    workshopAppId: number,
+    { workshopRoot, workshopAppId }: { workshopRoot: string; workshopAppId: number },
+    onStage?: (stage: ModTaskStage) => void,
   ): void {
     // The row captured at task start can be stale: the operator may have removed or disabled the mod.
     const mod = this.deps.db
@@ -381,33 +438,46 @@ export class ModSyncService {
       .where(eq(serverMods.id, startedMod.id))
       .get();
     if (!mod || (startedMod.enabled && !mod.enabled)) {
-      throw new Error('mod was removed or disabled during the run');
+      throw new ModStepError(
+        'linking',
+        'MOD_REMOVED',
+        REASON_TEXT.MOD_REMOVED,
+        'mod was removed or disabled during the run',
+      );
     }
     if (!mod.workshopId) return;
-    const contentDir = workshopItemContentPath(workshopRoot, workshopAppId, mod.workshopId);
-    const folderName = mod.folderName.trim() || `@Workshop_${mod.workshopId}`;
-    linkWorkshopMod({
-      installPath: server.installPath,
-      folderName,
-      workshopDir: contentDir,
-      workshopId: mod.workshopId,
-    });
-
-    if (mod.enabled) {
-      this.keyService.syncModKeys(server, { ...mod, folderName });
-    }
-
-    const now = new Date();
-    this.deps.db
-      .update(serverMods)
-      .set({
+    let stage: ModTaskStage = 'linking';
+    try {
+      onStage?.(stage);
+      const contentDir = workshopItemContentPath(workshopRoot, workshopAppId, mod.workshopId);
+      const folderName = mod.folderName.trim() || `@Workshop_${mod.workshopId}`;
+      linkWorkshopMod({
+        installPath: server.installPath,
         folderName,
-        syncedWorkshopUpdatedAt: mod.remoteUpdatedAt ?? now,
-        lastSyncedAt: now,
-        updatedAt: now,
-      })
-      .where(eq(serverMods.id, mod.id))
-      .run();
+        workshopDir: contentDir,
+        workshopId: mod.workshopId,
+      });
+
+      if (mod.enabled) {
+        stage = 'keys';
+        onStage?.(stage);
+        this.keyService.syncModKeys(server, { ...mod, folderName });
+      }
+
+      const now = new Date();
+      this.deps.db
+        .update(serverMods)
+        .set({
+          folderName,
+          syncedWorkshopUpdatedAt: mod.remoteUpdatedAt ?? now,
+          lastSyncedAt: now,
+          updatedAt: now,
+        })
+        .where(eq(serverMods.id, mod.id))
+        .run();
+    } catch (err) {
+      throw classifyFinalizeError(err, stage);
+    }
   }
 
   private handleWorkshopLine(params: {
@@ -417,46 +487,31 @@ export class ModSyncService {
     workshopAppId: number;
     validate: boolean;
     modByWorkshopId: ReadonlyMap<string, ServerMod & { workshopId: string }>;
-    succeededIds: Set<string>;
-    failedItems: { name: string; reason: string }[];
-    progressState: { completedCount: number; total: number };
-    onProgress: (
-      patch: {
-        percent?: number | null;
-        phase?: string;
-        currentItem?: string | null;
-        completedItems?: number;
-        totalItems?: number;
-      },
-      message?: string | null,
-    ) => void;
+    batch: ModBatchProgress;
+    onProgress: TaskRunContext['updateProgress'];
   }): void {
-    const {
-      line,
-      server,
-      workshopRoot,
-      workshopAppId,
-      validate,
-      modByWorkshopId,
-      succeededIds,
-      failedItems,
-      progressState,
-      onProgress,
-    } = params;
+    const { line, validate, modByWorkshopId, batch, onProgress } = params;
     const event = parseSteamCmdProgressLine(line);
-    if (!event) return;
+    if (!event || !('workshopId' in event)) return;
 
     const phase = validate ? 'verifying' : 'downloading';
+    const label = modByWorkshopId.get(event.workshopId)?.name ?? event.workshopId;
+    const countPatch = () => {
+      const { done, failed } = batch.counts();
+      const completed = done + failed;
+      return {
+        phase,
+        completedItems: completed,
+        totalItems: batch.total,
+        percent: batch.total > 0 ? Math.round((completed / batch.total) * 100) : 0,
+        items: batch.snapshotItems(),
+      };
+    };
+
     if (event.kind === 'workshop_start') {
-      const label = modByWorkshopId.get(event.workshopId)?.name ?? event.workshopId;
+      batch.begin(event.workshopId);
       onProgress(
-        {
-          phase,
-          currentItem: label,
-          completedItems: progressState.completedCount,
-          totalItems: progressState.total,
-          percent: Math.round((progressState.completedCount / progressState.total) * 100),
-        },
+        { ...countPatch(), currentItem: label },
         `${validate ? 'Verifying' : 'Downloading'} ${label}…`,
       );
       return;
@@ -464,59 +519,44 @@ export class ModSyncService {
 
     if (event.kind === 'workshop_success') {
       const mod = modByWorkshopId.get(event.workshopId);
-      if (!mod || succeededIds.has(event.workshopId)) return;
-      try {
-        this.finalizeModOnDisk(server, mod, workshopRoot, workshopAppId);
-        succeededIds.add(event.workshopId);
-      } catch (err) {
-        failedItems.push({
-          name: mod.name,
-          reason: err instanceof Error ? err.message : 'Post-download link/key step failed',
-        });
-      }
-      progressState.completedCount += 1;
+      if (!mod || batch.isSettled(event.workshopId)) return;
+      this.finalizeBatchMod(params, mod);
+      const { done, failed } = batch.counts();
       onProgress(
-        {
-          phase,
-          currentItem: mod.name,
-          completedItems: progressState.completedCount,
-          totalItems: progressState.total,
-          percent: Math.round((progressState.completedCount / progressState.total) * 100),
-        },
-        `Completed ${progressState.completedCount}/${progressState.total}: ${mod.name}`,
+        { ...countPatch(), currentItem: mod.name },
+        `Completed ${done + failed}/${batch.total}: ${mod.name}`,
       );
       return;
     }
 
     if (event.kind === 'workshop_error') {
-      const label = modByWorkshopId.get(event.workshopId)?.name ?? event.workshopId;
-      failedItems.push({ name: label, reason: event.reason });
-      progressState.completedCount += 1;
-      onProgress(
-        {
-          phase,
-          completedItems: progressState.completedCount,
-          totalItems: progressState.total,
-          percent: Math.round((progressState.completedCount / progressState.total) * 100),
-        },
-        `Failed ${label}: ${event.reason}`,
-      );
+      if (batch.isSettled(event.workshopId)) return;
+      const reason = sanitizeReason(event.reason);
+      batch.fail(event.workshopId, { reasonCode: 'STEAMCMD_ITEM_ERROR', reason }, 'downloading');
+      onProgress(countPatch(), `Failed ${label}: ${reason}`);
     }
   }
 
-  private markMissingAsFailed(
-    code: number | null,
-    requestedMods: { id: string; name: string }[],
-    succeededIds: ReadonlySet<string>,
-    failedItems: { name: string; reason: string }[],
+  private finalizeBatchMod(
+    params: {
+      server: Server;
+      workshopRoot: string;
+      workshopAppId: number;
+      batch: ModBatchProgress;
+      onProgress: TaskRunContext['updateProgress'];
+    },
+    mod: ServerMod & { workshopId: string },
   ): void {
-    const reportedNames = new Set(failedItems.map(f => f.name));
-    const exitReason =
-      code !== null && code !== 0 ? `SteamCMD exited with code ${code}` : 'no result from SteamCMD';
-    for (const mod of requestedMods) {
-      if (!succeededIds.has(mod.id) && !reportedNames.has(mod.name)) {
-        failedItems.push({ name: mod.name, reason: exitReason });
-      }
+    const { server, workshopRoot, workshopAppId, batch, onProgress } = params;
+    try {
+      this.finalizeMod(server, mod, { workshopRoot, workshopAppId }, stage => {
+        batch.setStage(mod.workshopId, stage);
+        onProgress({ items: batch.snapshotItems() });
+      });
+      batch.succeed(mod.workshopId);
+    } catch (err) {
+      const failure = classifyFinalizeError(err, 'linking');
+      batch.fail(mod.workshopId, failure, failure.stage);
     }
   }
 
@@ -526,15 +566,11 @@ export class ModSyncService {
       stalled: boolean;
       loginFailure?: 'STEAM_PASSWORD_REJECTED' | 'STEAM_LOGIN_FAILED';
       loginFailureReason?: string;
-      code: number | null;
     };
     validate: boolean;
-    succeededIds: ReadonlySet<string>;
-    failedItems: { name: string; reason: string }[];
-    total: number;
-    requestedMods: { id: string; name: string }[];
+    batch: ModBatchProgress;
   }): string | TaskPartialOutcome {
-    const { result, validate, succeededIds, failedItems, total, requestedMods } = params;
+    const { result, validate, batch } = params;
     if (result.cancelled) return 'Mod sync cancelled.';
     if (result.stalled) {
       throw new ServiceError(504, 'STEAM_LOGIN_FAILED', 'SteamCMD stalled without output.');
@@ -549,28 +585,30 @@ export class ModSyncService {
 
     const verb = validate ? 'verify' : 'download';
     const pastVerb = validate ? 'verified' : 'installed';
+    const { done, failed } = batch.counts();
 
-    this.markMissingAsFailed(result.code, requestedMods, succeededIds, failedItems);
-
-    if (failedItems.length > 0 && succeededIds.size === 0) {
-      const detail = failedItems.map(f => `${f.name} (${f.reason})`).join('; ');
+    if (failed > 0 && done === 0) {
       throw new ServiceError(
         502,
         'STEAM_WORKSHOP_API_ERROR',
-        `Failed to ${verb} mod(s): ${detail}`,
+        `Failed to ${verb} mod(s):\n${formatFailureGroups(batch.allItems())}`,
       );
     }
 
-    if (failedItems.length > 0) {
-      const names = failedItems.map(f => f.name).join(', ');
+    if (failed > 0) {
       return {
-        message: `${succeededIds.size}/${total} mods ${pastVerb}; ${failedItems.length} failed (${names}).`,
+        message: formatFailureSummary({
+          done,
+          total: batch.total,
+          pastVerb,
+          items: batch.allItems(),
+        }),
         partial: true,
       };
     }
 
-    const suffix = succeededIds.size === 1 ? '' : 's';
+    const suffix = done === 1 ? '' : 's';
     const doneText = validate ? 'verified and repaired' : 'downloaded, linked, and keys synced';
-    return `${succeededIds.size} mod${suffix} ${doneText}.`;
+    return `${done} mod${suffix} ${doneText}.`;
   }
 }

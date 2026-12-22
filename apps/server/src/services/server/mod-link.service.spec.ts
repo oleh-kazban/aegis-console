@@ -3,8 +3,11 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { ServiceError } from '../service-error';
+
 import {
   linkWorkshopMod,
+  ModLinkError,
   normalizeLinuxModCase,
   probeModInstallStatus,
   unlinkServerMod,
@@ -188,6 +191,67 @@ describe('mod-link.service', () => {
         expect(fs.existsSync(path.join(installPath, '@CF'))).toBe(false);
       },
     );
+  });
+
+  describe('ModLinkError reason codes', () => {
+    const base = () => ({ installPath, folderName: '@CF', workshopDir, workshopId: '1559212036' });
+    const thrown = (args: ReturnType<typeof base>): unknown => {
+      try {
+        linkWorkshopMod(args);
+      } catch (err) {
+        return err;
+      }
+      return undefined;
+    };
+
+    it('throws a ModLinkError (a ServiceError) REAL_FOLDER_EXISTS with 409 MOD_ALREADY_INSTALLED for a real folder', () => {
+      fs.mkdirSync(path.join(installPath, '@CF'));
+
+      const err = thrown(base());
+
+      expect(err).toBeInstanceOf(ModLinkError);
+      expect(err).toBeInstanceOf(ServiceError);
+      expect(err).toMatchObject({
+        statusCode: 409,
+        errorCode: 'MOD_ALREADY_INSTALLED',
+        reasonCode: 'REAL_FOLDER_EXISTS',
+      });
+    });
+
+    it('throws CONTENT_MISSING with 404 MOD_NOT_FOUND when the downloaded content is absent', () => {
+      expect(
+        thrown({ ...base(), workshopDir: path.join(tmpDir, 'workshop', 'nope') }),
+      ).toMatchObject({
+        statusCode: 404,
+        errorCode: 'MOD_NOT_FOUND',
+        reasonCode: 'CONTENT_MISSING',
+      });
+    });
+
+    it('throws META_MISMATCH with 409 VALIDATION_FAILED when meta.cpp names another id', () => {
+      fs.writeFileSync(path.join(workshopDir, 'meta.cpp'), 'publishedid = 9999999999;\n');
+      expect(thrown(base())).toMatchObject({
+        statusCode: 409,
+        errorCode: 'VALIDATION_FAILED',
+        reasonCode: 'META_MISMATCH',
+      });
+    });
+
+    it('throws LINK_FAILED for an invalid folder name', () => {
+      expect(thrown({ ...base(), folderName: 'CF' })).toMatchObject({
+        statusCode: 400,
+        errorCode: 'VALIDATION_FAILED',
+        reasonCode: 'LINK_FAILED',
+      });
+    });
+
+    it('throws LINK_FAILED for a missing install path', () => {
+      expect(thrown({ ...base(), installPath: path.join(tmpDir, 'missing') })).toMatchObject({
+        statusCode: 400,
+        errorCode: 'STORAGE_PATH_INVALID',
+        reasonCode: 'LINK_FAILED',
+      });
+    });
   });
 
   describe('normalizeLinuxModCase', () => {

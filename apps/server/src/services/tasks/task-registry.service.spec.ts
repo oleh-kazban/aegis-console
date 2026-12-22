@@ -440,4 +440,68 @@ describe('BackgroundTaskRegistry', () => {
       expect(registry.get(task.id)?.partial).toBeUndefined();
     });
   });
+
+  describe('initial items', () => {
+    const item = {
+      modId: '00000000-0000-4000-8000-000000000011',
+      workshopId: '100',
+      name: 'CF',
+      stage: 'queued' as const,
+    };
+
+    it('seeds progress.items in the DTO and in the first broadcast', async () => {
+      const broadcast = vi.fn();
+      const registry = new BackgroundTaskRegistry({ broadcast });
+
+      const task = registry.startSteamCmdTask({
+        kind: 'mod_batch_download',
+        serverId: 'srv-1',
+        label: 'Download',
+        totalItems: 1,
+        initialItems: [item],
+        run: async () => 'ok',
+      });
+      await vi.waitFor(() => expect(registry.get(task.id)?.state).toBe('succeeded'));
+
+      expect(task.progress.items).toEqual([item]);
+      expect(registry.get(registry.list()[0].id)?.progress.items).toEqual([item]);
+      const first = broadcast.mock.calls[0]?.[1] as { task: { progress: { items?: unknown[] } } };
+      expect(first.task.progress.items).toEqual([item]);
+    });
+
+    it('leaves progress.items unset when no initial items are given', () => {
+      const registry = new BackgroundTaskRegistry({ broadcast: vi.fn() });
+      const task = registry.startSteamCmdTask({
+        kind: 'server_update',
+        serverId: null,
+        label: 'Update',
+        run: async () => 'ok',
+      });
+      expect('items' in task.progress).toBe(false);
+    });
+
+    it('replaces the items when a progress update carries new ones', async () => {
+      const registry = new BackgroundTaskRegistry({ broadcast: vi.fn() });
+      let release!: () => void;
+      const task = registry.startSteamCmdTask({
+        kind: 'mod_batch_download',
+        serverId: 'srv-1',
+        label: 'Download',
+        initialItems: [item],
+        run: async ctx => {
+          ctx.updateProgress({ items: [{ ...item, stage: 'downloading' }] });
+          await new Promise<void>(resolve => {
+            release = resolve;
+          });
+          return 'ok';
+        },
+      });
+
+      await vi.waitFor(() =>
+        expect(registry.get(task.id)?.progress.items?.[0].stage).toBe('downloading'),
+      );
+      release();
+      await vi.waitFor(() => expect(registry.get(task.id)?.state).toBe('succeeded'));
+    });
+  });
 });

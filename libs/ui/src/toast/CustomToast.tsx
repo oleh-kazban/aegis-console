@@ -63,7 +63,7 @@ export function CustomToast({
             {title}
           </p>
           {description && (
-            <p className="mt-1 text-xs leading-relaxed text-[var(--color-text-secondary)]">
+            <p className="mt-1 whitespace-pre-line text-xs leading-relaxed text-[var(--color-text-secondary)]">
               {description}
             </p>
           )}

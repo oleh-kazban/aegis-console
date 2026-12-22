@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 
 import {
   type BackgroundTaskDto,
+  type BackgroundTaskItemDto,
   type BackgroundTaskKind,
   type BackgroundTaskProgressDto,
   TASK_PROGRESS_EVENT,
@@ -24,6 +25,8 @@ export interface StartSteamCmdTaskOptions {
   label: string;
   initialPhase?: string;
   totalItems?: number;
+  /** Per-mod items (all queued) the progress starts with. */
+  initialItems?: BackgroundTaskItemDto[];
   /** Workshop ids the task writes to the shared cache; blocks starting any server that uses them. */
   workshopIds?: readonly string[];
   /** Runs synchronously right before the task registers (no await in between); throw to refuse the start. */
@@ -114,6 +117,7 @@ export class BackgroundTaskRegistry {
         currentItem: null,
         completedItems: options.totalItems !== undefined ? 0 : undefined,
         totalItems: options.totalItems,
+        ...(options.initialItems ? { items: options.initialItems } : {}),
       },
       message: null,
       errorCode: null,
