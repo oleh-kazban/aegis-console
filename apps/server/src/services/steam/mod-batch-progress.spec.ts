@@ -154,6 +154,197 @@ describe('ModBatchProgress', () => {
     });
   });
 
+  describe('percent', () => {
+    const sized = (n: number, sizeBytes: number | null) => ({ ...mod(n), sizeBytes });
+
+    it('is null for an empty batch', () => {
+      expect(new ModBatchProgress([]).percent()).toBeNull();
+      expect(new ModBatchProgress([mod(1, 'Local', null)]).percent()).toBeNull();
+    });
+
+    it('is 0 while nothing has settled', () => {
+      const batch = new ModBatchProgress([sized(1, 100), sized(2, 100)]);
+      batch.begin('w1');
+      expect(batch.percent()).toBe(0);
+    });
+
+    it('weights settled mods by their stored size', () => {
+      const batch = new ModBatchProgress([sized(1, 300), sized(2, 100)]);
+      batch.succeed('w1');
+      expect(batch.percent()).toBe(75);
+    });
+
+    it('counts a failed mod as settled', () => {
+      const batch = new ModBatchProgress([sized(1, 300), sized(2, 100)]);
+      batch.fail('w2', { reasonCode: 'STEAMCMD_ITEM_ERROR', reason: 'r' }, 'downloading');
+      expect(batch.percent()).toBe(25);
+    });
+
+    it('counts a mod settled by finalizeUnreported', () => {
+      const batch = new ModBatchProgress([sized(1, 100), sized(2, 100)]);
+      batch.succeed('w1');
+      batch.finalizeUnreported({ code: 0 });
+      expect(batch.percent()).toBe(99);
+    });
+
+    it('floors the share', () => {
+      const batch = new ModBatchProgress([sized(1, 1), sized(2, 1), sized(3, 1)]);
+      batch.succeed('w1');
+      expect(batch.percent()).toBe(33);
+    });
+
+    it('uses the Success-line bytes instead of the stored size', () => {
+      const batch = new ModBatchProgress([sized(1, 100), sized(2, 100)]);
+      batch.succeed('w1', 300);
+      expect(batch.percent()).toBe(75);
+    });
+
+    it.each([0, -5, 1.5, Number.MAX_SAFE_INTEGER + 2])(
+      'keeps the stored size when the Success bytes are %s',
+      bytes => {
+        const batch = new ModBatchProgress([sized(1, 100), sized(2, 100)]);
+        batch.succeed('w1', bytes);
+        expect(batch.percent()).toBe(50);
+      },
+    );
+
+    it('gives a mod of unknown size the average of the known weights', () => {
+      const batch = new ModBatchProgress([sized(1, 100), sized(2, 300), sized(3, null)]);
+      batch.succeed('w3');
+      // average 200, total 600, settled 200
+      expect(batch.percent()).toBe(33);
+    });
+
+    it('treats a zero or negative stored size as unknown', () => {
+      const batch = new ModBatchProgress([sized(1, 0), sized(2, -4), sized(3, 100)]);
+      batch.succeed('w3');
+      expect(batch.percent()).toBe(33);
+    });
+
+    it('falls back to settled over total when no weight is known', () => {
+      const batch = new ModBatchProgress([sized(1, null), mod(2), mod(3), mod(4)]);
+      batch.succeed('w1');
+      expect(batch.percent()).toBe(25);
+    });
+
+    it('never reports 100 while running, even when everything settled', () => {
+      const batch = new ModBatchProgress([sized(1, 10), sized(2, 10)]);
+      batch.succeed('w1');
+      batch.succeed('w2');
+      expect(batch.percent()).toBe(99);
+      expect(new ModBatchProgress([mod(1)]).percent()).toBe(0);
+      const unweighted = new ModBatchProgress([mod(1)]);
+      unweighted.succeed('w1');
+      expect(unweighted.percent()).toBe(99);
+    });
+
+    it('does not decrease across reads while later mods settle', () => {
+      const batch = new ModBatchProgress([sized(1, 100), sized(2, 100), sized(3, 100)]);
+      const seen: (number | null)[] = [batch.percent()];
+      batch.succeed('w1');
+      seen.push(batch.percent());
+      batch.succeed('w2', 1);
+      seen.push(batch.percent());
+      batch.fail('w3', { reasonCode: 'LINK_FAILED', reason: 'r' }, 'linking');
+      seen.push(batch.percent());
+
+      expect(seen).toEqual([...seen].sort((x, y) => (x ?? 0) - (y ?? 0)));
+      expect(seen.at(-1)).toBe(99);
+    });
+  });
+
+  describe('stageStartedAt', () => {
+    it('is absent while queued and stamped when the stage changes', () => {
+      const times = ['2026-01-01T00:00:01.000Z', '2026-01-01T00:00:09.000Z'];
+      const batch = new ModBatchProgress([mod(1)], {
+        now: () => new Date(times.shift() ?? ''),
+      });
+      expect(batch.snapshotItems()[0]).not.toHaveProperty('stageStartedAt');
+
+      batch.begin('w1');
+      expect(batch.snapshotItems()[0].stageStartedAt).toBe('2026-01-01T00:00:01.000Z');
+
+      batch.setStage('w1', 'linking');
+      expect(batch.snapshotItems()[0].stageStartedAt).toBe('2026-01-01T00:00:09.000Z');
+    });
+
+    it('keeps the stamp when the same stage is set again', () => {
+      let tick = 0;
+      const batch = new ModBatchProgress([mod(1)], {
+        now: () => {
+          tick += 1;
+          return new Date(Date.UTC(2026, 0, 1, 0, 0, tick));
+        },
+      });
+      batch.begin('w1');
+      const first = batch.snapshotItems()[0].stageStartedAt;
+      batch.setStage('w1', 'downloading');
+      batch.begin('w1');
+      expect(batch.snapshotItems()[0].stageStartedAt).toBe(first);
+    });
+
+    it('stamps done and failed too', () => {
+      const batch = new ModBatchProgress([mod(1), mod(2)], {
+        now: () => new Date('2026-01-01T00:00:00.000Z'),
+      });
+      batch.succeed('w1');
+      batch.fail('w2', { reasonCode: 'LINK_FAILED', reason: 'r' }, 'linking');
+      expect(batch.snapshotItems().map(i => i.stageStartedAt)).toEqual([
+        '2026-01-01T00:00:00.000Z',
+        '2026-01-01T00:00:00.000Z',
+      ]);
+    });
+
+    it('defaults to the real clock', () => {
+      const batch = new ModBatchProgress([mod(1)]);
+      batch.begin('w1');
+      expect(Number.isNaN(Date.parse(batch.snapshotItems()[0].stageStartedAt ?? ''))).toBe(false);
+    });
+  });
+
+  describe('progressPatch', () => {
+    it('has no current mod before any mod began', () => {
+      const batch = new ModBatchProgress([mod(1), mod(2)]);
+      const patch = batch.progressPatch();
+
+      expect(patch).toMatchObject({ percent: 0, completedItems: 0, totalItems: 2 });
+      expect(patch.items).toHaveLength(2);
+      expect(patch).not.toHaveProperty('currentIndex');
+      expect(patch).not.toHaveProperty('currentItem');
+    });
+
+    it('carries the 1-based position, name, counts and items of the current mod', () => {
+      const batch = new ModBatchProgress([mod(1), mod(2, 'Second'), mod(3)]);
+      batch.begin('w1');
+      batch.succeed('w1');
+      batch.begin('w2');
+
+      const patch = batch.progressPatch();
+      expect(patch).toMatchObject({
+        currentIndex: 2,
+        currentItem: 'Second',
+        completedItems: 1,
+        totalItems: 3,
+      });
+      expect(patch.items?.map(i => i.stage)).toEqual(['done', 'downloading', 'queued']);
+    });
+
+    it('keeps the last begun mod as the current one after it settles', () => {
+      const batch = new ModBatchProgress([mod(1), mod(2)]);
+      batch.begin('w2');
+      batch.succeed('w2');
+      expect(batch.progressPatch()).toMatchObject({ currentIndex: 2, completedItems: 1 });
+    });
+
+    it('is bounded to the item cap for a large batch', () => {
+      const batch = new ModBatchProgress(
+        Array.from({ length: MAX_TASK_ITEMS + 5 }, (_, i) => mod(i + 1)),
+      );
+      expect(batch.progressPatch().items).toHaveLength(MAX_TASK_ITEMS);
+      expect(batch.progressPatch().totalItems).toBe(MAX_TASK_ITEMS + 5);
+    });
+  });
+
   describe('snapshotItems', () => {
     it('returns copies that do not follow later changes', () => {
       const batch = new ModBatchProgress([mod(1)]);

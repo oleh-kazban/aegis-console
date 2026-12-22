@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { TASK_PROGRESS_EVENT } from '@aegis/api-contracts';
 
@@ -438,6 +438,174 @@ describe('BackgroundTaskRegistry', () => {
       await vi.waitFor(() => expect(registry.get(task.id)?.state).toBe('cancelled'));
 
       expect(registry.get(task.id)?.partial).toBeUndefined();
+    });
+  });
+
+  describe('trailing progress broadcast (AC-28)', () => {
+    type Ctx = Parameters<Parameters<BackgroundTaskRegistry['startSteamCmdTask']>[0]['run']>[0];
+
+    /** Starts a task that stays running until `finish`, with fake timers already on. */
+    async function startHeld(totalItems?: number) {
+      const broadcast = vi.fn();
+      const registry = new BackgroundTaskRegistry({ broadcast });
+      let ctx!: Ctx;
+      let finish!: () => void;
+      const task = registry.startSteamCmdTask({
+        kind: 'mod_batch_download',
+        serverId: 'srv-1',
+        label: 'Download',
+        totalItems,
+        run: c => {
+          ctx = c;
+          return new Promise<void>(resolve => {
+            finish = resolve;
+          });
+        },
+      });
+      await vi.advanceTimersByTimeAsync(0);
+      const sent = () =>
+        broadcast.mock.calls.map(
+          call => (call[1] as { task: { progress: { currentItem?: string | null } } }).task,
+        );
+      return { registry, broadcast, ctx, finish, task, sent };
+    }
+
+    beforeEach(() => {
+      vi.useFakeTimers();
+      vi.setSystemTime(new Date('2026-01-01T00:00:00.000Z'));
+    });
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it('sends a throttled update after the window with the latest state only', async () => {
+      const { ctx, broadcast, sent } = await startHeld();
+      expect(broadcast).toHaveBeenCalledTimes(1);
+
+      ctx.updateProgress({ currentItem: 'first' }, 'one');
+      ctx.updateProgress({ currentItem: 'second' }, 'two');
+      expect(broadcast).toHaveBeenCalledTimes(1);
+
+      await vi.advanceTimersByTimeAsync(149);
+      expect(broadcast).toHaveBeenCalledTimes(1);
+      await vi.advanceTimersByTimeAsync(1);
+
+      expect(broadcast).toHaveBeenCalledTimes(2);
+      expect(sent()[1].progress.currentItem).toBe('second');
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(broadcast).toHaveBeenCalledTimes(2);
+    });
+
+    it('waits only for the rest of the window when the last broadcast was recent', async () => {
+      const { ctx, broadcast } = await startHeld();
+      await vi.advanceTimersByTimeAsync(100);
+
+      ctx.updateProgress({ currentItem: 'a' });
+      await vi.advanceTimersByTimeAsync(49);
+      expect(broadcast).toHaveBeenCalledTimes(1);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(broadcast).toHaveBeenCalledTimes(2);
+    });
+
+    it('sends at once outside the window and cancels the pending trailing send', async () => {
+      const { ctx, broadcast } = await startHeld();
+      ctx.updateProgress({ currentItem: 'a' });
+      vi.setSystemTime(Date.now() + 200);
+      ctx.updateProgress({ currentItem: 'b' });
+      expect(broadcast).toHaveBeenCalledTimes(2);
+
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(broadcast).toHaveBeenCalledTimes(2);
+    });
+
+    it('keeps a single pending timer for many skipped updates', async () => {
+      const { ctx } = await startHeld();
+      for (let i = 0; i < 20; i += 1) ctx.updateProgress({ currentItem: `m${i}` });
+      expect(vi.getTimerCount()).toBe(1);
+    });
+
+    it('does not keep the process alive with the trailing timer', async () => {
+      const { ctx } = await startHeld();
+      const original = globalThis.setTimeout;
+      const unrefCalls: number[] = [];
+      const spy = vi.spyOn(globalThis, 'setTimeout').mockImplementation(((
+        ...args: Parameters<typeof setTimeout>
+      ) => {
+        const timer = original(...args) as unknown as { unref: () => unknown };
+        const realUnref = timer.unref.bind(timer);
+        timer.unref = () => {
+          unrefCalls.push(1);
+          return realUnref();
+        };
+        return timer;
+      }) as typeof setTimeout);
+      try {
+        ctx.updateProgress({ currentItem: 'a' });
+      } finally {
+        spy.mockRestore();
+      }
+      expect(unrefCalls).toHaveLength(1);
+    });
+
+    it('drops the pending send when the task finishes, and sends only the final state', async () => {
+      const { ctx, finish, broadcast, registry, task, sent } = await startHeld(2);
+      ctx.updateProgress({ currentItem: 'a' });
+      finish();
+      await vi.advanceTimersByTimeAsync(0);
+      const afterFinish = broadcast.mock.calls.length;
+
+      expect(registry.get(task.id)?.state).toBe('succeeded');
+      expect(vi.getTimerCount()).toBe(0);
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(broadcast).toHaveBeenCalledTimes(afterFinish);
+      expect(sent().at(-1)).toMatchObject({ state: 'succeeded' });
+    });
+
+    it('drops the pending send when the registry is closed', async () => {
+      const { ctx, registry, broadcast } = await startHeld();
+      ctx.updateProgress({ currentItem: 'a' });
+      registry.close();
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(broadcast).toHaveBeenCalledTimes(1);
+    });
+
+    it('reports 100 only when the task succeeds', async () => {
+      const { ctx, finish, registry, task } = await startHeld(1);
+      ctx.updateProgress({ percent: 99 });
+      expect(registry.get(task.id)?.progress.percent).toBe(99);
+      finish();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(registry.get(task.id)?.progress).toMatchObject({ percent: 100, completedItems: 1 });
+    });
+
+    it('does not report 100 when the task fails', async () => {
+      const registry = new BackgroundTaskRegistry({ broadcast: vi.fn() });
+      const task = registry.startSteamCmdTask({
+        kind: 'mod_batch_download',
+        serverId: 'srv-1',
+        label: 'Download',
+        run: async ctx => {
+          ctx.updateProgress({ percent: 40 });
+          throw new Error('boom');
+        },
+      });
+      await vi.advanceTimersByTimeAsync(0);
+      expect(registry.get(task.id)).toMatchObject({ state: 'failed', progress: { percent: 40 } });
+    });
+
+    it('keeps the broadcast payload bounded for a 200-mod batch', async () => {
+      const { ctx, broadcast } = await startHeld(200);
+      const items = Array.from({ length: 200 }, (_, i) => ({
+        modId: `00000000-0000-4000-8000-${String(i).padStart(12, '0')}`,
+        workshopId: `${i}`,
+        name: `Mod ${i}`,
+        stage: 'queued' as const,
+      }));
+      ctx.updateProgress({ items });
+      await vi.advanceTimersByTimeAsync(150);
+
+      const payload = JSON.stringify(broadcast.mock.calls.at(-1)?.[1]);
+      expect(payload.length).toBeLessThan(64 * 1024);
     });
   });
 

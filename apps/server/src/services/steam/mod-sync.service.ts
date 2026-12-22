@@ -381,7 +381,10 @@ export class ModSyncService {
     });
 
     const verdict = !result.cancelled && !result.stalled && !result.loginFailure;
-    if (verdict) batch.finalizeUnreported(result);
+    if (verdict) {
+      batch.finalizeUnreported(result);
+      onProgress(batch.progressPatch());
+    }
     if (!result.cancelled && !result.loginFailure) {
       this.logBatchOutcome({ ...params, batch, result });
     }
@@ -496,23 +499,14 @@ export class ModSyncService {
 
     const phase = validate ? 'verifying' : 'downloading';
     const label = modByWorkshopId.get(event.workshopId)?.name ?? event.workshopId;
-    const countPatch = () => {
-      const { done, failed } = batch.counts();
-      const completed = done + failed;
-      return {
-        phase,
-        completedItems: completed,
-        totalItems: batch.total,
-        percent: batch.total > 0 ? Math.round((completed / batch.total) * 100) : 0,
-        items: batch.snapshotItems(),
-      };
-    };
+    const patch = () => ({ phase, ...batch.progressPatch() });
 
     if (event.kind === 'workshop_start') {
       batch.begin(event.workshopId);
+      const progress = patch();
       onProgress(
-        { ...countPatch(), currentItem: label },
-        `${validate ? 'Verifying' : 'Downloading'} ${label}…`,
+        { ...progress, currentItem: label },
+        `${validate ? 'Verifying' : 'Downloading'} ${progress.currentIndex ?? '?'} of ${batch.total} mods: ${label}`,
       );
       return;
     }
@@ -520,12 +514,9 @@ export class ModSyncService {
     if (event.kind === 'workshop_success') {
       const mod = modByWorkshopId.get(event.workshopId);
       if (!mod || batch.isSettled(event.workshopId)) return;
-      this.finalizeBatchMod(params, mod);
+      this.finalizeBatchMod(params, mod, event.bytes);
       const { done, failed } = batch.counts();
-      onProgress(
-        { ...countPatch(), currentItem: mod.name },
-        `Completed ${done + failed}/${batch.total}: ${mod.name}`,
-      );
+      onProgress(patch(), `Completed ${done + failed}/${batch.total}: ${mod.name}`);
       return;
     }
 
@@ -533,7 +524,7 @@ export class ModSyncService {
       if (batch.isSettled(event.workshopId)) return;
       const reason = sanitizeReason(event.reason);
       batch.fail(event.workshopId, { reasonCode: 'STEAMCMD_ITEM_ERROR', reason }, 'downloading');
-      onProgress(countPatch(), `Failed ${label}: ${reason}`);
+      onProgress(patch(), `Failed ${label}: ${reason}`);
     }
   }
 
@@ -546,14 +537,15 @@ export class ModSyncService {
       onProgress: TaskRunContext['updateProgress'];
     },
     mod: ServerMod & { workshopId: string },
+    bytes?: number,
   ): void {
     const { server, workshopRoot, workshopAppId, batch, onProgress } = params;
     try {
       this.finalizeMod(server, mod, { workshopRoot, workshopAppId }, stage => {
         batch.setStage(mod.workshopId, stage);
-        onProgress({ items: batch.snapshotItems() });
+        onProgress(batch.progressPatch());
       });
-      batch.succeed(mod.workshopId);
+      batch.succeed(mod.workshopId, bytes);
     } catch (err) {
       const failure = classifyFinalizeError(err, 'linking');
       batch.fail(mod.workshopId, failure, failure.stage);

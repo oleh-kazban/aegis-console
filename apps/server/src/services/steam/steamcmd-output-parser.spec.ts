@@ -7,6 +7,23 @@ import {
 } from './steamcmd-output-parser';
 
 describe('steamcmd-output-parser', () => {
+  it.each([
+    ['without the bytes part', 'Success. Downloaded item 42 to "/w/42"'],
+    [
+      'with a byte count too large to be a safe integer',
+      'Success. Downloaded item 42 to "/w/42" (9007199254740993 bytes)',
+    ],
+    ['with a non-numeric byte count', 'Success. Downloaded item 42 to "/w/42" (many bytes)'],
+  ])('gives a Workshop success line %s no bytes', (_name, line) => {
+    expect(parseSteamCmdProgressLine(line)).toEqual({ kind: 'workshop_success', workshopId: '42' });
+  });
+
+  it('captures the bytes of a Workshop success line whose path has parentheses', () => {
+    expect(
+      parseSteamCmdProgressLine('Success. Downloaded item 42 to "/w (x86)/42" (2048 bytes)'),
+    ).toEqual({ kind: 'workshop_success', workshopId: '42', bytes: 2048 });
+  });
+
   it('parses Workshop download start, success, and failure lines', () => {
     expect(parseSteamCmdProgressLine('Downloading item 1559212036 ...')).toEqual({
       kind: 'workshop_start',
@@ -20,6 +37,7 @@ describe('steamcmd-output-parser', () => {
     ).toEqual({
       kind: 'workshop_success',
       workshopId: '1559212036',
+      bytes: 123456,
     });
 
     expect(parseSteamCmdProgressLine('ERROR! Download item 1559212036 failed (Timeout).')).toEqual({

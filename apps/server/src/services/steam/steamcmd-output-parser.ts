@@ -5,14 +5,15 @@ export interface LocalAppManifest {
 
 export type SteamCmdProgressEvent =
   | { kind: 'workshop_start'; workshopId: string }
-  | { kind: 'workshop_success'; workshopId: string }
+  | { kind: 'workshop_success'; workshopId: string; bytes?: number }
   | { kind: 'workshop_error'; workshopId: string; reason: string }
   | { kind: 'app_progress'; phase: string; percent: number }
   | { kind: 'app_success'; appId: string }
   | { kind: 'app_error'; appId: string; reason: string };
 
 const WORKSHOP_START_RE = /Downloading item\s+(\d{1,20})\s*\.\.\./i;
-const WORKSHOP_SUCCESS_RE = /Success\.\s*Downloaded item\s+(\d{1,20})\b/i;
+const WORKSHOP_SUCCESS_RE =
+  /Success\.\s*Downloaded item\s+(\d{1,20})\b(?:.*\((\d{1,15}) bytes\))?/i;
 const WORKSHOP_ERROR_RE = /ERROR!\s*Download item\s+(\d{1,20})\s+failed\s*\(([^)]+)\)/i;
 const APP_PROGRESS_RE =
   /Update state \([^)]{1,32}\) ([^,\r\n]{1,64}), progress: (\d{1,3}(?:\.\d{1,4})?)/i;
@@ -28,7 +29,12 @@ export function parseSteamCmdProgressLine(line: string): SteamCmdProgressEvent |
 
   const wsOk = WORKSHOP_SUCCESS_RE.exec(line);
   if (wsOk?.[1]) {
-    return { kind: 'workshop_success', workshopId: wsOk[1] };
+    const bytes = wsOk[2] ? Number(wsOk[2]) : undefined;
+    return {
+      kind: 'workshop_success',
+      workshopId: wsOk[1],
+      ...(bytes !== undefined ? { bytes } : {}),
+    };
   }
 
   const wsErr = WORKSHOP_ERROR_RE.exec(line);

@@ -45,6 +45,8 @@ interface InternalTask {
   workshopIds: readonly string[];
   controller: AbortController;
   lastBroadcastAt: number;
+  /** Sends the latest DTO once the throttle window ends, so a skipped update is not lost. */
+  trailingTimer?: NodeJS.Timeout;
 }
 
 /**
@@ -150,8 +152,11 @@ export class BackgroundTaskRegistry {
         const now = Date.now();
         const phaseChanged = patch.phase !== undefined && patch.phase !== prevPhase;
         if (phaseChanged || now - entry.lastBroadcastAt >= PROGRESS_BROADCAST_MIN_INTERVAL_MS) {
+          this.clearTrailing(entry);
           entry.lastBroadcastAt = now;
           this.broadcast(entry.dto);
+        } else {
+          this.armTrailing(entry, now);
         }
       },
     };
@@ -222,6 +227,7 @@ export class BackgroundTaskRegistry {
 
   public close(): void {
     for (const entry of this.tasks.values()) {
+      this.clearTrailing(entry);
       if (entry.dto.state === 'running') {
         entry.controller.abort();
       }
@@ -240,6 +246,7 @@ export class BackgroundTaskRegistry {
     },
   ): void {
     if (entry.dto.state !== 'running') return;
+    this.clearTrailing(entry);
     entry.dto = {
       ...entry.dto,
       ...(outcome.partial ? { partial: true } : {}),
@@ -256,6 +263,23 @@ export class BackgroundTaskRegistry {
     }
     entry.lastBroadcastAt = Date.now();
     this.broadcast(entry.dto);
+  }
+
+  private armTrailing(entry: InternalTask, now: number): void {
+    if (entry.trailingTimer) return;
+    const remaining = PROGRESS_BROADCAST_MIN_INTERVAL_MS - (now - entry.lastBroadcastAt);
+    entry.trailingTimer = setTimeout(() => {
+      entry.trailingTimer = undefined;
+      entry.lastBroadcastAt = Date.now();
+      this.broadcast(entry.dto);
+    }, remaining);
+    entry.trailingTimer.unref();
+  }
+
+  private clearTrailing(entry: InternalTask): void {
+    if (!entry.trailingTimer) return;
+    clearTimeout(entry.trailingTimer);
+    entry.trailingTimer = undefined;
   }
 
   private broadcast(task: BackgroundTaskDto): void {

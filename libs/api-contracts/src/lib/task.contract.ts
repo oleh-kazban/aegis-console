@@ -54,6 +54,8 @@ export const backgroundTaskItemSchema = z.object({
   failedAtStage: modTaskStageSchema.optional(),
   reasonCode: z.string().optional(),
   reason: z.string().max(MAX_TASK_ITEM_REASON_LENGTH).optional(),
+  /** When the current stage began; absent while queued. */
+  stageStartedAt: z.iso.datetime().optional(),
 });
 export type BackgroundTaskItemDto = z.infer<typeof backgroundTaskItemSchema>;
 
@@ -63,6 +65,8 @@ export const backgroundTaskProgressSchema = z.object({
   currentItem: z.string().nullable().optional(),
   completedItems: z.number().int().nonnegative().optional(),
   totalItems: z.number().int().nonnegative().optional(),
+  /** 1-based position of the mod being processed. */
+  currentIndex: z.number().int().positive().optional(),
   items: z.array(backgroundTaskItemSchema).max(MAX_TASK_ITEMS).optional(),
 });
 export type BackgroundTaskProgressDto = z.infer<typeof backgroundTaskProgressSchema>;

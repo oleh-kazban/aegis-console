@@ -815,8 +815,16 @@ describe('ModSyncService', () => {
           ['200', 'queued'],
           ['300', 'queued'],
         ]);
+        const stageStartedAt = expect.stringMatching(/^\d{4}-\d{2}-\d{2}T[\d:.]+Z$/);
         expect(task?.progress.items).toEqual([
-          { modId: mods[0].id, workshopId: '100', name: 'Mod 1', stage: 'done', outcome: 'done' },
+          {
+            modId: mods[0].id,
+            workshopId: '100',
+            name: 'Mod 1',
+            stage: 'done',
+            outcome: 'done',
+            stageStartedAt,
+          },
           {
             modId: mods[1].id,
             workshopId: '200',
@@ -826,8 +834,16 @@ describe('ModSyncService', () => {
             failedAtStage: 'linking',
             reasonCode: 'REAL_FOLDER_EXISTS',
             reason: REASON_TEXT.REAL_FOLDER_EXISTS,
+            stageStartedAt,
           },
-          { modId: mods[2].id, workshopId: '300', name: 'Mod 3', stage: 'done', outcome: 'done' },
+          {
+            modId: mods[2].id,
+            workshopId: '300',
+            name: 'Mod 3',
+            stage: 'done',
+            outcome: 'done',
+            stageStartedAt,
+          },
         ]);
       });
 
@@ -866,6 +882,217 @@ describe('ModSyncService', () => {
           failedAtStage: 'downloading',
           reasonCode: 'STEAMCMD_ITEM_ERROR',
           reason: 'Timeout',
+        });
+      });
+
+      describe('progress and stages (AC-19..AC-26)', () => {
+        type Snap = {
+          line: string;
+          message: string | null | undefined;
+          progress: NonNullable<ReturnType<BackgroundTaskRegistry['get']>>['progress'];
+        };
+
+        /** Feeds `lines` one by one and records the task state after each. */
+        async function runLines(opts: {
+          count: number;
+          lines: string[];
+          action?: 'download' | 'verify';
+          sizes?: (n: number) => number | null;
+        }) {
+          const h = harness();
+          const snaps: Snap[] = [];
+          try {
+            const mods: ServerMod[] = [];
+            for (let n = 1; n <= opts.count; n++) {
+              mods.push(h.addMod(n, { sizeBytes: opts.sizes ? opts.sizes(n) : null }));
+              fs.mkdirSync(contentOf(n), { recursive: true });
+            }
+            vi.mocked(h.runner.runSession).mockImplementationOnce(async ({ onLine }) => {
+              for (const line of opts.lines) {
+                onLine?.(line);
+                const task = h.taskRegistry.list()[0];
+                snaps.push({ line, message: task?.message, progress: task?.progress });
+              }
+              return { code: 0, output: '', cancelled: false, stalled: false };
+            });
+            const started =
+              opts.action === 'verify'
+                ? await h.service.verifyMods(h.server, {})
+                : await h.service.downloadBatch(h.server, {
+                    scope: 'selected',
+                    modIds: mods.map(m => m.id),
+                  });
+            await vi.waitFor(() =>
+              expect(h.taskRegistry.get(started.id)?.state).not.toBe('running'),
+            );
+            return { snaps, task: h.taskRegistry.get(started.id), mods };
+          } finally {
+            h.dbInst.close();
+          }
+        }
+
+        it('shows "Downloading N of X mods: <name>" with the 1-based position (AC-19)', async () => {
+          const { snaps } = await runLines({
+            count: 2,
+            lines: ['Downloading item 100 ...', okLine(1), 'Downloading item 200 ...'],
+          });
+
+          expect(snaps[0].message).toBe('Downloading 1 of 2 mods: Mod 1');
+          expect(snaps[0].progress).toMatchObject({
+            currentIndex: 1,
+            currentItem: 'Mod 1',
+            totalItems: 2,
+            phase: 'downloading',
+          });
+          expect(snaps[1].message).toBe('Completed 1/2: Mod 1');
+          expect(snaps[2].message).toBe('Downloading 2 of 2 mods: Mod 2');
+          expect(snaps[2].progress.currentIndex).toBe(2);
+        });
+
+        it('shows "Verifying N of X mods: <name>" for a verify run with the same stages (AC-26)', async () => {
+          const { snaps, task } = await runLines({
+            count: 2,
+            action: 'verify',
+            lines: ['Downloading item 100 ...', okLine(1)],
+          });
+
+          expect(snaps[0].message).toBe('Verifying 1 of 2 mods: Mod 1');
+          expect(snaps[0].progress.phase).toBe('verifying');
+          expect(snaps[0].progress.items?.[0].stage).toBe('downloading');
+          expect(snaps[0].progress.items?.[0].stageStartedAt).toEqual(expect.any(String));
+          expect(snaps[1].progress.percent).toBe(50);
+          expect(task?.state).toBe('succeeded');
+        });
+
+        it('publishes the failed stage of a mod SteamCMD never reported on in the final items', async () => {
+          const { task } = await runLines({ count: 2, lines: [okLine(1)] });
+          expect(task?.progress.items?.map(i => i.stage)).toEqual(['done', 'failed']);
+          expect(task?.progress.items?.[1]).toMatchObject({ reasonCode: 'NO_RESULT' });
+        });
+
+        it('publishes every unreported mod as failed in the final items when the whole batch fails', async () => {
+          const { task } = await runLines({ count: 2, lines: [] });
+
+          expect(task?.state).toBe('failed');
+          expect(task?.progress.items?.map(i => i.stage)).toEqual(['failed', 'failed']);
+          expect(task?.progress.items?.map(i => i.reasonCode)).toEqual(['NO_RESULT', 'NO_RESULT']);
+        });
+
+        it('keeps the current mod and index from the batch when a Success line has no Downloading line first', async () => {
+          const { snaps } = await runLines({ count: 2, lines: [okLine(1)] });
+          expect(snaps[0].progress.currentItem).toBeFalsy();
+          expect(snaps[0].progress.currentIndex).toBeFalsy();
+        });
+
+        it('does not move the current mod to the one that just succeeded', async () => {
+          const { snaps } = await runLines({
+            count: 2,
+            lines: ['Downloading item 200 ...', okLine(1)],
+          });
+          expect(snaps[1].progress).toMatchObject({ currentItem: 'Mod 2', currentIndex: 2 });
+        });
+
+        it('stamps stageStartedAt on the current mod and leaves queued mods without it (AC-20)', async () => {
+          const { snaps } = await runLines({ count: 2, lines: ['Downloading item 100 ...'] });
+
+          const [current, queued] = snaps[0].progress.items ?? [];
+          expect(current).toMatchObject({ stage: 'downloading' });
+          expect(Date.parse(current.stageStartedAt ?? '')).not.toBeNaN();
+          expect(queued).toMatchObject({ stage: 'queued' });
+          expect(queued).not.toHaveProperty('stageStartedAt');
+        });
+
+        it('weights the percent by the stored sizes (AC-23)', async () => {
+          const { snaps } = await runLines({
+            count: 2,
+            sizes: n => (n === 1 ? 300 : 100),
+            lines: [okLine(1)],
+          });
+          expect(snaps[0].progress).toMatchObject({ percent: 75, completedItems: 1 });
+        });
+
+        it('lets the Success-line bytes replace the stored size (AC-21)', async () => {
+          const { snaps } = await runLines({
+            count: 2,
+            sizes: () => 100,
+            lines: ['Success. Downloaded item 100 to "x" (300 bytes)'],
+          });
+          expect(snaps[0].progress.percent).toBe(75);
+        });
+
+        it('keeps the stored size when the Success line has no bytes (AC-21)', async () => {
+          const { snaps } = await runLines({
+            count: 2,
+            sizes: () => 100,
+            lines: ['Success. Downloaded item 100 to "x"'],
+          });
+          expect(snaps[0].progress.percent).toBe(50);
+        });
+
+        it('counts a failed mod as settled in the percent (AC-25)', async () => {
+          const { snaps } = await runLines({
+            count: 2,
+            sizes: () => 100,
+            lines: ['ERROR! Download item 100 failed (Timeout).'],
+          });
+          expect(snaps[0].progress).toMatchObject({ percent: 50, completedItems: 1 });
+        });
+
+        it('falls back to the settled count when no size is known (AC-24)', async () => {
+          const { snaps } = await runLines({ count: 4, lines: [okLine(1)] });
+          expect(snaps[0].progress.percent).toBe(25);
+        });
+
+        it('pushes the full progress patch on every finalize stage change (AC-20, AC-26)', async () => {
+          const stages: {
+            stage: string | undefined;
+            progress: Snap['progress'] | undefined;
+          }[] = [];
+          const original = ModSyncService.prototype.finalizeMod;
+          const h = harness();
+          try {
+            h.addMod(1);
+            h.addMod(2);
+            fs.mkdirSync(contentOf(1), { recursive: true });
+            fs.mkdirSync(contentOf(2), { recursive: true });
+            vi.spyOn(h.service, 'finalizeMod').mockImplementation((server, mod, roots, onStage) => {
+              original.call(h.service, server, mod, roots, stage => {
+                onStage?.(stage);
+                const task = h.taskRegistry.list()[0];
+                stages.push({
+                  stage: task?.progress.items?.find(i => i.workshopId === '100')?.stage,
+                  progress: task?.progress,
+                });
+              });
+            });
+            vi.mocked(h.runner.runSession).mockImplementationOnce(async ({ onLine }) => {
+              onLine?.('Downloading item 100 ...');
+              onLine?.(okLine(1));
+              return { code: 0, output: '', cancelled: false, stalled: false };
+            });
+            const started = await h.service.downloadBatch(h.server, {
+              scope: 'selected',
+              modIds: [modId(1), modId(2)],
+            });
+            await vi.waitFor(() =>
+              expect(h.taskRegistry.get(started.id)?.state).not.toBe('running'),
+            );
+          } finally {
+            vi.restoreAllMocks();
+            h.dbInst.close();
+          }
+
+          expect(stages.map(s => s.stage)).toEqual(['linking', 'keys']);
+          for (const { progress } of stages) {
+            expect(progress).toMatchObject({
+              currentIndex: 1,
+              currentItem: 'Mod 1',
+              totalItems: 2,
+              completedItems: 0,
+              percent: 0,
+            });
+            expect(progress?.items).toHaveLength(2);
+          }
         });
       });
 
