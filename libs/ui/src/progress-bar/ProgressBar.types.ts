@@ -35,6 +35,13 @@ interface ProgressBarBaseProps extends Omit<HTMLAttributes<HTMLDivElement>, 'chi
   indeterminate?: boolean;
 
   /**
+   * Work is in progress: keeps the value and adds a moving highlight over the fill.
+   * Ignored when `indeterminate` is set; hidden under `prefers-reduced-motion`.
+   * @default false
+   */
+  active?: boolean;
+
+  /**
    * Semantic color variant for the active progress indicator.
    * @default 'primary'
    */
@@ -58,6 +65,12 @@ interface ProgressBarBaseProps extends Omit<HTMLAttributes<HTMLDivElement>, 'chi
    * Overrides default percentage display.
    */
   valueLabel?: ReactNode;
+
+  /**
+   * Text for `aria-valuetext` only (e.g. "42%, in progress"); the visible label is unaffected.
+   * Defaults to the visible value label or the percentage.
+   */
+  ariaValueText?: string;
 
   /** Optional supporting description text rendered below the track */
   helperText?: ReactNode;
