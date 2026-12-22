@@ -13,6 +13,8 @@ const STEAMCMD_URLS: Readonly<Record<'win32' | 'linux', string>> = {
 };
 
 const MAX_ARCHIVE_BYTES = 50 * 1024 * 1024;
+const MAX_UNCOMPRESSED_BYTES = 256 * 1024 * 1024;
+const MAX_ARCHIVE_ENTRIES = 10_000;
 const DOWNLOAD_TIMEOUT_MS = 60_000;
 const TAR_BLOCK_SIZE = 512;
 
@@ -30,6 +32,8 @@ export interface InstallSteamCmdOptions {
   targetDir: string;
   platform?: NodeJS.Platform;
   fetchFn?: FetchLike;
+  /** Checked synchronously right before the swap; true refuses the install with 409. */
+  isBusy?: () => boolean;
 }
 
 function assertSafeEntryPath(
@@ -46,6 +50,17 @@ function assertSafeEntryPath(
     );
   }
   const segments = cleaned.split('/').filter(Boolean);
+  if (
+    platform === 'win32' &&
+    (cleaned.includes(':') ||
+      segments.some(seg => /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\..*)?$/i.test(seg)))
+  ) {
+    throw new ServiceError(
+      502,
+      'STEAMCMD_INSTALL_FAILED',
+      `Archive contains unsafe entry path: '${entryName}'.`,
+    );
+  }
   if (segments.some(seg => seg === '..')) {
     throw new ServiceError(
       502,
@@ -71,7 +86,22 @@ export function extractZipSafely(
   platform: NodeJS.Platform = process.platform,
 ): void {
   const destReal = fs.realpathSync(destDir);
-  const entries = unzipSync(archive);
+  let count = 0;
+  let total = 0;
+  const entries = unzipSync(archive, {
+    filter: file => {
+      count += 1;
+      total += file.originalSize;
+      if (count > MAX_ARCHIVE_ENTRIES || total > MAX_UNCOMPRESSED_BYTES) {
+        throw new ServiceError(
+          502,
+          'STEAMCMD_INSTALL_FAILED',
+          'SteamCMD archive exceeds the extraction entry or size limit.',
+        );
+      }
+      return true;
+    },
+  });
   for (const [name, data] of Object.entries(entries)) {
     if (name.endsWith('/')) continue;
     const outPath = assertSafeEntryPath(name, destReal, platform);
@@ -80,10 +110,24 @@ export function extractZipSafely(
   }
 }
 
-function readTarString(buf: Buffer, start: number, length: number): string {
+function readTarString(buf: Buffer, start: number, length: number, strict = false): string {
   const slice = buf.subarray(start, start + length);
   const nul = slice.indexOf(0);
+  if (strict && nul !== -1 && slice.subarray(nul).some(byte => byte !== 0)) {
+    throw new ServiceError(502, 'STEAMCMD_INSTALL_FAILED', 'Corrupted SteamCMD tar archive.');
+  }
   return slice.subarray(0, nul === -1 ? length : nul).toString('utf8');
+}
+
+function parseTarHeader(header: Buffer): { fullName: string; size: number; typeFlag: number } {
+  const rawName = readTarString(header, 0, 100, true);
+  const prefix = readTarString(header, 345, 155, true);
+  const sizeOctal = readTarString(header, 124, 12).trim();
+  return {
+    fullName: prefix ? `${prefix}/${rawName}` : rawName,
+    size: sizeOctal ? Number.parseInt(sizeOctal, 8) : 0,
+    typeFlag: header[156],
+  };
 }
 
 /**
@@ -95,9 +139,20 @@ export function extractTarGzSafely(
   destDir: string,
   platform: NodeJS.Platform = process.platform,
 ): void {
-  const tar = zlib.gunzipSync(archive);
+  let tar: Buffer;
+  try {
+    tar = zlib.gunzipSync(archive, { maxOutputLength: MAX_UNCOMPRESSED_BYTES });
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code !== 'ERR_BUFFER_TOO_LARGE') throw err;
+    throw new ServiceError(
+      502,
+      'STEAMCMD_INSTALL_FAILED',
+      'SteamCMD tar archive exceeds the extraction size limit.',
+    );
+  }
   const destReal = fs.realpathSync(destDir);
   let offset = 0;
+  let entryCount = 0;
 
   while (offset + TAR_BLOCK_SIZE <= tar.length) {
     const header = tar.subarray(offset, offset + TAR_BLOCK_SIZE);
@@ -108,12 +163,15 @@ export function extractTarGzSafely(
       break;
     }
 
-    const rawName = readTarString(header, 0, 100);
-    const prefix = readTarString(header, 345, 155);
-    const fullName = prefix ? `${prefix}/${rawName}` : rawName;
-    const sizeOctal = readTarString(header, 124, 12).trim();
-    const size = sizeOctal ? Number.parseInt(sizeOctal, 8) : 0;
-    const typeFlag = header[156];
+    entryCount += 1;
+    if (entryCount > MAX_ARCHIVE_ENTRIES) {
+      throw new ServiceError(
+        502,
+        'STEAMCMD_INSTALL_FAILED',
+        'SteamCMD archive exceeds the extraction entry or size limit.',
+      );
+    }
+    const { fullName, size, typeFlag } = parseTarHeader(header);
 
     if (!Number.isFinite(size) || size < 0 || offset + size > tar.length) {
       throw new ServiceError(502, 'STEAMCMD_INSTALL_FAILED', 'Corrupted SteamCMD tar archive.');
@@ -174,6 +232,31 @@ async function downloadArchive(url: string, fetchFn: FetchLike): Promise<Uint8Ar
   }
 }
 
+/** Moves the old target aside, renames staging in, then deletes the old one; restores it if the rename fails. */
+function swapDirectory(stagingDir: string, targetDir: string): void {
+  const hadOld = fs.existsSync(targetDir);
+  const asideDir = `${targetDir}.old-${crypto.randomUUID()}`;
+  if (hadOld) {
+    fs.renameSync(targetDir, asideDir);
+  }
+  try {
+    fs.renameSync(stagingDir, targetDir);
+  } catch (err) {
+    if (hadOld) {
+      fs.renameSync(asideDir, targetDir);
+    }
+    throw err;
+  }
+  if (hadOld) {
+    // Best effort: a leftover folder next to the target is harmless.
+    try {
+      fs.rmSync(asideDir, { recursive: true, force: true, maxRetries: 3 });
+    } catch {
+      // The swap already succeeded; a locked old folder (EBUSY) must not fail the install.
+    }
+  }
+}
+
 /**
  * Downloads Valve's official SteamCMD archive, extracts it atomically into `targetDir`,
  * ensures executable permissions on Linux, and returns the installed binary path.
@@ -213,6 +296,7 @@ export async function installSteamCmd(options: InstallSteamCmdOptions): Promise<
       );
     }
 
+    /* v8 ignore if -- @preserve: linux-only chmod, not reachable on a win32 host because path containment is platform-specific */
     if (platform === 'linux') {
       fs.chmodSync(stagedBinary, 0o700);
       const linux32Bin = path.join(stagingDir, 'linux32', 'steamcmd');
@@ -221,10 +305,15 @@ export async function installSteamCmd(options: InstallSteamCmdOptions): Promise<
       }
     }
 
-    if (fs.existsSync(targetDir)) {
-      fs.rmSync(targetDir, { recursive: true, force: true });
+    // Synchronous from this check to the swap: nothing can start SteamCMD in between.
+    if (options.isBusy?.()) {
+      throw new ServiceError(
+        409,
+        'TASK_CONCURRENCY_CONFLICT',
+        'SteamCMD became busy during the download. Try the install again.',
+      );
     }
-    fs.renameSync(stagingDir, targetDir);
+    swapDirectory(stagingDir, targetDir);
 
     return path.join(targetDir, expectedBinary);
   } catch (err) {

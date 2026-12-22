@@ -23,6 +23,7 @@ import {
 
 import { toSafeIso } from '../../utils/iso-date';
 import { ServiceError } from '../service-error';
+import type { BackgroundTaskRegistry } from '../tasks/task-registry.service';
 
 import { detectSteamCmdCandidates, type DetectSteamCmdOptions } from './steam-detect.service';
 import { SteamHealthService } from './steam-health.service';
@@ -45,6 +46,7 @@ export interface SteamSettingsServiceDeps {
   pathService?: SteamPathService;
   runner?: SteamRunnerService;
   health?: SteamHealthService;
+  taskRegistry?: Pick<BackgroundTaskRegistry, 'isSteamCmdBusy'>;
   steamCmdDir?: string;
   detectFn?: (options: DetectSteamCmdOptions) => Promise<SteamCmdDetectResponseDto['candidates']>;
   installFn?: (options: InstallSteamCmdOptions) => Promise<string>;
@@ -213,6 +215,7 @@ function resolveEncryptionSecrets(
 /** Steam settings rules: defaults, path checks, vault encryption, session and diagnostics. */
 export class SteamSettingsService {
   private readonly healthService: SteamHealthService;
+  private installing = false;
 
   constructor(private readonly deps: SteamSettingsServiceDeps) {
     this.healthService = deps.health ?? new SteamHealthService(deps.db);
@@ -252,8 +255,28 @@ export class SteamSettingsService {
       );
     }
 
+    // Install replaces the managed directory, which running SteamCMD tasks and sessions use.
+    if (this.installing || this.runner.isBusy() || this.deps.taskRegistry?.isSteamCmdBusy()) {
+      throw new ServiceError(
+        409,
+        'TASK_CONCURRENCY_CONFLICT',
+        'SteamCMD is in use by another task or install. Wait for it to finish and try again.',
+      );
+    }
+
     const install = this.deps.installFn ?? installSteamCmd;
-    const installedPath = await install({ targetDir });
+    this.runner.beginInstall();
+    this.installing = true;
+    let installedPath: string;
+    try {
+      installedPath = await install({
+        targetDir,
+        isBusy: () => Boolean(this.deps.taskRegistry?.isSteamCmdBusy()),
+      });
+    } finally {
+      this.installing = false;
+      this.runner.endInstall();
+    }
 
     this.getOrCreateDefaultSettings();
     this.deps.db
