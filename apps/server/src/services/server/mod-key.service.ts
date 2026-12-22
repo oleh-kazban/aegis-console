@@ -133,12 +133,21 @@ export class ModKeyService {
       .where(and(eq(serverModKeys.serverId, server.id), eq(serverModKeys.modId, mod.id)))
       .all();
 
+    // Case-insensitive name lookup: on case-sensitive filesystems `dayz.bikey` must match `DayZ.BiKey`.
+    let keysOnDisk = new Map<string, string>();
+    try {
+      keysOnDisk = new Map(fs.readdirSync(keysDirReal).map(name => [name.toLowerCase(), name]));
+    } catch {
+      // Unreadable keys dir: treat as empty, the copy below surfaces any real error.
+    }
+
     const now = new Date();
     for (const bikey of discovered) {
       this.syncSingleKey({
         serverId: server.id,
         modId: mod.id,
         keysDirReal,
+        keysOnDisk,
         bikey,
         existingForMod,
         now,
@@ -161,12 +170,14 @@ export class ModKeyService {
     serverId: string;
     modId: string;
     keysDirReal: string;
+    keysOnDisk: ReadonlyMap<string, string>;
     bikey: DiscoveredBikey;
     existingForMod: (typeof serverModKeys.$inferSelect)[];
     now: Date;
     summary: ModKeySyncSummary;
   }): void {
-    const { serverId, modId, keysDirReal, bikey, existingForMod, now, summary } = params;
+    const { serverId, modId, keysDirReal, keysOnDisk, bikey, existingForMod, now, summary } =
+      params;
     const targetPath = path.join(keysDirReal, bikey.fileName);
     /* v8 ignore if -- @preserve: unreachable, bikey.fileName comes from readdir so it holds no separators or dot segments */
     if (!isPathContainedWithin(targetPath, keysDirReal, this.platform, false)) {
@@ -184,7 +195,8 @@ export class ModKeyService {
       )
       .all();
 
-    const targetExists = safeLstat(targetPath).exists;
+    const onDiskName = keysOnDisk.get(bikey.fileNameLower);
+    const targetExists = onDiskName !== undefined;
     if (targetExists && ownedByAnyMod.length === 0) {
       summary.skippedExternal.push(bikey.fileName);
       return;
@@ -193,7 +205,7 @@ export class ModKeyService {
     const alreadySameHashOnDisk =
       targetExists && ownedByAnyMod.some(row => row.sha256 === bikey.sha256);
     if (!alreadySameHashOnDisk) {
-      fs.copyFileSync(bikey.sourcePath, targetPath);
+      fs.copyFileSync(bikey.sourcePath, path.join(keysDirReal, onDiskName ?? bikey.fileName));
       summary.copied.push(bikey.fileName);
     }
 

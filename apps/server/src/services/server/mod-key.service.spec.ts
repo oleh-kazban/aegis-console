@@ -195,6 +195,57 @@ describe('ModKeyService', () => {
       }
     });
 
+    it('updates a ledger-owned key at its existing on-disk casing without adding a second file', () => {
+      const { dbInst, server, addMod, writeKey, service } = setup();
+      try {
+        const mod = addMod(1);
+        writeKey(1, 'own.bikey', 'V1');
+        service.syncModKeys(server, mod);
+        fs.renameSync(
+          path.join(installPath, 'keys', 'own.bikey'),
+          path.join(installPath, 'keys', 'OWN.BIKEY'),
+        );
+        writeKey(1, 'own.bikey', 'V2');
+
+        const summary = service.syncModKeys(server, mod);
+
+        expect(summary.copied).toEqual(['own.bikey']);
+        expect(fs.readdirSync(path.join(installPath, 'keys')).sort()).toEqual([
+          'OWN.BIKEY',
+          'dayz.bikey',
+        ]);
+        expect(keyOnDisk('OWN.BIKEY')).toBe('V2');
+      } finally {
+        dbInst.close();
+      }
+    });
+
+    it('copies the mod key under its own name when the keys directory listing fails', () => {
+      const { dbInst, server, addMod, writeKey, service } = setup();
+      const realReaddir = fs.readdirSync.bind(fs);
+      try {
+        const mod = addMod(1);
+        writeKey(1, 'fresh.bikey', 'FRESH');
+        vi.spyOn(fs, 'readdirSync').mockImplementation(((dir: fs.PathLike, ...rest: unknown[]) => {
+          if (
+            path.basename(String(dir)) === 'keys' &&
+            path.basename(path.dirname(String(dir))) === 'server'
+          ) {
+            throw Object.assign(new Error('EACCES: permission denied'), { code: 'EACCES' });
+          }
+          return (realReaddir as (...a: unknown[]) => unknown)(dir, ...rest);
+        }) as typeof fs.readdirSync);
+
+        const summary = service.syncModKeys(server, mod);
+
+        expect(summary.copied).toEqual(['fresh.bikey']);
+        expect(keyOnDisk('fresh.bikey')).toBe('FRESH');
+      } finally {
+        vi.restoreAllMocks();
+        dbInst.close();
+      }
+    });
+
     it('never deletes an external key when the mod is removed or its key disappears', () => {
       const { dbInst, server, addMod, writeKey, service } = setup();
       try {

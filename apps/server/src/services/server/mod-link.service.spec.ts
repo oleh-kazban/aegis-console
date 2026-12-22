@@ -192,13 +192,17 @@ describe('mod-link.service', () => {
 
   describe('normalizeLinuxModCase', () => {
     it('lowercases nested file and directory names', () => {
-      fs.mkdirSync(path.join(workshopDir, 'Addons', 'Sub'), { recursive: true });
-      fs.writeFileSync(path.join(workshopDir, 'Addons', 'Sub', 'Data.PBO'), 'x');
+      // Own directory: the shared one already holds `addons`, which would collide with `Addons`.
+      const mixedDir = path.join(tmpDir, 'mixed-case-mod');
+      fs.mkdirSync(path.join(mixedDir, 'Addons', 'Sub'), { recursive: true });
+      fs.writeFileSync(path.join(mixedDir, 'Addons', 'Sub', 'Data.PBO'), 'x');
+      fs.writeFileSync(path.join(mixedDir, 'meta.cpp'), 'publishedid = 1;\n');
 
-      normalizeLinuxModCase(workshopDir);
+      normalizeLinuxModCase(mixedDir);
 
-      expect(fs.existsSync(path.join(workshopDir, 'addons', 'sub', 'data.pbo'))).toBe(true);
-      expect(fs.readdirSync(workshopDir).sort()).toEqual(['addons', 'meta.cpp']);
+      expect(fs.readdirSync(mixedDir).sort()).toEqual(['addons', 'meta.cpp']);
+      expect(fs.readdirSync(path.join(mixedDir, 'addons'))).toEqual(['sub']);
+      expect(fs.readdirSync(path.join(mixedDir, 'addons', 'sub'))).toEqual(['data.pbo']);
     });
 
     it('refuses with 409 and renames nothing when two entries differ only by case', () => {

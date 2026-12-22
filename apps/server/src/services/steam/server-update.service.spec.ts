@@ -275,7 +275,11 @@ describe('ServerUpdateService', () => {
       let backupsAtStart: string[] = [];
       await runTask('update', async () => {
         const dir = path.join(backupRoot, '00000000-0000-4000-8000-000000000001');
-        backupsAtStart = fs.existsSync(dir) ? fs.readdirSync(dir) : [];
+        try {
+          backupsAtStart = fs.readdirSync(dir);
+        } catch {
+          backupsAtStart = [];
+        }
         return ok;
       });
 
@@ -285,13 +289,20 @@ describe('ServerUpdateService', () => {
 
     it('writes nothing and adds no note when serverDZ.cfg is unchanged', async () => {
       fs.writeFileSync(cfgPath, ORIGINAL);
-      const before = fs.statSync(cfgPath).mtimeMs;
+      // Pin the mtime in the past: any rewrite would move it to now.
+      const pinned = new Date('2020-01-01T00:00:00Z');
+      fs.utimesSync(cfgPath, pinned, pinned);
       const { task } = await runTask('update', async () => ok);
 
       expect(task.state).toBe('succeeded');
       expect(task.message).not.toContain('restored');
-      expect(fs.readFileSync(cfgPath, 'utf8')).toBe(ORIGINAL);
-      expect(fs.statSync(cfgPath).mtimeMs).toBe(before);
+      const fd = fs.openSync(cfgPath, 'r');
+      try {
+        expect(fs.fstatSync(fd).mtimeMs).toBe(pinned.getTime());
+        expect(fs.readFileSync(fd, 'utf8')).toBe(ORIGINAL);
+      } finally {
+        fs.closeSync(fd);
+      }
     });
 
     it('leaves a serverDZ.cfg created by the update when none existed before', async () => {
