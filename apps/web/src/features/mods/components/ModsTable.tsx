@@ -2,7 +2,7 @@ import { useTranslation } from 'react-i18next';
 
 import { Box, Plus } from 'lucide-react';
 
-import type { ServerModDto } from '@aegis/api-contracts';
+import type { BackgroundTaskItemDto, ServerModDto } from '@aegis/api-contracts';
 import {
   Button,
   Table,
@@ -81,6 +81,8 @@ function ModTableRow({
   isServerLocked,
   isWorkshopReady,
   canReorder,
+  stageItem,
+  now,
   isDragging,
   dropIndicator,
   itemProps,
@@ -102,6 +104,8 @@ function ModTableRow({
     isServerLocked,
     isWorkshopReady,
     canReorder,
+    stageItem,
+    now,
     handleProps,
     onToggleEnabled,
     onEdit,
@@ -141,6 +145,8 @@ export function ModsTable({
   isWorkshopReady,
   canReorder,
   sortable,
+  stageItems,
+  now,
   onToggleEnabled,
   onEdit,
   onMarkSynced,
@@ -161,6 +167,9 @@ export function ModsTable({
   isWorkshopReady?: boolean;
   canReorder: boolean;
   sortable: ReturnType<typeof useSortableList<ServerModDto>>;
+  /** Per-mod stage of the running task, by mod id. */
+  stageItems?: ReadonlyMap<string, BackgroundTaskItemDto>;
+  now?: number;
   onToggleEnabled: (mod: ServerModDto, enabled: boolean) => void;
   onEdit: (mod: ServerModDto) => void;
   onMarkSynced: (mod: ServerModDto) => void;
@@ -217,6 +226,8 @@ export function ModsTable({
               isServerLocked={isServerLocked}
               isWorkshopReady={isWorkshopReady}
               canReorder={canReorder}
+              stageItem={stageItems?.get(mod.id)}
+              now={now}
               isDragging={isItemDragging(mod.id)}
               dropIndicator={getItemDropIndicator(mod.id)}
               itemProps={getItemProps(mod.id)}

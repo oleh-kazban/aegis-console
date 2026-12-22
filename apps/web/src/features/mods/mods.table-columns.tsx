@@ -12,16 +12,24 @@ import {
   Trash2,
 } from 'lucide-react';
 
-import { MOD_SOURCE_TYPE, type ServerModDto } from '@aegis/api-contracts';
+import {
+  type BackgroundTaskItemDto,
+  MOD_SOURCE_TYPE,
+  type ModTaskStage,
+  type ServerModDto,
+} from '@aegis/api-contracts';
 import {
   DotsFloatingMenu,
   type DotsFloatingMenuOption,
+  Loader,
   StatusTag,
   type TableAlign,
   Tag,
+  type TagColor,
   Toggle,
   type useSortableList,
 } from '@aegis/ui';
+import { findCurrentItem, formatStageWithTime } from '@aegis/web/core/format-elapsed';
 import { i18n } from '@aegis/web/core/i18n';
 import { PINNED_CELL, PINNED_HEAD, PINNED_MENU } from '@aegis/web/core/table-columns';
 
@@ -151,6 +159,25 @@ export function buildModRowMenuOptions(params: {
   return options;
 }
 
+const STAGE_TAG_COLOR: Record<ModTaskStage, TagColor> = {
+  queued: 'default',
+  downloading: 'info',
+  linking: 'info',
+  keys: 'info',
+  done: 'success',
+  failed: 'danger',
+};
+
+function renderStageTag(item: BackgroundTaskItemDto, now: number): ReactNode {
+  const isCurrent = findCurrentItem([item]) !== undefined;
+  return (
+    <Tag variant="subtle" color={STAGE_TAG_COLOR[item.stage]} title={item.reason}>
+      {isCurrent && <Loader size="sm" decorative />}
+      {isCurrent ? formatStageWithTime(item, now) : i18n.t(`shell.tasks.stage.${item.stage}`)}
+    </Tag>
+  );
+}
+
 export interface ModCellContext {
   mod: ServerModDto;
   index: number;
@@ -158,6 +185,9 @@ export interface ModCellContext {
   isServerLocked: boolean;
   isWorkshopReady?: boolean;
   canReorder: boolean;
+  /** This mod's entry in the running task, if any. */
+  stageItem?: BackgroundTaskItemDto;
+  now?: number;
   handleProps: SortableHandleProps;
   onToggleEnabled: (enabled: boolean) => void;
   onEdit: () => void;
@@ -274,12 +304,13 @@ export const MOD_COLUMN_REGISTRY: Record<ModColumnId, ModColumnDefinition> = {
       return i18n.t('mods.columns.syncStatus');
     },
     sortKey: 'syncStatus',
-    renderCell: ({ mod }) => {
+    renderCell: ({ mod, stageItem, now = Date.now() }) => {
       const badge = getSyncBadgeProps(mod.syncStatus);
       const diskIssue =
         mod.installStatus && mod.installStatus !== 'installed' ? mod.installStatus : null;
       return (
         <div className="flex flex-wrap items-center gap-1.5">
+          {stageItem && stageItem.stage !== 'done' && renderStageTag(stageItem, now)}
           <StatusTag status={badge.status} label={badge.label} />
           {diskIssue && (
             <Tag variant="subtle" color={diskIssue === 'broken_link' ? 'danger' : 'warning'}>

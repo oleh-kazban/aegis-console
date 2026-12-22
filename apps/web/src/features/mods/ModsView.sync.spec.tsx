@@ -264,6 +264,96 @@ describe('ModsView SteamCMD actions', () => {
       expect(screen.getByRole('progressbar', { name: 'Downloading mods' })).toBeInTheDocument();
     });
 
+    describe('batch progress (AC-19, AC-20, AC-27)', () => {
+      const STARTED = new Date(Date.now() - 80_000).toISOString();
+      const batchTask = (progress: Partial<BackgroundTaskDto['progress']> = {}) =>
+        makeTask({
+          message: 'Downloading 1 of 2 mods: CF',
+          progress: {
+            percent: 40,
+            phase: 'downloading',
+            currentIndex: 1,
+            totalItems: 2,
+            items: [
+              {
+                modId: modCF.id,
+                workshopId: '1559212036',
+                name: 'CF',
+                stage: 'downloading',
+                stageStartedAt: STARTED,
+              },
+              {
+                modId: '22222222-2222-4222-8222-222222222299',
+                workshopId: '2',
+                name: 'Other',
+                stage: 'queued',
+              },
+            ],
+            ...progress,
+          },
+        });
+
+      it('shows the message, current mod, active bar and stage chips', async () => {
+        vi.mocked(apiClient.tasks.list).mockResolvedValue({ tasks: [batchTask()] });
+        renderView();
+
+        const message = await screen.findByText('Downloading 1 of 2 mods: CF');
+        expect(message).toHaveAttribute('aria-live', 'polite');
+        expect(message).toHaveAttribute('aria-atomic', 'true');
+        const bar = screen.getByRole('progressbar', { name: 'Downloading mods' });
+        expect(bar).toHaveAttribute('aria-valuenow', '40');
+        expect(bar).toHaveAttribute('aria-valuetext', '40%, in progress');
+        expect(screen.getByText('40%')).toBeInTheDocument();
+        expect(screen.queryByText('40%, in progress')).not.toBeInTheDocument();
+        expect(bar).toHaveAttribute('aria-busy', 'true');
+        expect(bar).toHaveClass('h-2');
+        expect(screen.getByRole('list', { name: /mods installed/ })).toHaveTextContent('Queued 1');
+        expect(screen.getByTitle('Now: CF')).toBeInTheDocument();
+      });
+
+      it('shows the stage tag with the elapsed time on the current mod row only', async () => {
+        vi.mocked(apiClient.tasks.list).mockResolvedValue({ tasks: [batchTask()] });
+        renderView();
+
+        const row = (await screen.findByText('@CF')).closest('tr') as HTMLElement;
+        expect(within(row).getByText(/^Downloading, \d+m \d+s$/)).toBeInTheDocument();
+        expect(within(row).queryByText(/%/)).not.toBeInTheDocument();
+      });
+
+      it('shows no per-mod list in the notice', async () => {
+        vi.mocked(apiClient.tasks.list).mockResolvedValue({ tasks: [batchTask()] });
+        renderView();
+        await screen.findByText('Downloading 1 of 2 mods: CF');
+
+        expect(
+          screen.queryByRole('button', { name: /Show mods|Hide mods/ }),
+        ).not.toBeInTheDocument();
+      });
+
+      it('uses an indeterminate bar only when the percent is null', async () => {
+        vi.mocked(apiClient.tasks.list).mockResolvedValue({
+          tasks: [batchTask({ percent: null })],
+        });
+        renderView();
+
+        const bar = await screen.findByRole('progressbar', { name: 'Downloading mods' });
+        expect(bar).not.toHaveAttribute('aria-valuenow');
+        expect(bar).not.toHaveAttribute('aria-busy');
+      });
+
+      it('renders an old payload without items as message and bar only', async () => {
+        vi.mocked(apiClient.tasks.list).mockResolvedValue({
+          tasks: [makeTask({ message: 'Working' })],
+        });
+        renderView();
+
+        expect(await screen.findByText('Working')).toBeInTheDocument();
+        expect(screen.getByRole('progressbar', { name: 'Downloading mods' })).toBeInTheDocument();
+        expect(screen.queryByRole('list', { name: /mods installed/ })).not.toBeInTheDocument();
+        expect(screen.queryByTitle(/^Now:/)).not.toBeInTheDocument();
+      });
+    });
+
     it('ignores tasks of other servers, other kinds and finished tasks', async () => {
       vi.mocked(apiClient.tasks.list).mockResolvedValue({
         tasks: [

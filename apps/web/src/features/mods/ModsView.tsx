@@ -6,8 +6,13 @@ import { useQuery } from '@tanstack/react-query';
 import { apiClient } from '@aegis/api-client';
 import { isServerActiveStatus, type ServerModDto } from '@aegis/api-contracts';
 import { Checkbox, Confirmation, Notice, ProgressBar, useSortableList } from '@aegis/ui';
-import { EmptyServersState, PageContainer } from '@aegis/web/components';
-import { useActiveServer } from '@aegis/web/core';
+import {
+  CurrentModLine,
+  EmptyServersState,
+  PageContainer,
+  TaskStageSummary,
+} from '@aegis/web/components';
+import { findCurrentItem, useActiveServer, useNow } from '@aegis/web/core';
 
 import { TASKS_QUERY_KEY } from '../../core/realtime/task-progress.realtime';
 import { CreateServerModal } from '../server-settings';
@@ -60,6 +65,9 @@ export function ModsView() {
         task.kind === 'mod_batch_download' ||
         task.kind === 'mod_verify'),
   );
+
+  const now = useNow(1000, findCurrentItem(activeModTask?.progress.items) !== undefined);
+  const stageItems = new Map((activeModTask?.progress.items ?? []).map(item => [item.modId, item]));
 
   const {
     modsResponse,
@@ -165,15 +173,30 @@ export function ModsView() {
         {activeModTask && (
           <Notice variant="info" title={activeModTask.label}>
             <div className="space-y-2 pt-1">
-              <p className="text-xs text-[var(--color-text-secondary)]">
+              <p
+                aria-live="polite"
+                aria-atomic="true"
+                className="text-xs text-[var(--color-text-secondary)]"
+              >
                 {activeModTask.message ?? activeModTask.progress.phase}
               </p>
+              <CurrentModLine task={activeModTask} now={now} />
               <ProgressBar
                 value={activeModTask.progress.percent ?? 0}
-                size="sm"
+                size="md"
+                indeterminate={activeModTask.progress.percent === null}
+                active
                 showValue={activeModTask.progress.percent !== null}
+                ariaValueText={
+                  activeModTask.progress.percent === null
+                    ? undefined
+                    : t('shell.tasks.progressActive', {
+                        percent: Math.round(activeModTask.progress.percent),
+                      })
+                }
                 aria-label={activeModTask.label}
               />
+              <TaskStageSummary task={activeModTask} now={now} />
             </div>
           </Notice>
         )}
@@ -212,6 +235,8 @@ export function ModsView() {
           isWorkshopReady={isWorkshopReady}
           canReorder={canReorder}
           sortable={sortable}
+          stageItems={stageItems}
+          now={now}
           onToggleEnabled={(mod, enabled) => toggleMutation.mutate({ modId: mod.id, enabled })}
           onEdit={setEditingMod}
           onMarkSynced={mod => markSyncedMutation.mutate(mod)}

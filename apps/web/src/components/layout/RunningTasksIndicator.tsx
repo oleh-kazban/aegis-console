@@ -1,18 +1,41 @@
-import { useContext, useState } from 'react';
+import { useContext, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { QueryClientContext, useMutation, useQuery } from '@tanstack/react-query';
+import type { TFunction } from 'i18next';
 import { X } from 'lucide-react';
 
 import { apiClient } from '@aegis/api-client';
+import type { BackgroundTaskDto } from '@aegis/api-contracts';
 import { Button, Loader, ProgressBar } from '@aegis/ui';
-import { notifyApiError } from '@aegis/web/core';
+import { findCurrentItem, notifyApiError, useNow } from '@aegis/web/core';
 
 import { TASKS_QUERY_KEY } from '../../core/realtime/task-progress.realtime';
+
+import { CurrentModLine } from './CurrentModLine';
+import { TaskStageSummary } from './TaskStageSummary';
+
+function pillLabel(t: TFunction, tasks: BackgroundTaskDto[]) {
+  const { currentIndex, totalItems } = tasks[0]?.progress ?? {};
+  if (tasks.length === 1 && currentIndex && totalItems) {
+    return (
+      <>
+        <span className="hidden sm:inline truncate max-w-64">
+          {t('shell.tasks.downloadingProgress', { current: currentIndex, total: totalItems })}
+        </span>
+        <span className="sm:hidden">
+          {t('shell.tasks.pillCompact', { current: currentIndex, total: totalItems })}
+        </span>
+      </>
+    );
+  }
+  return t('shell.tasks.runningCount', { count: tasks.length });
+}
 
 function RunningTasksIndicatorInner() {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
+  const pillRef = useRef<HTMLButtonElement>(null);
 
   const { data } = useQuery({
     queryKey: TASKS_QUERY_KEY,
@@ -26,23 +49,33 @@ function RunningTasksIndicatorInner() {
   });
 
   const runningTasks = (data?.tasks ?? []).filter(task => task.state === 'running');
+  const now = useNow(
+    1000,
+    open && runningTasks.some(task => findCurrentItem(task.progress.items) !== undefined),
+  );
   if (runningTasks.length === 0) {
     return null;
   }
 
   return (
-    <div className="relative">
+    <div
+      className="relative"
+      onKeyDown={event => {
+        if (event.key === 'Escape' && open) {
+          setOpen(false);
+          pillRef.current?.focus();
+        }
+      }}
+    >
       <button
+        ref={pillRef}
         type="button"
         onClick={() => setOpen(prev => !prev)}
         aria-expanded={open}
-        aria-label={t('shell.tasks.indicatorLabel', { count: runningTasks.length })}
         className="flex items-center gap-1.5 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-subtle)] px-2.5 py-1.5 text-xs font-medium text-[var(--color-text-main)] hover:bg-[var(--color-surface-hover)] transition-colors cursor-pointer"
       >
-        <Loader size="sm" />
-        <span className="tabular-nums">
-          {t('shell.tasks.runningCount', { count: runningTasks.length })}
-        </span>
+        <Loader size="sm" decorative />
+        <span className="tabular-nums">{pillLabel(t, runningTasks)}</span>
       </button>
 
       {open && (
@@ -76,7 +109,11 @@ function RunningTasksIndicatorInner() {
                     <p className="text-xs font-medium text-[var(--color-text-main)] truncate">
                       {task.label}
                     </p>
-                    <p className="text-xs text-[var(--color-text-muted)] truncate">
+                    <p
+                      aria-live="polite"
+                      aria-atomic="true"
+                      className="text-xs text-[var(--color-text-muted)] truncate"
+                    >
                       {task.message ?? task.progress.phase}
                     </p>
                   </div>
@@ -89,12 +126,23 @@ function RunningTasksIndicatorInner() {
                     {t('common.actions.cancel')}
                   </Button>
                 </div>
+                <CurrentModLine task={task} now={now} />
                 <ProgressBar
                   value={task.progress.percent ?? 0}
                   size="sm"
+                  indeterminate={task.progress.percent === null}
+                  active
                   showValue={task.progress.percent !== null}
+                  ariaValueText={
+                    task.progress.percent === null
+                      ? undefined
+                      : t('shell.tasks.progressActive', {
+                          percent: Math.round(task.progress.percent),
+                        })
+                  }
                   aria-label={task.label}
                 />
+                <TaskStageSummary task={task} now={now} withList />
               </div>
             ))}
           </div>
