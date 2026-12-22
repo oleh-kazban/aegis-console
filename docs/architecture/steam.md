@@ -1,10 +1,10 @@
 # Steam
 
-|              |                                                                                                                                                                                              |
-| :----------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Status**   | Built for settings, the SteamCMD session, Workshop lookup, tasks, mod downloads and server updates. Live verification of the new parts is pending (section 14)                               |
-| **Verified** | Sections 1 to 7 against commit `8e0af32`. Sections 8 to 14 against the code of branch `feature/steamcmd-mods-and-updates` (`apps/server`, `apps/web`, `libs/api-contracts`, `libs/database`) |
-| **Audience** | Maintainers and AI agents                                                                                                                                                                    |
+|              |                                                                                                                                                                                                       |
+| :----------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Status**   | Built for settings, the SteamCMD session, Workshop lookup, tasks, mod downloads and server updates. Live verification of the new parts is pending (section 14)                                        |
+| **Verified** | Sections 1 to 7 against commit `8e0af32`. Sections 8 to 14 against commit `2cea4f7e` on branch `feature/steamcmd-mods-and-updates` (`apps/server`, `apps/web`, `libs/api-contracts`, `libs/database`) |
+| **Audience** | Maintainers and AI agents                                                                                                                                                                             |
 
 How Aegis uses Steam. Two things are involved: **SteamCMD**, the command-line client that installs and updates DayZ and Workshop content, and the **Steam Web API**, which answers questions about Workshop items. The mod rules that build on this are in the [DayZ domain](dayz-domain.md#5-mods).
 
