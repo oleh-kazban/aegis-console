@@ -137,22 +137,28 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
   app.decorate('sseTickets', new SseTicketStore());
   app.decorate('loginGuard', options.loginGuard ?? new LoginAttemptGuard());
 
+  const taskRegistry = new BackgroundTaskRegistry(sseHub);
+  app.decorate('taskRegistry', taskRegistry);
   const locks = new ConfigEditLockService(dbInstance.db, dbInstance.sqlite);
   const serverDzConfig = new ServerDzConfigService({
     db: dbInstance.db,
     sqlite: dbInstance.sqlite,
     locks,
     backupRootDir: paths.configBackups,
+    steamCmdBlocks: serverId => taskRegistry.isServerBlockedBySteamCmd(serverId, []),
   });
   app.decorate('serverDzConfig', serverDzConfig);
   const steamHealth = new SteamHealthService(dbInstance.db);
   app.decorate('steamHealth', steamHealth);
-  const taskRegistry = new BackgroundTaskRegistry(sseHub);
-  app.decorate('taskRegistry', taskRegistry);
   app.decorate('modSync', new ModSyncService({ db: dbInstance.db, steamHealth, taskRegistry }));
   app.decorate(
     'serverUpdate',
-    new ServerUpdateService({ db: dbInstance.db, steamHealth, taskRegistry }),
+    new ServerUpdateService({
+      db: dbInstance.db,
+      steamHealth,
+      taskRegistry,
+      backupRootDir: paths.configBackups,
+    }),
   );
   app.decorate(
     'steamSettingsService',
@@ -160,6 +166,7 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
       db: dbInstance.db,
       hub: sseHub,
       health: steamHealth,
+      taskRegistry,
       steamCmdDir: paths.steamCmd,
     }),
   );
@@ -168,7 +175,14 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
   app.decorate('worldTactical', new WorldTacticalService(dbInstance.db, mapPacks));
   app.decorate('worldLoot', new WorldLootService(dbInstance.db, mapPacks));
   app.decorate('serverQuery', new ServerQueryService({ query: options.a2sQuery }));
-  app.decorate('modService', new ModService({ db: dbInstance.db, sqlite: dbInstance.sqlite }));
+  app.decorate(
+    'modService',
+    new ModService({
+      db: dbInstance.db,
+      sqlite: dbInstance.sqlite,
+      isWorkshopIdInUse: workshopId => taskRegistry.isWorkshopIdInUse(workshopId),
+    }),
+  );
   app.decorate(
     'serverService',
     new ServerService({
@@ -192,6 +206,8 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
       locks,
       configSync: serverDzConfig,
       configBackupDir: paths.configBackups,
+      steamCmdBlocks: (serverId, workshopIds) =>
+        taskRegistry.isServerBlockedBySteamCmd(serverId, workshopIds),
       rcon: options.rconSessionFactory,
     },
     {
