@@ -66,6 +66,11 @@ export function isSafeSteamUsername(username: string): boolean {
   return !startsWithCommand(username) && !hasControlChar(username);
 }
 
+/** True when the value is safe as a SteamCMD argv entry (`-beta`, `-betapassword`): no leading `+` or `-`, no whitespace or control characters. */
+export function isSafeSteamArg(value: string): boolean {
+  return !/^[+-]/.test(value) && !/\s/u.test(value) && !hasControlChar(value);
+}
+
 /** SteamCMD reads a secret as one stdin line: a line break would split it and a NUL would cut it. */
 const steamSecretSchema = (label: string) =>
   z
@@ -106,8 +111,21 @@ export const updateSteamSettingsSchema = z.object({
   branch: z
     .string()
     .regex(/^[a-zA-Z0-9._-]+$/, 'Branch name contains invalid characters')
+    .refine(value => !/^[+-]/.test(value), {
+      error: 'The branch name cannot start with a plus or minus sign.',
+    })
     .optional(),
-  branchPassword: steamSecretSchema('The branch password').nullable().optional(),
+  branchPassword: z
+    .string()
+    .trim()
+    .pipe(
+      steamSecretSchema('The branch password').refine(isSafeSteamArg, {
+        error:
+          'The branch password cannot start with a plus or minus sign or contain whitespace or control characters.',
+      }),
+    )
+    .nullable()
+    .optional(),
   steamWebApiKey: z.string().max(128).nullable().optional(),
 });
 export type UpdateSteamSettingsDto = z.infer<typeof updateSteamSettingsSchema>;

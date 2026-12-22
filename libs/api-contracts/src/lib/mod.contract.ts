@@ -304,10 +304,15 @@ export const importServerModsResponseSchema = z.object({
 });
 export type ImportServerModsResponseDto = z.infer<typeof importServerModsResponseSchema>;
 
-export const batchDownloadModsSchema = z.object({
-  modIds: z.array(z.uuid()).max(200).optional(),
-  scope: z.enum(['missing_and_outdated', 'selected']).default('missing_and_outdated'),
-});
+export const batchDownloadModsSchema = z
+  .object({
+    modIds: z.array(z.uuid()).max(200).optional(),
+    scope: z.enum(['missing_and_outdated', 'selected']).default('missing_and_outdated'),
+  })
+  .refine(v => v.scope !== 'selected' || (v.modIds?.length ?? 0) > 0, {
+    path: ['modIds'],
+    error: 'Select at least one mod.',
+  });
 export type BatchDownloadModsDto = z.input<typeof batchDownloadModsSchema>;
 
 export const verifyServerModsSchema = z.object({

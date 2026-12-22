@@ -4,6 +4,7 @@ import {
   addServerModSchema,
   batchAddServerModsResponseSchema,
   batchAddServerModsSchema,
+  batchDownloadModsSchema,
   exportServerModsQuerySchema,
   importServerModsResponseSchema,
   importServerModsSchema,
@@ -506,6 +507,30 @@ describe('Mod Contracts (libs/api-contracts)', () => {
         expect(res.launchPreview.combinedArgs).toEqual(['-mod=@CF']);
       });
     });
+  });
+});
+
+describe('batchDownloadModsSchema (CR-10)', () => {
+  it.each([[{ scope: 'selected' }], [{ scope: 'selected', modIds: [] }]])(
+    'rejects scope selected with missing or empty modIds %j on the modIds path',
+    input => {
+      const result = batchDownloadModsSchema.safeParse(input);
+      expect(result.success).toBe(false);
+      expect(result.error?.issues[0]?.path).toEqual(['modIds']);
+    },
+  );
+
+  it('accepts scope selected with at least one id', () => {
+    expect(
+      batchDownloadModsSchema.safeParse({ scope: 'selected', modIds: [MOD_UUID] }).success,
+    ).toBe(true);
+  });
+
+  it('keeps the default scope and empty input valid', () => {
+    expect(batchDownloadModsSchema.parse({}).scope).toBe('missing_and_outdated');
+    expect(
+      batchDownloadModsSchema.safeParse({ scope: 'missing_and_outdated', modIds: [] }).success,
+    ).toBe(true);
   });
 });
 

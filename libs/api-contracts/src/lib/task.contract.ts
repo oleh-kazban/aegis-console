@@ -35,6 +35,8 @@ export const backgroundTaskSchema = z.object({
   progress: backgroundTaskProgressSchema,
   message: z.string().nullable(),
   errorCode: z.string().nullable(),
+  /** True when a succeeded run finished only part of its items. */
+  partial: z.boolean().optional(),
   startedAt: z.iso.datetime(),
   finishedAt: z.iso.datetime().nullable(),
 });
