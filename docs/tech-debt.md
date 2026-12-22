@@ -940,6 +940,36 @@ The audit read the daemon's source (36 files, about 10,300 lines), ran its tests
 - **Impact:** if it does, a crafted name could draw a false map pin or death event for another player. Display only.
 - **Recommendation:** if confirmed, anchor the name on the last `"(id=` of the line.
 
+#### TD-SRV-031 · SteamCMD mod and update features are only partly verified on a real host · Medium
+
+- **Verified on a real Windows host (2026-12-22, DayZ server stopped):** the Workshop download of one mod with the progress lines (signing in, downloading, verifying), the NTFS junction create and unlink, the `.bikey` copy and its removal through the ledger (other keys untouched), the single-flight refusals (`TASK_CONCURRENCY_CONFLICT`, 409 with a red toast) for a second SteamCMD task and for a mod toggle or delete during a download, the removal of the Workshop cache after a finished task, the `+app_info_print` latest-build check, and `+app_update` with `validate` (Verify server files: build 27117878 to 27258642, `serverDZ.cfg` byte-identical). The live run found one defect, fixed in the same change: the mods table kept a stale row after a task ended (wrong query key in the realtime handler).
+- **Code, still not tried on a real host:** the guided SteamCMD install and the `swapDirectory` rename on a busy folder, the Steam Guard challenge, `+app_update` without `validate` (Update server), cancel from the header, the custom branch and branch password path, and everything on Linux (symlink link step, lower-case normalization of Workshop content, the `chmod` of the extracted binary). These were built and tested against fakes and sample output only.
+- **Impact:** a wrong parser pattern shows as a task with no progress or a wrong result. A wrong link step can leave a mod folder missing.
+- **Recommendation:** run each remaining flow once on a real Windows host and a real Linux host, with the DayZ server stopped, and fix the parsers from the real output. The related backlog items keep their status until then (`DSM-00133`, `DSM-00159`, `DSM-00334` to `DSM-00347`, `DSM-00371` to `DSM-00379`).
+- **Decision:** no.
+
+#### TD-SRV-032 · Automated coverage of the SteamCMD branch is below the 100% rule for changed lines (resolved) · Medium
+
+- **Verified:** the checks gate run on branch `feature/steamcmd-mods-and-updates` measured about 54% coverage of the changed lines. The rule is 100% of changed lines and 80% overall ([testing](engineering/testing.md)). The milestone pull requests for the task registry, the SteamCMD session, mod linking, mod download and server updates merged without it.
+- **Impact:** the new code was only partly protected against regressions, and the gate did not pass for these files.
+- **Resolved.** The specs now cover 100% of the 1380 changed lines of the branch, and overall coverage is 99.6%. A few unreachable defensive guards are marked `v8 ignore`. The Linux-only `chmod` block in `steam-install.service.ts` is excluded from coverage because it cannot run on a Windows host.
+
+#### TD-SRV-033 · `pnpm lint:types` runs out of memory on whole-repository runs on the dev host · Low
+
+- **Verified:** a whole-repository `pnpm lint:types` run ends with an out-of-memory error on the dev host.
+- **Impact:** the type-aware lint rules do not run across the repository in one pass, so a violation in an unchecked project can stay hidden.
+- **Workaround, verified:** `NODE_OPTIONS=--max-old-space-size=12288 pnpm lint:types` completes on the dev host in about two minutes. The command is in [testing](engineering/testing.md).
+- **Recommendation:** set the larger heap in the `lint:types` script or in CI.
+- **Decision:** no.
+
+#### TD-SRV-034 · Known limits of the SteamCMD features · Low
+
+- **Branch password on the command line.** A custom branch password is passed to SteamCMD as `-betapassword <password>`. SteamCMD has no standard input option for it, so any local user can read it in the process list while an update runs. The output is redacted, and the process list is not. The code comments this at `server-update.service.ts`.
+- **Restore note on a runner failure.** When the SteamCMD runner throws during `app_update`, `serverDZ.cfg` is restored in a `finally` block, but the failure message does not say so. The note `serverDZ.cfg was changed by the update and has been restored.` is added only on the paths that return or throw after the run.
+- **English-only reasons.** Several strings built on the server reach the user untranslated: the update-status reason `SteamCMD is busy; the latest build is not known yet.`, the task messages and several service errors. Error codes are translated, these reasons are not.
+- **Recommendation:** for the first, accept the exposure and document it for operators, or run the update from a one-off script file. For the second, add the note to the runner failure. For the third, send a code with `params` and translate it in the web app.
+- **Decision:** no.
+
 ## 4. Web app (`apps/web`)
 
 The audit ran the 87 test files (874 tests, 96.12% statement coverage), read the structure and the main flows of the source (147 files, about 16,300 lines), and then drove the running app with Playwright against a scratch database: sign-in (wrong and right password), all 18 routes at 1440 and 390 px, creating and saving a server with good and bad input, the `serverDZ.cfg` editor and its unsaved-changes guard, a mod add with bad and good input and a double click, the profile password form, the Steam settings and diagnostics, the notification bell, the help modal, the theme, sign-out, and a run with the API server stopped. **Verified** means seen in the running app, **Code** means read from the source.

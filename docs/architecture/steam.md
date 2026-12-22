@@ -1,27 +1,30 @@
 # Steam
 
-|              |                                                                                             |
-| :----------- | :------------------------------------------------------------------------------------------ |
-| **Status**   | Implemented for settings, the SteamCMD session and Workshop lookup. _Planned_ for downloads |
-| **Verified** | Against commit `8e0af32` (`apps/server`, `apps/web`, `libs/api-contracts`)                  |
-| **Audience** | Maintainers and AI agents                                                                   |
+|              |                                                                                                                                                                                              |
+| :----------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Status**   | Built for settings, the SteamCMD session, Workshop lookup, tasks, mod downloads and server updates. Live verification of the new parts is pending (section 14)                               |
+| **Verified** | Sections 1 to 7 against commit `8e0af32`. Sections 8 to 14 against the code of branch `feature/steamcmd-mods-and-updates` (`apps/server`, `apps/web`, `libs/api-contracts`, `libs/database`) |
+| **Audience** | Maintainers and AI agents                                                                                                                                                                    |
 
 How Aegis uses Steam. Two things are involved: **SteamCMD**, the command-line client that installs and updates DayZ and Workshop content, and the **Steam Web API**, which answers questions about Workshop items. The mod rules that build on this are in the [DayZ domain](dayz-domain.md#5-mods).
 
 ## 1. What works and what does not
 
-| Capability                                        | State                                         |
-| :------------------------------------------------ | :-------------------------------------------- |
-| Steam settings (paths, account mode, credentials) | Built, page `/settings/steam`                 |
-| SteamCMD probe (diagnostics)                      | Built                                         |
-| Account sign-in with a Steam Guard challenge      | Built                                         |
-| Clear the stored session                          | Built                                         |
-| Workshop item and collection lookup, text search  | Built (search needs the Web API key)          |
-| Install or update the DayZ server with SteamCMD   | _Planned_ (`DSM-00146`, clean-install wizard) |
-| Download Workshop mods with progress              | _Planned_ (`DSM-00133`)                       |
-| SteamCMD health check and guided install          | _Planned_ (`DSM-00159`)                       |
+| Capability                                          | State                                           |
+| :-------------------------------------------------- | :---------------------------------------------- |
+| Steam settings (paths, account mode, credentials)   | Built, page `/settings/steam`                   |
+| SteamCMD probe (diagnostics)                        | Built                                           |
+| Account sign-in with a Steam Guard challenge        | Built                                           |
+| Clear the stored session                            | Built                                           |
+| Workshop item and collection lookup, text search    | Built (search needs the Web API key)            |
+| SteamCMD health, auto-detect and guided install     | Built (section 8), not verified on a real host  |
+| Background task registry with progress events       | Built (section 9)                               |
+| Download, batch download and verify Workshop mods   | Built (section 10), not verified on a real host |
+| `.bikey` copy into `keys/` with an ownership ledger | Built (section 10)                              |
+| Check for and run a DayZ server update or verify    | Built (section 11), not verified on a real host |
+| Install the DayZ server into an empty folder        | _Planned_ (`DSM-00146`, clean-install wizard)   |
 
-So SteamCMD is only run to check that it works and to sign in. No code runs `+app_update` or `+workshop_download_item` yet.
+The backlog items of the built rows keep their status until the product owner has tested them on a real host. Before the branch SteamCMD only ran to check that it works and to sign in. Now it also runs `+workshop_download_item`, `+app_info_print` and `+app_update`, always through the task registry or the status check (sections 9 to 11).
 
 ## 2. Settings
 
@@ -57,7 +60,7 @@ The runner is split by responsibility in `apps/server/src/services/steam/`: `ste
 - **Host paths only.** `validateLexicalPath` accepts only an absolute path of the host platform: a POSIX path on Linux, a drive or UNC path on Windows. A drive or UNC path on Linux fails with `STORAGE_PATH_INVALID` and a message that names the host, before any probe or free-space read. It applies to the SteamCMD, Workshop and working folder paths. The contract trims the three paths on update, and the SteamCMD path and working-directory readers trim a value stored earlier, so the file started is the file checked. The capacity getters and the diagnostics log line still read a value stored earlier untrimmed (TD-SRV-021). A stored foreign path reports free space and capacity as unknown.
 - **SteamCMD path required.** While `steamCmdPath` is unset, blank or not absolute, Clear session, Login and diagnostics answer `409 INVALID_STEAMCMD_PATH` before anything else, and the page makes those actions inert with one reason line. The path is never resolved against the Aegis working directory (`requireSteamCmdPath` in `steamcmd-paths.ts`, also called by `resolveSteamCmdBinary`, which every runner path uses).
 - **Working directory.** A run starts in `steamMetaPath` when that folder exists, otherwise in the folder of the SteamCMD binary. It never starts in the Aegis working directory.
-- **One job at a time.** While a probe, a login or a challenge is active, a new request fails with `TASK_CONCURRENCY_CONFLICT`.
+- **One job at a time.** While a probe, a login or a challenge is active, or a SteamCMD task runs (section 9), a new request fails with `TASK_CONCURRENCY_CONFLICT`.
 - **One sign-in driver.** The probe and the sign-in both use `runSteamCmdSignIn` (`steamcmd-signin.ts`). It starts SteamCMD with `+login <user>` and `+quit`, never with the password.
 - **Why no prompt wait.** Over a pipe on Windows SteamCMD prints no password prompt until it has read input, so waiting for `password:` would never end. On Linux it prints `password:` first; the same write works there too. When a password must be sent, the driver writes it, plus one line break, to standard input once, right after the start. When a saved session exists in a place the session check does not look, the line reaches the `Steam>` console, which ignores piped input (verified on Windows).
 - **Output channels.** On Windows SteamCMD block-buffers its standard output when it goes to a pipe and flushes it only at exit, so the driver starts it there in a virtual console (`steamcmd-console.ts`, the optional dependency `node-pty`, loaded from its shipped binary with no build step). SteamCMD then prints each line at once. Input waits until SteamCMD asks for it (`password:` or `code:`), and console control codes are removed from the output. On Linux a pipe already delivers each line at once, so the driver uses pipes and never loads `node-pty`. SteamCMD also writes most lines to its own log, `<binary folder>/logs/console_log.txt`, whatever the working directory. The driver reads both: standard output, and that log, polled every 200 ms (`steamcmd-log-tail.ts`). The log is appended across runs, so the tail starts at the file size at spawn; a log that does not exist yet is read from its start once it appears, and a smaller file is read again from the start. Each poll opens the file read-only, reads at most 64 KiB and closes it. The tail stops when the process ends. On Linux the driver tails `<binary folder>/Steam/logs/console_log.txt` (where SteamCMD's `HOME` puts it, unverified) and the Windows layout. The log path is built only from the binary folder and fixed parts. Log text is only scanned for the lines below and never logged: standard output carries the same lines. Each event (success, failure, challenge) fires once, on whichever channel shows it first. Without a log file the driver works from standard output alone.
@@ -149,9 +152,112 @@ Compared on 2026-11-24:
 - **Written more than once:** the 90 s challenge timeout (contract default, daemon constant, web fallback), and the path rules (TD-13).
 - **App ids:** the contract names the stable and experimental server ids, but the page offers free numeric inputs.
 
-## 8. Known gaps
+## 8. SteamCMD health, detect and install
 
-- No install, update or download through SteamCMD yet (section 1).
+Only `root` and `admin` accounts exist as operators (the short-lived `setup` account never reaches these routes), so every operator can read the health, and the admin routes below need the `admin` or `root` role.
+
+- **Health.** `GET /settings/steam/health` (any signed-in operator) returns `{ status, configuredPath, resolvedPath, workshopPathConfigured, reason, checkedAt }`. The status is `ready`, `not_configured`, `not_found` or `not_executable`. The check is cheap: it resolves the path and tests that the file exists and, outside Windows, that it is executable. It never starts SteamCMD, which would self-update. The result is cached. It is refreshed at daemon start (`onReady`), after a settings save and after an install.
+- **Preflight.** Every SteamCMD operation (download, verify, update) calls `assertReady` first. It re-checks the disk and answers `409 INVALID_STEAMCMD_PATH` when the binary is gone.
+- **Detect.** `POST /settings/steam/detect` (admin) lists candidate binaries. The sources are `managed` (the folder Aegis installs into), `path`, `default` install locations and `steam_library` (library folders from `libraryfolders.vdf`). The response is `{ candidates }`. Nothing is saved.
+- **Install.** `POST /settings/steam/install` (admin) downloads Valve's archive (`steamcmd.zip` on Windows, `steamcmd_linux.tar.gz` on Linux) into the managed folder, saves the binary as `steamCmdPath`, refreshes the health and answers `{ success, installedPath, health }`. Rules:
+  - The archive is at most 50 MiB and the download times out after 60 s. Extraction stops at 256 MiB, and at 10 000 entries for both the zip and the tar path (the zip check runs before inflating, the tar check runs per entry before it is written to the staging folder).
+  - The extractor refuses an entry that leaves the target folder (zip-slip), an absolute or reserved Windows name, and any tar entry that is not a regular file or folder (symlinks, device nodes).
+  - The files are extracted into a staging folder next to the target. Only when `steamcmd.exe` or `steamcmd.sh` is there does the staging folder replace the managed folder. The swap order is: re-check that no SteamCMD task runs, rename the old managed folder aside, rename the staging folder in, delete the old folder. If the second rename fails, the old folder is renamed back. A failure removes the staging folder. A reinstall replaces the whole folder, so the saved Steam sessions in it (`ssfn*`, `config/config.vdf`) are lost and the next account sign-in asks for the password again.
+  - On Linux the binary is made executable (`0700`).
+  - It is refused with `409 TASK_CONCURRENCY_CONFLICT` while another install, a sign-in or probe, or a SteamCMD task runs, because the install replaces the folder those use. The install holds the runner lock for its whole run, so a sign-in, probe or SteamCMD session started meanwhile is refused with the same code.
+  - Failures are `STEAMCMD_INSTALL_FAILED` with `502` (download, archive size, unsafe or corrupt archive), `500` (extraction error, no managed folder configured) or `400` (a host that is not Windows or Linux).
+
+## 9. Background tasks
+
+Long SteamCMD work runs as a task in `BackgroundTaskRegistry` (`services/tasks/task-registry.service.ts`). The registry is in memory: a restart forgets all tasks.
+
+- **Single flight.** One SteamCMD task runs at a time, across every server. A second start fails with `409 TASK_CONCURRENCY_CONFLICT` and the label of the running task. A start is also refused with that code while the runner is busy (an update-status query, sign-in, probe or install), so a task never fails later for that reason. Right before a task registers (no `await` in between), the start re-reads the server row and the sibling-server check and refuses with `409 SERVER_RUNNING_CONFIG_LOCKED` when a server became active during the awaited health check. The sign-in, probe and install also refuse while a task runs, and a task refuses while they run (section 3).
+- **Task fields** (`BackgroundTaskDto`): `id`, `kind` (`mod_download`, `mod_batch_download`, `mod_verify`, `server_update`, `server_verify`), `serverId`, `label`, `state` (`running`, `succeeded`, `failed`, `cancelled`), `progress` (`percent`, `phase`, `currentItem`, `completedItems`, `totalItems`), `message`, `errorCode`, `partial` (optional; true when a succeeded run finished only some of its items), `startedAt`, `finishedAt`. A failed task carries the error code of the failure (`INTERNAL_SERVER_ERROR` when it has none).
+- **Workshop ids.** A mod task also records the Workshop ids it writes. They are kept inside the registry and are not part of the DTO. They block a delete of the Workshop cache and a start of any server that uses them (section 13).
+- **Routes.** `GET /api/v1/tasks` lists the tasks, newest first, for any signed-in operator. `POST /api/v1/tasks/:taskId/cancel` (admin) aborts a running task and answers `{ success: true }`. A task that is unknown or no longer running answers `404 VALIDATION_FAILED`.
+- **Cancel.** Cancel aborts a signal. The SteamCMD process is stopped, the task ends as `cancelled` and the single-flight lock is released. A cancelled task is not an error.
+- **History.** The registry keeps the 30 newest tasks and drops the oldest finished ones. Closing the daemon aborts every running task.
+- **Event.** `task.progress` carries `{ task }` and is sent when a task starts, changes phase, ends, and at most every 150 ms for progress inside a phase.
+- **Timeouts.** A SteamCMD session (`runSteamCmdSession`, `steamcmd-session.ts`) has two phases. Until the sign-in succeeds, 90 s apply. After it, a task is stopped when SteamCMD prints nothing for 5 min (the timer restarts on every output line). A stall ends the task as failed (`STEAM_LOGIN_FAILED`, `SteamCMD stalled without output.`). The session also keeps the Steam Guard challenge, the Windows virtual console, the Linux process group, the log tail and the secret redaction of section 3, and keeps at most 256 KiB of output.
+
+## 10. Mod downloads, linking and keys
+
+Routes under `/api/v1/servers/:id/mods`, all `admin`, all answer `202 { task }`:
+
+| Route                   | Body                                                       | Task kind            |
+| :---------------------- | :--------------------------------------------------------- | :------------------- |
+| `POST /:modId/download` | none                                                       | `mod_download`       |
+| `POST /download-batch`  | `{ scope: 'missing_and_outdated' \| 'selected', modIds? }` | `mod_batch_download` |
+| `POST /verify`          | `{ modId? }` (default: every enabled Workshop mod)         | `mod_verify`         |
+
+`DELETE /:modId?deleteCache=true` removes a mod and, when asked, its Workshop cache (see below).
+
+- **Preconditions.** The server must not be active (`409 SERVER_RUNNING_CONFIG_LOCKED`). SteamCMD must be ready (`409 INVALID_STEAMCMD_PATH`). The Workshop path must be set (`409 STEAM_WORKSHOP_PATH_NOT_CONFIGURED`). Another server that uses one of the Workshop ids must not be active, because the cache is shared (`409 SERVER_RUNNING_CONFIG_LOCKED`). Only Workshop mods can be downloaded (`400 VALIDATION_FAILED`), and an empty batch is refused the same way.
+- **Session.** One SteamCMD run per task: `+force_install_dir <workshop path>`, `+login`, one `+workshop_download_item <workshopAppId> <id>` per mod (with `validate` for a verify), `+quit`. The log lines drive the progress and the per-mod result.
+- **After each mod.** When SteamCMD reports a mod as done, Aegis checks `meta.cpp` (a `publishedid` that differs from the expected id is refused), links the folder, copies the keys of an enabled mod and saves the sync time. A failure in these steps is recorded for that mod and the run goes on.
+- **Linking** (`mod-link.service.ts`). The server's `@folder` is a link to `<workshop path>/steamapps/workshop/content/<workshopAppId>/<id>`: an NTFS junction on Windows, a symlink on Linux. A real directory at that place is never overwritten or deleted (`409 MOD_ALREADY_INSTALLED`); only an existing link is replaced. Removing a mod unlinks only a link. The link must stay inside the install folder. On Linux, the file and folder names of the downloaded content are changed to lower case first; two names that differ only by case stop the step with an error.
+- **Outcome.** The task succeeds when every requested mod reports success, even if SteamCMD exits with a non-zero code afterwards. If some fail, the task still succeeds when at least one mod succeeded, and the message lists the failures (`2/3 mods installed; 1 failed (Name).`) and the task carries `partial: true`. It fails with `STEAM_WORKSHOP_API_ERROR` when none succeeded. Sign-in failures and a stall fail the task with the sign-in code.
+- **Changes during a run.** While a task writes a Workshop id, `DELETE /:modId` and any enable or disable of that Workshop mod answer `409 TASK_CONCURRENCY_CONFLICT`. As a second guard, the per-mod finish step re-reads the mod row and records the mod as failed (`mod was removed or disabled during the run`) when it is gone, or was enabled at the start and is disabled now.
+- **Disk status.** The mods list shows an install status per mod from the disk (`installed`, `missing`, `broken_link`, `key_missing`).
+
+### The key ledger
+
+Migration `0025_server_mod_keys` adds `server_mod_keys`: one row per `(server, mod, key file)` with the key name, its lower-case form, the path inside the mod, the SHA-256 and the copy time (unique on server, mod and lower-case name). Rows cascade with the server and the mod.
+
+- Keys are copied after a download of an enabled mod and when a mod is enabled. They are removed when a mod is disabled or removed.
+- A mod's `*.bikey` files are found in its `keys/` or `key/` folder (case-insensitive, regular files only) and copied into `<install>/keys/`.
+- **External keys are protected.** A file that exists in `keys/` and has no ledger row (a vanilla key or one the operator placed) is never overwritten or removed. It is reported as skipped.
+- **Reference counting.** Two enabled mods may ship the same key name. The file is removed only when no other enabled mod has a ledger row for it. A key a mod no longer ships is pruned the same way. Removing a mod removes its rows and the files nobody else needs.
+- The ledger decides which keys the disk status expects (`key_missing`). A key file is deleted only after its path was checked to be inside `keys/`.
+
+## 11. Server updates
+
+Routes under `/api/v1/servers/:id`:
+
+- `GET /update-status` (any operator, query `refresh`) returns `{ status, appId, branch, installedBuildId, latestBuildId, installedUpdatedAt, checkedAt, reason }`. `status` is `up_to_date`, `update_available` or `unknown`. The installed build comes from `steamapps/appmanifest_<appId>.acf` in the install folder. The latest build comes from SteamCMD `+app_info_update 1 +app_info_print <appId>` for the configured branch.
+- `POST /update` (admin, body `{ mode }` with `update` or `verify`) answers `202 { task }`. The task kinds are `server_update` and `server_verify`. It runs `+force_install_dir <install path> +login ... +app_update <appId> [-beta <branch> [-betapassword <pw>]] [validate]`.
+
+Rules:
+
+- **Stopped server only.** A running, starting or stopping server is refused with `409 SERVER_RUNNING_CONFIG_LOCKED`.
+- **Throttled status.** A check is served from a cache for 5 min. `refresh=true` forces a new SteamCMD query, but not within 30 s of the last one. While any SteamCMD work runs, the check never starts SteamCMD: it serves the cached build, or reports `unknown` with the reason `SteamCMD is busy; the latest build is not known yet.` A finished update clears the cache entry.
+- **`serverDZ.cfg` protection.** Before `app_update` the file is backed up (into the config backup folder) and its bytes are kept. After the run, on every outcome including a throw from the runner, the original is written back if the update changed or removed it. If the backup fails, SteamCMD is not started. If the restore fails, the error names the backup path. The task message says when the file was restored. To keep the restore from replacing an operator edit, saving, restoring a revision or creating `serverDZ.cfg` in the config editor is refused with `409 SERVER_STEAMCMD_TASK_RUNNING` while a SteamCMD task targets the server (the web shows the red error toast).
+- **Failed status lookups** are cached for 30 s like successes (reason and time), so `refresh=true` within 30 s of a failure returns the cached failure and starts no new sign-in.
+- **Branch password.** A non-public branch is checked with `isSafeSteamArg` (name and password) before the start.
+
+## 12. Web behavior
+
+- **Task end toast.** `applyTaskProgress` (`core/realtime/task-progress.realtime.ts`) updates the `['tasks']` query from each `task.progress` event. When a task ends as `succeeded` or `failed` it shows one toast, green, red, or a warning for a `partial` run, with the task message (once per task id and per tab; every connected operator sees it). A cancelled task shows none. It also refreshes the server's mods and update status.
+- **Running tasks indicator.** `RunningTasksIndicator` in the header shows a spinner and the count while a task runs, and nothing otherwise. Its panel lists each running task with a progress bar and a cancel button. A cancel failure raises the error toast.
+- **Server Updates card.** `ServerUpdatesCard` on the Maintenance page shows the installed and latest build with a status tag, a check button (`refresh=true`), an Update button and a Verify button with a confirmation. It is disabled while the server is active or SteamCMD is not ready, and shows the progress of a running `server_update` or `server_verify` task.
+- **Mods page.** The mods list offers download, batch download and verify for Workshop mods, shows the disk status and the progress of the running task for the server. The Remove dialog (`ModsView.tsx`) shows a checkbox, `mods.remove.deleteCacheLabel`, to also delete the Workshop cache. It appears only when the server reports `canDeleteWorkshopCache` for the mod, and it sends `deleteCache`. The "started" toasts for download, batch download, verify and server update tasks are green success toasts.
+- **Steam settings and Dashboard.** The Steam settings page (`SteamStoragePathsCard`) shows the SteamCMD health with the detect and the guided install actions. The Dashboard shows `SteamHealthBanner` when SteamCMD is not ready.
+- **Strings.** Error codes map to translated messages in `en-US` and `uk-UA`. Reason strings that the server builds (the update-status busy reason and several service errors) are English only (TD-SRV-034).
+
+## 13. Product decisions
+
+Recorded by the product owner:
+
+1. **Roles.** Only a root admin and an admin exist as operators; they differ only in managing admins. There is no non-admin user, so "any signed-in operator" in this document means both. The routes above that change state need `admin` through `requireAdmin`.
+2. **Workshop cache.** The cache is deleted only after the task has finished. `DELETE /:modId?deleteCache=true` answers `409 TASK_CONCURRENCY_CONFLICT` while a SteamCMD task carries that Workshop id. The cache folder is deleted only when no other server mod references the id.
+3. **Start and restart.** A server start (also the start phase of a restart) is refused with `409 SERVER_STEAMCMD_TASK_RUNNING` while the running SteamCMD task targets that server or writes a Workshop id of one of the server's enabled mods. The check is in `ServerLifecycleService` and reads the registry.
+4. **Update status.** Refresh is throttled to one SteamCMD query per 30 s and is served from the cache while SteamCMD is busy (section 11).
+5. **`serverDZ.cfg`.** It is snapshotted and restored around `app_update` (section 11).
+6. **Task result.** A mod task whose mods all report success stays `succeeded` even when SteamCMD exits with a non-zero code (section 10).
+
+### Error codes of this feature
+
+| Code                                 | Status        | Meaning                                                                                               |
+| :----------------------------------- | :------------ | :---------------------------------------------------------------------------------------------------- |
+| `STEAMCMD_INSTALL_FAILED`            | 400, 500, 502 | The guided install failed (section 8)                                                                 |
+| `STEAM_WORKSHOP_PATH_NOT_CONFIGURED` | 409           | A download or verify needs the Workshop path                                                          |
+| `SERVER_STEAMCMD_TASK_RUNNING`       | 409           | A start, restart or config write is refused while a SteamCMD task changes the server's files          |
+| `TASK_CONCURRENCY_CONFLICT`          | 409           | A SteamCMD task, sign-in, probe or install is already running, or the Workshop id is in use by a task |
+
+## 14. Known gaps
+
+- Installing the DayZ server into an empty folder through SteamCMD does not exist yet (`DSM-00146`).
 - Path validation exists in several copies (TD-13), and the free-space check falls back to a fixed 100 GB when the platform cannot report it (TD-14).
 - The macOS location of SteamCMD's session files is unverified; it uses the Windows rule, the folder of the binary (section 3).
-- Steam features that do not exist yet in the backlog: `DSM-00133`, `DSM-00146`, `DSM-00159`.
+- The new SteamCMD features are verified on a real Windows host only in part (download, junction, keys, verify, refusals), and a few limits are known: see [TD-SRV-031](../tech-debt.md#td-srv-031--steamcmd-mod-and-update-features-are-only-partly-verified-on-a-real-host--medium) to TD-SRV-034.
+- Steam features that are not built: `DSM-00146`.
