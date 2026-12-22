@@ -1,9 +1,14 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { linkWorkshopMod, probeModInstallStatus, unlinkServerMod } from './mod-link.service';
+import {
+  linkWorkshopMod,
+  normalizeLinuxModCase,
+  probeModInstallStatus,
+  unlinkServerMod,
+} from './mod-link.service';
 
 describe('mod-link.service', () => {
   let tmpDir: string;
@@ -58,7 +63,7 @@ describe('mod-link.service', () => {
         workshopDir,
         workshopId: '1559212036',
       }),
-    ).toThrowError(/real directory already exists/i);
+    ).toThrow(/real directory already exists/i);
 
     expect(unlinkServerMod(installPath, '@LocalMod')).toBe(false);
     expect(fs.existsSync(realDir)).toBe(true);
@@ -73,6 +78,214 @@ describe('mod-link.service', () => {
         workshopDir,
         workshopId: '1559212036',
       }),
-    ).toThrowError(/publishedid/i);
+    ).toThrow(/publishedid/i);
+  });
+
+  it('keeps the files of a real mod directory when linking is refused and when unlinking', () => {
+    const realDir = path.join(installPath, '@LocalMod');
+    fs.mkdirSync(path.join(realDir, 'addons'), { recursive: true });
+    fs.writeFileSync(path.join(realDir, 'addons', 'a.pbo'), 'local');
+
+    expect(() =>
+      linkWorkshopMod({
+        installPath,
+        folderName: '@LocalMod',
+        workshopDir,
+        workshopId: '1559212036',
+      }),
+    ).toThrow(expect.objectContaining({ errorCode: 'MOD_ALREADY_INSTALLED' }));
+    expect(unlinkServerMod(installPath, '@LocalMod')).toBe(false);
+
+    expect(fs.lstatSync(realDir).isSymbolicLink()).toBe(false);
+    expect(fs.readFileSync(path.join(realDir, 'addons', 'a.pbo'), 'utf8')).toBe('local');
+  });
+
+  it('removes only the link on unlink and leaves every Workshop cache file intact', () => {
+    fs.writeFileSync(path.join(workshopDir, 'addons', 'cf.pbo'), 'cache');
+    const linkPath = linkWorkshopMod({
+      installPath,
+      folderName: '@CF',
+      workshopDir,
+      workshopId: '1559212036',
+    });
+    expect(fs.readFileSync(path.join(linkPath, 'addons', 'cf.pbo'), 'utf8')).toBe('cache');
+
+    expect(unlinkServerMod(installPath, '@CF')).toBe(true);
+
+    expect(fs.existsSync(linkPath)).toBe(false);
+    expect(fs.readFileSync(path.join(workshopDir, 'addons', 'cf.pbo'), 'utf8')).toBe('cache');
+    expect(fs.existsSync(path.join(workshopDir, 'meta.cpp'))).toBe(true);
+  });
+
+  it('replaces an existing link with a fresh one instead of failing', () => {
+    const args = { installPath, folderName: '@CF', workshopDir, workshopId: '1559212036' };
+    linkWorkshopMod(args);
+
+    const linkPath = linkWorkshopMod(args);
+
+    expect(fs.lstatSync(linkPath).isSymbolicLink()).toBe(true);
+    expect(fs.existsSync(path.join(linkPath, 'meta.cpp'))).toBe(true);
+  });
+
+  it('returns false when unlinking a mod that does not exist', () => {
+    expect(unlinkServerMod(installPath, '@Nope')).toBe(false);
+  });
+
+  it('returns false when unlinking with an empty or invalid folder name', () => {
+    expect(unlinkServerMod(installPath, '   ')).toBe(false);
+    expect(unlinkServerMod(installPath, 'NoAt')).toBe(false);
+    expect(unlinkServerMod(installPath, '@..')).toBe(false);
+  });
+
+  it('returns false when unlinking from an install path that does not exist', () => {
+    expect(unlinkServerMod(path.join(tmpDir, 'missing'), '@CF')).toBe(false);
+  });
+
+  describe('linkWorkshopMod refusals', () => {
+    const base = () => ({ installPath, folderName: '@CF', workshopDir, workshopId: '1559212036' });
+
+    it('rejects an invalid folder name with 400 VALIDATION_FAILED', () => {
+      expect(() => linkWorkshopMod({ ...base(), folderName: 'CF' })).toThrow(
+        expect.objectContaining({ statusCode: 400, errorCode: 'VALIDATION_FAILED' }),
+      );
+    });
+
+    it('rejects a missing install path with 400 STORAGE_PATH_INVALID', () => {
+      expect(() =>
+        linkWorkshopMod({ ...base(), installPath: path.join(tmpDir, 'missing') }),
+      ).toThrow(expect.objectContaining({ statusCode: 400, errorCode: 'STORAGE_PATH_INVALID' }));
+    });
+
+    it('rejects missing downloaded content with 404 MOD_NOT_FOUND', () => {
+      expect(() =>
+        linkWorkshopMod({ ...base(), workshopDir: path.join(tmpDir, 'workshop', 'nope') }),
+      ).toThrow(expect.objectContaining({ statusCode: 404, errorCode: 'MOD_NOT_FOUND' }));
+      expect(fs.existsSync(path.join(installPath, '@CF'))).toBe(false);
+    });
+
+    it.skipIf(process.platform === 'win32')(
+      'lowercases the downloaded files before linking on linux',
+      () => {
+        fs.writeFileSync(path.join(workshopDir, 'addons', 'Big.PBO'), 'x');
+
+        const linkPath = linkWorkshopMod({ ...base(), platform: 'linux' });
+
+        expect(fs.readdirSync(path.join(workshopDir, 'addons'))).toEqual(['big.pbo']);
+        expect(fs.existsSync(path.join(linkPath, 'addons', 'big.pbo'))).toBe(true);
+      },
+    );
+
+    it.runIf(process.platform === 'win32')(
+      'lowercases the downloaded files, then refuses a linux link path a Windows host cannot contain',
+      () => {
+        fs.writeFileSync(path.join(workshopDir, 'addons', 'Big.PBO'), 'x');
+
+        expect(() => linkWorkshopMod({ ...base(), platform: 'linux' })).toThrow(
+          expect.objectContaining({ statusCode: 400, errorCode: 'STORAGE_PATH_INVALID' }),
+        );
+
+        expect(fs.readdirSync(path.join(workshopDir, 'addons'))).toEqual(['big.pbo']);
+        expect(fs.existsSync(path.join(installPath, '@CF'))).toBe(false);
+      },
+    );
+  });
+
+  describe('normalizeLinuxModCase', () => {
+    it('lowercases nested file and directory names', () => {
+      fs.mkdirSync(path.join(workshopDir, 'Addons', 'Sub'), { recursive: true });
+      fs.writeFileSync(path.join(workshopDir, 'Addons', 'Sub', 'Data.PBO'), 'x');
+
+      normalizeLinuxModCase(workshopDir);
+
+      expect(fs.existsSync(path.join(workshopDir, 'addons', 'sub', 'data.pbo'))).toBe(true);
+      expect(fs.readdirSync(workshopDir).sort()).toEqual(['addons', 'meta.cpp']);
+    });
+
+    it('refuses with 409 and renames nothing when two entries differ only by case', () => {
+      // Case-insensitive filesystems cannot hold both names, so the listing is stubbed.
+      const dirent = (name: string) => ({ name }) as fs.Dirent;
+      const readdir = vi
+        .spyOn(fs, 'readdirSync')
+        .mockReturnValueOnce([dirent('a.pbo'), dirent('A.pbo')] as never);
+      const rename = vi.spyOn(fs, 'renameSync');
+      try {
+        expect(() => normalizeLinuxModCase(workshopDir)).toThrow(
+          expect.objectContaining({ statusCode: 409, errorCode: 'VALIDATION_FAILED' }),
+        );
+        expect(rename).not.toHaveBeenCalled();
+      } finally {
+        readdir.mockRestore();
+        rename.mockRestore();
+      }
+    });
+
+    it('does not rename or follow a symbolic link', () => {
+      const outside = path.join(tmpDir, 'outside');
+      fs.mkdirSync(path.join(outside, 'Inner'), { recursive: true });
+      fs.symlinkSync(outside, path.join(workshopDir, 'Link'), 'junction');
+
+      normalizeLinuxModCase(workshopDir);
+
+      expect(fs.readdirSync(workshopDir)).toContain('Link');
+      expect(fs.readdirSync(outside)).toEqual(['Inner']);
+    });
+  });
+
+  describe('probeModInstallStatus', () => {
+    const probe = (overrides: Partial<Parameters<typeof probeModInstallStatus>[0]> = {}) =>
+      probeModInstallStatus({
+        installPath,
+        folderName: '@CF',
+        enabled: true,
+        loadTarget: 'client_server',
+        ...overrides,
+      });
+
+    it('reports missing for an empty folder name or a relative install path', () => {
+      expect(probe({ folderName: '  ' })).toBe('missing');
+      expect(probe({ installPath: 'relative/server' })).toBe('missing');
+    });
+
+    it('reports missing when nothing exists at the mod path', () => {
+      expect(probe()).toBe('missing');
+    });
+
+    it('reports a broken link when the link target was removed', () => {
+      const target = path.join(tmpDir, 'gone');
+      fs.mkdirSync(target);
+      fs.symlinkSync(target, path.join(installPath, '@CF'), 'junction');
+      fs.rmdirSync(target);
+
+      expect(probe()).toBe('broken_link');
+    });
+
+    it('reports missing when the mod path is a regular file', () => {
+      fs.writeFileSync(path.join(installPath, '@CF'), 'not a dir');
+
+      expect(probe()).toBe('missing');
+    });
+
+    describe('with a mounted mod and tracked keys', () => {
+      beforeEach(() => {
+        fs.mkdirSync(path.join(installPath, '@CF'));
+        fs.mkdirSync(path.join(installPath, 'keys'));
+      });
+
+      it('reports key_missing when an enabled client_server mod key is absent from keys/', () => {
+        expect(probe({ trackedKeyNames: ['cf.bikey'] })).toBe('key_missing');
+      });
+
+      it('reports installed once every tracked key is in keys/', () => {
+        fs.writeFileSync(path.join(installPath, 'keys', 'cf.bikey'), 'k');
+
+        expect(probe({ trackedKeyNames: ['cf.bikey'] })).toBe('installed');
+      });
+
+      it('ignores absent keys for a disabled mod and for a server-only mod', () => {
+        expect(probe({ enabled: false, trackedKeyNames: ['cf.bikey'] })).toBe('installed');
+        expect(probe({ loadTarget: 'server', trackedKeyNames: ['cf.bikey'] })).toBe('installed');
+        expect(probe({ trackedKeyNames: [] })).toBe('installed');
+      });
+    });
   });
 });

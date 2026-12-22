@@ -1,6 +1,7 @@
 import { and, asc, eq, ne } from 'drizzle-orm';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
+import path from 'node:path';
 import type { z } from 'zod';
 
 import {
@@ -69,6 +70,7 @@ export interface ModServiceDeps {
   db: DsmDatabase;
   sqlite: DatabaseInstance['sqlite'];
   workshop?: Pick<SteamWorkshopService, 'fetchPublishedFileMetadataMap'>;
+  isWorkshopIdInUse?: (workshopId: string) => boolean;
 }
 
 interface NewWorkshopModInput {
@@ -387,7 +389,24 @@ export class ModService {
     return runImport();
   }
 
+  private assertWorkshopNotInUse(mod: ServerMod, action: string): void {
+    if (
+      mod.sourceType === MOD_SOURCE_TYPE.WORKSHOP &&
+      mod.workshopId &&
+      this.deps.isWorkshopIdInUse?.(mod.workshopId)
+    ) {
+      throw new ServiceError(
+        409,
+        'TASK_CONCURRENCY_CONFLICT',
+        `A SteamCMD task is using this Workshop item. Wait for it to finish before ${action}.`,
+      );
+    }
+  }
+
   update(server: Server, mod: ServerMod, data: UpdateServerModInput): ServerMod {
+    if (data.enabled !== undefined && data.enabled !== mod.enabled) {
+      this.assertWorkshopNotInUse(mod, 'enabling or disabling it');
+    }
     const nextFolderName = data.folderName !== undefined ? data.folderName.trim() : mod.folderName;
 
     if (data.folderName !== undefined) {
@@ -435,6 +454,7 @@ export class ModService {
   }
 
   remove(server: Server, mod: ServerMod, options: { deleteCache?: boolean } = {}): void {
+    this.assertWorkshopNotInUse(mod, 'removing it');
     this.keyService.removeModKeys(server, mod.id);
     unlinkServerMod(server.installPath, mod.folderName);
 
@@ -494,6 +514,20 @@ export class ModService {
       return;
     }
     try {
+      // Refuse links anywhere between the root and the item dir: rmSync would follow them out of the root.
+      let current = workshopRootReal;
+      for (const segment of path.relative(workshopRootReal, itemDir).split(path.sep)) {
+        current = path.join(current, segment);
+        if (fs.lstatSync(current).isSymbolicLink()) return;
+      }
+      const itemDirReal = safeRealpath(itemDir);
+      /* v8 ignore if -- @preserve: unreachable, every link segment was rejected above so realpath equals itemDir; only a delete race hits the null case */
+      if (
+        !itemDirReal ||
+        !isPathContainedWithin(itemDirReal, workshopRootReal, process.platform, false)
+      ) {
+        return;
+      }
       fs.rmSync(itemDir, { recursive: true, force: true });
     } catch {
       // Cache removal is best-effort once DB and link are already cleaned up.

@@ -24,11 +24,12 @@ import {
   workshopItemContentPath,
 } from '../server/mod-link.service';
 import { ServiceError } from '../service-error';
-import type { BackgroundTaskRegistry } from '../tasks/task-registry.service';
+import type { BackgroundTaskRegistry, TaskPartialOutcome } from '../tasks/task-registry.service';
 
 import type { SteamHealthService } from './steam-health.service';
 import { type SteamRunnerService, steamRunnerService } from './steam-runner.service';
 import { parseSteamCmdProgressLine } from './steamcmd-output-parser';
+import { assertServerIdleForSteamCmdTask } from './task-start-guard';
 
 export interface ModSyncServiceDeps {
   db: DsmDatabase;
@@ -67,6 +68,8 @@ export class ModSyncService {
     return this.deps.taskRegistry.startSteamCmdTask({
       kind: 'mod_download',
       serverId: server.id,
+      workshopIds: [mod.workshopId],
+      guard: this.startGuard(server, [mod.workshopId]),
       label: `Download ${mod.name}`,
       initialPhase: 'signing_in',
       totalItems: 1,
@@ -137,6 +140,11 @@ export class ModSyncService {
     return this.deps.taskRegistry.startSteamCmdTask({
       kind: 'mod_batch_download',
       serverId: server.id,
+      workshopIds: targets.map(m => m.workshopId),
+      guard: this.startGuard(
+        server,
+        targets.map(m => m.workshopId),
+      ),
       label: `Download ${targets.length} mod${targets.length === 1 ? '' : 's'}`,
       initialPhase: 'signing_in',
       totalItems: targets.length,
@@ -185,6 +193,11 @@ export class ModSyncService {
     return this.deps.taskRegistry.startSteamCmdTask({
       kind: 'mod_verify',
       serverId: server.id,
+      workshopIds: targets.map(m => m.workshopId),
+      guard: this.startGuard(
+        server,
+        targets.map(m => m.workshopId),
+      ),
       label:
         targets.length === 1
           ? `Verify ${targets[0].name}`
@@ -234,32 +247,48 @@ export class ModSyncService {
       );
     }
 
-    // Sibling-server shared-cache guard: refuse mutating shared Workshop PBOs under another active server.
-    if (workshopIds.length > 0) {
-      const siblingConflicts = this.deps.db
-        .select({
-          serverName: servers.name,
-          status: servers.status,
-          workshopId: serverMods.workshopId,
-        })
-        .from(serverMods)
-        .innerJoin(servers, eq(serverMods.serverId, servers.id))
-        .where(and(ne(serverMods.serverId, server.id), inArray(serverMods.workshopId, workshopIds)))
-        .all()
-        .filter(row => isServerActiveStatus(row.status));
-
-      if (siblingConflicts.length > 0) {
-        const names = [...new Set(siblingConflicts.map(c => c.serverName))].join(', ');
-        throw new ServiceError(
-          409,
-          'SERVER_RUNNING_CONFIG_LOCKED',
-          `Cannot update shared Workshop mod(s) while another server using them is active (${names}).`,
-          { params: { id: server.id, name: names, status: 'running' } },
-        );
-      }
-    }
+    this.assertNoActiveSibling(server, workshopIds);
 
     return { settings, workshopRoot };
+  }
+
+  /** Synchronous last check before the task registers: fresh server row, idle runner, idle siblings. */
+  private startGuard(server: Server, workshopIds: string[]): () => void {
+    return () => {
+      assertServerIdleForSteamCmdTask({
+        db: this.deps.db,
+        runner: this.runner,
+        server,
+        message: 'Cannot download or verify mods while the server process is active.',
+      });
+      this.assertNoActiveSibling(server, workshopIds);
+    };
+  }
+
+  /** Sibling-server shared-cache guard: refuse mutating shared Workshop PBOs under another active server. */
+  private assertNoActiveSibling(server: Server, workshopIds: string[]): void {
+    if (workshopIds.length === 0) return;
+    const siblingConflicts = this.deps.db
+      .select({
+        serverName: servers.name,
+        status: servers.status,
+        workshopId: serverMods.workshopId,
+      })
+      .from(serverMods)
+      .innerJoin(servers, eq(serverMods.serverId, servers.id))
+      .where(and(ne(serverMods.serverId, server.id), inArray(serverMods.workshopId, workshopIds)))
+      .all()
+      .filter(row => isServerActiveStatus(row.status));
+
+    if (siblingConflicts.length > 0) {
+      const names = [...new Set(siblingConflicts.map(c => c.serverName))].join(', ');
+      throw new ServiceError(
+        409,
+        'SERVER_RUNNING_CONFIG_LOCKED',
+        `Cannot update shared Workshop mod(s) while another server using them is active (${names}).`,
+        { params: { id: server.id, name: names, status: 'running' } },
+      );
+    }
   }
 
   private async executeWorkshopSession(params: {
@@ -279,7 +308,7 @@ export class ModSyncService {
       },
       message?: string | null,
     ) => void;
-  }): Promise<string> {
+  }): Promise<string | TaskPartialOutcome> {
     const { server, mods, settings, workshopRoot, validate, signal, onProgress } = params;
     const workshopAppId = settings.workshopAppId;
     const modByWorkshopId = new Map(
@@ -335,15 +364,25 @@ export class ModSyncService {
       succeededIds,
       failedItems,
       total: mods.length,
+      requestedMods: [...modByWorkshopId.entries()].map(([id, m]) => ({ id, name: m.name })),
     });
   }
 
   private finalizeModOnDisk(
     server: Server,
-    mod: ServerMod,
+    startedMod: ServerMod,
     workshopRoot: string,
     workshopAppId: number,
   ): void {
+    // The row captured at task start can be stale: the operator may have removed or disabled the mod.
+    const mod = this.deps.db
+      .select()
+      .from(serverMods)
+      .where(eq(serverMods.id, startedMod.id))
+      .get();
+    if (!mod || (startedMod.enabled && !mod.enabled)) {
+      throw new Error('mod was removed or disabled during the run');
+    }
     if (!mod.workshopId) return;
     const contentDir = workshopItemContentPath(workshopRoot, workshopAppId, mod.workshopId);
     const folderName = mod.folderName.trim() || `@Workshop_${mod.workshopId}`;
@@ -426,9 +465,9 @@ export class ModSyncService {
     if (event.kind === 'workshop_success') {
       const mod = modByWorkshopId.get(event.workshopId);
       if (!mod || succeededIds.has(event.workshopId)) return;
-      succeededIds.add(event.workshopId);
       try {
         this.finalizeModOnDisk(server, mod, workshopRoot, workshopAppId);
+        succeededIds.add(event.workshopId);
       } catch (err) {
         failedItems.push({
           name: mod.name,
@@ -465,19 +504,37 @@ export class ModSyncService {
     }
   }
 
+  private markMissingAsFailed(
+    code: number | null,
+    requestedMods: { id: string; name: string }[],
+    succeededIds: ReadonlySet<string>,
+    failedItems: { name: string; reason: string }[],
+  ): void {
+    const reportedNames = new Set(failedItems.map(f => f.name));
+    const exitReason =
+      code !== null && code !== 0 ? `SteamCMD exited with code ${code}` : 'no result from SteamCMD';
+    for (const mod of requestedMods) {
+      if (!succeededIds.has(mod.id) && !reportedNames.has(mod.name)) {
+        failedItems.push({ name: mod.name, reason: exitReason });
+      }
+    }
+  }
+
   private formatWorkshopOutcome(params: {
     result: {
       cancelled: boolean;
       stalled: boolean;
       loginFailure?: 'STEAM_PASSWORD_REJECTED' | 'STEAM_LOGIN_FAILED';
       loginFailureReason?: string;
+      code: number | null;
     };
     validate: boolean;
     succeededIds: ReadonlySet<string>;
     failedItems: { name: string; reason: string }[];
     total: number;
-  }): string {
-    const { result, validate, succeededIds, failedItems, total } = params;
+    requestedMods: { id: string; name: string }[];
+  }): string | TaskPartialOutcome {
+    const { result, validate, succeededIds, failedItems, total, requestedMods } = params;
     if (result.cancelled) return 'Mod sync cancelled.';
     if (result.stalled) {
       throw new ServiceError(504, 'STEAM_LOGIN_FAILED', 'SteamCMD stalled without output.');
@@ -492,6 +549,9 @@ export class ModSyncService {
 
     const verb = validate ? 'verify' : 'download';
     const pastVerb = validate ? 'verified' : 'installed';
+
+    this.markMissingAsFailed(result.code, requestedMods, succeededIds, failedItems);
+
     if (failedItems.length > 0 && succeededIds.size === 0) {
       const detail = failedItems.map(f => `${f.name} (${f.reason})`).join('; ');
       throw new ServiceError(
@@ -503,7 +563,10 @@ export class ModSyncService {
 
     if (failedItems.length > 0) {
       const names = failedItems.map(f => f.name).join(', ');
-      return `${succeededIds.size}/${total} mods ${pastVerb}; ${failedItems.length} failed (${names}).`;
+      return {
+        message: `${succeededIds.size}/${total} mods ${pastVerb}; ${failedItems.length} failed (${names}).`,
+        partial: true,
+      };
     }
 
     const suffix = succeededIds.size === 1 ? '' : 's';

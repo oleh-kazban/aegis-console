@@ -168,6 +168,7 @@ export class ModKeyService {
   }): void {
     const { serverId, modId, keysDirReal, bikey, existingForMod, now, summary } = params;
     const targetPath = path.join(keysDirReal, bikey.fileName);
+    /* v8 ignore if -- @preserve: unreachable, bikey.fileName comes from readdir so it holds no separators or dot segments */
     if (!isPathContainedWithin(targetPath, keysDirReal, this.platform, false)) {
       return;
     }

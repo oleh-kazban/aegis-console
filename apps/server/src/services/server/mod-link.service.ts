@@ -183,6 +183,7 @@ export function unlinkServerMod(
   if (!installReal) return false;
 
   const linkPath = path.join(installReal, trimmed);
+  /* v8 ignore if -- @preserve: unreachable, trimmed passed modFolderNameSchema so it holds no separators or dot segments */
   if (!isPathContainedWithin(linkPath, installReal, platform, false)) {
     return false;
   }
