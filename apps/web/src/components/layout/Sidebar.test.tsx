@@ -244,6 +244,7 @@ describe('Sidebar', () => {
       'Tactical map',
       'Loot heatmap',
       'Types workbench',
+      'Backups',
       'Discord webhooks',
     ];
 
@@ -272,7 +273,7 @@ describe('Sidebar', () => {
       expect(screen.queryByText(LOAD_FAILED_REASON)).not.toBeInTheDocument();
     }
 
-    it('disables all eight server pages and points them at one shared reason', () => {
+    it('disables all nine server pages and points them at one shared reason', () => {
       mockServerState({});
       renderSidebar();
 
@@ -286,7 +287,7 @@ describe('Sidebar', () => {
         expect(item?.tagName).not.toBe('A');
       }
       expect(reasons[0].id).not.toBe('');
-      expect(document.querySelectorAll('[aria-disabled="true"]')).toHaveLength(8);
+      expect(document.querySelectorAll('[aria-disabled="true"]')).toHaveLength(9);
     });
 
     it('keeps Server settings, Dashboard and System telemetry as links with no server', () => {
