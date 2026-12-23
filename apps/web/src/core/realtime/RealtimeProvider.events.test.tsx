@@ -9,6 +9,7 @@ import { serverQueries, serverQueryKeys } from '../server/server.queries';
 
 import type { EventSourceLike } from './realtime-connection';
 import { RealtimeProvider } from './RealtimeProvider';
+import { TASKS_QUERY_KEY } from './task-progress.realtime';
 
 const ID = '22222222-2222-4222-8222-222222222222';
 
@@ -113,5 +114,33 @@ describe('RealtimeProvider routes log alerts and telemetry into the cache (AC-5)
     expect(
       queryClient.getQueryData<{ samples: unknown[] }>(serverQueryKeys.telemetry(ID))?.samples,
     ).toHaveLength(2);
+  });
+
+  it('stores a task.progress event in the tasks list cache', async () => {
+    const queryClient = new QueryClient();
+    render(
+      <QueryClientProvider client={queryClient}>
+        <RealtimeProvider createEventSource={createEventSource}>
+          <span />
+        </RealtimeProvider>
+      </QueryClientProvider>,
+    );
+    await waitFor(() => expect(source).toBeDefined());
+    const task = {
+      id: '33333333-3333-4333-8333-333333333333',
+      kind: 'mod_download',
+      serverId: ID,
+      label: 'Downloading CF',
+      state: 'running',
+      progress: { percent: 10, phase: 'downloading' },
+      message: null,
+      errorCode: null,
+      startedAt: '2026-12-20T10:00:00.000Z',
+      finishedAt: null,
+    };
+
+    emit('task.progress', { task });
+
+    expect(queryClient.getQueryData<{ tasks: unknown[] }>(TASKS_QUERY_KEY)?.tasks).toEqual([task]);
   });
 });

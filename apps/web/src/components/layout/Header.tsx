@@ -29,6 +29,7 @@ import { FaqModal, useFaqStore } from '@aegis/web/features/faq';
 import { ThemeToggleButton } from '@aegis/web/features/theme';
 
 import { ConnectionStatus } from './ConnectionStatus';
+import { RunningTasksIndicator } from './RunningTasksIndicator';
 
 interface Crumb {
   id: string;
@@ -288,8 +289,9 @@ export function Header() {
           />
         </div>
 
-        {/* Header Controls: Notifications, Appliance Settings, Theme, Help */}
+        {/* Header Controls: Tasks, Connection, Notifications, Appliance Settings, Theme, Help */}
         <div className="flex items-center gap-1.5 shrink-0">
+          <RunningTasksIndicator />
           <ConnectionStatus />
 
           {/* Notification Bell */}

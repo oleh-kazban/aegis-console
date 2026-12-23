@@ -1,6 +1,7 @@
+import { render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
-import type { ServerModDto } from '@aegis/api-contracts';
+import type { BackgroundTaskItemDto, ServerModDto } from '@aegis/api-contracts';
 
 import { DEFAULT_MOD_COLUMNS } from './mods.columns';
 import { buildModRowMenuOptions, formatByteSize, MOD_COLUMN_REGISTRY } from './mods.table-columns';
@@ -190,5 +191,93 @@ describe('MOD_COLUMN_REGISTRY', () => {
   it('aligns the enabled column center and the actions column right', () => {
     expect(MOD_COLUMN_REGISTRY.enabled.align).toBe('center');
     expect(MOD_COLUMN_REGISTRY.actions.align).toBe('right');
+  });
+});
+
+describe('syncStatus cell stage tag (UX-5, UX-31)', () => {
+  const STARTED = '2026-12-23T10:00:00.000Z';
+  const NOW = Date.parse(STARTED) + 80_000;
+  const stageItem = (extra: Partial<BackgroundTaskItemDto> = {}): BackgroundTaskItemDto => ({
+    modId: workshopMod.id,
+    workshopId: '1559212036',
+    name: 'CF',
+    stage: 'downloading',
+    stageStartedAt: STARTED,
+    ...extra,
+  });
+
+  function renderCell(ctx: { stageItem?: BackgroundTaskItemDto; now?: number }) {
+    return render(
+      <>
+        {MOD_COLUMN_REGISTRY.syncStatus.renderCell({
+          mod: workshopMod,
+          index: 0,
+          totalMods: 1,
+          isServerLocked: false,
+          canReorder: true,
+          handleProps: {} as never,
+          onToggleEnabled: vi.fn(),
+          onEdit: vi.fn(),
+          onMarkSynced: vi.fn(),
+          onMoveUp: vi.fn(),
+          onMoveDown: vi.fn(),
+          onDelete: vi.fn(),
+          ...ctx,
+        })}
+      </>,
+    );
+  }
+
+  it('shows no stage tag without a running task item', () => {
+    const { container } = renderCell({});
+    expect(container.textContent).not.toMatch(/Queued|Downloading|Linking|Copying keys|Failed/);
+  });
+
+  it('shows the elapsed time on the current mod only', () => {
+    renderCell({ stageItem: stageItem(), now: NOW });
+    expect(screen.getByText('Downloading, 1m 20s')).toBeInTheDocument();
+  });
+
+  it.each([
+    ['linking', 'Linking, 1m 20s'],
+    ['keys', 'Copying keys, 1m 20s'],
+  ] as const)('shows the %s stage of the current mod with its time', (stage, text) => {
+    renderCell({ stageItem: stageItem({ stage }), now: NOW });
+    expect(screen.getByText(text)).toBeInTheDocument();
+  });
+
+  it('renders a decorative spinner on the current mod: no status region, no Loading text', () => {
+    renderCell({ stageItem: stageItem(), now: NOW });
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    expect(screen.queryByText('Loading...')).not.toBeInTheDocument();
+  });
+
+  it('shows a queued mod without time', () => {
+    renderCell({ stageItem: stageItem({ stage: 'queued', stageStartedAt: undefined }), now: NOW });
+    expect(screen.getByText('Queued')).toBeInTheDocument();
+  });
+
+  it('shows a failed mod without time and with the reason as tooltip', () => {
+    renderCell({
+      stageItem: stageItem({ stage: 'failed', reason: 'No subscription' }),
+      now: NOW,
+    });
+    const tag = screen.getByText('Failed');
+    expect(tag.closest('[title]')).toHaveAttribute('title', 'No subscription');
+  });
+
+  it('shows no stage tag for a done mod', () => {
+    const { container } = renderCell({ stageItem: stageItem({ stage: 'done' }), now: NOW });
+    expect(container.textContent).not.toContain('Done');
+  });
+
+  it('shows no percent text on the row', () => {
+    const { container } = renderCell({ stageItem: stageItem(), now: NOW });
+    expect(container.textContent).not.toContain('%');
+  });
+
+  it('reads the clock itself when no time is passed', () => {
+    renderCell({ stageItem: stageItem({ stageStartedAt: new Date().toISOString() }) });
+    expect(screen.getByText(/^Downloading, \d+s$/)).toBeInTheDocument();
   });
 });

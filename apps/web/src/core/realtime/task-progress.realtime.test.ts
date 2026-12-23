@@ -1,0 +1,194 @@
+import { QueryClient } from '@tanstack/react-query';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import type { BackgroundTaskDto, BackgroundTasksListResponseDto } from '@aegis/api-contracts';
+import { showToast } from '@aegis/ui';
+
+import { modsQueryKeys } from '../../features/mods/mods.queries';
+import { i18n } from '../i18n';
+
+import { applyTaskProgress, TASKS_QUERY_KEY } from './task-progress.realtime';
+
+// The dedupe set is module-level, so every test uses its own task id.
+let counter = 0;
+function newId(): string {
+  counter += 1;
+  return `00000000-0000-4000-8000-${String(counter).padStart(12, '0')}`;
+}
+
+function task(overrides: Partial<BackgroundTaskDto> = {}): BackgroundTaskDto {
+  return {
+    id: newId(),
+    kind: 'mod_download',
+    serverId: null,
+    label: 'Download mods',
+    state: 'running',
+    progress: { percent: null, phase: 'working' },
+    message: null,
+    errorCode: null,
+    startedAt: '2026-12-22T10:00:00.000Z',
+    finishedAt: null,
+    ...overrides,
+  } as BackgroundTaskDto;
+}
+
+describe('applyTaskProgress end toasts', () => {
+  beforeEach(() => {
+    vi.spyOn(showToast, 'error').mockImplementation(() => undefined as never);
+    vi.spyOn(showToast, 'success').mockImplementation(() => undefined as never);
+    vi.spyOn(showToast, 'warning').mockImplementation(() => undefined as never);
+  });
+  afterEach(() => vi.restoreAllMocks());
+
+  it('raises one warning toast and no green toast when a task succeeds with partial true', () => {
+    applyTaskProgress(new QueryClient(), {
+      task: task({ state: 'succeeded', partial: true, message: '2 of 3 downloaded' }),
+    });
+
+    expect(showToast.warning).toHaveBeenCalledTimes(1);
+    expect(showToast.warning).toHaveBeenCalledWith(
+      i18n.t('shell.tasks.partialTitle'),
+      '2 of 3 downloaded',
+    );
+    expect(showToast.success).not.toHaveBeenCalled();
+    expect(showToast.error).not.toHaveBeenCalled();
+  });
+
+  it('raises the green toast when partial is false', () => {
+    applyTaskProgress(new QueryClient(), { task: task({ state: 'succeeded', partial: false }) });
+
+    expect(showToast.success).toHaveBeenCalledTimes(1);
+    expect(showToast.warning).not.toHaveBeenCalled();
+  });
+
+  it('raises the red toast, not the warning, for a failed task flagged partial', () => {
+    applyTaskProgress(new QueryClient(), { task: task({ state: 'failed', partial: true }) });
+
+    expect(showToast.error).toHaveBeenCalledTimes(1);
+    expect(showToast.warning).not.toHaveBeenCalled();
+  });
+
+  it('toasts a partial task id once when the terminal event repeats', () => {
+    const qc = new QueryClient();
+    const t = task({ state: 'succeeded', partial: true });
+    applyTaskProgress(qc, { task: t });
+    applyTaskProgress(qc, { task: t });
+
+    expect(showToast.warning).toHaveBeenCalledTimes(1);
+  });
+
+  it('raises one red toast with the task message when a task fails', () => {
+    const t = task({ state: 'failed', message: 'Disk full' });
+    applyTaskProgress(new QueryClient(), { task: t });
+
+    expect(showToast.error).toHaveBeenCalledTimes(1);
+    expect(showToast.error).toHaveBeenCalledWith(i18n.t('shell.tasks.failedTitle'), 'Disk full');
+    expect(showToast.success).not.toHaveBeenCalled();
+  });
+
+  it('falls back to the label when a failed task has no message', () => {
+    applyTaskProgress(new QueryClient(), {
+      task: task({ state: 'failed', label: 'Update server' }),
+    });
+
+    expect(showToast.error).toHaveBeenCalledWith(
+      i18n.t('shell.tasks.failedTitle'),
+      'Update server',
+    );
+  });
+
+  it('raises one green toast when a task succeeds', () => {
+    applyTaskProgress(new QueryClient(), {
+      task: task({ state: 'succeeded', message: 'All done' }),
+    });
+
+    expect(showToast.success).toHaveBeenCalledTimes(1);
+    expect(showToast.success).toHaveBeenCalledWith(
+      i18n.t('shell.tasks.succeededTitle'),
+      'All done',
+    );
+    expect(showToast.error).not.toHaveBeenCalled();
+  });
+
+  it('raises no end toast for running and cancelled', () => {
+    const qc = new QueryClient();
+    applyTaskProgress(qc, { task: task({ state: 'running' }) });
+    applyTaskProgress(qc, { task: task({ state: 'cancelled' }) });
+
+    expect(showToast.error).not.toHaveBeenCalled();
+    expect(showToast.success).not.toHaveBeenCalled();
+  });
+
+  it('toasts a task id once even when the terminal event repeats', () => {
+    const qc = new QueryClient();
+    const t = task({ state: 'failed' });
+    applyTaskProgress(qc, { task: t });
+    applyTaskProgress(qc, { task: t });
+    applyTaskProgress(qc, { task: { ...t, message: 'later' } });
+
+    expect(showToast.error).toHaveBeenCalledTimes(1);
+  });
+
+  it('toasts each different task id once', () => {
+    const qc = new QueryClient();
+    applyTaskProgress(qc, { task: task({ state: 'failed' }) });
+    applyTaskProgress(qc, { task: task({ state: 'failed' }) });
+    applyTaskProgress(qc, { task: task({ state: 'succeeded' }) });
+
+    expect(showToast.error).toHaveBeenCalledTimes(2);
+    expect(showToast.success).toHaveBeenCalledTimes(1);
+  });
+
+  it('still toasts at the end after earlier running events for the same id', () => {
+    const qc = new QueryClient();
+    const t = task({ state: 'running' });
+    applyTaskProgress(qc, { task: t });
+    applyTaskProgress(qc, { task: { ...t, state: 'succeeded' } });
+
+    expect(showToast.success).toHaveBeenCalledTimes(1);
+  });
+
+  it('ignores an invalid payload', () => {
+    applyTaskProgress(new QueryClient(), { task: { state: 'failed' } });
+
+    expect(showToast.error).not.toHaveBeenCalled();
+  });
+});
+
+describe('applyTaskProgress cache', () => {
+  beforeEach(() => {
+    vi.spyOn(showToast, 'error').mockImplementation(() => undefined as never);
+    vi.spyOn(showToast, 'success').mockImplementation(() => undefined as never);
+  });
+  afterEach(() => vi.restoreAllMocks());
+
+  it('adds a new task and replaces an existing one in the list cache', () => {
+    const qc = new QueryClient();
+    const t = task();
+    applyTaskProgress(qc, { task: t });
+    applyTaskProgress(qc, { task: { ...t, state: 'cancelled' } });
+
+    const data = qc.getQueryData<BackgroundTasksListResponseDto>(TASKS_QUERY_KEY);
+    expect(data?.tasks).toHaveLength(1);
+    expect(data?.tasks[0]?.state).toBe('cancelled');
+  });
+
+  it('invalidates server mods and update status for a finished task with a server id', () => {
+    const qc = new QueryClient();
+    const spy = vi.spyOn(qc, 'invalidateQueries');
+    applyTaskProgress(qc, { task: task({ state: 'succeeded', serverId: 'srv-1' }) });
+
+    expect(spy).toHaveBeenCalledWith({ queryKey: modsQueryKeys.list('srv-1') });
+    expect(modsQueryKeys.list('srv-1')).toEqual(['mods', 'list', 'srv-1']);
+    expect(spy).toHaveBeenCalledWith({ queryKey: ['server-update-status', 'srv-1'] });
+  });
+
+  it('does not invalidate while running or without a server id', () => {
+    const qc = new QueryClient();
+    const spy = vi.spyOn(qc, 'invalidateQueries');
+    applyTaskProgress(qc, { task: task({ state: 'running', serverId: 'srv-1' }) });
+    applyTaskProgress(qc, { task: task({ state: 'succeeded', serverId: null }) });
+
+    expect(spy).not.toHaveBeenCalled();
+  });
+});

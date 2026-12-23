@@ -4,22 +4,33 @@ import {
   ArrowDown,
   ArrowUp,
   CheckCircle2,
+  Download,
   ExternalLink,
+  FolderSync,
   GripVertical,
   Pencil,
+  ShieldCheck,
   Trash2,
 } from 'lucide-react';
 
-import { MOD_SOURCE_TYPE, type ServerModDto } from '@aegis/api-contracts';
+import {
+  type BackgroundTaskItemDto,
+  MOD_SOURCE_TYPE,
+  type ModTaskStage,
+  type ServerModDto,
+} from '@aegis/api-contracts';
 import {
   DotsFloatingMenu,
   type DotsFloatingMenuOption,
+  Loader,
   StatusTag,
   type TableAlign,
   Tag,
+  type TagColor,
   Toggle,
   type useSortableList,
 } from '@aegis/ui';
+import { findCurrentItem, formatStageWithTime } from '@aegis/web/core/format-elapsed';
 import { i18n } from '@aegis/web/core/i18n';
 import { PINNED_CELL, PINNED_HEAD, PINNED_MENU } from '@aegis/web/core/table-columns';
 
@@ -57,9 +68,14 @@ export function buildModRowMenuOptions(params: {
   index: number;
   totalMods: number;
   isServerLocked: boolean;
+  isWorkshopReady?: boolean;
+  isReplaceDisabled?: boolean;
   canReorder: boolean;
   onEdit: () => void;
   onMarkSynced: () => void;
+  onDownload?: () => void;
+  onVerify?: () => void;
+  onReplaceRealFolder?: () => void;
   onMoveUp: () => void;
   onMoveDown: () => void;
   onDelete: () => void;
@@ -69,9 +85,14 @@ export function buildModRowMenuOptions(params: {
     index,
     totalMods,
     isServerLocked,
+    isWorkshopReady = false,
+    isReplaceDisabled = isServerLocked,
     canReorder,
     onEdit,
     onMarkSynced,
+    onDownload,
+    onVerify,
+    onReplaceRealFolder,
     onMoveUp,
     onMoveDown,
     onDelete,
@@ -88,6 +109,33 @@ export function buildModRowMenuOptions(params: {
   ];
 
   if (mod.sourceType === MOD_SOURCE_TYPE.WORKSHOP) {
+    if (onDownload) {
+      options.push({
+        id: 'download',
+        label: i18n.t('mods.sync.downloadAction'),
+        icon: <Download className="w-3.5 h-3.5" />,
+        disabled: isServerLocked || !isWorkshopReady,
+        onSelect: onDownload,
+      });
+    }
+    if (onVerify) {
+      options.push({
+        id: 'verify',
+        label: i18n.t('mods.sync.verifyAction'),
+        icon: <ShieldCheck className="w-3.5 h-3.5" />,
+        disabled: isServerLocked || !isWorkshopReady,
+        onSelect: onVerify,
+      });
+    }
+    if (onReplaceRealFolder && mod.installStatus === 'real_folder') {
+      options.push({
+        id: 'replace-real-folder',
+        label: i18n.t('mods.replace.menuAction'),
+        icon: <FolderSync className="w-3.5 h-3.5" />,
+        disabled: isServerLocked || isReplaceDisabled,
+        onSelect: onReplaceRealFolder,
+      });
+    }
     options.push({
       id: 'mark-synced',
       label: i18n.t('mods.table.markSynced'),
@@ -125,16 +173,43 @@ export function buildModRowMenuOptions(params: {
   return options;
 }
 
+const STAGE_TAG_COLOR: Record<ModTaskStage, TagColor> = {
+  queued: 'default',
+  downloading: 'info',
+  linking: 'info',
+  keys: 'info',
+  done: 'success',
+  failed: 'danger',
+};
+
+function renderStageTag(item: BackgroundTaskItemDto, now: number): ReactNode {
+  const isCurrent = findCurrentItem([item]) !== undefined;
+  return (
+    <Tag variant="subtle" color={STAGE_TAG_COLOR[item.stage]} title={item.reason}>
+      {isCurrent && <Loader size="sm" decorative />}
+      {isCurrent ? formatStageWithTime(item, now) : i18n.t(`shell.tasks.stage.${item.stage}`)}
+    </Tag>
+  );
+}
+
 export interface ModCellContext {
   mod: ServerModDto;
   index: number;
   totalMods: number;
   isServerLocked: boolean;
+  isWorkshopReady?: boolean;
+  isReplaceDisabled?: boolean;
   canReorder: boolean;
+  /** This mod's entry in the running task, if any. */
+  stageItem?: BackgroundTaskItemDto;
+  now?: number;
   handleProps: SortableHandleProps;
   onToggleEnabled: (enabled: boolean) => void;
   onEdit: () => void;
   onMarkSynced: () => void;
+  onDownload?: () => void;
+  onVerify?: () => void;
+  onReplaceRealFolder?: () => void;
   onMoveUp: () => void;
   onMoveDown: () => void;
   onDelete: () => void;
@@ -245,9 +320,27 @@ export const MOD_COLUMN_REGISTRY: Record<ModColumnId, ModColumnDefinition> = {
       return i18n.t('mods.columns.syncStatus');
     },
     sortKey: 'syncStatus',
-    renderCell: ({ mod }) => {
+    renderCell: ({ mod, stageItem, now = Date.now() }) => {
       const badge = getSyncBadgeProps(mod.syncStatus);
-      return <StatusTag status={badge.status} label={badge.label} />;
+      const diskIssue =
+        mod.installStatus && mod.installStatus !== 'installed' ? mod.installStatus : null;
+      return (
+        <div className="flex flex-wrap items-center gap-1.5">
+          {stageItem && stageItem.stage !== 'done' && renderStageTag(stageItem, now)}
+          <StatusTag status={badge.status} label={badge.label} />
+          {diskIssue && (
+            <Tag
+              variant="subtle"
+              color={diskIssue === 'broken_link' ? 'danger' : 'warning'}
+              title={
+                diskIssue === 'real_folder' ? i18n.t('mods.diskStatus.real_folder_hint') : undefined
+              }
+            >
+              {i18n.t(`mods.diskStatus.${diskIssue}`)}
+            </Tag>
+          )}
+        </div>
+      );
     },
   },
   remoteUpdatedAt: {
@@ -313,9 +406,14 @@ export const MOD_COLUMN_REGISTRY: Record<ModColumnId, ModColumnDefinition> = {
       index,
       totalMods,
       isServerLocked,
+      isWorkshopReady,
+      isReplaceDisabled,
       canReorder,
       onEdit,
       onMarkSynced,
+      onDownload,
+      onVerify,
+      onReplaceRealFolder,
       onMoveUp,
       onMoveDown,
       onDelete,
@@ -327,9 +425,14 @@ export const MOD_COLUMN_REGISTRY: Record<ModColumnId, ModColumnDefinition> = {
           index,
           totalMods,
           isServerLocked,
+          isWorkshopReady,
+          isReplaceDisabled,
           canReorder,
           onEdit,
           onMarkSynced,
+          onDownload,
+          onVerify,
+          onReplaceRealFolder,
           onMoveUp,
           onMoveDown,
           onDelete,

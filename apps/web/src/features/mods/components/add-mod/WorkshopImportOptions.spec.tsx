@@ -49,4 +49,55 @@ describe('WorkshopImportOptions', () => {
 
     expect(props.onMarkAsInstalledChange).toHaveBeenCalledExactlyOnceWith(true);
   });
+
+  describe('install after add', () => {
+    it('hides the install toggle when no change handler is given', () => {
+      renderOptions();
+
+      expect(screen.queryByLabelText(/Install via SteamCMD after adding/)).not.toBeInTheDocument();
+    });
+
+    it('shows the install toggle with the default hint', () => {
+      renderOptions({ onInstallAfterAddChange: vi.fn(), installAfterAdd: true });
+
+      expect(screen.getByLabelText(/Install via SteamCMD after adding/)).toBeChecked();
+      expect(screen.getByText(/Downloads Workshop files, links @folder/)).toBeInTheDocument();
+    });
+
+    it('prefers a custom hint', () => {
+      renderOptions({
+        onInstallAfterAddChange: vi.fn(),
+        installAfterAddHint: 'Custom install hint',
+      });
+
+      expect(screen.getByText('Custom install hint')).toBeInTheDocument();
+    });
+
+    it('is unchecked when installAfterAdd is not set', () => {
+      renderOptions({ onInstallAfterAddChange: vi.fn() });
+
+      expect(screen.getByLabelText(/Install via SteamCMD after adding/)).not.toBeChecked();
+    });
+
+    it('can be disabled', () => {
+      renderOptions({ onInstallAfterAddChange: vi.fn(), installAfterAddDisabled: true });
+
+      expect(screen.getByLabelText(/Install via SteamCMD after adding/)).toBeDisabled();
+    });
+
+    it('reports the new checked state when clicked', () => {
+      const onInstallAfterAddChange = vi.fn();
+      renderOptions({ onInstallAfterAddChange });
+
+      fireEvent.click(screen.getByLabelText(/Install via SteamCMD after adding/));
+
+      expect(onInstallAfterAddChange).toHaveBeenCalledExactlyOnceWith(true);
+    });
+
+    it('disables Mark as already installed while installing after add', () => {
+      renderOptions({ onInstallAfterAddChange: vi.fn(), installAfterAdd: true });
+
+      expect(screen.getByLabelText(/Mark as already installed/)).toBeDisabled();
+    });
+  });
 });

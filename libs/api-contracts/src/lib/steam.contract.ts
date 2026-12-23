@@ -66,6 +66,11 @@ export function isSafeSteamUsername(username: string): boolean {
   return !startsWithCommand(username) && !hasControlChar(username);
 }
 
+/** True when the value is safe as a SteamCMD argv entry (`-beta`, `-betapassword`): no leading `+` or `-`, no whitespace or control characters. */
+export function isSafeSteamArg(value: string): boolean {
+  return !/^[+-]/.test(value) && !/\s/u.test(value) && !hasControlChar(value);
+}
+
 /** SteamCMD reads a secret as one stdin line: a line break would split it and a NUL would cut it. */
 const steamSecretSchema = (label: string) =>
   z
@@ -106,8 +111,21 @@ export const updateSteamSettingsSchema = z.object({
   branch: z
     .string()
     .regex(/^[a-zA-Z0-9._-]+$/, 'Branch name contains invalid characters')
+    .refine(value => !/^[+-]/.test(value), {
+      error: 'The branch name cannot start with a plus or minus sign.',
+    })
     .optional(),
-  branchPassword: steamSecretSchema('The branch password').nullable().optional(),
+  branchPassword: z
+    .string()
+    .trim()
+    .pipe(
+      steamSecretSchema('The branch password').refine(isSafeSteamArg, {
+        error:
+          'The branch password cannot start with a plus or minus sign or contain whitespace or control characters.',
+      }),
+    )
+    .nullable()
+    .optional(),
   steamWebApiKey: z.string().max(128).nullable().optional(),
 });
 export type UpdateSteamSettingsDto = z.infer<typeof updateSteamSettingsSchema>;
@@ -181,3 +199,45 @@ export const steamDiagnosticsResultSchema = z.object({
   timestamp: z.iso.datetime(),
 });
 export type SteamDiagnosticsResultDto = z.infer<typeof steamDiagnosticsResultSchema>;
+
+export const STEAMCMD_HEALTH_STATUSES = [
+  'ready',
+  'not_configured',
+  'not_found',
+  'not_executable',
+] as const;
+export const steamCmdHealthStatusSchema = z.enum(STEAMCMD_HEALTH_STATUSES);
+export type SteamCmdHealthStatus = z.infer<typeof steamCmdHealthStatusSchema>;
+
+export const steamCmdHealthSchema = z.object({
+  status: steamCmdHealthStatusSchema,
+  configuredPath: z.string().nullable(),
+  resolvedPath: z.string().nullable(),
+  workshopPathConfigured: z.boolean(),
+  reason: z.string().nullable(),
+  checkedAt: z.iso.datetime(),
+});
+export type SteamCmdHealthDto = z.infer<typeof steamCmdHealthSchema>;
+
+export const STEAMCMD_CANDIDATE_SOURCES = ['managed', 'path', 'default', 'steam_library'] as const;
+export const steamCmdCandidateSourceSchema = z.enum(STEAMCMD_CANDIDATE_SOURCES);
+export type SteamCmdCandidateSource = z.infer<typeof steamCmdCandidateSourceSchema>;
+
+export const steamCmdCandidateSchema = z.object({
+  path: z.string().min(1),
+  source: steamCmdCandidateSourceSchema,
+  executable: z.boolean(),
+});
+export type SteamCmdCandidateDto = z.infer<typeof steamCmdCandidateSchema>;
+
+export const steamCmdDetectResponseSchema = z.object({
+  candidates: z.array(steamCmdCandidateSchema),
+});
+export type SteamCmdDetectResponseDto = z.infer<typeof steamCmdDetectResponseSchema>;
+
+export const steamCmdInstallResultSchema = z.object({
+  success: z.boolean(),
+  installedPath: z.string().min(1),
+  health: steamCmdHealthSchema,
+});
+export type SteamCmdInstallResultDto = z.infer<typeof steamCmdInstallResultSchema>;

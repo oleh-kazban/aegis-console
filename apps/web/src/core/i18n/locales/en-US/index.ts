@@ -450,6 +450,14 @@ export const enUSTranslations: TranslationCatalog = {
       title: 'Archive Not Found',
       description: 'The requested log archive could not be found on disk.',
     },
+    STEAMCMD_INSTALL_FAILED: {
+      title: 'SteamCMD Installation Failed',
+      description: '{{message}}',
+    },
+    STEAM_WORKSHOP_PATH_NOT_CONFIGURED: {
+      title: 'Workshop Path Not Configured',
+      description: 'Configure the Workshop Staging Path in Steam Settings before downloading mods.',
+    },
     SERVER_STOP_ALREADY_PENDING: {
       title: 'Stop Already Scheduled',
       description:
@@ -458,6 +466,11 @@ export const enUSTranslations: TranslationCatalog = {
     SERVER_STOP_NOT_PENDING: {
       title: 'No Scheduled Stop',
       description: '"{{name}}" has no scheduled stop to cancel.',
+    },
+    SERVER_STEAMCMD_TASK_RUNNING: {
+      title: 'SteamCMD Task Running',
+      description:
+        'Cannot start or change "{{name}}" while a SteamCMD update, download or verification is changing its files. Wait for it to finish.',
     },
     SERVER_RCON_NOT_CONFIGURED: {
       title: 'RCON Not Configured',

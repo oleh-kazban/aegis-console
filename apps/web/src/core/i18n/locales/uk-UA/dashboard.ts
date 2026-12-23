@@ -44,4 +44,10 @@ export const dashboardUkUA = {
     m: 'хв',
     s: 'с',
   },
+  steamHealth: {
+    title: 'SteamCMD недоступний',
+    description: 'Завантаження модів та оновлення сервера вимкнені, доки SteamCMD не налаштовано.',
+    configure: 'Налаштувати Steam',
+    dismiss: 'Приховати попередження SteamCMD',
+  },
 };

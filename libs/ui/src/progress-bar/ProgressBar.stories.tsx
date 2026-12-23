@@ -36,6 +36,16 @@ export const Indeterminate: Story = {
   },
 };
 
+export const Active: Story = {
+  args: {
+    label: 'Downloading 3 of 31 mods',
+    value: 42,
+    active: true,
+    showValue: true,
+    containerClassName: 'max-w-md',
+  },
+};
+
 export const Sizing: Story = {
   render: () => (
     <div className="space-y-6 max-w-md">

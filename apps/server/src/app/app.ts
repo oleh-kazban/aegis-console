@@ -36,10 +36,12 @@ import { registerServerPlayersRoutes } from '../routes/server-players';
 import { registerServerQueryRoutes } from '../routes/server-query';
 import { registerServerRestartSchedulesRoutes } from '../routes/server-restart-schedules';
 import { registerServerTelemetryRoutes } from '../routes/server-telemetry';
+import { registerServerUpdateRoutes } from '../routes/server-updates';
 import { registerServersRoutes } from '../routes/servers';
 import { registerSessionsRoutes } from '../routes/sessions';
 import { registerSetupRoutes } from '../routes/setup';
 import { registerSteamRoutes } from '../routes/steam';
+import { registerTaskRoutes } from '../routes/tasks';
 import { registerWorkshopRoutes } from '../routes/workshop';
 import { registerMapsRoutes, registerServerWorldRoutes } from '../routes/world';
 import { LoginAttemptGuard } from '../services/identity/attempt-guard';
@@ -60,7 +62,12 @@ import {
   type ReadinessProbe,
   ServerLifecycleService,
 } from '../services/server/server-lifecycle.service';
+import { ModReplaceService } from '../services/steam/mod-replace.service';
+import { ModSyncService } from '../services/steam/mod-sync.service';
+import { ServerUpdateService } from '../services/steam/server-update.service';
+import { SteamHealthService } from '../services/steam/steam-health.service';
 import { SteamSettingsService } from '../services/steam/steam-settings.service';
+import { BackgroundTaskRegistry } from '../services/tasks/task-registry.service';
 import { ServerTelemetryService } from '../services/telemetry/server-telemetry.service';
 import { MapPackService } from '../services/world/map-pack.service';
 import { WorldLootService } from '../services/world/world-loot.service';
@@ -131,24 +138,62 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
   app.decorate('sseTickets', new SseTicketStore());
   app.decorate('loginGuard', options.loginGuard ?? new LoginAttemptGuard());
 
+  const taskRegistry = new BackgroundTaskRegistry(sseHub);
+  app.decorate('taskRegistry', taskRegistry);
   const locks = new ConfigEditLockService(dbInstance.db, dbInstance.sqlite);
   const serverDzConfig = new ServerDzConfigService({
     db: dbInstance.db,
     sqlite: dbInstance.sqlite,
     locks,
     backupRootDir: paths.configBackups,
+    steamCmdBlocks: serverId => taskRegistry.isServerBlockedBySteamCmd(serverId, []),
   });
   app.decorate('serverDzConfig', serverDzConfig);
+  const steamHealth = new SteamHealthService(dbInstance.db);
+  app.decorate('steamHealth', steamHealth);
+  const modSync = new ModSyncService({
+    db: dbInstance.db,
+    steamHealth,
+    taskRegistry,
+    logger: app.log,
+  });
+  app.decorate('modSync', modSync);
+  app.decorate(
+    'modReplace',
+    new ModReplaceService({ db: dbInstance.db, taskRegistry, modSync, logger: app.log }),
+  );
+  app.decorate(
+    'serverUpdate',
+    new ServerUpdateService({
+      db: dbInstance.db,
+      steamHealth,
+      taskRegistry,
+      backupRootDir: paths.configBackups,
+    }),
+  );
   app.decorate(
     'steamSettingsService',
-    new SteamSettingsService({ db: dbInstance.db, hub: sseHub }),
+    new SteamSettingsService({
+      db: dbInstance.db,
+      hub: sseHub,
+      health: steamHealth,
+      taskRegistry,
+      steamCmdDir: paths.steamCmd,
+    }),
   );
   const mapPacks = new MapPackService(paths.maps);
   app.decorate('mapPacks', mapPacks);
   app.decorate('worldTactical', new WorldTacticalService(dbInstance.db, mapPacks));
   app.decorate('worldLoot', new WorldLootService(dbInstance.db, mapPacks));
   app.decorate('serverQuery', new ServerQueryService({ query: options.a2sQuery }));
-  app.decorate('modService', new ModService({ db: dbInstance.db, sqlite: dbInstance.sqlite }));
+  app.decorate(
+    'modService',
+    new ModService({
+      db: dbInstance.db,
+      sqlite: dbInstance.sqlite,
+      isWorkshopIdInUse: workshopId => taskRegistry.isWorkshopIdInUse(workshopId),
+    }),
+  );
   app.decorate(
     'serverService',
     new ServerService({
@@ -172,6 +217,8 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
       locks,
       configSync: serverDzConfig,
       configBackupDir: paths.configBackups,
+      steamCmdBlocks: (serverId, workshopIds) =>
+        taskRegistry.isServerBlockedBySteamCmd(serverId, workshopIds),
       rcon: options.rconSessionFactory,
     },
     {
@@ -213,8 +260,14 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
   app.addHook('onReady', async () => {
     telemetry.start();
     logCleanupScheduler.start();
+    try {
+      await steamHealth.refresh();
+    } catch (error) {
+      app.log.error(error, 'Failed to check SteamCMD health on startup');
+    }
   });
   app.addHook('onClose', async () => {
+    taskRegistry.close();
     logCleanupScheduler.close();
     telemetry.close();
   });
@@ -414,11 +467,13 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
   app.register(registerServerRestartSchedulesRoutes, { prefix: '/api/v1/servers' });
   app.register(registerServerLifecycleRoutes, { prefix: '/api/v1/servers' });
   app.register(registerServerLogRetentionRoutes, { prefix: '/api/v1/servers' });
+  app.register(registerServerUpdateRoutes, { prefix: '/api/v1/servers' });
   app.register(registerServerLogRoutes, { prefix: '/api/v1/servers' });
   app.register(registerServerWorldRoutes, { prefix: '/api/v1/servers' });
   app.register(registerMapsRoutes, { prefix: '/api/v1/maps' });
   app.register(registerRealtimeRoutes, { prefix: '/api/v1/realtime' });
   app.register(registerSteamRoutes, { prefix: '/api/v1/settings/steam' });
+  app.register(registerTaskRoutes, { prefix: '/api/v1/tasks' });
   app.register(registerWorkshopRoutes, { prefix: '/api/v1/workshop' });
 
   return app;

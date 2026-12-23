@@ -1476,6 +1476,80 @@ describe('ServerDzConfigService', () => {
     });
   });
 
+  describe('while a SteamCMD task targets the server', () => {
+    let blocked: boolean;
+    let loaded: ReturnType<ServerDzConfigService['load']>;
+
+    const saveEdit = () =>
+      service.save(getServer(), alice, {
+        baseHash: loaded.contentHash!,
+        content: loaded.content!.replace('maxPlayers = 40', 'maxPlayers = 45'),
+      });
+
+    beforeEach(() => {
+      blocked = false;
+      writeDisk(encodeCfg(ORIGINAL_LF));
+      loaded = lockAndLoad();
+      service = buildService({ steamCmdBlocks: id => blocked && id === SERVER_ID });
+    });
+
+    it('refuses save with SERVER_STEAMCMD_TASK_RUNNING (409) and changes nothing', () => {
+      blocked = true;
+      const before = snapshot();
+
+      const err = expectStorageError(saveEdit, 'SERVER_STEAMCMD_TASK_RUNNING');
+
+      expect(err.statusCode).toBe(409);
+      expect(err.params).toEqual({ name: 'Test Server' });
+      expectZeroMutation(before);
+    });
+
+    it('refuses restore with SERVER_STEAMCMD_TASK_RUNNING and changes nothing', () => {
+      const revisionId = loaded.latestRevision!.id;
+      blocked = true;
+      const before = snapshot();
+
+      const err = expectStorageError(
+        () => service.restore(getServer(), alice, { revisionId, baseHash: loaded.contentHash! }),
+        'SERVER_STEAMCMD_TASK_RUNNING',
+      );
+
+      expect(err.statusCode).toBe(409);
+      expectZeroMutation(before);
+    });
+
+    it('refuses bootstrap with SERVER_STEAMCMD_TASK_RUNNING and creates no file', () => {
+      fs.rmSync(cfgPath);
+      blocked = true;
+
+      const err = expectStorageError(
+        () => service.bootstrap(getServer(), alice),
+        'SERVER_STEAMCMD_TASK_RUNNING',
+      );
+
+      expect(err.statusCode).toBe(409);
+      expect(fs.existsSync(cfgPath)).toBe(false);
+    });
+
+    it('saves when the task does not target the server', () => {
+      expect(saveEdit().revision.source).toBe('editor');
+    });
+
+    it('saves again after the task finished', () => {
+      blocked = true;
+      expectStorageError(saveEdit, 'SERVER_STEAMCMD_TASK_RUNNING');
+      blocked = false;
+
+      expect(saveEdit().revision.source).toBe('editor');
+    });
+
+    it('saves when steamCmdBlocks is not wired', () => {
+      service = buildService();
+
+      expect(saveEdit().revision.source).toBe('editor');
+    });
+  });
+
   describe('revisions', () => {
     it('lists newest first with author names and returns plaintext detail', () => {
       writeDisk(encodeCfg(ORIGINAL_LF));

@@ -164,4 +164,36 @@ export const steamEnUS = {
     diagFailed: 'Failed to Run SteamCMD Diagnostics',
     saveFailed: 'Failed to Save Steam Settings',
   },
+  health: {
+    status: {
+      ready: 'Found',
+      not_configured: 'Not configured',
+      not_found: 'Not found',
+      not_executable: 'Not executable',
+    },
+    sources: {
+      managed: 'Aegis Managed',
+      path: 'System PATH',
+      default: 'Default Folder',
+      steam_library: 'Steam Library',
+    },
+    detectAction: 'Detect SteamCMD',
+    detectFoundTitle: 'Detected {{count}} SteamCMD installation(s) — click to select:',
+    detectNoneTitle: 'No SteamCMD Found',
+    detectNoneDescription:
+      'No existing SteamCMD binary was found in PATH, default folders, or Steam libraries. Use "Install SteamCMD" or enter a path manually.',
+    detectFailed: 'Failed to Detect SteamCMD',
+    installAction: 'Install SteamCMD',
+    installConfirmTitle: 'Install SteamCMD Automatically?',
+    installConfirmDescription:
+      'Aegis will download Valve’s official SteamCMD archive into its managed data directory, extract it, and configure the path automatically.',
+    installConfirmButton: 'Download & Install',
+    installSuccessTitle: 'SteamCMD Installed',
+    installSuccessDescription: 'SteamCMD was installed and configured at {{path}}.',
+    installFailed: 'Failed to Install SteamCMD',
+    unavailableTooltip:
+      'SteamCMD is not configured or unavailable. Configure it in Steam Settings.',
+    workshopPathMissingTooltip:
+      'Workshop Staging Path is not configured. Configure it in Steam Settings.',
+  },
 };

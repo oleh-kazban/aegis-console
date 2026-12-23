@@ -3,6 +3,12 @@ import { z } from 'zod';
 import {
   type SteamChallengeAbortDto,
   type SteamChallengeResponseDto,
+  type SteamCmdDetectResponseDto,
+  steamCmdDetectResponseSchema,
+  type SteamCmdHealthDto,
+  steamCmdHealthSchema,
+  type SteamCmdInstallResultDto,
+  steamCmdInstallResultSchema,
   type SteamDiagnosticsResultDto,
   steamDiagnosticsResultSchema,
   type SteamSettingsDto,
@@ -53,6 +59,17 @@ export function createSteamEndpoint(client: HttpClient) {
 
     runDiagnostics: (): Promise<SteamDiagnosticsResultDto> =>
       client.post('/api/v1/settings/steam/diagnostics', steamDiagnosticsResultSchema, undefined, {
+        timeoutMs: STEAMCMD_TIMEOUT_MS,
+      }),
+
+    getHealth: (): Promise<SteamCmdHealthDto> =>
+      client.get('/api/v1/settings/steam/health', steamCmdHealthSchema),
+
+    detectSteamCmd: (): Promise<SteamCmdDetectResponseDto> =>
+      client.post('/api/v1/settings/steam/detect', steamCmdDetectResponseSchema),
+
+    installSteamCmd: (): Promise<SteamCmdInstallResultDto> =>
+      client.post('/api/v1/settings/steam/install', steamCmdInstallResultSchema, undefined, {
         timeoutMs: STEAMCMD_TIMEOUT_MS,
       }),
   };

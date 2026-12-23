@@ -4,12 +4,17 @@ import type { FastifyInstance, FastifyPluginAsync, FastifyReply } from 'fastify'
 import {
   addServerModSchema,
   batchAddServerModsSchema,
+  batchDownloadModsSchema,
+  type DeleteServerModQueryDto,
+  deleteServerModQuerySchema,
   type ExportServerModsQueryDto,
   exportServerModsQuerySchema,
   importServerModsSchema,
   modIdParamSchema,
   reorderServerModsSchema,
+  replaceRealFoldersSchema,
   updateServerModSchema,
+  verifyServerModsSchema,
 } from '@aegis/api-contracts';
 import { type Server, type ServerMod, servers } from '@aegis/database';
 
@@ -156,17 +161,20 @@ export const registerServerModsRoutes: FastifyPluginAsync = async fastify => {
     },
   );
 
-  fastify.delete<{ Params: { id: string; modId: string } }>(
+  fastify.delete<{ Params: { id: string; modId: string }; Querystring: DeleteServerModQueryDto }>(
     '/:id/mods/:modId',
     { onRequest: [fastify.authenticate, requireAdmin] },
     async (request, reply) => {
       const resolved = resolveServerAndModOrSendError(fastify, request.params, reply);
       if (!resolved) return;
 
+      const query = parseOrSend(reply, deleteServerModQuerySchema, request.query);
+      if (!query) return;
+
       const { server, mod } = resolved;
       try {
         modService.assertConfigUnlocked(server);
-        modService.remove(server, mod);
+        modService.remove(server, mod, { deleteCache: query.deleteCache });
         return reply.send({ success: true });
       } catch (err) {
         return sendServiceFailure(reply, err);
@@ -202,6 +210,82 @@ export const registerServerModsRoutes: FastifyPluginAsync = async fastify => {
 
       try {
         return reply.send(await modService.checkUpdates(server));
+      } catch (err) {
+        return sendServiceFailure(reply, err);
+      }
+    },
+  );
+
+  // POST /api/v1/servers/:id/mods/:modId/download (DSM-00335)
+  fastify.post<{ Params: { id: string; modId: string } }>(
+    '/:id/mods/:modId/download',
+    { onRequest: [fastify.authenticate, requireAdmin] },
+    async (request, reply) => {
+      const resolved = resolveServerAndModOrSendError(fastify, request.params, reply);
+      if (!resolved) return;
+
+      try {
+        const task = await fastify.modSync.downloadMod(resolved.server, resolved.mod);
+        return reply.status(202).send({ task });
+      } catch (err) {
+        return sendServiceFailure(reply, err);
+      }
+    },
+  );
+
+  // POST /api/v1/servers/:id/mods/download-batch (DSM-00375)
+  fastify.post<{ Params: { id: string } }>(
+    '/:id/mods/download-batch',
+    { onRequest: [fastify.authenticate, requireAdmin] },
+    async (request, reply) => {
+      const server = resolveServerByIdOrSendError(fastify, request.params, reply);
+      if (!server) return;
+
+      const body = parseOrSend(reply, batchDownloadModsSchema, request.body ?? {});
+      if (!body) return;
+
+      try {
+        const task = await fastify.modSync.downloadBatch(server, body);
+        return reply.status(202).send({ task });
+      } catch (err) {
+        return sendServiceFailure(reply, err);
+      }
+    },
+  );
+
+  // POST /api/v1/servers/:id/mods/replace-real-folders
+  fastify.post<{ Params: { id: string } }>(
+    '/:id/mods/replace-real-folders',
+    { onRequest: [fastify.authenticate, requireAdmin] },
+    async (request, reply) => {
+      const server = resolveServerByIdOrSendError(fastify, request.params, reply);
+      if (!server) return;
+
+      const body = parseOrSend(reply, replaceRealFoldersSchema, request.body);
+      if (!body) return;
+
+      try {
+        return reply.send(await fastify.modReplace.replace(server, body.modIds));
+      } catch (err) {
+        return sendServiceFailure(reply, err);
+      }
+    },
+  );
+
+  // POST /api/v1/servers/:id/mods/verify (DSM-00379)
+  fastify.post<{ Params: { id: string } }>(
+    '/:id/mods/verify',
+    { onRequest: [fastify.authenticate, requireAdmin] },
+    async (request, reply) => {
+      const server = resolveServerByIdOrSendError(fastify, request.params, reply);
+      if (!server) return;
+
+      const body = parseOrSend(reply, verifyServerModsSchema, request.body ?? {});
+      if (!body) return;
+
+      try {
+        const task = await fastify.modSync.verifyMods(server, body);
+        return reply.status(202).send({ task });
       } catch (err) {
         return sendServiceFailure(reply, err);
       }

@@ -1,6 +1,7 @@
 export * from './AppLayouts';
 export * from './AppShell';
 export * from './ConnectionStatus';
+export * from './CurrentModLine';
 export * from './EmptyServersState';
 export * from './Footer';
 export * from './Header';
@@ -10,4 +11,5 @@ export * from './PlaceholderView';
 export * from './RootFallback';
 export * from './ServerSelector';
 export * from './Sidebar';
+export * from './TaskStageSummary';
 export * from './UserProfile';

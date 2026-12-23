@@ -10,6 +10,7 @@ import { createServersEndpoint } from './lib/endpoints/servers';
 import { createSessionsEndpoint } from './lib/endpoints/sessions';
 import { createSetupEndpoint } from './lib/endpoints/setup';
 import { createSteamEndpoint } from './lib/endpoints/steam';
+import { createTasksEndpoint } from './lib/endpoints/tasks';
 import { HttpClient, type HttpClientConfig } from './lib/http-client';
 
 export * from './lib/endpoints/auth';
@@ -24,6 +25,7 @@ export * from './lib/endpoints/servers';
 export * from './lib/endpoints/sessions';
 export * from './lib/endpoints/setup';
 export * from './lib/endpoints/steam';
+export * from './lib/endpoints/tasks';
 export * from './lib/http-client';
 
 export function createApiClient(config: HttpClientConfig = {}) {
@@ -43,6 +45,7 @@ export function createApiClient(config: HttpClientConfig = {}) {
     sessions: createSessionsEndpoint(client),
     setup: createSetupEndpoint(client),
     steam: createSteamEndpoint(client),
+    tasks: createTasksEndpoint(client),
   };
 }
 

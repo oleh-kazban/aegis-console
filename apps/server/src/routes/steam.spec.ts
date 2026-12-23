@@ -16,6 +16,7 @@ import {
 import { signSession } from '../__fixtures__/session-token';
 import { buildApp } from '../app/app';
 import { loadEnv } from '../config/env';
+import { ServiceError } from '../services/service-error';
 import { steamPathService } from '../services/steam/steam-path.service';
 import { steamRunnerService } from '../services/steam/steam-runner.service';
 
@@ -1139,7 +1140,7 @@ describe('Steam Routes (/api/v1/settings/steam)', () => {
       expect(readRow().branchPasswordEncrypted).toBeNull();
     });
 
-    it('stores the branch password trimmed', async () => {
+    it('stores a branch password with surrounding whitespace trimmed', async () => {
       const res = await send('PATCH', '', { branchPassword: '  trimmed  ' });
 
       expect(res.statusCode).toBe(200);
@@ -1147,6 +1148,16 @@ describe('Steam Routes (/api/v1/settings/steam)', () => {
         'trimmed',
       );
     });
+
+    it.each(['pass word', '+pw', '-pw'])(
+      'refuses the branch password %j on the branchPassword field',
+      async branchPassword => {
+        const res = await send('PATCH', '', { branchPassword });
+
+        expect(res.statusCode).toBe(400);
+        expect(res.json().fieldErrors?.branchPassword).toBeDefined();
+      },
+    );
 
     it('answers 400 STEAM_USERNAME_REQUIRED for a login in account mode without a username', async () => {
       setRow({ authMode: 'account', steamUsername: null });
@@ -1369,5 +1380,78 @@ describe('Steam Routes (/api/v1/settings/steam)', () => {
       expect(diskSpace).not.toHaveBeenCalledWith(null);
       expect(diskSpace).not.toHaveBeenCalledWith('');
     });
+  });
+
+  describe('health, detect and install (DSM-00342, DSM-00343, DSM-00344)', () => {
+    const health = {
+      status: 'ok',
+      configuredPath: STEAMCMD,
+      resolvedPath: STEAMCMD,
+      workshopPathConfigured: true,
+      reason: null,
+      checkedAt: '2026-01-01T00:00:00.000Z',
+    } as const;
+
+    it('rejects GET /health without a token with 401', async () => {
+      const res = await app.inject({ method: 'GET', url: '/api/v1/settings/steam/health' });
+      expect(res.statusCode).toBe(401);
+    });
+
+    it('answers GET /health with the service health', async () => {
+      vi.spyOn(app.steamSettingsService, 'getHealth').mockResolvedValue(health);
+
+      const res = await send('GET', '/health');
+
+      expect(res.statusCode).toBe(200);
+      expect(res.json()).toEqual(health);
+    });
+
+    it('answers POST /detect with the detected candidates', async () => {
+      const candidates = [{ path: STEAMCMD, source: 'managed', executable: true }] as const;
+      vi.spyOn(app.steamSettingsService, 'detectSteamCmd').mockResolvedValue({
+        candidates: [...candidates],
+      });
+
+      const res = await send('POST', '/detect');
+
+      expect(res.statusCode).toBe(200);
+      expect(res.json()).toEqual({ candidates });
+    });
+
+    it('answers POST /install with the install result', async () => {
+      const result = { success: true, installedPath: STEAMCMD, health };
+      vi.spyOn(app.steamSettingsService, 'installSteamCmd').mockResolvedValue(result);
+
+      const res = await send('POST', '/install');
+
+      expect(res.statusCode).toBe(200);
+      expect(res.json()).toEqual(result);
+    });
+
+    it.each([
+      ['/detect', 'detectSteamCmd'],
+      ['/install', 'installSteamCmd'],
+    ] as const)('maps a service failure of POST %s to its API error', async (url, method) => {
+      vi.spyOn(app.steamSettingsService, method).mockRejectedValue(
+        new ServiceError(500, 'STEAMCMD_INSTALL_FAILED', 'nope'),
+      );
+
+      const res = await send('POST', url);
+
+      expect(res.statusCode).toBe(500);
+      expect(res.json().errorCode).toBe('STEAMCMD_INSTALL_FAILED');
+    });
+
+    it.each(['/detect', '/install'])(
+      'refuses POST %s for a non-admin session with 403',
+      async url => {
+        const res = await app.inject({
+          method: 'POST',
+          url: `/api/v1/settings/steam${url}`,
+          headers: { authorization: `Bearer ${setupToken}` },
+        });
+        expect(res.statusCode).toBe(403);
+      },
+    );
   });
 });

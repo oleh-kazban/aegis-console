@@ -318,6 +318,15 @@ export const errorsUkUA = {
     title: 'Архів не знайдено',
     description: 'Запитаний архів журналів не знайдено на диску.',
   },
+  STEAMCMD_INSTALL_FAILED: {
+    title: 'Не вдалося встановити SteamCMD',
+    description: '{{message}}',
+  },
+  STEAM_WORKSHOP_PATH_NOT_CONFIGURED: {
+    title: 'Шлях Workshop не налаштовано',
+    description:
+      'Укажіть теку завантажень Workshop у налаштуваннях Steam перед завантаженням модів.',
+  },
   SERVER_STOP_ALREADY_PENDING: {
     title: 'Зупинку вже заплановано',
     description: 'Для «{{name}}» уже заплановано зупинку. Скасуйте її, перш ніж планувати іншу.',
@@ -325,6 +334,11 @@ export const errorsUkUA = {
   SERVER_STOP_NOT_PENDING: {
     title: 'Немає запланованої зупинки',
     description: '«{{name}}» не має запланованої зупинки, яку можна скасувати.',
+  },
+  SERVER_STEAMCMD_TASK_RUNNING: {
+    title: 'Працює завдання SteamCMD',
+    description:
+      'Не можна запустити чи змінити «{{name}}», поки оновлення, завантаження або перевірка SteamCMD змінює його файли. Дочекайтеся завершення.',
   },
   SERVER_RCON_NOT_CONFIGURED: {
     title: 'RCON не налаштовано',

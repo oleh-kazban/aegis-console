@@ -1,6 +1,7 @@
 import {
   type LaunchParamsPreviewDto,
   MOD_SOURCE_TYPE,
+  type ModInstallStatus,
   type ModSyncStatus,
   type ServerModDto,
   serverModSchema,
@@ -11,6 +12,11 @@ import type { ServerMod } from '@aegis/database';
 import { collectModLaunchFolders, formatModFlags } from '@aegis/dayz-config';
 
 import { toIso, toIsoOrNull } from '../../utils/iso-date';
+
+export interface ModDiskMetadata {
+  installStatus?: ModInstallStatus;
+  canDeleteWorkshopCache?: boolean;
+}
 
 export function computeModSyncStatus(
   mod: Pick<ServerMod, 'sourceType' | 'remoteUpdatedAt' | 'syncedWorkshopUpdatedAt'>,
@@ -44,7 +50,7 @@ export function compileModLaunchParams(
   };
 }
 
-export function toServerModDto(row: ServerMod): ServerModDto {
+export function toServerModDto(row: ServerMod, disk?: ModDiskMetadata): ServerModDto {
   return serverModSchema.parse({
     id: row.id,
     serverId: row.serverId,
@@ -61,6 +67,10 @@ export function toServerModDto(row: ServerMod): ServerModDto {
     syncedWorkshopUpdatedAt: toIsoOrNull(row.syncedWorkshopUpdatedAt),
     lastSyncedAt: toIsoOrNull(row.lastSyncedAt),
     syncStatus: computeModSyncStatus(row),
+    ...(disk?.installStatus !== undefined ? { installStatus: disk.installStatus } : {}),
+    ...(disk?.canDeleteWorkshopCache !== undefined
+      ? { canDeleteWorkshopCache: disk.canDeleteWorkshopCache }
+      : {}),
     enabled: row.enabled,
     loadOrder: row.loadOrder,
     createdAt: toIso(row.createdAt),
@@ -68,8 +78,11 @@ export function toServerModDto(row: ServerMod): ServerModDto {
   });
 }
 
-export function toModsListPayload(rows: ServerMod[]): ServerModsListResponseDto {
-  const mods = rows.map(toServerModDto);
+export function toModsListPayload(
+  rows: ServerMod[],
+  diskByModId?: ReadonlyMap<string, ModDiskMetadata>,
+): ServerModsListResponseDto {
+  const mods = rows.map(row => toServerModDto(row, diskByModId?.get(row.id)));
   const updateAvailableCount = mods.filter(m => m.syncStatus === 'update_available').length;
   return serverModsListResponseSchema.parse({
     mods,

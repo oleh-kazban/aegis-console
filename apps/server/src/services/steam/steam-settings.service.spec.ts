@@ -1014,4 +1014,213 @@ describe('SteamSettingsService', () => {
       expect([err.statusCode, err.errorCode, err.message]).toEqual([status, code, message]);
     });
   });
+
+  describe('installSteamCmd', () => {
+    const MANAGED_DIR = '/managed/steamcmd';
+    const INSTALLED = '/managed/steamcmd/steamcmd.sh';
+    const HEALTH = { marker: 'refreshed' };
+
+    let runnerBusy: boolean;
+    let registryBusy: boolean;
+    let installFn: ReturnType<typeof vi.fn>;
+    let refresh: ReturnType<typeof vi.fn>;
+    let calls: string[];
+    let beginInstall: ReturnType<typeof vi.fn>;
+    let endInstall: ReturnType<typeof vi.fn>;
+
+    const buildInstaller = (withRegistry = true) =>
+      new SteamSettingsService({
+        db: dbInstance.db,
+        hub,
+        pathService: pathService as unknown as SteamPathService,
+        runner: {
+          isBusy: () => runnerBusy,
+          beginInstall,
+          endInstall,
+        } as unknown as SteamRunnerService,
+        health: { refresh } as never,
+        taskRegistry: withRegistry ? { isSteamCmdBusy: () => registryBusy } : undefined,
+        steamCmdDir: MANAGED_DIR,
+        installFn,
+      });
+
+    const expectInUse = (err: ServiceError) => {
+      expect([err.statusCode, err.errorCode]).toEqual([409, 'TASK_CONCURRENCY_CONFLICT']);
+      expect(err.message).toMatch(/in use/i);
+      expect(err.message).toMatch(/wait/i);
+      expect(err.message).toMatch(/try again|retry/i);
+    };
+
+    beforeEach(() => {
+      runnerBusy = false;
+      registryBusy = false;
+      calls = [];
+      beginInstall = vi.fn(() => void calls.push('begin'));
+      endInstall = vi.fn(() => void calls.push('end'));
+      installFn = vi.fn(async () => {
+        calls.push('install');
+        return INSTALLED;
+      });
+      refresh = vi.fn().mockResolvedValue(HEALTH);
+    });
+
+    it('installs into the managed dir, stores the path, refreshes health and returns the result', async () => {
+      const service = buildInstaller();
+
+      const result = await service.installSteamCmd();
+
+      expect(installFn).toHaveBeenCalledWith({
+        targetDir: MANAGED_DIR,
+        isBusy: expect.any(Function),
+      });
+      expect(readRow().steamCmdPath).toBe(INSTALLED);
+      expect(refresh).toHaveBeenCalledTimes(1);
+      expect(result).toEqual({ success: true, installedPath: INSTALLED, health: HEALTH });
+    });
+
+    it('refuses while the task registry holds the SteamCMD lock and never calls the installer', async () => {
+      registryBusy = true;
+
+      const err = await rejection(buildInstaller().installSteamCmd());
+
+      expectInUse(err);
+      expect(installFn).not.toHaveBeenCalled();
+    });
+
+    it('refuses while the runner is busy and never calls the installer', async () => {
+      runnerBusy = true;
+
+      const err = await rejection(buildInstaller().installSteamCmd());
+
+      expectInUse(err);
+      expect(installFn).not.toHaveBeenCalled();
+    });
+
+    it('refuses on a busy runner when no task registry is wired', async () => {
+      runnerBusy = true;
+
+      const err = await rejection(buildInstaller(false).installSteamCmd());
+
+      expectInUse(err);
+      expect(installFn).not.toHaveBeenCalled();
+    });
+
+    it('installs without a task registry on an idle system', async () => {
+      const result = await buildInstaller(false).installSteamCmd();
+
+      expect(result.installedPath).toBe(INSTALLED);
+    });
+
+    it('refuses a second install while the first is in flight, then allows one after it finishes', async () => {
+      const finishers: ((path: string) => void)[] = [];
+      installFn.mockImplementationOnce(
+        () => new Promise<string>(resolve => finishers.push(resolve)),
+      );
+      const service = buildInstaller(false);
+
+      const first = service.installSteamCmd();
+      const err = await rejection(service.installSteamCmd());
+      finishers[0](INSTALLED);
+      await first;
+      const third = await service.installSteamCmd();
+
+      expectInUse(err);
+      expect(installFn).toHaveBeenCalledTimes(2);
+      expect(third.success).toBe(true);
+    });
+
+    it('holds the runner install flag around the installer', async () => {
+      await buildInstaller().installSteamCmd();
+
+      expect(calls).toEqual(['begin', 'install', 'end']);
+    });
+
+    it('releases the runner install flag when the installer throws', async () => {
+      installFn.mockImplementationOnce(async () => {
+        calls.push('install');
+        throw new Error('download failed');
+      });
+
+      await expect(buildInstaller().installSteamCmd()).rejects.toThrow('download failed');
+
+      expect(calls).toEqual(['begin', 'install', 'end']);
+    });
+
+    it('does not take the runner install flag when the install is refused', async () => {
+      runnerBusy = true;
+
+      await rejection(buildInstaller().installSteamCmd());
+
+      expect(beginInstall).not.toHaveBeenCalled();
+      expect(endInstall).not.toHaveBeenCalled();
+    });
+
+    it('passes an isBusy callback that follows the task registry', async () => {
+      await buildInstaller().installSteamCmd();
+      const { isBusy } = installFn.mock.calls[0][0] as { isBusy: () => boolean };
+
+      expect(isBusy()).toBe(false);
+      registryBusy = true;
+      expect(isBusy()).toBe(true);
+    });
+
+    it('clears the in-flight flag when the installer throws so a new install works', async () => {
+      installFn.mockRejectedValueOnce(new Error('download failed'));
+      const service = buildInstaller();
+
+      await expect(service.installSteamCmd()).rejects.toThrow('download failed');
+      const result = await service.installSteamCmd();
+
+      expect(result.installedPath).toBe(INSTALLED);
+    });
+  });
+
+  describe('health and detection', () => {
+    const CANDIDATES = [{ path: '/opt/steamcmd/steamcmd.sh', source: 'default', executable: true }];
+
+    it('returns the health the health service reports', async () => {
+      const health = { status: 'ready' };
+      const getHealth = vi.fn().mockResolvedValue(health);
+      const service = new SteamSettingsService({
+        db: dbInstance.db,
+        hub,
+        health: { getHealth } as never,
+      });
+
+      await expect(service.getHealth()).resolves.toBe(health);
+      expect(getHealth).toHaveBeenCalledTimes(1);
+    });
+
+    it('detects candidates around the managed SteamCMD directory', async () => {
+      const detectFn = vi.fn().mockResolvedValue(CANDIDATES);
+      const service = new SteamSettingsService({
+        db: dbInstance.db,
+        hub,
+        steamCmdDir: '/managed/steamcmd',
+        detectFn,
+      });
+
+      await expect(service.detectSteamCmd()).resolves.toEqual({ candidates: CANDIDATES });
+      expect(detectFn).toHaveBeenCalledWith({ managedDir: '/managed/steamcmd' });
+    });
+
+    it('detects with an empty managed directory when none is configured', async () => {
+      const detectFn = vi.fn().mockResolvedValue([]);
+      const service = new SteamSettingsService({ db: dbInstance.db, hub, detectFn });
+
+      await expect(service.detectSteamCmd()).resolves.toEqual({ candidates: [] });
+      expect(detectFn).toHaveBeenCalledWith({ managedDir: '' });
+    });
+
+    it('refuses to install without a managed SteamCMD directory and never calls the installer', async () => {
+      const installFn = vi.fn();
+      const service = new SteamSettingsService({ db: dbInstance.db, hub, installFn });
+
+      const err = await rejection(service.installSteamCmd());
+
+      expect([err.statusCode, err.errorCode]).toEqual([500, 'STEAMCMD_INSTALL_FAILED']);
+      expect(err.message).toBe('Managed SteamCMD directory is not configured.');
+      expect(installFn).not.toHaveBeenCalled();
+    });
+  });
 });

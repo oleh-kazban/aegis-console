@@ -1,5 +1,7 @@
-import { and, asc, eq } from 'drizzle-orm';
+import { and, asc, eq, ne } from 'drizzle-orm';
 import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
 import type { z } from 'zod';
 
 import {
@@ -24,6 +26,7 @@ import {
   type ServerMod,
   serverMods,
   servers,
+  steamSettings,
 } from '@aegis/database';
 
 import { ServiceError } from '../service-error';
@@ -35,7 +38,7 @@ import {
   suggestModFolderName,
 } from '../steam/steam-workshop.service';
 
-import { toModsListPayload, toServerModDto } from './mod.mapper';
+import { type ModDiskMetadata, toModsListPayload, toServerModDto } from './mod.mapper';
 import {
   deduplicatePresetItems,
   type HydratedImportItem,
@@ -43,6 +46,13 @@ import {
   type PresetImportItem,
   resolveUniqueBatchFolder,
 } from './mod-import-plan';
+import { ModKeyService } from './mod-key.service';
+import {
+  probeModInstallStatus,
+  unlinkServerMod,
+  workshopItemContentPath,
+} from './mod-link.service';
+import { isPathContainedWithin, safeRealpath } from './server-path-safety';
 
 type AddServerModInput = z.output<typeof addServerModSchema>;
 type BatchAddServerModsInput = z.output<typeof batchAddServerModsSchema>;
@@ -60,6 +70,7 @@ export interface ModServiceDeps {
   db: DsmDatabase;
   sqlite: DatabaseInstance['sqlite'];
   workshop?: Pick<SteamWorkshopService, 'fetchPublishedFileMetadataMap'>;
+  isWorkshopIdInUse?: (workshopId: string) => boolean;
 }
 
 interface NewWorkshopModInput {
@@ -129,7 +140,11 @@ function folderInUseError(folderName: string, message: string, fieldMessage: str
 }
 
 export class ModService {
-  constructor(private readonly deps: ModServiceDeps) {}
+  private readonly keyService: ModKeyService;
+
+  constructor(private readonly deps: ModServiceDeps) {
+    this.keyService = new ModKeyService(deps.db);
+  }
 
   list(serverId: string): ServerMod[] {
     return this.deps.db
@@ -160,7 +175,40 @@ export class ModService {
   }
 
   getList(serverId: string): ServerModsListResponseDto {
-    return toModsListPayload(this.list(serverId));
+    const rows = this.list(serverId);
+    const server = this.deps.db.select().from(servers).where(eq(servers.id, serverId)).get();
+    if (!server) {
+      return toModsListPayload(rows);
+    }
+
+    const trackedKeyMap = this.keyService.getTrackedKeyMapForServer(serverId);
+    const otherServerWorkshopRows = this.deps.db
+      .select({ workshopId: serverMods.workshopId })
+      .from(serverMods)
+      .where(ne(serverMods.serverId, serverId))
+      .all();
+    const sharedWorkshopIds = new Set(
+      otherServerWorkshopRows.map(r => r.workshopId).filter((id): id is string => Boolean(id)),
+    );
+
+    const diskByModId = new Map<string, ModDiskMetadata>();
+    for (const row of rows) {
+      const installStatus = probeModInstallStatus({
+        installPath: server.installPath,
+        folderName: row.folderName,
+        enabled: row.enabled,
+        loadTarget: row.loadTarget,
+        trackedKeyNames: trackedKeyMap.get(row.id),
+        workshop: row.sourceType === MOD_SOURCE_TYPE.WORKSHOP,
+      });
+      const canDeleteWorkshopCache =
+        row.sourceType === MOD_SOURCE_TYPE.WORKSHOP &&
+        Boolean(row.workshopId) &&
+        !sharedWorkshopIds.has(row.workshopId as string);
+      diskByModId.set(row.id, { installStatus, canDeleteWorkshopCache });
+    }
+
+    return toModsListPayload(rows, diskByModId);
   }
 
   exportPreset(serverId: string, includeDisabled: boolean): ModPresetDto {
@@ -280,7 +328,7 @@ export class ModService {
       );
 
       return {
-        added: addedRows.map(toServerModDto),
+        added: addedRows.map(row => toServerModDto(row)),
         skippedCount,
         ...toModsListPayload(this.list(server.id)),
       };
@@ -332,7 +380,7 @@ export class ModService {
       }
 
       return {
-        added: addedRows.map(toServerModDto),
+        added: addedRows.map(row => toServerModDto(row)),
         skippedCount,
         removedCount,
         ...toModsListPayload(this.list(server.id)),
@@ -342,7 +390,24 @@ export class ModService {
     return runImport();
   }
 
+  private assertWorkshopNotInUse(mod: ServerMod, action: string): void {
+    if (
+      mod.sourceType === MOD_SOURCE_TYPE.WORKSHOP &&
+      mod.workshopId &&
+      this.deps.isWorkshopIdInUse?.(mod.workshopId)
+    ) {
+      throw new ServiceError(
+        409,
+        'TASK_CONCURRENCY_CONFLICT',
+        `A SteamCMD task is using this Workshop item. Wait for it to finish before ${action}.`,
+      );
+    }
+  }
+
   update(server: Server, mod: ServerMod, data: UpdateServerModInput): ServerMod {
+    if (data.enabled !== undefined && data.enabled !== mod.enabled) {
+      this.assertWorkshopNotInUse(mod, 'enabling or disabling it');
+    }
     const nextFolderName = data.folderName !== undefined ? data.folderName.trim() : mod.folderName;
 
     if (data.folderName !== undefined) {
@@ -365,7 +430,7 @@ export class ModService {
       lastSyncedAt = now;
     }
 
-    return this.deps.db
+    const updated = this.deps.db
       .update(serverMods)
       .set({
         name: data.name ?? mod.name,
@@ -379,9 +444,21 @@ export class ModService {
       .where(and(eq(serverMods.id, mod.id), eq(serverMods.serverId, server.id)))
       .returning()
       .get();
+
+    if (data.enabled === true && !mod.enabled) {
+      this.keyService.syncModKeys(server, updated);
+    } else if (data.enabled === false && mod.enabled) {
+      this.keyService.removeModKeys(server, mod.id);
+    }
+
+    return updated;
   }
 
-  remove(server: Server, mod: ServerMod): void {
+  remove(server: Server, mod: ServerMod, options: { deleteCache?: boolean } = {}): void {
+    this.assertWorkshopNotInUse(mod, 'removing it');
+    this.keyService.removeModKeys(server, mod.id);
+    unlinkServerMod(server.installPath, mod.folderName);
+
     const executeDelete = this.deps.sqlite.transaction(() => {
       this.deps.db
         .delete(serverMods)
@@ -402,6 +479,60 @@ export class ModService {
     });
 
     executeDelete();
+
+    if (options.deleteCache && mod.sourceType === MOD_SOURCE_TYPE.WORKSHOP && mod.workshopId) {
+      this.purgeWorkshopCacheIfUnreferenced(mod.workshopId);
+    }
+  }
+
+  private purgeWorkshopCacheIfUnreferenced(workshopId: string): void {
+    const stillReferenced = this.deps.db
+      .select({ id: serverMods.id })
+      .from(serverMods)
+      .where(eq(serverMods.workshopId, workshopId))
+      .all();
+    if (stillReferenced.length > 0) {
+      return;
+    }
+
+    const steamRow = this.deps.db
+      .select()
+      .from(steamSettings)
+      .where(eq(steamSettings.id, 'default'))
+      .get();
+    const workshopRoot = steamRow?.steamWorkshopPath?.trim();
+    if (!workshopRoot) return;
+
+    const workshopRootReal = safeRealpath(workshopRoot);
+    if (!workshopRootReal) return;
+
+    const itemDir = workshopItemContentPath(
+      workshopRootReal,
+      steamRow?.workshopAppId ?? 221100,
+      workshopId,
+    );
+    if (!isPathContainedWithin(itemDir, workshopRootReal, process.platform, false)) {
+      return;
+    }
+    try {
+      // Refuse links anywhere between the root and the item dir: rmSync would follow them out of the root.
+      let current = workshopRootReal;
+      for (const segment of path.relative(workshopRootReal, itemDir).split(path.sep)) {
+        current = path.join(current, segment);
+        if (fs.lstatSync(current).isSymbolicLink()) return;
+      }
+      const itemDirReal = safeRealpath(itemDir);
+      /* v8 ignore if -- @preserve: unreachable, every link segment was rejected above so realpath equals itemDir; only a delete race hits the null case */
+      if (
+        !itemDirReal ||
+        !isPathContainedWithin(itemDirReal, workshopRootReal, process.platform, false)
+      ) {
+        return;
+      }
+      fs.rmSync(itemDir, { recursive: true, force: true });
+    } catch {
+      // Cache removal is best-effort once DB and link are already cleaned up.
+    }
   }
 
   reorder(server: Server, modIds: string[]): ServerModsListResponseDto {

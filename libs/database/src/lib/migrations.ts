@@ -647,6 +647,28 @@ export const migrations: DsmMigration[] = [
       `);
     },
   },
+  {
+    id: '0025_server_mod_keys',
+    name: 'Track .bikey signature files copied by Aegis per server mod',
+    up: (sqlite: Database.Database) => {
+      sqlite.exec(`
+        CREATE TABLE IF NOT EXISTS server_mod_keys (
+          id TEXT PRIMARY KEY,
+          server_id TEXT NOT NULL REFERENCES servers(id) ON DELETE CASCADE,
+          mod_id TEXT NOT NULL REFERENCES server_mods(id) ON DELETE CASCADE,
+          key_file_name TEXT NOT NULL,
+          key_file_name_lower TEXT NOT NULL,
+          source_rel_path TEXT NOT NULL,
+          sha256 TEXT NOT NULL,
+          copied_at INTEGER NOT NULL
+        );
+        CREATE UNIQUE INDEX IF NOT EXISTS uidx_server_mod_keys_server_mod_file
+          ON server_mod_keys (server_id, mod_id, key_file_name_lower);
+        CREATE INDEX IF NOT EXISTS idx_server_mod_keys_server_file
+          ON server_mod_keys (server_id, key_file_name_lower);
+      `);
+    },
+  },
 ];
 
 export function runMigrations(sqlite: Database.Database, options?: MigrationOptions): void {

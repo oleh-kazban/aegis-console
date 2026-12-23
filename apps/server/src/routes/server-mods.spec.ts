@@ -1,6 +1,9 @@
 import { eq } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
   apiErrorResponseSchema,
@@ -11,11 +14,18 @@ import {
   modPresetSchema,
   serverModsListResponseSchema,
 } from '@aegis/api-contracts';
-import { type DatabaseInstance, initDatabase, serverMods, servers } from '@aegis/database';
+import {
+  type DatabaseInstance,
+  initDatabase,
+  serverMods,
+  servers,
+  steamSettings,
+} from '@aegis/database';
 
 import { signSession } from '../__fixtures__/session-token';
 import { buildApp } from '../app/app';
 import { loadEnv } from '../config/env';
+import { workshopItemContentPath } from '../services/server/mod-link.service';
 import { SteamWorkshopError, steamWorkshopService } from '../services/steam/steam-workshop.service';
 
 import { compileModLaunchParams, computeModSyncStatus } from './server-mods';
@@ -588,6 +598,395 @@ describe('Server Mods Helpers & Routes (/api/v1/servers/:id/mods)', () => {
         [m0.id, 0],
         [m2.id, 1],
       ]);
+    });
+  });
+
+  describe('POST download-batch validation (CR-10)', () => {
+    it('answers 400 with fieldErrors.modIds for scope selected without ids', async () => {
+      const res = await app.inject({
+        method: 'POST',
+        url: `/api/v1/servers/${serverAId}/mods/download-batch`,
+        headers: { authorization: `Bearer ${adminToken}` },
+        payload: { scope: 'selected', modIds: [] },
+      });
+
+      expect(res.statusCode).toBe(400);
+      expect(res.json().fieldErrors?.modIds).toBeDefined();
+    });
+  });
+
+  describe('SteamCMD download, batch download and verify routes', () => {
+    const modAId = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+    const taskFixture = { id: 'task-1', kind: 'mod_download', state: 'running' };
+    const auth = () => ({ authorization: `Bearer ${adminToken}` });
+
+    const seedWorkshopMod = () => {
+      const now = new Date();
+      dbInstance.db
+        .insert(serverMods)
+        .values({
+          id: modAId,
+          serverId: serverAId,
+          sourceType: MOD_SOURCE_TYPE.WORKSHOP,
+          loadTarget: MOD_LOAD_TARGET.CLIENT_SERVER,
+          workshopId: '555',
+          folderName: '@A',
+          name: 'A',
+          enabled: true,
+          loadOrder: 0,
+          createdAt: now,
+          updatedAt: now,
+        })
+        .run();
+    };
+
+    const setServerStatus = (status: 'stopped' | 'running') =>
+      dbInstance.db.update(servers).set({ status }).where(eq(servers.id, serverAId)).run();
+
+    const post = (url: string, payload?: object, headers: Record<string, string> = auth()) =>
+      app.inject({
+        method: 'POST',
+        url: `/api/v1/servers/${serverAId}/mods/${url}`,
+        headers,
+        ...(payload ? { payload } : {}),
+      });
+
+    describe('POST /:modId/download', () => {
+      it('answers 202 with the started task for the server and mod', async () => {
+        seedWorkshopMod();
+        const spy = vi
+          .spyOn(app.modSync, 'downloadMod')
+          .mockResolvedValue(
+            taskFixture as unknown as Awaited<ReturnType<typeof app.modSync.downloadMod>>,
+          );
+
+        const res = await post(`${modAId}/download`);
+
+        expect(res.statusCode).toBe(202);
+        expect(res.json()).toEqual({ task: taskFixture });
+        expect(spy).toHaveBeenCalledWith(
+          expect.objectContaining({ id: serverAId }),
+          expect.objectContaining({ id: modAId }),
+        );
+      });
+
+      it('answers 404 MOD_NOT_FOUND for a mod the server does not have', async () => {
+        const res = await post(`${modAId}/download`);
+
+        expect(res.statusCode).toBe(404);
+        expect(res.json().errorCode).toBe('MOD_NOT_FOUND');
+      });
+
+      it('answers 404 SERVER_NOT_FOUND for an unknown server', async () => {
+        const res = await app.inject({
+          method: 'POST',
+          url: `/api/v1/servers/${missingServerId}/mods/${modAId}/download`,
+          headers: auth(),
+        });
+
+        expect(res.statusCode).toBe(404);
+        expect(res.json().errorCode).toBe('SERVER_NOT_FOUND');
+      });
+
+      it('maps a service refusal to its status and error code', async () => {
+        seedWorkshopMod();
+        setServerStatus('running');
+
+        const res = await post(`${modAId}/download`);
+
+        expect(res.statusCode).toBe(409);
+        expect(res.json().errorCode).toBe('SERVER_RUNNING_CONFIG_LOCKED');
+      });
+
+      it('refuses a caller without the admin role with 403', async () => {
+        seedWorkshopMod();
+
+        const res = await post(`${modAId}/download`, undefined, {
+          authorization: `Bearer ${setupToken}`,
+        });
+
+        expect(res.statusCode).toBe(403);
+      });
+    });
+
+    describe('POST /download-batch', () => {
+      it('answers 202 with the task and forwards the validated body', async () => {
+        const spy = vi
+          .spyOn(app.modSync, 'downloadBatch')
+          .mockResolvedValue(
+            taskFixture as unknown as Awaited<ReturnType<typeof app.modSync.downloadBatch>>,
+          );
+
+        const res = await post('download-batch', { scope: 'selected', modIds: [modAId] });
+
+        expect(res.statusCode).toBe(202);
+        expect(res.json()).toEqual({ task: taskFixture });
+        expect(spy).toHaveBeenCalledWith(expect.objectContaining({ id: serverAId }), {
+          scope: 'selected',
+          modIds: [modAId],
+        });
+      });
+
+      it('answers 404 SERVER_NOT_FOUND for an unknown server', async () => {
+        const res = await app.inject({
+          method: 'POST',
+          url: `/api/v1/servers/${missingServerId}/mods/download-batch`,
+          headers: auth(),
+          payload: { scope: 'missing_and_outdated' },
+        });
+
+        expect(res.statusCode).toBe(404);
+        expect(res.json().errorCode).toBe('SERVER_NOT_FOUND');
+      });
+
+      it('maps a service refusal to its status and error code', async () => {
+        seedWorkshopMod();
+        setServerStatus('running');
+
+        const res = await post('download-batch', { scope: 'selected', modIds: [modAId] });
+
+        expect(res.statusCode).toBe(409);
+        expect(res.json().errorCode).toBe('SERVER_RUNNING_CONFIG_LOCKED');
+      });
+
+      it('refuses a caller without the admin role with 403', async () => {
+        const res = await post(
+          'download-batch',
+          { scope: 'missing_and_outdated' },
+          {
+            authorization: `Bearer ${setupToken}`,
+          },
+        );
+
+        expect(res.statusCode).toBe(403);
+      });
+    });
+
+    describe('POST /verify', () => {
+      it('answers 202 with the task and verifies every enabled mod for an empty body', async () => {
+        const spy = vi
+          .spyOn(app.modSync, 'verifyMods')
+          .mockResolvedValue(
+            taskFixture as unknown as Awaited<ReturnType<typeof app.modSync.verifyMods>>,
+          );
+
+        const res = await post('verify');
+
+        expect(res.statusCode).toBe(202);
+        expect(res.json()).toEqual({ task: taskFixture });
+        expect(spy).toHaveBeenCalledWith(expect.objectContaining({ id: serverAId }), {});
+      });
+
+      it('forwards a single mod id', async () => {
+        const spy = vi
+          .spyOn(app.modSync, 'verifyMods')
+          .mockResolvedValue(
+            taskFixture as unknown as Awaited<ReturnType<typeof app.modSync.verifyMods>>,
+          );
+
+        const res = await post('verify', { modId: modAId });
+
+        expect(res.statusCode).toBe(202);
+        expect(spy).toHaveBeenCalledWith(expect.anything(), { modId: modAId });
+      });
+
+      it('answers 400 VALIDATION_FAILED with a modId field error for a malformed mod id', async () => {
+        const spy = vi.spyOn(app.modSync, 'verifyMods');
+
+        const res = await post('verify', { modId: 'not-a-uuid' });
+
+        expect(res.statusCode).toBe(400);
+        expect(res.json().errorCode).toBe('VALIDATION_FAILED');
+        expect(res.json().fieldErrors?.modId).toBeDefined();
+        expect(spy).not.toHaveBeenCalled();
+      });
+
+      it('answers 404 SERVER_NOT_FOUND for an unknown server', async () => {
+        const res = await app.inject({
+          method: 'POST',
+          url: `/api/v1/servers/${missingServerId}/mods/verify`,
+          headers: auth(),
+        });
+
+        expect(res.statusCode).toBe(404);
+        expect(res.json().errorCode).toBe('SERVER_NOT_FOUND');
+      });
+
+      it('maps a service refusal to its status and error code', async () => {
+        seedWorkshopMod();
+        setServerStatus('running');
+
+        const res = await post('verify');
+
+        expect(res.statusCode).toBe(409);
+        expect(res.json().errorCode).toBe('SERVER_RUNNING_CONFIG_LOCKED');
+      });
+
+      it('refuses a caller without the admin role with 403', async () => {
+        const res = await post('verify', undefined, { authorization: `Bearer ${setupToken}` });
+
+        expect(res.statusCode).toBe(403);
+      });
+    });
+  });
+
+  describe('DELETE with deleteCache while a SteamCMD task uses the workshop id', () => {
+    let tmp: string;
+    let cacheFile: string;
+    let release: () => void;
+
+    const startTask = (workshopIds: string[]) => {
+      const gate = new Promise<void>(resolve => {
+        release = resolve;
+      });
+      app.taskRegistry.startSteamCmdTask({
+        kind: 'mod_download',
+        serverId: serverAId,
+        workshopIds,
+        label: 'task',
+        run: () => gate,
+      });
+    };
+
+    const addMod = async () => {
+      const res = await app.inject({
+        method: 'POST',
+        url: `/api/v1/servers/${serverAId}/mods/batch`,
+        headers: { authorization: `Bearer ${adminToken}` },
+        payload: { mods: [{ workshopId: '555', name: 'Cached', folderName: '@Cached' }] },
+      });
+      return res.json().mods[0] as { id: string };
+    };
+
+    const del = (modId: string, deleteCache: boolean) =>
+      app.inject({
+        method: 'DELETE',
+        url: `/api/v1/servers/${serverAId}/mods/${modId}${deleteCache ? '?deleteCache=true' : ''}`,
+        headers: { authorization: `Bearer ${adminToken}` },
+      });
+
+    beforeEach(() => {
+      tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'aegis-route-cache-')));
+      const itemDir = workshopItemContentPath(tmp, 221100, '555');
+      fs.mkdirSync(itemDir, { recursive: true });
+      cacheFile = path.join(itemDir, 'file.txt');
+      fs.writeFileSync(cacheFile, 'x');
+      dbInstance.db
+        .update(steamSettings)
+        .set({ steamWorkshopPath: tmp })
+        .where(eq(steamSettings.id, 'default'))
+        .run();
+    });
+
+    afterEach(async () => {
+      release?.();
+      await vi.waitFor(() => expect(app.taskRegistry.isSteamCmdBusy()).toBe(false));
+      dbInstance.db
+        .update(steamSettings)
+        .set({ steamWorkshopPath: null })
+        .where(eq(steamSettings.id, 'default'))
+        .run();
+      fs.rmSync(tmp, { recursive: true, force: true });
+    });
+
+    it('refuses with 409 TASK_CONCURRENCY_CONFLICT and keeps the row and the cache', async () => {
+      const mod = await addMod();
+      startTask(['555']);
+
+      const res = await del(mod.id, true);
+
+      expect(res.statusCode).toBe(409);
+      expect(res.json().errorCode).toBe('TASK_CONCURRENCY_CONFLICT');
+      expect(
+        dbInstance.db.select().from(serverMods).where(eq(serverMods.id, mod.id)).all(),
+      ).toHaveLength(1);
+      expect(fs.existsSync(cacheFile)).toBe(true);
+    });
+
+    it('refuses delete without deleteCache with 409 and keeps the row and the cache', async () => {
+      const mod = await addMod();
+      startTask(['555']);
+
+      const res = await del(mod.id, false);
+
+      expect(res.statusCode).toBe(409);
+      expect(res.json().errorCode).toBe('TASK_CONCURRENCY_CONFLICT');
+      expect(
+        dbInstance.db.select().from(serverMods).where(eq(serverMods.id, mod.id)).all(),
+      ).toHaveLength(1);
+      expect(fs.existsSync(cacheFile)).toBe(true);
+    });
+
+    const patch = (modId: string, payload: Record<string, unknown>) =>
+      app.inject({
+        method: 'PATCH',
+        url: `/api/v1/servers/${serverAId}/mods/${modId}`,
+        headers: { authorization: `Bearer ${adminToken}` },
+        payload,
+      });
+
+    it('refuses toggling enabled with 409 and keeps the mod enabled', async () => {
+      const mod = await addMod();
+      startTask(['555']);
+
+      const res = await patch(mod.id, { enabled: false });
+
+      expect(res.statusCode).toBe(409);
+      expect(res.json().errorCode).toBe('TASK_CONCURRENCY_CONFLICT');
+      expect(
+        dbInstance.db.select().from(serverMods).where(eq(serverMods.id, mod.id)).get()?.enabled,
+      ).toBe(true);
+    });
+
+    it('still allows changing other fields during the task', async () => {
+      const mod = await addMod();
+      startTask(['555']);
+
+      const res = await patch(mod.id, { name: 'Renamed' });
+
+      expect(res.statusCode).toBe(200);
+    });
+
+    it('allows toggling enabled when the task carries other workshop ids', async () => {
+      const mod = await addMod();
+      startTask(['999']);
+
+      const res = await patch(mod.id, { enabled: false });
+
+      expect(res.statusCode).toBe(200);
+    });
+
+    it('allows toggling enabled once the task has finished', async () => {
+      const mod = await addMod();
+      startTask(['555']);
+      release();
+      await vi.waitFor(() => expect(app.taskRegistry.isSteamCmdBusy()).toBe(false));
+
+      const res = await patch(mod.id, { enabled: false });
+
+      expect(res.statusCode).toBe(200);
+    });
+
+    it('does not block when the running task carries other workshop ids', async () => {
+      const mod = await addMod();
+      startTask(['999']);
+
+      const res = await del(mod.id, true);
+
+      expect(res.statusCode).toBe(200);
+      expect(fs.existsSync(cacheFile)).toBe(false);
+    });
+
+    it('deletes the cache once the task has finished', async () => {
+      const mod = await addMod();
+      startTask(['555']);
+      release();
+      await vi.waitFor(() => expect(app.taskRegistry.isSteamCmdBusy()).toBe(false));
+
+      const res = await del(mod.id, true);
+
+      expect(res.statusCode).toBe(200);
+      expect(fs.existsSync(cacheFile)).toBe(false);
     });
   });
 
@@ -1569,7 +1968,10 @@ describe('Server Mods Helpers & Routes (/api/v1/servers/:id/mods)', () => {
 
       expect(res.statusCode).toBe(200);
       expect(res.json()).toEqual({
-        mods: [cfDto, scriptsDto],
+        mods: [
+          { ...cfDto, installStatus: 'missing', canDeleteWorkshopCache: true },
+          { ...scriptsDto, installStatus: 'missing', canDeleteWorkshopCache: false },
+        ],
         launchPreview: {
           modFlag: '-mod=@CF',
           serverModFlag: '',

@@ -6,6 +6,7 @@ export interface DataPaths {
   configBackups: string;
   maps: string;
   logArchives: string;
+  steamCmd: string;
 }
 
 /** The one place that knows the layout of the data folder. */
@@ -16,5 +17,6 @@ export function dataPaths(dataDir: string): DataPaths {
     configBackups: path.join(dataDir, 'backups', 'configs'),
     maps: path.join(dataDir, 'maps'),
     logArchives: path.join(dataDir, 'archives', 'logs'),
+    steamCmd: path.join(dataDir, 'steamcmd'),
   };
 }

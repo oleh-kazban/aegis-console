@@ -9,6 +9,7 @@ import { LogRetentionCard } from './components/LogRetentionCard';
 import { PlayerWarningsCard } from './components/PlayerWarningsCard';
 import { ScheduledRestartsCard } from './components/ScheduledRestartsCard';
 import { ServerLifecycleCard } from './components/ServerLifecycleCard';
+import { ServerUpdatesCard } from './components/ServerUpdatesCard';
 
 /** Maintenance & Lifecycle page (DSM-00169): lifecycle actions for the active server. */
 export function MaintenanceView() {
@@ -55,6 +56,7 @@ export function MaintenanceView() {
           </p>
         </div>
         <ServerLifecycleCard server={activeServer} />
+        <ServerUpdatesCard key={`updates-${activeServer.id}`} server={activeServer} />
         <ScheduledRestartsCard key={activeServer.id} serverId={activeServer.id} />
         <PlayerWarningsCard key={`warnings-${activeServer.id}`} serverId={activeServer.id} />
         <LogRetentionCard key={`log-retention-${activeServer.id}`} serverId={activeServer.id} />

@@ -701,6 +701,7 @@ describe('Database Migrations — 0007_server_config_editor', () => {
           '0022_server_players',
           '0023_player_identity',
           '0024_log_retention_policies',
+          '0025_server_mod_keys',
         ]);
 
         expect(

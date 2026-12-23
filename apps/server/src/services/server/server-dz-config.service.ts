@@ -69,7 +69,7 @@ import {
 
 export const MAX_CONFIG_REVISIONS = 50;
 
-const SERVER_DZ_FILENAME = 'serverDZ.cfg';
+export const SERVER_DZ_FILENAME = 'serverDZ.cfg';
 const FILE_KIND = CONFIG_FILE_KIND.SERVER_DZ;
 const UTF8_BOM = Buffer.from([0xef, 0xbb, 0xbf]);
 
@@ -80,6 +80,8 @@ export interface ServerDzConfigServiceOptions {
   clock?: Clock;
   platform?: NodeJS.Platform;
   backupRootDir: string;
+  /** True while a SteamCMD task targets the server; config writes are refused then. */
+  steamCmdBlocks?: (serverId: string) => boolean;
 }
 
 export interface DecodedConfigFile {
@@ -264,8 +266,10 @@ export class ServerDzConfigService {
   private readonly clock: Clock;
   private readonly platform: NodeJS.Platform;
   private readonly backupRootDir: string;
+  private readonly steamCmdBlocks: ServerDzConfigServiceOptions['steamCmdBlocks'];
 
   constructor(options: ServerDzConfigServiceOptions) {
+    this.steamCmdBlocks = options.steamCmdBlocks;
     this.db = options.db;
     this.sqlite = options.sqlite;
     this.locks = options.locks;
@@ -695,6 +699,13 @@ export class ServerDzConfigService {
         'SERVER_RUNNING_CONFIG_LOCKED',
         `Cannot edit configuration while "${server.name}" is ${server.status}.`,
         { id: server.id, name: server.name, status: server.status },
+      );
+    }
+    if (this.steamCmdBlocks?.(server.id)) {
+      throw new ConfigStorageError(
+        'SERVER_STEAMCMD_TASK_RUNNING',
+        `Cannot edit configuration while a SteamCMD task is changing the files of "${server.name}".`,
+        { name: server.name },
       );
     }
   }

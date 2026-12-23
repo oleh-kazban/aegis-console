@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+import { backgroundTaskSchema } from './task.contract';
+
 export const MOD_SOURCE_TYPE = {
   WORKSHOP: 'workshop',
   LOCAL: 'local',
@@ -42,6 +44,26 @@ export const MOD_SYNC_STATUS_VALUES = [
 export const modSyncStatusSchema = z.enum(MOD_SYNC_STATUS_VALUES);
 export type ModSyncStatus = z.infer<typeof modSyncStatusSchema>;
 
+export const MOD_INSTALL_STATUS = {
+  INSTALLED: 'installed',
+  MISSING: 'missing',
+  BROKEN_LINK: 'broken_link',
+  KEY_MISSING: 'key_missing',
+  /** A Workshop mod whose `@folder` is a real directory, not a link (blocks Workshop linking). */
+  REAL_FOLDER: 'real_folder',
+} as const;
+
+export const MOD_INSTALL_STATUS_VALUES = [
+  MOD_INSTALL_STATUS.INSTALLED,
+  MOD_INSTALL_STATUS.MISSING,
+  MOD_INSTALL_STATUS.BROKEN_LINK,
+  MOD_INSTALL_STATUS.KEY_MISSING,
+  MOD_INSTALL_STATUS.REAL_FOLDER,
+] as const;
+
+export const modInstallStatusSchema = z.enum(MOD_INSTALL_STATUS_VALUES);
+export type ModInstallStatus = z.infer<typeof modInstallStatusSchema>;
+
 export const workshopIdSchema = z
   .string()
   .trim()
@@ -80,6 +102,8 @@ export const serverModSchema = z.object({
   syncedWorkshopUpdatedAt: z.iso.datetime().nullable(),
   lastSyncedAt: z.iso.datetime().nullable(),
   syncStatus: modSyncStatusSchema,
+  installStatus: modInstallStatusSchema.optional(),
+  canDeleteWorkshopCache: z.boolean().optional(),
   enabled: z.boolean(),
   loadOrder: z.number().int().nonnegative(),
   createdAt: z.iso.datetime(),
@@ -266,6 +290,15 @@ export const exportServerModsQuerySchema = z.object({
 });
 export type ExportServerModsQueryDto = z.input<typeof exportServerModsQuerySchema>;
 
+export const deleteServerModQuerySchema = z.object({
+  deleteCache: z
+    .union([z.boolean(), z.enum(['true', 'false', '1', '0'])])
+    .optional()
+    .default(false)
+    .transform(val => val === true || val === 'true' || val === '1'),
+});
+export type DeleteServerModQueryDto = z.input<typeof deleteServerModQuerySchema>;
+
 export const importServerModsResponseSchema = z.object({
   added: z.array(serverModSchema),
   skippedCount: z.number().int().nonnegative(),
@@ -275,3 +308,43 @@ export const importServerModsResponseSchema = z.object({
   updateAvailableCount: z.number().int().nonnegative(),
 });
 export type ImportServerModsResponseDto = z.infer<typeof importServerModsResponseSchema>;
+
+export const batchDownloadModsSchema = z
+  .object({
+    modIds: z.array(z.uuid()).max(200).optional(),
+    scope: z.enum(['missing_and_outdated', 'selected']).default('missing_and_outdated'),
+  })
+  .refine(v => v.scope !== 'selected' || (v.modIds?.length ?? 0) > 0, {
+    path: ['modIds'],
+    error: 'Select at least one mod.',
+  });
+export type BatchDownloadModsDto = z.input<typeof batchDownloadModsSchema>;
+
+export const verifyServerModsSchema = z.object({
+  modId: z.uuid().optional(),
+});
+export type VerifyServerModsDto = z.input<typeof verifyServerModsSchema>;
+
+export const replaceRealFoldersSchema = z.object({
+  modIds: z.array(z.uuid()).min(1).max(200),
+});
+export type ReplaceRealFoldersDto = z.input<typeof replaceRealFoldersSchema>;
+
+export const replaceRealFolderItemSchema = z.object({
+  modId: z.string(),
+  name: z.string(),
+  folderName: z.string(),
+  outcome: z.enum(['replaced', 'awaiting_download', 'skipped', 'failed']),
+  /** Sibling folder name only, never a path. */
+  backupName: z.string().optional(),
+  reasonCode: z.string().optional(),
+  reason: z.string().max(300).optional(),
+});
+export type ReplaceRealFolderItemDto = z.infer<typeof replaceRealFolderItemSchema>;
+
+export const replaceRealFoldersResponseSchema = z.object({
+  results: z.array(replaceRealFolderItemSchema),
+  task: backgroundTaskSchema.optional(),
+  downloadError: z.string().optional(),
+});
+export type ReplaceRealFoldersResponseDto = z.infer<typeof replaceRealFoldersResponseSchema>;
