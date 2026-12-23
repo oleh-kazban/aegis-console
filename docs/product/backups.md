@@ -1,10 +1,10 @@
 # Backups
 
-|              |                                                                                                |
-| :----------- | :--------------------------------------------------------------------------------------------- |
-| **Status**   | Built. Creating checked against a real server on 2026-12-23; deleting is not yet checked there |
-| **Audience** | Product owner, maintainers and AI agents                                                       |
-| **Related**  | [Backlog](backlog.md) `DSM-00118`, `DSM-00214`, `DSM-00215`, [Vision](vision-and-scope.md)     |
+|              |                                                                                            |
+| :----------- | :----------------------------------------------------------------------------------------- |
+| **Status**   | Built. Creating and deleting checked against a real server on 2026-12-23                   |
+| **Audience** | Product owner, maintainers and AI agents                                                   |
+| **Related**  | [Backlog](backlog.md) `DSM-00118`, `DSM-00214`, `DSM-00215`, [Vision](vision-and-scope.md) |
 
 ## 1. Goal
 
