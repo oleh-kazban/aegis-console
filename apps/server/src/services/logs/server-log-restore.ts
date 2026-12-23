@@ -1,5 +1,4 @@
 import crypto from 'node:crypto';
-import { createReadStream } from 'node:fs';
 import {
   type FileHandle,
   link,
@@ -11,28 +10,23 @@ import {
   utimes,
 } from 'node:fs/promises';
 import path from 'node:path';
-import { PassThrough, Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
-import { crc32, createInflateRaw } from 'node:zlib';
+import { crc32 } from 'node:zlib';
 
 import type { RestoreLogArchiveResponseDto } from '@aegis/api-contracts';
 
-import { isPathContainedWithin, safeRealpath } from '../server/server-path-safety';
-
 import {
-  LogArchiveInvalidError,
-  readExact,
+  openZipEntry,
   readZipEntries,
   ZIP32_MAX_BYTES,
+  ZipArchiveInvalidError,
   type ZipEntryInfo,
-} from './server-log-archive-zip';
+} from '../archive/zip-reader';
+import { isPathContainedWithin, safeRealpath } from '../server/server-path-safety';
+
 import { classifyProfileLogFile } from './server-log-inventory';
 
 const ARCHIVE_DATE_EXTRACT = /^logs-(\d{4}-\d{2}-\d{2})(?:-\d+)?\.zip$/;
-const LOCAL_HEADER_SIGNATURE = 0x04034b50;
-const LOCAL_HEADER_BYTES = 30;
-const METHOD_STORED = 0;
-const METHOD_DEFLATE = 8;
 /** `link` error codes of file systems without hard links (exFAT, FAT, some mounts). */
 const NO_HARD_LINK_CODES = ['EPERM', 'ENOTSUP', 'ENOSYS'];
 
@@ -62,49 +56,29 @@ async function extractEntry(
   entry: ZipEntryInfo,
   targetPath: string,
 ): Promise<void> {
-  const header = await readExact(archive, entry.localHeaderOffset, LOCAL_HEADER_BYTES);
-  if (
-    header.readUInt32LE(0) !== LOCAL_HEADER_SIGNATURE ||
-    (entry.method !== METHOD_STORED && entry.method !== METHOD_DEFLATE)
-  ) {
-    throw new LogArchiveInvalidError();
-  }
-  const start =
-    entry.localHeaderOffset +
-    LOCAL_HEADER_BYTES +
-    header.readUInt16LE(26) +
-    header.readUInt16LE(28);
-
   const out = await open(targetPath, 'wx');
   try {
-    // Created after the target is open, so a failed open leaves no stream holding the archive.
-    const source =
-      entry.compressedSize === 0
-        ? Readable.from([])
-        : createReadStream(archivePath, { start, end: start + entry.compressedSize - 1 });
+    // Opened after the target, so a failed open leaves no stream holding the archive.
+    const { source, inflate } = await openZipEntry(archive, archivePath, entry);
     let size = 0;
     let checksum = 0;
-    await pipeline(
-      source,
-      entry.method === METHOD_DEFLATE ? createInflateRaw() : new PassThrough(),
-      async (chunks: AsyncIterable<Buffer>) => {
-        for await (const chunk of chunks) {
-          size += chunk.length;
-          if (size > entry.size) {
-            throw new LogArchiveInvalidError();
-          }
-          checksum = crc32(chunk, checksum);
-          await out.writeFile(chunk);
+    await pipeline(source, inflate, async (chunks: AsyncIterable<Buffer>) => {
+      for await (const chunk of chunks) {
+        size += chunk.length;
+        if (size > entry.size) {
+          throw new ZipArchiveInvalidError();
         }
-      },
-    );
+        checksum = crc32(chunk, checksum);
+        await out.writeFile(chunk);
+      }
+    });
     if (size !== entry.size || checksum !== entry.crc32) {
-      throw new LogArchiveInvalidError();
+      throw new ZipArchiveInvalidError();
     }
     await out.sync();
   } catch (err) {
     if ((err as NodeJS.ErrnoException).code?.startsWith('Z_')) {
-      throw new LogArchiveInvalidError();
+      throw new ZipArchiveInvalidError();
     }
     throw err;
   } finally {
@@ -177,7 +151,7 @@ export async function restoreLogArchive(
       entry => classifyProfileLogFile(entry.name) !== null,
     );
     if (entries.reduce((sum, entry) => sum + entry.size, 0) > ZIP32_MAX_BYTES) {
-      throw new LogArchiveInvalidError('The log archive is too large to restore.');
+      throw new ZipArchiveInvalidError('The log archive is too large to restore.');
     }
 
     await mkdir(options.profilesDir, { recursive: true });

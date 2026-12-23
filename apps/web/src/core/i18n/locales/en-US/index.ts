@@ -6,6 +6,7 @@ import type {
 } from '@aegis/api-contracts';
 
 import { authEnUS } from './auth';
+import { backupsEnUS } from './backups';
 import { commonEnUS } from './common';
 import { dashboardEnUS } from './dashboard';
 import { faqEnUS } from './faq';
@@ -27,6 +28,7 @@ const appEnUS = {
   common: commonEnUS,
   shell: shellEnUS,
   auth: authEnUS,
+  backups: backupsEnUS,
   dashboard: dashboardEnUS,
   faq: faqEnUS,
   flavor: flavorEnUS,
@@ -102,7 +104,10 @@ export type NotificationCode =
   | 'CURRENT_SESSION_REVOKED'
   | 'LOG_ALERTS_CLEARED'
   | 'MAP_PACK_IMPORTED'
-  | 'MAP_PACK_DELETED';
+  | 'MAP_PACK_DELETED'
+  | 'BACKUP_STARTED'
+  | 'BACKUP_CANCELLED'
+  | 'BACKUPS_DELETED';
 
 export type ToastTranslationEntry = {
   title: string;
@@ -118,7 +123,11 @@ export type PluralToastTranslationEntry = {
 
 type PluralErrorCode = 'CONFIG_VALIDATION_FAILED';
 type PluralNotificationCode =
-  'MODS_BATCH_ADDED' | 'MOD_UPDATES_CHECKED' | 'MOD_PRESET_EXPORTED' | 'OTHER_SESSIONS_REVOKED';
+  | 'MODS_BATCH_ADDED'
+  | 'MOD_UPDATES_CHECKED'
+  | 'MOD_PRESET_EXPORTED'
+  | 'OTHER_SESSIONS_REVOKED'
+  | 'BACKUPS_DELETED';
 
 export interface TranslationCatalog extends AppTranslations {
   errors: Record<Exclude<ApiErrorCode, PluralErrorCode>, ToastTranslationEntry> &
@@ -472,6 +481,43 @@ export const enUSTranslations: TranslationCatalog = {
       description:
         'Cannot start or change "{{name}}" while a SteamCMD update, download or verification is changing its files. Wait for it to finish.',
     },
+    SERVER_BACKUP_NOT_STOPPED: {
+      title: 'Server Is Running',
+      description: 'Stop "{{name}}" and every server that shares its folders before backing it up.',
+    },
+    SERVER_BACKUP_IN_PROGRESS: {
+      title: 'Backup in Progress',
+      description:
+        '"{{name}}" cannot be started or changed while a backup is running. Wait for it to finish.',
+    },
+    SERVER_BACKUP_UNSAFE_LINK: {
+      title: 'Backup Refused: Unsafe Link',
+      description: "'{{path}}' points outside the install folder.",
+    },
+    SERVER_BACKUP_TOO_LARGE: {
+      title: 'Backup Too Large',
+      description: 'The server files do not fit into one backup archive.',
+    },
+    SERVER_BACKUP_NO_SPACE: {
+      title: 'Not Enough Disk Space',
+      description: 'Free some disk space on the Aegis data drive and try again.',
+    },
+    SERVER_BACKUP_FILE_UNREADABLE: {
+      title: 'Backup Failed: Unreadable File',
+      description: "Cannot read '{{path}}'.",
+    },
+    SERVER_BACKUP_FILES_CHANGED: {
+      title: 'Backup Failed: Files Changed',
+      description: "'{{path}}' changed while the backup was running.",
+    },
+    SERVER_BACKUP_VERIFY_FAILED: {
+      title: 'Backup Failed Verification',
+      description: 'The archive did not match the server files, so it was deleted.',
+    },
+    SERVER_BACKUP_DELETE_FAILED: {
+      title: 'Backup Not Deleted',
+      description: 'Could not delete: {{name}}.',
+    },
     SERVER_RCON_NOT_CONFIGURED: {
       title: 'RCON Not Configured',
       description:
@@ -801,6 +847,19 @@ export const enUSTranslations: TranslationCatalog = {
       title: 'Sessions Terminated',
       description_one: 'Terminated {{count}} other session.',
       description_other: 'Terminated {{count}} other sessions.',
+    },
+    BACKUP_STARTED: {
+      title: 'Backup started',
+      description: 'The server cannot be started or changed until it finishes.',
+    },
+    BACKUP_CANCELLED: {
+      title: 'Backup cancelled',
+      description: 'The unfinished archive is removed.',
+    },
+    BACKUPS_DELETED: {
+      title: 'Backups deleted',
+      description_one: 'Deleted {{count}} backup.',
+      description_other: 'Deleted {{count}} backups.',
     },
     CURRENT_SESSION_REVOKED: {
       title: 'Signed Out',

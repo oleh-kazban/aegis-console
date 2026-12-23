@@ -16,6 +16,8 @@ const PROGRESS_BROADCAST_MIN_INTERVAL_MS = 150;
 export interface TaskRunContext {
   taskId: string;
   signal: AbortSignal;
+  /** Call right before the step that publishes the result: the task can no longer be cancelled. */
+  commit: () => void;
   updateProgress: (patch: Partial<BackgroundTaskProgressDto>, message?: string | null) => void;
 }
 
@@ -40,10 +42,18 @@ export interface TaskPartialOutcome {
   partial: true;
 }
 
+export interface StartBackupTaskOptions extends Pick<StartSteamCmdTaskOptions, 'label' | 'run'> {
+  serverId: string;
+  /** Every server whose files the backup reads; writes to them are refused while it runs. */
+  lockedServerIds: readonly string[];
+}
+
 interface InternalTask {
   dto: BackgroundTaskDto;
+  lockedServerIds: readonly string[];
   workshopIds: readonly string[];
   controller: AbortController;
+  committed?: boolean;
   lastBroadcastAt: number;
   /** Sends the latest DTO once the throttle window ends, so a skipped update is not lost. */
   trailingTimer?: NodeJS.Timeout;
@@ -92,8 +102,34 @@ export class BackgroundTaskRegistry {
     return entry?.dto.state === 'running' && entry.workshopIds.includes(workshopId);
   }
 
+  /** True while a running backup reads this server's files. */
+  public isServerBackingUp(serverId: string): boolean {
+    return [...this.tasks.values()].some(
+      entry => entry.dto.state === 'running' && entry.lockedServerIds.includes(serverId),
+    );
+  }
+
+  /** Backups run next to SteamCMD work, one per server. The caller checks the servers are idle. */
+  public startBackupTask(options: StartBackupTaskOptions): BackgroundTaskDto {
+    const steamCmd = this.getActiveSteamCmdTask();
+    if (steamCmd?.serverId && options.lockedServerIds.includes(steamCmd.serverId)) {
+      throw new ServiceError(
+        409,
+        'TASK_CONCURRENCY_CONFLICT',
+        `A SteamCMD task is changing these files: ${steamCmd.label}.`,
+      );
+    }
+    if (options.lockedServerIds.some(id => this.isServerBackingUp(id))) {
+      throw new ServiceError(409, 'SERVER_BACKUP_IN_PROGRESS', 'A backup is already running.');
+    }
+    return this.launch({ ...options, kind: 'server_backup' }, options.lockedServerIds);
+  }
+
   public startSteamCmdTask(options: StartSteamCmdTaskOptions): BackgroundTaskDto {
     options.guard?.();
+    if (options.serverId !== null && this.isServerBackingUp(options.serverId)) {
+      throw new ServiceError(409, 'SERVER_BACKUP_IN_PROGRESS', 'A backup is running.');
+    }
     if (this.activeSteamCmdTaskId !== null) {
       const active = this.tasks.get(this.activeSteamCmdTaskId)?.dto;
       throw new ServiceError(
@@ -105,6 +141,15 @@ export class BackgroundTaskRegistry {
       );
     }
 
+    const dto = this.launch(options, []);
+    this.activeSteamCmdTaskId = dto.id;
+    return dto;
+  }
+
+  private launch(
+    options: StartSteamCmdTaskOptions,
+    lockedServerIds: readonly string[],
+  ): BackgroundTaskDto {
     const id = crypto.randomUUID();
     const controller = new AbortController();
     const dto: BackgroundTaskDto = {
@@ -130,17 +175,20 @@ export class BackgroundTaskRegistry {
     const entry: InternalTask = {
       dto,
       workshopIds: options.workshopIds ?? [],
+      lockedServerIds,
       controller,
       lastBroadcastAt: Date.now(),
     };
     this.tasks.set(id, entry);
-    this.activeSteamCmdTaskId = id;
     this.trimHistory();
     this.broadcast(dto);
 
     const ctx: TaskRunContext = {
       taskId: id,
       signal: controller.signal,
+      commit: () => {
+        entry.committed = true;
+      },
       updateProgress: (patch, message) => {
         if (entry.dto.state !== 'running') return;
         const prevPhase = entry.dto.progress.phase;
@@ -218,7 +266,7 @@ export class BackgroundTaskRegistry {
 
   public cancel(taskId: string): boolean {
     const entry = this.tasks.get(taskId);
-    if (!entry || entry.dto.state !== 'running') {
+    if (!entry || entry.dto.state !== 'running' || entry.committed) {
       return false;
     }
     entry.controller.abort();

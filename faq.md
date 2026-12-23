@@ -79,7 +79,7 @@ DayZ verifies mod integrity using Bohemia Interactive's digital signatures (`.bi
 
 ## 4. Scoped Backup Geometries & Disaster Recovery
 
-Backing up a DayZ server does not require archiving tens of gigabytes of static game binaries on every snapshot. Aegis has no backup feature yet (it is planned). Until it does, these are the scopes worth backing up by hand:
+Backing up a DayZ server does not require archiving tens of gigabytes of static game binaries on every snapshot. Aegis backs up a stopped server from **Settings → Backups**. A backup holds the mission folder, `profiles/` without server logs and crash dumps, `serverDZ.cfg`, `ban.txt` and `whitelist.txt`. Every file is read back and compared before the backup is listed. Delete old backups from the same page, one by one or several at once. Archives stay in the Aegis data folder under `backups/servers/`, so copy them to another disk yourself. Aegis cannot restore them yet: extract the zip into the server's install folder while the server is stopped. These are the scopes worth knowing:
 
 ### Recommended Backup Scopes
 

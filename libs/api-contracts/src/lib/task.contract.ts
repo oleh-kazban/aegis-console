@@ -9,6 +9,7 @@ export const BACKGROUND_TASK_KINDS = [
   'mod_verify',
   'server_update',
   'server_verify',
+  'server_backup',
 ] as const;
 export const backgroundTaskKindSchema = z.enum(BACKGROUND_TASK_KINDS);
 export type BackgroundTaskKind = z.infer<typeof backgroundTaskKindSchema>;

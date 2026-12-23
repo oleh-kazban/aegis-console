@@ -340,6 +340,44 @@ export const errorsUkUA = {
     description:
       'Не можна запустити чи змінити «{{name}}», поки оновлення, завантаження або перевірка SteamCMD змінює його файли. Дочекайтеся завершення.',
   },
+  SERVER_BACKUP_NOT_STOPPED: {
+    title: 'Сервер працює',
+    description:
+      'Зупиніть «{{name}}» і кожен сервер зі спільними теками, перш ніж створювати резервну копію.',
+  },
+  SERVER_BACKUP_IN_PROGRESS: {
+    title: 'Триває резервне копіювання',
+    description:
+      'Не можна запустити чи змінити «{{name}}», поки триває резервне копіювання. Дочекайтеся завершення.',
+  },
+  SERVER_BACKUP_UNSAFE_LINK: {
+    title: 'Копіювання відхилено: небезпечне посилання',
+    description: '«{{path}}» веде за межі папки встановлення.',
+  },
+  SERVER_BACKUP_TOO_LARGE: {
+    title: 'Резервна копія завелика',
+    description: 'Файли сервера не вміщуються в один архів резервної копії.',
+  },
+  SERVER_BACKUP_NO_SPACE: {
+    title: 'Недостатньо місця на диску',
+    description: 'Звільніть місце на диску з даними Aegis і спробуйте ще раз.',
+  },
+  SERVER_BACKUP_FILE_UNREADABLE: {
+    title: 'Помилка копіювання: файл не читається',
+    description: 'Не вдається прочитати «{{path}}».',
+  },
+  SERVER_BACKUP_FILES_CHANGED: {
+    title: 'Помилка копіювання: файли змінилися',
+    description: '«{{path}}» змінився під час копіювання.',
+  },
+  SERVER_BACKUP_VERIFY_FAILED: {
+    title: 'Копія не пройшла перевірку',
+    description: 'Архів не збігся з файлами сервера, тому його видалено.',
+  },
+  SERVER_BACKUP_DELETE_FAILED: {
+    title: 'Копію не видалено',
+    description: 'Не вдалося видалити: {{name}}.',
+  },
   SERVER_RCON_NOT_CONFIGURED: {
     title: 'RCON не налаштовано',
     description:

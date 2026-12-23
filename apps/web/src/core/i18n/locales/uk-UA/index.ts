@@ -1,6 +1,7 @@
 import type { TranslationCatalog } from '../en-US';
 
 import { authUkUA } from './auth';
+import { backupsUkUA } from './backups';
 import { commonUkUA } from './common';
 import { dashboardUkUA } from './dashboard';
 import { faqUkUA } from './faq';
@@ -27,6 +28,7 @@ export const ukUATranslations: DeepPartial<TranslationCatalog> = {
   common: commonUkUA,
   shell: shellUkUA,
   auth: authUkUA,
+  backups: backupsUkUA,
   dashboard: dashboardUkUA,
   faq: faqUkUA,
   flavor: flavorUkUA,

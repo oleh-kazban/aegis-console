@@ -1,4 +1,5 @@
 import { createAuthEndpoint } from './lib/endpoints/auth';
+import { createBackupsEndpoint } from './lib/endpoints/backups';
 import { createHealthEndpoint } from './lib/endpoints/health';
 import { createMapsEndpoint } from './lib/endpoints/maps';
 import { createModsEndpoint } from './lib/endpoints/mods';
@@ -14,6 +15,7 @@ import { createTasksEndpoint } from './lib/endpoints/tasks';
 import { HttpClient, type HttpClientConfig } from './lib/http-client';
 
 export * from './lib/endpoints/auth';
+export * from './lib/endpoints/backups';
 export * from './lib/endpoints/health';
 export * from './lib/endpoints/maps';
 export * from './lib/endpoints/mods';
@@ -34,6 +36,7 @@ export function createApiClient(config: HttpClientConfig = {}) {
   return {
     client,
     auth: createAuthEndpoint(client),
+    backups: createBackupsEndpoint(client),
     health: createHealthEndpoint(client),
     maps: createMapsEndpoint(client),
     mods: createModsEndpoint(client),

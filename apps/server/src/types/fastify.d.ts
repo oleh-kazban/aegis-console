@@ -4,6 +4,7 @@ import type { UserRole } from '@aegis/api-contracts';
 import type { DatabaseInstance, DsmDatabase } from '@aegis/database';
 
 import type { DataPaths } from '../config/data-dir';
+import type { ServerBackupService } from '../services/backups/server-backup.service';
 import type { LoginAttemptGuard } from '../services/identity/attempt-guard';
 import type { ServerLogCleanupService } from '../services/logs/server-log-cleanup';
 import type { ServerLogMonitor } from '../services/logs/server-log-monitor';
@@ -54,6 +55,7 @@ declare module 'fastify' {
     /** Resolved locations inside the data folder (`DSM_DATA_DIR`). */
     dataPaths: DataPaths;
     serverDzConfig: ServerDzConfigService;
+    serverBackups: ServerBackupService;
     serverService: ServerService;
     modService: ModService;
     restartScheduleService: RestartScheduleService;

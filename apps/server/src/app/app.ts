@@ -27,6 +27,7 @@ import { registerHealthRoutes } from '../routes/health';
 import { registerLaunchCommandRoutes } from '../routes/launch-command';
 import { registerProfileRoutes } from '../routes/profile';
 import { registerRealtimeRoutes } from '../routes/realtime';
+import { registerServerBackupRoutes } from '../routes/server-backups';
 import { registerServerConfigRoutes } from '../routes/server-config';
 import { registerServerLifecycleRoutes } from '../routes/server-lifecycle';
 import { registerServerLogRetentionRoutes } from '../routes/server-log-retention';
@@ -44,12 +45,14 @@ import { registerSteamRoutes } from '../routes/steam';
 import { registerTaskRoutes } from '../routes/tasks';
 import { registerWorkshopRoutes } from '../routes/workshop';
 import { registerMapsRoutes, registerServerWorldRoutes } from '../routes/world';
+import { ServerBackupService } from '../services/backups/server-backup.service';
 import { LoginAttemptGuard } from '../services/identity/attempt-guard';
 import { findLiveSession, touchSession } from '../services/identity/sessions';
 import { clientAddress } from '../services/identity/sign-in';
 import { ServerLogCleanupService } from '../services/logs/server-log-cleanup';
 import { ServerLogCleanupScheduler } from '../services/logs/server-log-cleanup-scheduler';
 import type { PlayerRconFactory } from '../services/players/player-list.service';
+import { queryA2sInfo } from '../services/query/a2s-info.client';
 import { type A2sQueryFn, ServerQueryService } from '../services/query/server-query.service';
 import { sseHub } from '../services/realtime/sse-hub';
 import { SseTicketStore } from '../services/realtime/sse-ticket-store';
@@ -149,6 +152,50 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
     steamCmdBlocks: serverId => taskRegistry.isServerBlockedBySteamCmd(serverId, []),
   });
   app.decorate('serverDzConfig', serverDzConfig);
+  const serverBackups = new ServerBackupService({
+    db: dbInstance.db,
+    taskRegistry,
+    backupRootDir: paths.serverBackups,
+    a2sQuery: options.a2sQuery ?? queryA2sInfo,
+    configSync: serverDzConfig,
+    logger: app.log,
+  });
+  app.decorate('serverBackups', serverBackups);
+  app.addHook('onReady', async () => {
+    await serverBackups.removeLeftovers();
+  });
+  // A backup reads these files: every write to the server waits, whichever route asks for it.
+  // These POSTs change no server file, so they stay open.
+  const openDuringBackup = new Set(
+    [
+      'backups/delete',
+      'validate-paths',
+      'logs/cleanup/preview',
+      'config/server-dz/sync',
+      'config/server-dz/validate',
+      'config/server-dz/lock',
+      'config/server-dz/lock/heartbeat',
+      'config/server-dz/lock/release',
+    ].map(route => `/api/v1/servers/:id/${route}`),
+  );
+  app.addHook('preHandler', async (request, reply) => {
+    if (
+      request.method === 'GET' ||
+      request.method === 'HEAD' ||
+      request.method === 'OPTIONS' ||
+      !request.routeOptions.url?.startsWith('/api/v1/servers/:id') ||
+      openDuringBackup.has(request.routeOptions.url)
+    ) {
+      return;
+    }
+    const { id } = request.params as { id: string };
+    if (!serverBackups.isLocked(id)) return;
+    const name = app.serverService.get(id)?.name ?? id;
+    return sendApiError(reply, 409, 'SERVER_BACKUP_IN_PROGRESS', {
+      message: `"${name}" cannot be changed while it is being backed up.`,
+      params: { name },
+    });
+  });
   const steamHealth = new SteamHealthService(dbInstance.db);
   app.decorate('steamHealth', steamHealth);
   const modSync = new ModSyncService({
@@ -469,6 +516,7 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
   app.register(registerServerLogRetentionRoutes, { prefix: '/api/v1/servers' });
   app.register(registerServerUpdateRoutes, { prefix: '/api/v1/servers' });
   app.register(registerServerLogRoutes, { prefix: '/api/v1/servers' });
+  app.register(registerServerBackupRoutes, { prefix: '/api/v1/servers' });
   app.register(registerServerWorldRoutes, { prefix: '/api/v1/servers' });
   app.register(registerMapsRoutes, { prefix: '/api/v1/maps' });
   app.register(registerRealtimeRoutes, { prefix: '/api/v1/realtime' });

@@ -26,14 +26,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type * as Contracts from '@aegis/api-contracts';
 import { LOG_RETENTION_DEFAULTS } from '@aegis/api-contracts';
 
+import { readExact, readZipEntries } from '../archive/zip-reader';
 import type * as PathSafety from '../server/server-path-safety';
 
-import {
-  readExact,
-  readZipEntries,
-  selectZip32Files,
-  writeDailyZipAtomic,
-} from './server-log-archive-zip';
+import { selectZip32Files, writeDailyZipAtomic } from './server-log-archive-zip';
 import { executeLogCleanup } from './server-log-cleanup';
 import {
   type DiscoveredLogFile,
@@ -404,7 +400,7 @@ describe('damaged archives', () => {
     ['directory offset', (b: Buffer) => b.writeUInt32LE(0xffff_ff00, b.length - 6)],
   ])('rejects a bad %s and leaves no file', async (_label, corrupt) => {
     await expect(restoreLogArchive(writeArchive(corrupt))).rejects.toMatchObject({
-      name: 'LogArchiveInvalidError',
+      name: 'ZipArchiveInvalidError',
     });
     expect(readdirSync(profiles)).toEqual([]);
   });

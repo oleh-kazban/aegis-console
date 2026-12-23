@@ -17,6 +17,7 @@ import {
 } from '@aegis/web/components';
 
 import { type AuthContextValue, Setup, SignIn } from './features/auth';
+import { BackupsView } from './features/backups';
 import { Dashboard } from './features/dashboard';
 import { LogsView } from './features/logs';
 import { MaintenanceView } from './features/maintenance';
@@ -383,7 +384,7 @@ const settingsBackupsRoute = createRoute({
   getParentRoute: () => authedRoute,
   path: '/settings/backups',
   staticData: { breadcrumb: ROUTE_BREADCRUMBS['/settings/backups'] },
-  component: () => <PlannedPage page="settingsBackups" />,
+  component: BackupsView,
 });
 
 // 6. Construct complete route tree

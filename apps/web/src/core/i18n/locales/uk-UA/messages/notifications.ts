@@ -243,6 +243,21 @@ export const notificationsUkUA = {
     description_many: 'Завершено {{count}} інших сеансів.',
     description_other: 'Завершено {{count}} іншого сеансу.',
   },
+  BACKUP_STARTED: {
+    title: 'Резервне копіювання почалося',
+    description: 'Сервер не можна запустити чи змінити, доки копіювання не завершиться.',
+  },
+  BACKUP_CANCELLED: {
+    title: 'Копіювання скасовано',
+    description: 'Незавершений архів видаляється.',
+  },
+  BACKUPS_DELETED: {
+    title: 'Копії видалено',
+    description_one: 'Видалено {{count}} копію.',
+    description_few: 'Видалено {{count}} копії.',
+    description_many: 'Видалено {{count}} копій.',
+    description_other: 'Видалено {{count}} копії.',
+  },
   CURRENT_SESSION_REVOKED: {
     title: 'Ви вийшли',
     description: 'Ваш поточний сеанс завершено.',
