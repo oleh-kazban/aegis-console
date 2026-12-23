@@ -20,6 +20,47 @@ const APP_PROGRESS_RE =
 const APP_SUCCESS_RE = /Success!\s*App\s*['"]?(\d+)['"]?\s*fully installed/i;
 const APP_ERROR_RE = /ERROR!\s*Failed to install app\s*['"]?(\d+)['"]?\s*\(([^)]+)\)/i;
 
+function segmentBytes(rest: string): number | undefined {
+  const next = rest.search(/Success\.|Downloading item|ERROR!/i);
+  const text = /\((\d{1,15}) bytes\)/i.exec(next === -1 ? rest : rest.slice(0, next))?.[1];
+  return text ? Number(text) : undefined;
+}
+
+/** Returns every Workshop start/success/error event in a line, ordered by position; other kinds as the single-event parser. */
+export function parseSteamCmdProgressLines(line: string): SteamCmdProgressEvent[] {
+  const found: { index: number; event: SteamCmdProgressEvent }[] = [];
+  for (const m of line.matchAll(new RegExp(WORKSHOP_START_RE.source, 'gi'))) {
+    if (m[1]) found.push({ index: m.index, event: { kind: 'workshop_start', workshopId: m[1] } });
+  }
+  for (const m of line.matchAll(/Success\.\s*Downloaded item\s+(\d{1,20})\b/gi)) {
+    if (!m[1]) continue;
+    // Read bytes only from this item's segment, up to the next event anchor.
+    const bytes = segmentBytes(line.slice(m.index + m[0].length));
+    found.push({
+      index: m.index,
+      event: {
+        kind: 'workshop_success',
+        workshopId: m[1],
+        ...(bytes !== undefined ? { bytes } : {}),
+      },
+    });
+  }
+  for (const m of line.matchAll(new RegExp(WORKSHOP_ERROR_RE.source, 'gi'))) {
+    if (!m[1]) continue;
+    found.push({
+      index: m.index,
+      event: {
+        kind: 'workshop_error',
+        workshopId: m[1],
+        reason: (m[2] ?? 'Unknown error').trim(),
+      },
+    });
+  }
+  if (found.length > 0) return found.sort((a, b) => a.index - b.index).map(f => f.event);
+  const single = parseSteamCmdProgressLine(line);
+  return single ? [single] : [];
+}
+
 /** Parses one redacted SteamCMD stdout line into a typed download/update progress event. */
 export function parseSteamCmdProgressLine(line: string): SteamCmdProgressEvent | null {
   const wsStart = WORKSHOP_START_RE.exec(line);

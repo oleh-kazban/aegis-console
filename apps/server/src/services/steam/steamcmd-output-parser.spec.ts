@@ -4,7 +4,114 @@ import {
   parseAppInfoBuildId,
   parseAppManifestAcf,
   parseSteamCmdProgressLine,
+  parseSteamCmdProgressLines,
 } from './steamcmd-output-parser';
+
+describe('parseSteamCmdProgressLines', () => {
+  it('returns the start and the success found in one line, in order', () => {
+    expect(
+      parseSteamCmdProgressLines(
+        'Downloading item 1 ...Success. Downloaded item 1 to "x" (5 bytes)',
+      ),
+    ).toEqual([
+      { kind: 'workshop_start', workshopId: '1' },
+      { kind: 'workshop_success', workshopId: '1', bytes: 5 },
+    ]);
+  });
+
+  it('returns two starts in order', () => {
+    expect(parseSteamCmdProgressLines('Downloading item 1 ...Downloading item 2 ...')).toEqual([
+      { kind: 'workshop_start', workshopId: '1' },
+      { kind: 'workshop_start', workshopId: '2' },
+    ]);
+  });
+
+  it('returns a workshop error and a following start in order', () => {
+    expect(
+      parseSteamCmdProgressLines('ERROR! Download item 1 failed (Timeout).Downloading item 2 ...'),
+    ).toEqual([
+      { kind: 'workshop_error', workshopId: '1', reason: 'Timeout' },
+      { kind: 'workshop_start', workshopId: '2' },
+    ]);
+  });
+
+  it('captures bytes only for the success that carries them', () => {
+    expect(
+      parseSteamCmdProgressLines(
+        'Success. Downloaded item 1 to "x"\rSuccess. Downloaded item 2 to "y" (7 bytes)',
+      ),
+    ).toEqual([
+      { kind: 'workshop_success', workshopId: '1' },
+      { kind: 'workshop_success', workshopId: '2', bytes: 7 },
+    ]);
+  });
+
+  it('gives each success in one line without a break its own bytes', () => {
+    expect(
+      parseSteamCmdProgressLines(
+        'Success. Downloaded item 1 to "x" (5 bytes) Success. Downloaded item 2 to "y" (9 bytes)',
+      ),
+    ).toEqual([
+      { kind: 'workshop_success', workshopId: '1', bytes: 5 },
+      { kind: 'workshop_success', workshopId: '2', bytes: 9 },
+    ]);
+  });
+
+  it('does not give the bytes of the second success to the first', () => {
+    expect(
+      parseSteamCmdProgressLines(
+        'Success. Downloaded item 1 to "x" Success. Downloaded item 2 to "y" (9 bytes)',
+      ),
+    ).toEqual([
+      { kind: 'workshop_success', workshopId: '1' },
+      { kind: 'workshop_success', workshopId: '2', bytes: 9 },
+    ]);
+  });
+
+  it('does not give the bytes of the first success to the second', () => {
+    expect(
+      parseSteamCmdProgressLines(
+        'Success. Downloaded item 1 to "x" (5 bytes) Success. Downloaded item 2 to "y"',
+      ),
+    ).toEqual([
+      { kind: 'workshop_success', workshopId: '1', bytes: 5 },
+      { kind: 'workshop_success', workshopId: '2' },
+    ]);
+  });
+
+  it.each([
+    ['an ERROR! boundary', 'ERROR! Download item 2 failed (Timeout). (9 bytes)'],
+    ['a Downloading item boundary', 'Downloading item 2 ... (9 bytes)'],
+  ])('stops the segment at %s so later bytes never attach to the earlier success', (_n, tail) => {
+    const events = parseSteamCmdProgressLines(`Success. Downloaded item 1 to "x" ${tail}`);
+
+    expect(events[0]).toEqual({ kind: 'workshop_success', workshopId: '1' });
+  });
+
+  it.each([
+    [
+      'app_progress',
+      'Update state (0x61) downloading, progress: 50.00 (1 / 2)',
+      { kind: 'app_progress', phase: 'downloading', percent: 50 },
+    ],
+    [
+      'app_success',
+      "Success! App '223350' fully installed.",
+      { kind: 'app_success', appId: '223350' },
+    ],
+    [
+      'app_error',
+      "ERROR! Failed to install app '223350' (No subscription)",
+      { kind: 'app_error', appId: '223350', reason: 'No subscription' },
+    ],
+  ])('returns one %s event for a non-workshop line', (_name, line, event) => {
+    expect(parseSteamCmdProgressLines(line)).toEqual([event]);
+  });
+
+  it('returns an empty array for a line with no events', () => {
+    expect(parseSteamCmdProgressLines('Loading Steam API...OK')).toEqual([]);
+  });
+});
 
 describe('steamcmd-output-parser', () => {
   it.each([

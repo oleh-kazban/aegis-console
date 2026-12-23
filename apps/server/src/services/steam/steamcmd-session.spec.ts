@@ -62,6 +62,82 @@ describe('runSteamCmdSession', () => {
     vi.useRealTimers();
   });
 
+  describe('line splitting', () => {
+    const SUCCESS = 'Success. Downloaded item 1 to "x" (5 bytes) ';
+
+    it('ends a line at a lone carriage return', () => {
+      const { out, lines } = start();
+
+      out('Downloading item 1 ...');
+      out(`\r${SUCCESS}\r\n`);
+
+      expect(lines).toEqual(['Downloading item 1 ...', SUCCESS]);
+    });
+
+    it('does not emit an empty line or lose text when \\r and \\n are split across chunks', () => {
+      const { out, lines } = start();
+
+      out('Downloading item 1 ...\r');
+      out(`\n${SUCCESS}\r\n`);
+
+      expect(lines).toEqual(['Downloading item 1 ...', SUCCESS]);
+    });
+
+    it('ends the line at a trailing \\r when more text arrives in the next chunk', () => {
+      const { out, lines } = start();
+
+      out('first\r');
+      out('second\n');
+
+      expect(lines).toEqual(['first', 'second']);
+    });
+
+    it('treats \\r\\r\\n as one line end and drops the empty piece', () => {
+      const { out, lines } = start();
+
+      out('a\r\r\nb\n');
+
+      expect(lines).toEqual(['a', 'b']);
+    });
+
+    it('drops empty pieces between consecutive line breaks', () => {
+      const { out, lines } = start();
+
+      out('a\n\n\r\nb\n');
+
+      expect(lines).toEqual(['a', 'b']);
+    });
+
+    it('redacts a secret in a piece that follows a lone \\r', () => {
+      const branchPw = 'beta-pw-42';
+      const { out, lines } = start({ accountSignIn: false, secrets: [branchPw] });
+
+      out(`ok\r-betapassword ${branchPw}\n`);
+
+      expect(lines).toEqual(['ok', '-betapassword ***']);
+    });
+
+    it('strips a trailing lone \\r from the line flushed at close', async () => {
+      const { child, out, lines, run } = start();
+
+      out('last piece\r');
+      child.emit('close', 0);
+      await run.done;
+
+      expect(lines).toEqual(['last piece']);
+    });
+
+    it('emits a trailing piece after a lone carriage return when the process closes', async () => {
+      const { child, out, lines, run } = start();
+
+      out('Downloading item 1 ...\rSuccess. Downloaded item 1 to "x"');
+      child.emit('close', 0);
+      await run.done;
+
+      expect(lines).toEqual(['Downloading item 1 ...', 'Success. Downloaded item 1 to "x"']);
+    });
+  });
+
   describe('timeouts', () => {
     it('fails the login and kills the process after 90 s without any output', async () => {
       const { child, run, onLoginFailure } = start();

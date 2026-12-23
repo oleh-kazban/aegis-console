@@ -290,7 +290,8 @@ export function runSteamCmdSession(options: SteamCmdSessionOptions): SteamCmdSes
 
   const emitLines = (chunkText: string) => {
     lineBuffer += chunkText;
-    const parts = lineBuffer.split(/\r?\n/);
+    // A lone \r ends a line too; a trailing \r stays buffered so a \r\n split across chunks is one break.
+    const parts = lineBuffer.split(/\r\n|\r(?!$)|\n/);
     lineBuffer = parts.pop() ?? '';
     for (const part of parts) {
       const safe = redact(part, secrets);
@@ -341,7 +342,7 @@ export function runSteamCmdSession(options: SteamCmdSessionOptions): SteamCmdSes
       closed = true;
       cleanup();
       if (lineBuffer.trim().length > 0) {
-        onLine?.(redact(lineBuffer, secrets));
+        onLine?.(redact(lineBuffer.replace(/\r$/, ''), secrets));
         lineBuffer = '';
       }
       if (accountSignIn && !loggedIn && !challenged && !cancelled && !loginFailure) {
