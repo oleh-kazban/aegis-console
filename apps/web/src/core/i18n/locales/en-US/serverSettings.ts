@@ -42,7 +42,7 @@ export const serverSettingsEnUS = {
     lockedHint: 'Server must be stopped before deletion.',
     button: 'Delete server',
     confirmDescription:
-      'Are you sure you want to delete "{{name}}"? This action removes the server from Aegis. Game files and missions on disk remain intact.',
+      'Are you sure you want to delete "{{name}}"? This action removes the server from Aegis. Game files and missions on disk remain intact. Any backups stay in the Aegis data folder: they hold the server, admin and RCON passwords in clear text, and Aegis can no longer list or delete them.',
   },
   validation: {
     nameRequired: 'Server name is required.',

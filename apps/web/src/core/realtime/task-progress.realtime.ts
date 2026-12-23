@@ -3,6 +3,7 @@ import type { QueryClient } from '@tanstack/react-query';
 import { type BackgroundTasksListResponseDto, taskProgressEventSchema } from '@aegis/api-contracts';
 import { showToast } from '@aegis/ui';
 
+import { backupsQueryKeys } from '../../features/backups/backups.queries';
 import { modsQueryKeys } from '../../features/mods/mods.queries';
 import { i18n } from '../i18n';
 
@@ -33,6 +34,9 @@ export function applyTaskProgress(queryClient: QueryClient, raw: unknown): void 
   }
 
   if (task.state !== 'running' && task.serverId) {
+    if (task.kind === 'server_backup') {
+      void queryClient.invalidateQueries({ queryKey: backupsQueryKeys.list(task.serverId) });
+    }
     void queryClient.invalidateQueries({ queryKey: modsQueryKeys.list(task.serverId) });
     void queryClient.invalidateQueries({ queryKey: ['server-update-status', task.serverId] });
   }

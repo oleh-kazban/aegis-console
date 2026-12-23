@@ -1,4 +1,5 @@
 export * from './lib/auth.contract';
+export * from './lib/backup.contract';
 export * from './lib/credentials.contract';
 export * from './lib/error.contract';
 export * from './lib/health.contract';

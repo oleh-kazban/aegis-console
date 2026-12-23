@@ -16,7 +16,7 @@ import {
   updateLogRetentionPolicySchema,
 } from '@aegis/api-contracts';
 
-import { countZipEntries, LogArchiveInvalidError } from '../services/logs/server-log-archive-zip';
+import { countZipEntries, ZipArchiveInvalidError } from '../services/archive/zip-reader';
 import { LogCleanupInProgressError } from '../services/logs/server-log-cleanup';
 import {
   buildServerLogStorage,
@@ -274,7 +274,7 @@ export const registerServerLogRetentionRoutes: FastifyPluginAsync = async fastif
             'A log cleanup or restore is already running for this server.',
           );
         }
-        if (err instanceof LogArchiveInvalidError) {
+        if (err instanceof ZipArchiveInvalidError) {
           return sendApiError(reply, 422, 'SERVER_LOG_ARCHIVE_INVALID', err.message);
         }
         throw err;

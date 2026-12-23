@@ -22,7 +22,7 @@ export const shellEnUS = {
     settingsDiscord: 'Discord webhooks',
     settingsOperators: 'Console operators',
     settingsAutomation: 'Automation & watchdog',
-    settingsBackups: 'Backups & retention',
+    settingsBackups: 'Backups',
   },
   navSections: {
     overview: { title: 'Overview', ariaLabel: 'Overview Navigation' },
@@ -228,11 +228,6 @@ export const shellEnUS = {
         title: 'Automation & Watchdog',
         description:
           'Scheduled cron restart pipelines with warning broadcasts, and tri-vector watchdog health checks.',
-      },
-      settingsBackups: {
-        title: 'Backups & Retention',
-        description:
-          'Automated server data snapshots, retention policies, and one-click recovery point restoration.',
       },
     },
   },

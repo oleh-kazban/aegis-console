@@ -4,6 +4,7 @@ import {
   Box,
   CloudDownload,
   Cpu,
+  DatabaseBackup,
   FileCode2,
   Flame,
   LayoutDashboard,
@@ -217,6 +218,12 @@ export const SERVER_NAVIGATION_SECTIONS: NavigationSectionConfig[] = [
         to: '/settings/server',
         label: ROUTE_BREADCRUMBS['/settings/server'],
         icon: Sliders,
+      },
+      {
+        to: '/settings/backups',
+        label: ROUTE_BREADCRUMBS['/settings/backups'],
+        icon: DatabaseBackup,
+        requiresServer: true,
       },
       {
         to: '/settings/discord',

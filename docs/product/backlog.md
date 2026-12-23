@@ -116,10 +116,10 @@
 | `DSM-00211` | Download the full current log file                                                       | `Story` | `P2 (Medium)`   | `BACKLOG`   | `DSM-00206`                                                     |
 | `DSM-00212` | Live ADM log view at /logs/adm                                                           | `Story` | `P1 (High)`     | `BACKLOG`   | `DSM-00208`                                                     |
 | `DSM-00213` | Live script log view at /logs/script                                                     | `Story` | `P2 (Medium)`   | `BACKLOG`   | `DSM-00208`                                                     |
-| `DSM-00214` | Create an on-demand backup of server persistence                                         | `Story` | `P1 (High)`     | `BACKLOG`   | `DSM-00162`                                                     |
-| `DSM-00215` | Backups page: list backups and create one                                                | `Story` | `P1 (High)`     | `BACKLOG`   | `DSM-00214`                                                     |
+| `DSM-00214` | Create an on-demand backup of server persistence                                         | `Story` | `P1 (High)`     | `DONE`      | `DSM-00162`                                                     |
+| `DSM-00215` | Backups page: list backups and create one                                                | `Story` | `P1 (High)`     | `DONE`      | `DSM-00214`                                                     |
 | `DSM-00216` | Download a backup archive                                                                | `Story` | `P2 (Medium)`   | `BACKLOG`   | `DSM-00215`                                                     |
-| `DSM-00217` | Delete a backup with confirmation                                                        | `Story` | `P2 (Medium)`   | `BACKLOG`   | `DSM-00215`                                                     |
+| `DSM-00217` | Delete a backup with confirmation                                                        | `Story` | `P2 (Medium)`   | `DONE`      | `DSM-00215`                                                     |
 | `DSM-00218` | Choose backup scope: profiles, configs or full install                                   | `Story` | `P2 (Medium)`   | `BACKLOG`   | `DSM-00215`                                                     |
 | `DSM-00219` | Restore a persistence backup                                                             | `Story` | `P1 (High)`     | `BACKLOG`   | `DSM-00215`                                                     |
 | `DSM-00220` | Keep only the last N backups per server                                                  | `Story` | `P3 (Low)`      | `BACKLOG`   | `DSM-00217`                                                     |
@@ -2087,11 +2087,11 @@
 
 - **Priority**: `P1 (High)`
 - **Type**: `Story`
-- **Status**: `BACKLOG`
+- **Status**: `DONE`
 - **Parent**: `DSM-00118`
 - **Depends On**: `DSM-00162`
 - **High-Level Requirements**:
-  `POST /api/v1/servers/:id/backups` archives the mission persistence (`storage_*`) of a stopped server into `manager-data/backups/<serverId>/` with a timestamped name, and `GET` lists them; a running server is refused with a dedicated error code.
+  `POST /api/v1/servers/:id/backups` archives the mission folder, `profiles/` and configuration of a stopped server ([backups](backups.md)) into `manager-data/backups/servers/<serverId>/` with a timestamped name, and `GET` lists them; a running server is refused with a dedicated error code.
 - **Scope Boundaries**:
   - **Included**: Archive writer, create and list endpoints, contract, tests.
   - **Excluded / Deferred**: Other scopes (`DSM-00218`); live snapshots of a running server.
@@ -2102,11 +2102,11 @@
 
 - **Priority**: `P1 (High)`
 - **Type**: `Story`
-- **Status**: `BACKLOG`
+- **Status**: `DONE`
 - **Parent**: `DSM-00118`
 - **Depends On**: `DSM-00214`
 - **High-Level Requirements**:
-  `/settings/backups` lists a server's backups (date, scope, size) with a "Back up now" action and result toasts; the action is disabled with a reason while the server runs.
+  `/settings/backups` lists a server's backups (date, size, file count) with a "Back up now" action and result toasts; the action is disabled with a reason while the server runs.
 - **Scope Boundaries**:
   - **Included**: View, action, states, tests.
   - **Excluded / Deferred**: Download, delete, restore.
@@ -2132,11 +2132,11 @@
 
 - **Priority**: `P2 (Medium)`
 - **Type**: `Story`
-- **Status**: `BACKLOG`
+- **Status**: `DONE`
 - **Parent**: `DSM-00118`
 - **Depends On**: `DSM-00215`
 - **High-Level Requirements**:
-  Operators delete a backup after confirmation; only files inside the backup directory can be deleted.
+  Operators delete one backup, or several selected ones, after confirmation; only files inside the backup directory can be deleted.
 - **Scope Boundaries**:
   - **Included**: Endpoint with path guard, confirmation, toasts, tests.
   - **Excluded / Deferred**: Retention (`DSM-00220`).
