@@ -154,7 +154,8 @@ export const registerServerModsRoutes: FastifyPluginAsync = async fastify => {
         const data = parseOrSend(reply, updateServerModSchema, request.body);
         if (!data) return;
 
-        return reply.send(toServerModDto(modService.update(server, mod, data)));
+        const current = data.markSynced ? await modService.refreshWorkshopMod(mod) : mod;
+        return reply.send(toServerModDto(modService.update(server, current, data)));
       } catch (err) {
         return sendServiceFailure(reply, err);
       }

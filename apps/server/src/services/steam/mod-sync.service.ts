@@ -43,6 +43,11 @@ import {
 } from './mod-failure';
 import type { SteamHealthService } from './steam-health.service';
 import { type SteamRunnerService, steamRunnerService } from './steam-runner.service';
+import {
+  SteamWorkshopError,
+  type SteamWorkshopService,
+  steamWorkshopService,
+} from './steam-workshop.service';
 import { parseSteamCmdProgressLines, type SteamCmdProgressEvent } from './steamcmd-output-parser';
 import { assertServerIdleForSteamCmdTask } from './task-start-guard';
 
@@ -58,6 +63,7 @@ export interface ModSyncServiceDeps {
   taskRegistry: BackgroundTaskRegistry;
   runner?: SteamRunnerService;
   logger?: ModSyncLogger;
+  workshop?: Pick<SteamWorkshopService, 'fetchPublishedFileMetadataMap'>;
 }
 
 /**
@@ -74,6 +80,46 @@ export class ModSyncService {
 
   private get runner(): SteamRunnerService {
     return this.deps.runner ?? steamRunnerService;
+  }
+
+  /**
+   * Fetches Steam metadata for the mods and stores it. Returns the Workshop ids that Steam
+   * reported (safe to stamp as synced); empty when the fetch failed, so no stale date is stamped.
+   */
+  public async refreshWorkshopMetadata(
+    mods: readonly ServerMod[],
+    serverId: string,
+  ): Promise<ReadonlySet<string>> {
+    const ids = mods.map(m => m.workshopId).filter((id): id is string => Boolean(id));
+    if (ids.length === 0) return new Set();
+    try {
+      const metadata = await (
+        this.deps.workshop ?? steamWorkshopService
+      ).fetchPublishedFileMetadataMap(ids);
+      const now = new Date();
+      for (const mod of mods) {
+        const meta = mod.workshopId ? metadata.get(mod.workshopId) : undefined;
+        if (!meta) continue;
+        this.deps.db
+          .update(serverMods)
+          .set({
+            sizeBytes: meta.sizeBytes ?? mod.sizeBytes,
+            remoteUpdatedAt: meta.remoteUpdatedAt ?? mod.remoteUpdatedAt,
+            remoteCheckedAt: now,
+            updatedAt: now,
+          })
+          .where(eq(serverMods.id, mod.id))
+          .run();
+      }
+      return new Set(ids.filter(id => metadata.get(id)?.remoteUpdatedAt));
+    } catch (err) {
+      // Log the error code only: the message can carry the request URL.
+      this.deps.logger?.warn(
+        { serverId, code: err instanceof SteamWorkshopError ? err.errorCode : 'UNKNOWN' },
+        'Steam metadata fetch failed; mods are not stamped as synced',
+      );
+      return new Set();
+    }
   }
 
   public async downloadMod(server: Server, mod: ServerMod): Promise<BackgroundTaskDto> {
@@ -355,6 +401,7 @@ export class ModSyncService {
     }
 
     const batch = new ModBatchProgress(mods);
+    const freshIds = await this.refreshWorkshopMetadata(mods, server.id);
 
     const vaultKey = settings.steamPasswordEncrypted ? resolveVaultKey() : undefined;
 
@@ -379,6 +426,7 @@ export class ModSyncService {
           workshopAppId,
           validate,
           modByWorkshopId,
+          freshIds,
           batch,
           onProgress,
         }),
@@ -393,7 +441,13 @@ export class ModSyncService {
       this.logBatchOutcome({ ...params, batch, result });
     }
 
-    return this.formatWorkshopOutcome({ result, validate, batch });
+    const outcome = this.formatWorkshopOutcome({ result, validate, batch });
+    if (freshIds.size === modByWorkshopId.size) return outcome;
+    const warning =
+      ' Warning: Steam update dates could not be fetched for some mods, so they were not marked as synced.';
+    return typeof outcome === 'string'
+      ? outcome + warning
+      : { ...outcome, message: outcome.message + warning };
   }
 
   /** One warn per failed mod and one info summary. Paths and raw errors appear only in `detail`. */
@@ -435,7 +489,11 @@ export class ModSyncService {
   public finalizeMod(
     server: Server,
     startedMod: ServerMod,
-    { workshopRoot, workshopAppId }: { workshopRoot: string; workshopAppId: number },
+    {
+      workshopRoot,
+      workshopAppId,
+      stampSynced = true,
+    }: { workshopRoot: string; workshopAppId: number; stampSynced?: boolean },
     onStage?: (stage: ModTaskStage) => void,
   ): void {
     // The row captured at task start can be stale: the operator may have removed or disabled the mod.
@@ -476,8 +534,9 @@ export class ModSyncService {
         .update(serverMods)
         .set({
           folderName,
-          syncedWorkshopUpdatedAt: mod.remoteUpdatedAt ?? now,
-          lastSyncedAt: now,
+          ...(stampSynced
+            ? { syncedWorkshopUpdatedAt: mod.remoteUpdatedAt ?? now, lastSyncedAt: now }
+            : {}),
           updatedAt: now,
         })
         .where(eq(serverMods.id, mod.id))
@@ -494,6 +553,7 @@ export class ModSyncService {
     workshopAppId: number;
     validate: boolean;
     modByWorkshopId: ReadonlyMap<string, ServerMod & { workshopId: string }>;
+    freshIds: ReadonlySet<string>;
     batch: ModBatchProgress;
     onProgress: TaskRunContext['updateProgress'];
   }): void {
@@ -510,6 +570,7 @@ export class ModSyncService {
       workshopAppId: number;
       validate: boolean;
       modByWorkshopId: ReadonlyMap<string, ServerMod & { workshopId: string }>;
+      freshIds: ReadonlySet<string>;
       batch: ModBatchProgress;
       onProgress: TaskRunContext['updateProgress'];
     },
@@ -555,18 +616,24 @@ export class ModSyncService {
       server: Server;
       workshopRoot: string;
       workshopAppId: number;
+      freshIds: ReadonlySet<string>;
       batch: ModBatchProgress;
       onProgress: TaskRunContext['updateProgress'];
     },
     mod: ServerMod & { workshopId: string },
     bytes?: number,
   ): void {
-    const { server, workshopRoot, workshopAppId, batch, onProgress } = params;
+    const { server, workshopRoot, workshopAppId, freshIds, batch, onProgress } = params;
     try {
-      this.finalizeMod(server, mod, { workshopRoot, workshopAppId }, stage => {
-        batch.setStage(mod.workshopId, stage);
-        onProgress(batch.progressPatch());
-      });
+      this.finalizeMod(
+        server,
+        mod,
+        { workshopRoot, workshopAppId, stampSynced: freshIds.has(mod.workshopId) },
+        stage => {
+          batch.setStage(mod.workshopId, stage);
+          onProgress(batch.progressPatch());
+        },
+      );
       batch.succeed(mod.workshopId, bytes);
     } catch (err) {
       const failure = classifyFinalizeError(err, 'linking');

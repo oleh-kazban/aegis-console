@@ -20,6 +20,7 @@ const sampleModDto = {
   name: 'CF',
   sizeBytes: 1024,
   remoteUpdatedAt: NOW_ISO,
+  remoteCheckedAt: NOW_ISO,
   syncedWorkshopUpdatedAt: NOW_ISO,
   lastSyncedAt: NOW_ISO,
   syncStatus: 'up_to_date' as const,

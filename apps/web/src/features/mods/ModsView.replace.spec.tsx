@@ -45,6 +45,7 @@ const mod = (n: number, overrides: Partial<ServerModDto> = {}): ServerModDto => 
   name: `Mod${n}`,
   sizeBytes: 1024,
   remoteUpdatedAt: NOW_ISO,
+  remoteCheckedAt: null,
   syncedWorkshopUpdatedAt: NOW_ISO,
   lastSyncedAt: NOW_ISO,
   syncStatus: 'up_to_date',

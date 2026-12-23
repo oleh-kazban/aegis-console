@@ -87,7 +87,7 @@ export const modsUkUA = {
     sizeBytes: 'Розмір',
     syncStatus: 'Синхронізація',
     remoteUpdatedAt: 'Оновлено у Workshop',
-    lastSyncedAt: 'Синхронізовано',
+    lastSyncedAt: 'Остання інсталяція',
     createdAt: 'Додано',
     enabled: 'Увімкнено',
     actions: 'Дії',
@@ -97,6 +97,8 @@ export const modsUkUA = {
     updateAvailable: 'Є оновлення',
     notSynced: 'Не синхронізовано',
     local: 'Локальний',
+    lastChecked: 'Остання перевірка: {{value}}',
+    neverChecked: 'ніколи',
   },
   targets: {
     clientServer: 'Клієнт і сервер',

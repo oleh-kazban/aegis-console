@@ -97,6 +97,12 @@ export class ModReplaceService {
       );
     }
 
+    // Fetched before the guards below: they must stay valid through the renames.
+    const freshIds = await modSync.refreshWorkshopMetadata(
+      eligible.filter(contentExists),
+      server.id,
+    );
+
     // No `await` from here to the last rename: the guards stay true while the folders move.
     assertServerIdleForSteamCmdTask({
       db,
@@ -121,6 +127,7 @@ export class ModReplaceService {
           settings,
           workshopRoot,
           hasContent: contentExists(mod),
+          stampSynced: freshIds.has(mod.workshopId),
         }),
       );
     }
@@ -154,8 +161,9 @@ export class ModReplaceService {
     settings: SteamSettings;
     workshopRoot: string;
     hasContent: boolean;
+    stampSynced: boolean;
   }): ReplaceRealFolderItemDto {
-    const { server, mod, settings, workshopRoot, hasContent } = params;
+    const { server, mod, settings, workshopRoot, hasContent, stampSynced } = params;
     const base = { modId: mod.id, name: mod.name, folderName: mod.folderName.trim() };
     let backup: ReturnType<typeof backupRealModFolder>;
     try {
@@ -181,6 +189,7 @@ export class ModReplaceService {
       this.deps.modSync.finalizeMod(server, mod, {
         workshopRoot,
         workshopAppId: settings.workshopAppId,
+        stampSynced,
       });
       return { ...base, outcome: 'replaced', backupName };
     } catch (err) {

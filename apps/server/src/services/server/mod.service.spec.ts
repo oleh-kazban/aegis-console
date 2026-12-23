@@ -337,6 +337,17 @@ describe('ModService', () => {
       expect(created.lastSyncedAt).toBeInstanceOf(Date);
     });
 
+    it('records when Steam metadata was checked for a workshop mod and leaves it null otherwise', () => {
+      const withMeta = service.add(
+        serverRow(),
+        workshopInput('200', 'CF', '@CF', { remoteUpdatedAt: REMOTE.toISOString() }),
+      );
+      const without = service.add(serverRow(), workshopInput('300', 'COT', '@COT'));
+
+      expect(withMeta.remoteCheckedAt).toBeInstanceOf(Date);
+      expect(without.remoteCheckedAt).toBeNull();
+    });
+
     it('stores a local mod without workshop fields', () => {
       const created = service.add(
         serverRow(),
@@ -429,6 +440,21 @@ describe('ModService', () => {
       expect(result.added[0].folderName).toBe('@cf_300');
     });
 
+    it('records remoteCheckedAt for batch items that carry a Steam date only', () => {
+      const result = service.addBatch(
+        serverRow(),
+        batch([
+          { workshopId: '200', name: 'A', folderName: '@A', remoteUpdatedAt: REMOTE.toISOString() },
+          { workshopId: '300', name: 'B', folderName: '@B' },
+        ]),
+      );
+
+      const byId = new Map(rowsOf().map(r => [r.workshopId, r]));
+      expect(byId.get('200')?.remoteCheckedAt).toBeInstanceOf(Date);
+      expect(byId.get('300')?.remoteCheckedAt).toBeNull();
+      expect(result.added).toHaveLength(2);
+    });
+
     it('lets a per-item markAsInstalled override the batch value', () => {
       const result = service.addBatch(
         serverRow(),
@@ -466,6 +492,14 @@ describe('ModService', () => {
       expect(result.removedCount).toBe(0);
       expect(result.added.map(m => [m.workshopId, m.loadOrder])).toEqual([['200', 4]]);
       expect(result.mods).toHaveLength(3);
+    });
+
+    it('merge records remoteCheckedAt for imported mods Steam answered for', async () => {
+      fetchMetadata.mockResolvedValue(new Map([['200', metadata('Steam Title', 4096)]]));
+
+      await service.importPreset(serverRow(), presetInput('merge', [['200', 'Clothing']]));
+
+      expect(rowsOf().find(r => r.workshopId === '200')?.remoteCheckedAt).toBeInstanceOf(Date);
     });
 
     it('merge takes name, size and remote time from Steam and derives the folder from the title', async () => {
@@ -690,6 +724,68 @@ describe('ModService', () => {
       expect(updated.lastSyncedAt).toBeInstanceOf(Date);
     });
 
+    it('refreshWorkshopMod stores the Steam date and check time so markSynced stamps the fresh date', async () => {
+      const mod = seedMod(M_A, { workshopId: '100', remoteUpdatedAt: FIXED });
+      fetchMetadata.mockResolvedValue(new Map([['100', metadata('CF', 8192)]]));
+
+      const fresh = await service.refreshWorkshopMod(mod);
+      const updated = service.update(
+        serverRow(),
+        fresh,
+        updateServerModSchema.parse({ markSynced: true }),
+      );
+
+      expect(fetchMetadata).toHaveBeenCalledWith(['100']);
+      expect(updated.remoteUpdatedAt).toEqual(REMOTE);
+      expect(updated.syncedWorkshopUpdatedAt).toEqual(REMOTE);
+      expect(updated.remoteCheckedAt).toBeInstanceOf(Date);
+    });
+
+    it('refreshWorkshopMod rejects with 502 STEAM_WORKSHOP_API_ERROR and changes nothing when Steam returns nothing', async () => {
+      const mod = seedMod(M_A, { workshopId: '100', remoteUpdatedAt: FIXED });
+
+      const err = await catchServiceErrorAsync(() => service.refreshWorkshopMod(mod));
+
+      expect(err.statusCode).toBe(502);
+      expect(err.errorCode).toBe('STEAM_WORKSHOP_API_ERROR');
+      expect(rowsOf()[0]).toMatchObject({ remoteUpdatedAt: FIXED, remoteCheckedAt: null });
+    });
+
+    it('refreshWorkshopMod rejects with 502 STEAM_WORKSHOP_API_ERROR and changes nothing when Steam gives no update date', async () => {
+      const mod = seedMod(M_A, { workshopId: '100', remoteUpdatedAt: FIXED });
+      fetchMetadata.mockResolvedValue(
+        new Map([['100', { title: 'CF', sizeBytes: 1, remoteUpdatedAt: null }]]),
+      );
+
+      const err = await catchServiceErrorAsync(() => service.refreshWorkshopMod(mod));
+
+      expect(err.statusCode).toBe(502);
+      expect(err.errorCode).toBe('STEAM_WORKSHOP_API_ERROR');
+      expect(rowsOf()[0]).toMatchObject({
+        remoteUpdatedAt: FIXED,
+        syncedWorkshopUpdatedAt: null,
+        lastSyncedAt: null,
+      });
+    });
+
+    it('refreshWorkshopMod maps a Steam error to a ServiceError', async () => {
+      const mod = seedMod(M_A, { workshopId: '100' });
+      fetchMetadata.mockRejectedValue(
+        new SteamWorkshopError(502, 'STEAM_WORKSHOP_API_ERROR', 'Steam down'),
+      );
+
+      const err = await catchServiceErrorAsync(() => service.refreshWorkshopMod(mod));
+
+      expect(err.errorCode).toBe('STEAM_WORKSHOP_API_ERROR');
+    });
+
+    it('refreshWorkshopMod does not call Steam for a local mod', async () => {
+      const mod = seedLocal(M_A, 0);
+
+      expect(await service.refreshWorkshopMod(mod)).toBe(mod);
+      expect(fetchMetadata).not.toHaveBeenCalled();
+    });
+
     it('markSynced leaves a local mod unsynced', () => {
       const mod = seedLocal(M_A, 0);
 
@@ -768,6 +864,18 @@ describe('ModService', () => {
       expect(fetchMetadata).toHaveBeenCalledWith(['100']);
       expect(result.updateAvailableCount).toBe(1);
       expect(result.mods[0]).toMatchObject({ sizeBytes: 8192, syncStatus: 'update_available' });
+    });
+
+    it('records remoteCheckedAt for mods Steam answered for and not for unknown ones', async () => {
+      seedWorkshop(M_A, '100', 0);
+      seedWorkshop(M_B, '200', 1);
+      fetchMetadata.mockResolvedValue(new Map([['100', metadata('CF')]]));
+
+      await service.checkUpdates(serverRow());
+
+      const byId = new Map(rowsOf().map(r => [r.workshopId, r]));
+      expect(byId.get('100')?.remoteCheckedAt).toBeInstanceOf(Date);
+      expect(byId.get('200')?.remoteCheckedAt).toBeNull();
     });
 
     it('keeps the stored values for a mod Steam does not know', async () => {

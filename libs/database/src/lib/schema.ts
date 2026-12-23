@@ -158,6 +158,7 @@ export const serverMods = sqliteTable('server_mods', {
   name: text('name').notNull(),
   sizeBytes: integer('size_bytes'),
   remoteUpdatedAt: integer('remote_updated_at', { mode: 'timestamp' }),
+  remoteCheckedAt: integer('remote_checked_at', { mode: 'timestamp' }),
   syncedWorkshopUpdatedAt: integer('synced_workshop_updated_at', { mode: 'timestamp' }),
   lastSyncedAt: integer('last_synced_at', { mode: 'timestamp' }),
   enabled: integer('enabled', { mode: 'boolean' }).notNull().default(true),

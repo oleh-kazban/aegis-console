@@ -115,6 +115,7 @@ describe('Migration 0016_steam_settings_nullable_paths', () => {
       '0023_player_identity',
       '0024_log_retention_policies',
       '0025_server_mod_keys',
+      '0026_server_mod_remote_checked_at',
     ]);
     expect(migrations.at(-1)?.name).toBeTruthy();
   });

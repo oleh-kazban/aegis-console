@@ -99,6 +99,7 @@ export const serverModSchema = z.object({
   name: z.string().min(1).max(200),
   sizeBytes: z.number().int().nonnegative().nullable(),
   remoteUpdatedAt: z.iso.datetime().nullable(),
+  remoteCheckedAt: z.iso.datetime().nullable(),
   syncedWorkshopUpdatedAt: z.iso.datetime().nullable(),
   lastSyncedAt: z.iso.datetime().nullable(),
   syncStatus: modSyncStatusSchema,

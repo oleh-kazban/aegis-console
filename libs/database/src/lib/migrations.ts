@@ -669,6 +669,16 @@ export const migrations: DsmMigration[] = [
       `);
     },
   },
+  {
+    id: '0026_server_mod_remote_checked_at',
+    name: 'Record when Steam last reported the Workshop metadata of each server mod',
+    up: (sqlite: Database.Database) => {
+      const columns = sqlite.pragma('table_info(server_mods)') as { name: string }[];
+      if (!columns.some(column => column.name === 'remote_checked_at')) {
+        sqlite.exec('ALTER TABLE server_mods ADD COLUMN remote_checked_at INTEGER;');
+      }
+    },
+  },
 ];
 
 export function runMigrations(sqlite: Database.Database, options?: MigrationOptions): void {

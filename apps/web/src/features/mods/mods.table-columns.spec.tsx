@@ -1,9 +1,11 @@
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
 import type { BackgroundTaskItemDto, ServerModDto } from '@aegis/api-contracts';
+import { formatTimestamp } from '@aegis/ui';
+import { modsUkUA } from '@aegis/web/core/i18n/locales/uk-UA/mods';
 
-import { DEFAULT_MOD_COLUMNS } from './mods.columns';
+import { DEFAULT_MOD_COLUMNS, formatModTimestamp } from './mods.columns';
 import { buildModRowMenuOptions, formatByteSize, MOD_COLUMN_REGISTRY } from './mods.table-columns';
 
 const NOW_ISO = '2026-11-10T10:00:00.000Z';
@@ -19,6 +21,7 @@ const workshopMod: ServerModDto = {
   name: 'CF',
   sizeBytes: 1024,
   remoteUpdatedAt: NOW_ISO,
+  remoteCheckedAt: null,
   syncedWorkshopUpdatedAt: NOW_ISO,
   lastSyncedAt: NOW_ISO,
   syncStatus: 'up_to_date',
@@ -279,5 +282,89 @@ describe('syncStatus cell stage tag (UX-5, UX-31)', () => {
   it('reads the clock itself when no time is passed', () => {
     renderCell({ stageItem: stageItem({ stageStartedAt: new Date().toISOString() }) });
     expect(screen.getByText(/^Downloading, \d+s$/)).toBeInTheDocument();
+  });
+});
+
+describe('date and last checked cells (AC-5)', () => {
+  const RECENT = new Date(Date.now() - 2 * 3600_000).toISOString();
+  const CHECKED = '2026-12-23T18:40:00.000Z';
+
+  function renderCol(id: 'remoteUpdatedAt' | 'lastSyncedAt' | 'syncStatus', mod: ServerModDto) {
+    return render(
+      <>
+        {MOD_COLUMN_REGISTRY[id].renderCell({
+          mod,
+          index: 0,
+          totalMods: 1,
+          isServerLocked: false,
+          canReorder: true,
+          handleProps: {} as never,
+          onToggleEnabled: vi.fn(),
+          onEdit: vi.fn(),
+          onMarkSynced: vi.fn(),
+          onMoveUp: vi.fn(),
+          onMoveDown: vi.fn(),
+          onDelete: vi.fn(),
+        })}
+      </>,
+    );
+  }
+
+  const focus = (el: HTMLElement) => {
+    act(() => {
+      el.focus();
+    });
+  };
+
+  it.each(['remoteUpdatedAt', 'lastSyncedAt'] as const)(
+    'shows %s as relative time with the exact date in a tooltip',
+    id => {
+      const mod = { ...workshopMod, remoteUpdatedAt: RECENT, lastSyncedAt: RECENT };
+      renderCol(id, mod);
+      const cell = screen.getByText(formatTimestamp(RECENT));
+      expect(cell).toHaveTextContent(/2/);
+      focus(cell);
+      expect(screen.getByRole('tooltip')).toHaveTextContent(formatModTimestamp(RECENT));
+    },
+  );
+
+  it.each(['remoteUpdatedAt', 'lastSyncedAt'] as const)(
+    'shows a dash and no tooltip for a null %s',
+    id => {
+      const mod = { ...workshopMod, remoteUpdatedAt: null, lastSyncedAt: null };
+      const { container } = renderCol(id, mod);
+      expect(container).toHaveTextContent('—');
+      const el = container.querySelector<HTMLElement>('span');
+      if (el) focus(el);
+      expect(screen.queryByRole('tooltip')).toBeNull();
+    },
+  );
+
+  it('shows "Last checked" with the exact date as the workshop status tooltip', () => {
+    const { container } = renderCol('syncStatus', { ...workshopMod, remoteCheckedAt: CHECKED });
+    focus(container.querySelector<HTMLElement>('[tabindex="0"]') as HTMLElement);
+    expect(screen.getByRole('tooltip')).toHaveTextContent(
+      `Last checked: ${formatModTimestamp(CHECKED)}`,
+    );
+  });
+
+  it('shows "Last checked: never" when a workshop mod was never checked', () => {
+    const { container } = renderCol('syncStatus', { ...workshopMod, remoteCheckedAt: null });
+    focus(container.querySelector<HTMLElement>('[tabindex="0"]') as HTMLElement);
+    expect(screen.getByRole('tooltip')).toHaveTextContent('Last checked: never');
+  });
+
+  it('gives a local mod status no last checked tooltip', () => {
+    const { container } = renderCol('syncStatus', localMod);
+    expect(container.querySelector('[tabindex="0"]')).toBeNull();
+    expect(screen.queryByRole('tooltip')).toBeNull();
+  });
+
+  it('labels the last synced column "Last installed"', () => {
+    expect(MOD_COLUMN_REGISTRY.lastSyncedAt.label).toBe('Last installed');
+  });
+
+  it('labels the last synced column "Остання інсталяція" in uk-UA', () => {
+    expect(modsUkUA.columns.lastSyncedAt).toBe('Остання інсталяція');
   });
 });

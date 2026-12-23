@@ -4,6 +4,23 @@ This document records all completed product backlog items and operational featur
 
 ---
 
+## [DSM-00390] Show when Workshop mod versions were fetched and installed, and refresh before sync
+
+- **Type**: `Bug`
+- **Priority**: `P1 (High)`
+- **Status**: `DONE`
+- **Dependencies**: `DSM-00119, DSM-00375`
+
+### Summary
+
+The `/mods` table showed a stale **Workshop Updated** date, because the date was only refreshed by Check updates. A download marked the mod synced from that stale date, so the status read "Up to date" without asking Steam, and a later check could flip it to "Update available". Every download, batch download, verify, relink and manual mark-synced now fetches the Workshop metadata first, stores the fresh update date, size and the time of the check (`remoteCheckedAt`), and stamps the mod synced from the fresh date. If the fetch fails, or Steam omits the mod or its update time, the download still runs, the mod is not marked synced and the task message carries a warning. The table shows Workshop Updated and **Last installed** (was Last Synced) as relative time with the exact date in a tooltip, and the status tag tooltip shows when Steam was last checked.
+
+### Delivered Capabilities
+
+`remote_checked_at` column and migration, contract field, metadata refresh in the download, verify, relink and mark-synced paths, relative-time cells and tooltips, `en-US` / `uk-UA` strings, unit tests.
+
+---
+
 ## [DSM-00389] Restore a historical log archive into the profiles folder
 
 - **Type**: `Story`

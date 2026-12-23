@@ -35,6 +35,7 @@ const sampleMod: ServerModDto = {
   name: 'CF',
   sizeBytes: 1024,
   remoteUpdatedAt: '2026-11-10T10:00:00.000Z',
+  remoteCheckedAt: null,
   syncedWorkshopUpdatedAt: '2026-11-10T10:00:00.000Z',
   lastSyncedAt: '2026-11-10T10:00:00.000Z',
   syncStatus: 'up_to_date',

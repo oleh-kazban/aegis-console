@@ -10,9 +10,9 @@ import type {
   ServerModsListResponseDto,
   ServerSummaryDto,
 } from '@aegis/api-contracts';
-import { showToast } from '@aegis/ui';
+import { formatTimestamp, showToast } from '@aegis/ui';
 
-import { formatModTimestamp, MOD_COLUMNS_STORAGE_KEY } from './mods.columns';
+import { MOD_COLUMNS_STORAGE_KEY } from './mods.columns';
 import { ModsView } from './ModsView';
 
 const SERVER_ID = '11111111-1111-4111-a111-111111111111';
@@ -42,6 +42,7 @@ const modCF: ServerModDto = {
   name: 'CF',
   sizeBytes: 5 * 1024 * 1024,
   remoteUpdatedAt: NOW_ISO,
+  remoteCheckedAt: null,
   syncedWorkshopUpdatedAt: NOW_ISO,
   lastSyncedAt: NOW_ISO,
   syncStatus: 'up_to_date',
@@ -62,6 +63,7 @@ const modCOT: ServerModDto = {
   name: 'Community Online Tools',
   sizeBytes: 12 * 1024 * 1024,
   remoteUpdatedAt: '2026-11-10T12:00:00.000Z',
+  remoteCheckedAt: null,
   syncedWorkshopUpdatedAt: NOW_ISO,
   lastSyncedAt: NOW_ISO,
   syncStatus: 'update_available',
@@ -82,6 +84,7 @@ const modLocal: ServerModDto = {
   name: 'Server Scripts',
   sizeBytes: null,
   remoteUpdatedAt: null,
+  remoteCheckedAt: null,
   syncedWorkshopUpdatedAt: null,
   lastSyncedAt: null,
   syncStatus: 'local',
@@ -102,6 +105,7 @@ const modNotSynced: ServerModDto = {
   name: 'Dabs Framework',
   sizeBytes: 2 * 1024 * 1024,
   remoteUpdatedAt: NOW_ISO,
+  remoteCheckedAt: null,
   syncedWorkshopUpdatedAt: null,
   lastSyncedAt: null,
   syncStatus: 'not_synced',
@@ -541,7 +545,7 @@ describe('ModsView', () => {
       within(table).queryByRole('columnheader', { name: 'Workshop Updated' }),
     ).not.toBeInTheDocument();
     expect(
-      within(table).queryByRole('columnheader', { name: 'Last Synced' }),
+      within(table).queryByRole('columnheader', { name: 'Last installed' }),
     ).not.toBeInTheDocument();
     expect(within(table).queryByRole('columnheader', { name: 'Added' })).not.toBeInTheDocument();
 
@@ -557,7 +561,7 @@ describe('ModsView', () => {
       'Size',
       'Sync Status',
       'Workshop Updated',
-      'Last Synced',
+      'Last installed',
       'Added',
     ]) {
       expect(within(dialog).getByRole('checkbox', { name: toggleableLabel })).not.toBeDisabled();
@@ -574,7 +578,7 @@ describe('ModsView', () => {
     const cfRow = within(table).getByText('CF').closest('tr')!;
     const localRow = within(table).getByText('Server Scripts').closest('tr')!;
     expect(within(cfRow).getAllByRole('cell')[workshopIdx]).toHaveTextContent(
-      formatModTimestamp(modCF.remoteUpdatedAt),
+      formatTimestamp(modCF.remoteUpdatedAt as string),
     );
     expect(within(localRow).getAllByRole('cell')[workshopIdx]).toHaveTextContent('—');
 
@@ -593,7 +597,7 @@ describe('ModsView', () => {
 
     // Show all makes Last Synced and Added visible as well
     fireEvent.click(within(dialog).getByRole('button', { name: 'Show all' }));
-    expect(within(table).getByRole('columnheader', { name: 'Last Synced' })).toBeInTheDocument();
+    expect(within(table).getByRole('columnheader', { name: 'Last installed' })).toBeInTheDocument();
     expect(within(table).getByRole('columnheader', { name: 'Added' })).toBeInTheDocument();
 
     // Reset to default restores hidden date columns and default order

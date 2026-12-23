@@ -1101,7 +1101,10 @@ describe('Server Mods Helpers & Routes (/api/v1/servers/:id/mods)', () => {
       expect(checkedBody.mods[0].syncStatus).toBe('update_available');
       expect(checkedBody.mods[0].sizeBytes).toBe(8192);
 
-      // Mark synced -> transitions back to up_to_date
+      // Mark synced fetches Steam first and stamps the fresh date
+      vi.spyOn(steamWorkshopService, 'fetchPublishedFileMetadataMap').mockResolvedValueOnce(
+        new Map([['1559212036', { sizeBytes: 8192, remoteUpdatedAt: newerRemoteTime }]]),
+      );
       const syncRes = await app.inject({
         method: 'PATCH',
         url: `/api/v1/servers/${serverAId}/mods/${mod.id}`,
@@ -1111,6 +1114,7 @@ describe('Server Mods Helpers & Routes (/api/v1/servers/:id/mods)', () => {
       expect(syncRes.statusCode).toBe(200);
       expect(syncRes.json().syncStatus).toBe('up_to_date');
       expect(syncRes.json().syncedWorkshopUpdatedAt).toBe(newerRemoteTime.toISOString());
+      expect(syncRes.json().remoteCheckedAt).not.toBeNull();
 
       // Upstream error mapping on check-updates
       vi.spyOn(steamWorkshopService, 'fetchPublishedFileMetadataMap').mockRejectedValueOnce(
@@ -1123,6 +1127,96 @@ describe('Server Mods Helpers & Routes (/api/v1/servers/:id/mods)', () => {
       });
       expect(errRes.statusCode).toBe(502);
       expect(errRes.json().errorCode).toBe('STEAM_WORKSHOP_API_ERROR');
+    });
+  });
+
+  describe('markSynced needs fresh Steam data (AC-3)', () => {
+    const seedStale = () => {
+      const now = new Date();
+      return dbInstance.db
+        .insert(serverMods)
+        .values({
+          id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+          serverId: serverAId,
+          sourceType: MOD_SOURCE_TYPE.WORKSHOP,
+          loadTarget: 'client_server',
+          workshopId: '1559212036',
+          folderName: '@CF',
+          name: 'CF',
+          enabled: true,
+          loadOrder: 0,
+          remoteUpdatedAt: new Date('2026-10-31T19:32:00Z'),
+          syncedWorkshopUpdatedAt: new Date('2026-10-01T00:00:00Z'),
+          createdAt: now,
+          updatedAt: now,
+        })
+        .returning()
+        .get();
+    };
+    const patchSynced = (id: string) =>
+      app.inject({
+        method: 'PATCH',
+        url: `/api/v1/servers/${serverAId}/mods/${id}`,
+        headers: { authorization: `Bearer ${adminToken}` },
+        payload: { markSynced: true },
+      });
+
+    it('answers 502 STEAM_WORKSHOP_API_ERROR and leaves the mod unsynced when Steam returns nothing', async () => {
+      const mod = seedStale();
+      vi.spyOn(steamWorkshopService, 'fetchPublishedFileMetadataMap').mockResolvedValueOnce(
+        new Map(),
+      );
+
+      const res = await patchSynced(mod.id);
+
+      expect(res.statusCode).toBe(502);
+      expect(res.json().errorCode).toBe('STEAM_WORKSHOP_API_ERROR');
+      const row = dbInstance.db.select().from(serverMods).where(eq(serverMods.id, mod.id)).get();
+      expect(row?.syncedWorkshopUpdatedAt).toEqual(mod.syncedWorkshopUpdatedAt);
+      expect(row?.remoteUpdatedAt).toEqual(mod.remoteUpdatedAt);
+    });
+
+    it('answers 502 and leaves the mod unchanged when Steam gives no update date', async () => {
+      const mod = seedStale();
+      vi.spyOn(steamWorkshopService, 'fetchPublishedFileMetadataMap').mockResolvedValueOnce(
+        new Map([['1559212036', { sizeBytes: 1, remoteUpdatedAt: null }]]),
+      );
+
+      const res = await patchSynced(mod.id);
+
+      expect(res.statusCode).toBe(502);
+      expect(res.json().errorCode).toBe('STEAM_WORKSHOP_API_ERROR');
+      const row = dbInstance.db.select().from(serverMods).where(eq(serverMods.id, mod.id)).get();
+      expect(row?.syncedWorkshopUpdatedAt).toEqual(mod.syncedWorkshopUpdatedAt);
+      expect(row?.remoteUpdatedAt).toEqual(mod.remoteUpdatedAt);
+    });
+
+    it('answers the Steam error and leaves the mod unsynced when the fetch fails', async () => {
+      const mod = seedStale();
+      vi.spyOn(steamWorkshopService, 'fetchPublishedFileMetadataMap').mockRejectedValueOnce(
+        new SteamWorkshopError(502, 'STEAM_WORKSHOP_API_ERROR', 'Steam down'),
+      );
+
+      const res = await patchSynced(mod.id);
+
+      expect(res.statusCode).toBe(502);
+      const row = dbInstance.db.select().from(serverMods).where(eq(serverMods.id, mod.id)).get();
+      expect(row?.syncedWorkshopUpdatedAt).toEqual(mod.syncedWorkshopUpdatedAt);
+    });
+
+    it('stamps the fresh Steam date, not the stored one', async () => {
+      const mod = seedStale();
+      const fresh = new Date('2026-12-23T18:23:00Z');
+      vi.spyOn(steamWorkshopService, 'fetchPublishedFileMetadataMap').mockResolvedValueOnce(
+        new Map([['1559212036', { sizeBytes: 1, remoteUpdatedAt: fresh }]]),
+      );
+
+      const res = await patchSynced(mod.id);
+
+      expect(res.statusCode).toBe(200);
+      expect(res.json().syncedWorkshopUpdatedAt).toBe(fresh.toISOString());
+      expect(res.json().remoteUpdatedAt).toBe(fresh.toISOString());
+      expect(res.json().syncStatus).toBe('up_to_date');
     });
   });
 
@@ -1928,6 +2022,7 @@ describe('Server Mods Helpers & Routes (/api/v1/servers/:id/mods)', () => {
       name: 'CF',
       sizeBytes: 1024,
       remoteUpdatedAt: REMOTE.toISOString(),
+      remoteCheckedAt: null,
       syncedWorkshopUpdatedAt: FIXED.toISOString(),
       lastSyncedAt: FIXED.toISOString(),
       syncStatus: 'update_available',
@@ -1948,6 +2043,7 @@ describe('Server Mods Helpers & Routes (/api/v1/servers/:id/mods)', () => {
       name: 'Scripts',
       sizeBytes: null,
       remoteUpdatedAt: null,
+      remoteCheckedAt: null,
       syncedWorkshopUpdatedAt: null,
       lastSyncedAt: null,
       syncStatus: 'local',
@@ -2020,6 +2116,7 @@ describe('Server Mods Helpers & Routes (/api/v1/servers/:id/mods)', () => {
         name: 'Clothing Pack',
         sizeBytes: 4096,
         remoteUpdatedAt: new Date(1610000000 * 1000).toISOString(),
+        remoteCheckedAt: expect.any(String),
         syncedWorkshopUpdatedAt: null,
         lastSyncedAt: null,
         syncStatus: 'not_synced',
@@ -2077,6 +2174,7 @@ describe('Server Mods Helpers & Routes (/api/v1/servers/:id/mods)', () => {
         name: 'Mod Alpha',
         sizeBytes: 2048,
         remoteUpdatedAt: new Date(1600000000 * 1000).toISOString(),
+        remoteCheckedAt: expect.any(String),
         syncedWorkshopUpdatedAt: null,
         lastSyncedAt: null,
         syncStatus: 'not_synced',

@@ -89,6 +89,7 @@ const createdMod: ServerModDto = {
   name: 'CF',
   sizeBytes: itemCF.sizeBytes,
   remoteUpdatedAt: NOW_ISO,
+  remoteCheckedAt: null,
   syncedWorkshopUpdatedAt: NOW_ISO,
   lastSyncedAt: NOW_ISO,
   syncStatus: 'up_to_date',

@@ -14,6 +14,8 @@ import {
   steamSettings,
 } from '@aegis/database';
 
+import { computeModSyncStatus } from '../server/mod.mapper';
+import { ModService } from '../server/mod.service';
 import { BackgroundTaskRegistry } from '../tasks/task-registry.service';
 
 import { REASON_TEXT } from './mod-failure';
@@ -123,6 +125,15 @@ describe('ModSyncService', () => {
         steamHealth,
         taskRegistry,
         runner: fakeRunner,
+        workshop: {
+          fetchPublishedFileMetadataMap: async () =>
+            new Map([
+              [
+                '1559212036',
+                { title: 'CF', sizeBytes: 1, remoteUpdatedAt: new Date('2026-12-23T18:23:00Z') },
+              ],
+            ]),
+        },
       });
 
       const task = await service.downloadMod(server, mod);
@@ -134,6 +145,102 @@ describe('ModSyncService', () => {
 
       const refreshed = dbInst.db.select().from(serverMods).where(eq(serverMods.id, mod.id)).get();
       expect(refreshed?.lastSyncedAt).not.toBeNull();
+    } finally {
+      dbInst.close();
+    }
+  });
+
+  it('stamps a downloaded Workshop mod with the Steam update date so a later check keeps it up to date', async () => {
+    const dbInst = initDatabase({ dbPath: ':memory:', vaultKeyDir: tmpDir });
+    try {
+      const now = new Date();
+      const stale = new Date('2026-10-31T19:32:00Z');
+      const steamDate = new Date('2026-12-23T18:23:00Z');
+      dbInst.db
+        .update(steamSettings)
+        .set({ steamCmdPath: steamCmdBin, steamWorkshopPath: workshopPath, updatedAt: now })
+        .where(eq(steamSettings.id, 'default'))
+        .run();
+      const server: Server = dbInst.db
+        .insert(servers)
+        .values({
+          id: '00000000-0000-4000-8000-000000000001',
+          name: 'Chernarus',
+          installPath,
+          profilePath: 'profiles',
+          missionPath: 'dayzOffline.chernarusplus',
+          createdAt: now,
+          updatedAt: now,
+        })
+        .returning()
+        .get();
+      const mod: ServerMod = dbInst.db
+        .insert(serverMods)
+        .values({
+          id: '00000000-0000-4000-8000-000000000011',
+          serverId: server.id,
+          sourceType: 'workshop',
+          loadTarget: 'client_server',
+          workshopId: '3768585100',
+          folderName: '@Outlive',
+          name: 'Outlive',
+          enabled: true,
+          loadOrder: 0,
+          remoteUpdatedAt: stale,
+          createdAt: now,
+          updatedAt: now,
+        })
+        .returning()
+        .get();
+      fs.mkdirSync(
+        path.join(workshopPath, 'steamapps', 'workshop', 'content', '221100', '3768585100'),
+        {
+          recursive: true,
+        },
+      );
+      const fetchMetadata = vi.fn(
+        async () =>
+          new Map([['3768585100', { title: 'Outlive', sizeBytes: 1, remoteUpdatedAt: steamDate }]]),
+      );
+      const runner = {
+        isBusy: () => false,
+        runSession: vi.fn(async ({ onLine }: { onLine?: (l: string) => void }) => {
+          const contentDir = path.join(
+            workshopPath,
+            'steamapps',
+            'workshop',
+            'content',
+            '221100',
+            '3768585100',
+          );
+          onLine?.('Downloading item 3768585100 ...');
+          onLine?.(`Success. Downloaded item 3768585100 to "${contentDir}"`);
+          return { code: 0, output: '', cancelled: false, stalled: false };
+        }),
+      } as unknown as SteamRunnerService;
+      const taskRegistry = new BackgroundTaskRegistry({ broadcast: vi.fn() });
+      const service = new ModSyncService({
+        db: dbInst.db,
+        steamHealth: new SteamHealthService(dbInst.db, 'win32'),
+        taskRegistry,
+        runner,
+        workshop: { fetchPublishedFileMetadataMap: fetchMetadata },
+      });
+
+      await service.downloadMod(server, mod);
+      await new Promise(resolve => setTimeout(resolve, 30));
+
+      expect(fetchMetadata).toHaveBeenCalled();
+      const after = dbInst.db.select().from(serverMods).where(eq(serverMods.id, mod.id)).get();
+      expect(after?.remoteUpdatedAt).toEqual(steamDate);
+      expect(after?.syncedWorkshopUpdatedAt).toEqual(steamDate);
+
+      const checked = await new ModService({
+        db: dbInst.db,
+        sqlite: dbInst.sqlite,
+        workshop: { fetchPublishedFileMetadataMap: fetchMetadata },
+      }).checkUpdates(server);
+      expect(checked.mods[0].syncStatus).toBe('up_to_date');
     } finally {
       dbInst.close();
     }
@@ -530,6 +637,15 @@ describe('ModSyncService', () => {
         ),
       } as unknown as SteamRunnerService;
       const broadcast = vi.fn();
+      const fetchMetadata = vi.fn(
+        async (ids: string[]) =>
+          new Map(
+            ids.map(id => [
+              id,
+              { title: id, sizeBytes: 1, remoteUpdatedAt: new Date('2026-12-23T18:23:00Z') },
+            ]),
+          ),
+      );
       const taskRegistry = new BackgroundTaskRegistry({ broadcast });
       const service = new ModSyncService({
         db: dbInst.db,
@@ -537,8 +653,20 @@ describe('ModSyncService', () => {
         taskRegistry,
         runner,
         logger: opts.logger,
+        workshop: { fetchPublishedFileMetadataMap: fetchMetadata },
       });
-      return { dbInst, server, addMod, service, sessions, taskRegistry, runner, busy, broadcast };
+      return {
+        dbInst,
+        server,
+        addMod,
+        service,
+        sessions,
+        taskRegistry,
+        runner,
+        busy,
+        broadcast,
+        fetchMetadata,
+      };
     }
 
     const mount = (folder: string) =>
@@ -772,6 +900,7 @@ describe('ModSyncService', () => {
         result?: Record<string, unknown>;
         logger?: ModSyncLogger;
         steamUsername?: string;
+        modOverrides?: Partial<typeof serverMods.$inferInsert>;
         onHarness?: (h: ReturnType<typeof harness>) => void;
       }) {
         const h = harness({ logger: opts.logger });
@@ -785,7 +914,9 @@ describe('ModSyncService', () => {
         }
         const mods: ServerMod[] = [];
         for (let n = 1; n <= opts.count; n++) {
-          mods.push(h.addMod(n, opts.names ? { name: opts.names(n) } : {}));
+          mods.push(
+            h.addMod(n, { ...(opts.names ? { name: opts.names(n) } : {}), ...opts.modOverrides }),
+          );
           fs.mkdirSync(contentOf(n), { recursive: true });
         }
         for (const n of opts.real ?? []) mount(`@Mod${n}`);
@@ -800,7 +931,8 @@ describe('ModSyncService', () => {
             modIds: mods.map(m => m.id),
           });
           await vi.waitFor(() => expect(h.taskRegistry.get(started.id)?.state).not.toBe('running'));
-          return { ...h, started, task: h.taskRegistry.get(started.id), mods };
+          const rows = h.dbInst.db.select().from(serverMods).all();
+          return { ...h, started, task: h.taskRegistry.get(started.id), mods, rows };
         } finally {
           h.dbInst.close();
         }
@@ -851,6 +983,151 @@ describe('ModSyncService', () => {
         expect(task).toMatchObject({ state: 'succeeded' });
         expect(task?.progress.items?.map(i => i.reasonCode)).not.toContain('NO_RESULT');
         expect(task?.progress).toMatchObject({ completedItems: 1, percent: 100 });
+      });
+
+      describe('Steam metadata before the download (AC-1, AC-2)', () => {
+        const STALE = new Date('2026-10-31T19:32:00Z');
+        const STEAM = new Date('2026-12-23T18:23:00Z');
+        const OLD_SYNC = new Date('2026-10-01T00:00:00Z');
+        const stale = { remoteUpdatedAt: STALE, syncedWorkshopUpdatedAt: OLD_SYNC };
+
+        it('fetches once for all targets of a batch and stamps each mod from that fetch', async () => {
+          const { fetchMetadata, rows, task } = await runBatch({
+            count: 3,
+            modOverrides: stale,
+          });
+
+          expect(fetchMetadata).toHaveBeenCalledTimes(1);
+          expect([...(fetchMetadata.mock.calls[0]?.[0] ?? [])].sort()).toEqual([
+            '100',
+            '200',
+            '300',
+          ]);
+          expect(task?.message ?? '').not.toContain('Warning');
+          for (const row of rows) {
+            expect(row.remoteUpdatedAt).toEqual(STEAM);
+            expect(row.syncedWorkshopUpdatedAt).toEqual(STEAM);
+            expect(row.remoteCheckedAt).toBeInstanceOf(Date);
+            expect(row.lastSyncedAt).toBeInstanceOf(Date);
+            expect(computeModSyncStatus(row)).toBe('up_to_date');
+          }
+        });
+
+        it('fetches before SteamCMD runs', async () => {
+          const order: string[] = [];
+          await runBatch({
+            count: 1,
+            modOverrides: stale,
+            onHarness: h => {
+              h.fetchMetadata.mockImplementationOnce(async ids => {
+                order.push('fetch');
+                return new Map(
+                  ids.map(id => [id, { title: id, sizeBytes: 1, remoteUpdatedAt: STEAM }]),
+                );
+              });
+              vi.mocked(h.runner.runSession).mockImplementationOnce(async ({ onLine }) => {
+                order.push('steamcmd');
+                onLine?.(okLine(1));
+                return { code: 0, output: '', cancelled: false, stalled: false };
+              });
+            },
+          });
+
+          expect(order).toEqual(['fetch', 'steamcmd']);
+        });
+
+        it('stamps from the fresh Steam date after a verify', async () => {
+          const h = harness();
+          try {
+            const mod = h.addMod(1, stale);
+            fs.mkdirSync(contentOf(1), { recursive: true });
+            vi.mocked(h.runner.runSession).mockImplementationOnce(async ({ onLine }) => {
+              onLine?.(okLine(1));
+              return { code: 0, output: '', cancelled: false, stalled: false };
+            });
+
+            const started = await h.service.verifyMods(h.server, { modId: mod.id });
+            await vi.waitFor(() =>
+              expect(h.taskRegistry.get(started.id)?.state).not.toBe('running'),
+            );
+
+            expect(h.fetchMetadata).toHaveBeenCalledWith(['100']);
+            const row = h.dbInst.db
+              .select()
+              .from(serverMods)
+              .where(eq(serverMods.id, mod.id))
+              .get();
+            expect(row?.remoteUpdatedAt).toEqual(STEAM);
+            expect(row?.syncedWorkshopUpdatedAt).toEqual(STEAM);
+            expect(row?.remoteCheckedAt).toBeInstanceOf(Date);
+          } finally {
+            h.dbInst.close();
+          }
+        });
+
+        it('still downloads but does not mark synced, and warns, when the Steam fetch fails', async () => {
+          const { rows, task, runner } = await runBatch({
+            count: 2,
+            modOverrides: stale,
+            onHarness: h => h.fetchMetadata.mockRejectedValueOnce(new Error('Steam down')),
+          });
+
+          expect(runner.runSession).toHaveBeenCalledTimes(1);
+          expect(task?.message).toContain('Warning');
+          for (const row of rows) {
+            expect(row.syncedWorkshopUpdatedAt).toEqual(OLD_SYNC);
+            expect(row.lastSyncedAt).toBeNull();
+            expect(row.remoteUpdatedAt).toEqual(STALE);
+            expect(row.remoteCheckedAt).toBeNull();
+          }
+        });
+
+        it('stamps the mods Steam answered for and leaves an omitted one unsynced, with a warning', async () => {
+          const { rows, task } = await runBatch({
+            count: 2,
+            modOverrides: stale,
+            onHarness: h =>
+              h.fetchMetadata.mockResolvedValueOnce(
+                new Map([['100', { title: 'a', sizeBytes: 1, remoteUpdatedAt: STEAM }]]),
+              ),
+          });
+
+          const byId = new Map(rows.map(r => [r.workshopId, r]));
+          expect(byId.get('100')?.syncedWorkshopUpdatedAt).toEqual(STEAM);
+          expect(byId.get('200')?.syncedWorkshopUpdatedAt).toEqual(OLD_SYNC);
+          expect(byId.get('200')?.lastSyncedAt).toBeNull();
+          expect(task?.message).toContain('Warning');
+        });
+
+        it('treats a Steam entry without an update date as not fresh: downloads, warns, stamps nothing', async () => {
+          const { rows, task, runner } = await runBatch({
+            count: 1,
+            modOverrides: stale,
+            onHarness: h =>
+              h.fetchMetadata.mockResolvedValueOnce(
+                new Map([['100', { title: 'a', sizeBytes: 1, remoteUpdatedAt: null }]]),
+              ),
+          });
+
+          expect(runner.runSession).toHaveBeenCalledTimes(1);
+          expect(task?.message).toContain('Warning');
+          expect(rows[0]?.syncedWorkshopUpdatedAt).toEqual(OLD_SYNC);
+          expect(rows[0]?.lastSyncedAt).toBeNull();
+          expect(rows[0]?.remoteUpdatedAt).toEqual(STALE);
+          expect(rows[0]?.remoteCheckedAt).toBeInstanceOf(Date);
+        });
+
+        it('does not log the Steam error message, only its code', async () => {
+          const logger = makeLogger();
+          await runBatch({
+            count: 1,
+            logger,
+            onHarness: h =>
+              h.fetchMetadata.mockRejectedValueOnce(new Error('GET https://x/?key=SECRET failed')),
+          });
+
+          expect(JSON.stringify(logger.warn.mock.calls)).not.toContain('SECRET');
+        });
       });
 
       it('finishes 22 mods whose start and success arrive joined, at 100 percent', async () => {

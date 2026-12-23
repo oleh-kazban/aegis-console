@@ -257,6 +257,7 @@ describe('Mod Contracts (libs/api-contracts)', () => {
         name: 'CF',
         sizeBytes: 1048576,
         remoteUpdatedAt: nowIso,
+        remoteCheckedAt: nowIso,
         syncedWorkshopUpdatedAt: nowIso,
         lastSyncedAt: nowIso,
         syncStatus: 'up_to_date' as const,
@@ -478,6 +479,7 @@ describe('Mod Contracts (libs/api-contracts)', () => {
           name: 'CF',
           sizeBytes: 1048576,
           remoteUpdatedAt: nowIso,
+          remoteCheckedAt: null,
           syncedWorkshopUpdatedAt: null,
           lastSyncedAt: null,
           syncStatus: 'not_synced' as const,
@@ -547,6 +549,7 @@ describe('mod contract wire dates (R-DATE-1)', () => {
     name: 'CF',
     sizeBytes: 1048576,
     remoteUpdatedAt: ISO,
+    remoteCheckedAt: ISO,
     syncedWorkshopUpdatedAt: ISO,
     lastSyncedAt: ISO,
     syncStatus: 'up_to_date' as const,
@@ -569,6 +572,7 @@ describe('mod contract wire dates (R-DATE-1)', () => {
 
   describe.each([
     'remoteUpdatedAt',
+    'remoteCheckedAt',
     'syncedWorkshopUpdatedAt',
     'lastSyncedAt',
     'createdAt',
@@ -581,6 +585,13 @@ describe('mod contract wire dates (R-DATE-1)', () => {
     it.each(rejected)('rejects %s', (_name, value) => {
       expect(serverModSchema.safeParse({ ...modDto, [field]: value }).success).toBe(false);
     });
+  });
+
+  it('accepts a null remoteCheckedAt and requires the field', () => {
+    expect(serverModSchema.safeParse({ ...modDto, remoteCheckedAt: null }).success).toBe(true);
+    const without: Record<string, unknown> = { ...modDto };
+    delete without['remoteCheckedAt'];
+    expect(serverModSchema.safeParse(without).success).toBe(false);
   });
 
   describe('addServerModSchema.remoteUpdatedAt', () => {

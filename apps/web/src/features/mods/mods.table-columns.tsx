@@ -22,12 +22,14 @@ import {
 import {
   DotsFloatingMenu,
   type DotsFloatingMenuOption,
+  formatTimestamp,
   Loader,
   StatusTag,
   type TableAlign,
   Tag,
   type TagColor,
   Toggle,
+  Tooltip,
   type useSortableList,
 } from '@aegis/ui';
 import { findCurrentItem, formatStageWithTime } from '@aegis/web/core/format-elapsed';
@@ -41,6 +43,19 @@ import {
   type ModColumnId,
   type ModSortKey,
 } from './mods.columns';
+
+/** Relative time with the exact date in a keyboard-reachable tooltip; computed at render. */
+function renderRelativeDate(value: string | null): ReactNode {
+  const className = 'font-mono text-xs whitespace-nowrap text-[var(--color-text-secondary)]';
+  if (value === null) return <span className={className}>—</span>;
+  return (
+    <Tooltip content={formatModTimestamp(value)}>
+      <span tabIndex={0} className={className}>
+        {formatTimestamp(value)}
+      </span>
+    </Tooltip>
+  );
+}
 
 export type SortableItemProps = ReturnType<
   typeof useSortableList<ServerModDto>
@@ -327,7 +342,21 @@ export const MOD_COLUMN_REGISTRY: Record<ModColumnId, ModColumnDefinition> = {
       return (
         <div className="flex flex-wrap items-center gap-1.5">
           {stageItem && stageItem.stage !== 'done' && renderStageTag(stageItem, now)}
-          <StatusTag status={badge.status} label={badge.label} />
+          {mod.sourceType === MOD_SOURCE_TYPE.WORKSHOP ? (
+            <Tooltip
+              content={i18n.t('mods.syncStatus.lastChecked', {
+                value: mod.remoteCheckedAt
+                  ? formatModTimestamp(mod.remoteCheckedAt)
+                  : i18n.t('mods.syncStatus.neverChecked'),
+              })}
+            >
+              <span tabIndex={0}>
+                <StatusTag status={badge.status} label={badge.label} />
+              </span>
+            </Tooltip>
+          ) : (
+            <StatusTag status={badge.status} label={badge.label} />
+          )}
           {diskIssue && (
             <Tag
               variant="subtle"
@@ -348,22 +377,14 @@ export const MOD_COLUMN_REGISTRY: Record<ModColumnId, ModColumnDefinition> = {
       return i18n.t('mods.columns.remoteUpdatedAt');
     },
     sortKey: 'remoteUpdatedAt',
-    renderCell: ({ mod }) => (
-      <span className="font-mono text-xs whitespace-nowrap text-[var(--color-text-secondary)]">
-        {formatModTimestamp(mod.remoteUpdatedAt)}
-      </span>
-    ),
+    renderCell: ({ mod }) => renderRelativeDate(mod.remoteUpdatedAt),
   },
   lastSyncedAt: {
     get label() {
       return i18n.t('mods.columns.lastSyncedAt');
     },
     sortKey: 'lastSyncedAt',
-    renderCell: ({ mod }) => (
-      <span className="font-mono text-xs whitespace-nowrap text-[var(--color-text-secondary)]">
-        {formatModTimestamp(mod.lastSyncedAt)}
-      </span>
-    ),
+    renderCell: ({ mod }) => renderRelativeDate(mod.lastSyncedAt),
   },
   createdAt: {
     get label() {

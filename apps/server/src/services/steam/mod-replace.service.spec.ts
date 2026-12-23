@@ -51,6 +51,9 @@ describe('ModReplaceService', () => {
   let service: ModReplaceService;
   let downloadBatch: ReturnType<typeof vi.spyOn>;
   let counter: number;
+  let fetchMetadata: ReturnType<typeof vi.fn>;
+  const FRESH = new Date('2026-12-23T18:23:00Z');
+  const STALE = new Date('2026-10-31T19:32:00Z');
 
   const contentDir = (workshopId: string) =>
     path.join(workshopPath, 'steamapps', 'workshop', 'content', '221100', workshopId);
@@ -141,8 +144,13 @@ describe('ModReplaceService', () => {
 
     taskRegistry = new BackgroundTaskRegistry({ broadcast: vi.fn() });
     const runner = { isBusy: () => runnerBusy } as unknown as SteamRunnerService;
+    fetchMetadata = vi.fn(
+      async (ids: string[]) =>
+        new Map(ids.map(id => [id, { title: id, sizeBytes: 1, remoteUpdatedAt: FRESH }])),
+    );
     modSync = new ModSyncService({
       db: dbInst.db,
+      workshop: { fetchPublishedFileMetadataMap: fetchMetadata },
       steamHealth: {
         assertReady: vi.fn().mockResolvedValue(undefined),
       } as unknown as SteamHealthService,
@@ -271,16 +279,73 @@ describe('ModReplaceService', () => {
       expect(row?.lastSyncedAt).not.toBeNull();
     });
 
-    it('runs the replace of an all-present batch without any await before the renames', async () => {
-      const mod = addMod({ folderName: '@CF' });
+    it('fetches Steam metadata before touching any folder, then stamps the fresh date', async () => {
+      const mod = addMod({ folderName: '@CF', remoteUpdatedAt: STALE });
       realFolder('@CF');
       content(mod);
+      let backupsAtFetch = -1;
+      fetchMetadata.mockImplementationOnce(async (ids: string[]) => {
+        backupsAtFetch = backups().length;
+        return new Map(ids.map(id => [id, { title: id, sizeBytes: 1, remoteUpdatedAt: FRESH }]));
+      });
 
-      const pending = service.replace(server, [mod.id]);
+      await service.replace(server, [mod.id]);
 
-      // Synchronous part only: the backup already exists before any microtask ran.
-      expect(backups()).toHaveLength(1);
-      await pending;
+      expect(backupsAtFetch).toBe(0);
+      expect(fetchMetadata).toHaveBeenCalledTimes(1);
+      expect(fetchMetadata).toHaveBeenCalledWith([mod.workshopId]);
+      const row = dbInst.db.select().from(serverMods).where(eq(serverMods.id, mod.id)).get();
+      expect(row?.remoteUpdatedAt).toEqual(FRESH);
+      expect(row?.syncedWorkshopUpdatedAt).toEqual(FRESH);
+      expect(row?.remoteCheckedAt).not.toBeNull();
+      expect(row?.lastSyncedAt).not.toBeNull();
+    });
+
+    it('links but does not stamp synced when the Steam fetch fails', async () => {
+      const mod = addMod({ folderName: '@CF', remoteUpdatedAt: STALE });
+      realFolder('@CF');
+      content(mod);
+      fetchMetadata.mockRejectedValueOnce(new Error('Steam down'));
+
+      const res = await service.replace(server, [mod.id]);
+
+      expect(res.results[0]?.outcome).toBe('replaced');
+      expect(fs.lstatSync(path.join(installPath, '@CF')).isSymbolicLink()).toBe(true);
+      const row = dbInst.db.select().from(serverMods).where(eq(serverMods.id, mod.id)).get();
+      expect(row?.syncedWorkshopUpdatedAt).toBeNull();
+      expect(row?.lastSyncedAt).toBeNull();
+      expect(row?.remoteUpdatedAt).toEqual(STALE);
+    });
+
+    it('links but does not stamp synced when Steam gives no update date', async () => {
+      const mod = addMod({ folderName: '@CF', remoteUpdatedAt: STALE });
+      realFolder('@CF');
+      content(mod);
+      fetchMetadata.mockResolvedValueOnce(
+        new Map([[mod.workshopId ?? '', { title: 'CF', sizeBytes: 1, remoteUpdatedAt: null }]]),
+      );
+
+      const res = await service.replace(server, [mod.id]);
+
+      expect(res.results[0]?.outcome).toBe('replaced');
+      const row = dbInst.db.select().from(serverMods).where(eq(serverMods.id, mod.id)).get();
+      expect(row?.syncedWorkshopUpdatedAt).toBeNull();
+      expect(row?.lastSyncedAt).toBeNull();
+      expect(row?.remoteUpdatedAt).toEqual(STALE);
+    });
+
+    it('links but does not stamp synced when Steam omits the mod', async () => {
+      const mod = addMod({ folderName: '@CF', remoteUpdatedAt: STALE });
+      realFolder('@CF');
+      content(mod);
+      fetchMetadata.mockResolvedValueOnce(new Map());
+
+      const res = await service.replace(server, [mod.id]);
+
+      expect(res.results[0]?.outcome).toBe('replaced');
+      const row = dbInst.db.select().from(serverMods).where(eq(serverMods.id, mod.id)).get();
+      expect(row?.syncedWorkshopUpdatedAt).toBeNull();
+      expect(row?.lastSyncedAt).toBeNull();
     });
   });
 
