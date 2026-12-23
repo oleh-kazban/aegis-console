@@ -20,8 +20,35 @@ export const modsEnUS = {
     description:
       'Remove "{{name}}" from {{serverName}}? Load order will be re-indexed automatically.',
     confirm: 'Remove Mod',
+    deleteCacheLabel: 'Also delete cached Workshop files from disk (unused by other servers)',
+  },
+  replace: {
+    menuAction: 'Back up and replace...',
+    title: 'Back up and replace real folders',
+    description:
+      'These folders in the server directory are real folders, not links to the Workshop download. Each one is renamed to a backup and replaced with a link. Nothing is deleted.',
+    listLabel: 'Real folders to replace',
+    backupName:
+      'Backup name: {{pattern}} (server local time). A number is added if the name is taken. Delete backups manually to free disk space.',
+    confirm: 'Back up and replace',
+    batchLimit:
+      'This run handles the first {{count}} folders. {{remaining}} more stay listed in the banner; run it again afterwards.',
+    moreRemain: '{{count}} more real folders remain.',
+    successToast: '{{count}} folders backed up and replaced',
+    downloadStarted: 'Download started for {{count}} mods.',
+    partialTitle: 'Some folders were not replaced',
+    reasonGroup: '{{count}} mods: {{reason}}',
+    skipped: '{{count}} skipped',
+    failedFallback: 'Could not back up and replace folders',
   },
   banners: {
+    realFoldersTitle: 'Real folders block Workshop links',
+    realFoldersBody_one:
+      '{{count}} mod has a real folder in the server directory instead of a link.',
+    realFoldersBody_other:
+      '{{count}} mods have real folders in the server directory instead of links.',
+    realFoldersLocked: 'Stop the server to replace folders.',
+    realFoldersBusy: 'A SteamCMD task is running.',
     lockedTitle: 'Server is Active — Mod Configuration Locked',
     lockedBody:
       'This server is currently <status>{{status}}</status>. Adding, editing, toggling, reordering, and deleting mods are disabled while the process is active. You may still check for Steam Workshop updates.',
@@ -270,5 +297,31 @@ export const modsEnUS = {
     removeFailed: 'Failed to Remove Mod',
     reorderFailed: 'Failed to Save Load Order',
     updateCheckFailed: 'Update Check Failed',
+  },
+  diskStatus: {
+    missing: 'Missing on disk',
+    broken_link: 'Broken link',
+    key_missing: 'Missing .bikey',
+    real_folder: 'Real folder',
+    real_folder_hint: 'A real folder exists instead of a link to the Workshop download.',
+  },
+  sync: {
+    downloadAction: 'Download / Update',
+    downloadAll: 'Download / Update All',
+    verifyAction: 'Verify files',
+    verifyAll: 'Verify Mods',
+    installAfterAdd: 'Install via SteamCMD after adding',
+    installAfterAddHint:
+      'Downloads Workshop files, links @folder, and copies .bikey signatures automatically.',
+    downloadStartedTitle: 'Mod Download Started',
+    downloadStartedDescription: 'SteamCMD is downloading and linking "{{name}}" in the background.',
+    batchStartedTitle: 'Batch Mod Download Started',
+    batchStartedDescription:
+      'SteamCMD is downloading missing and outdated mods in a single session.',
+    verifyStartedTitle: 'Mod Verification Started',
+    verifySingleDescription: 'Validating files, link, and .bikey keys for "{{name}}".',
+    verifyAllDescription: 'Validating files, links, and .bikey keys for all enabled Workshop mods.',
+    downloadFailed: 'Failed to Start Mod Download',
+    verifyFailed: 'Failed to Start Mod Verification',
   },
 };

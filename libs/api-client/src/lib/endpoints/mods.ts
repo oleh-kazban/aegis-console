@@ -5,6 +5,7 @@ import {
   type BatchAddServerModsDto,
   type BatchAddServerModsResponseDto,
   batchAddServerModsResponseSchema,
+  type BatchDownloadModsDto,
   type ExportServerModsQueryDto,
   type ImportServerModsDto,
   type ImportServerModsResponseDto,
@@ -12,11 +13,17 @@ import {
   type ModPresetDto,
   modPresetSchema,
   type ReorderServerModsDto,
+  type ReplaceRealFoldersDto,
+  type ReplaceRealFoldersResponseDto,
+  replaceRealFoldersResponseSchema,
   type ServerModDto,
   serverModSchema,
   type ServerModsListResponseDto,
   serverModsListResponseSchema,
+  type TaskAcceptedResponseDto,
+  taskAcceptedResponseSchema,
   type UpdateServerModDto,
+  type VerifyServerModsDto,
   type WorkshopLookupRequestDto,
   type WorkshopLookupResponseDto,
   workshopLookupResponseSchema,
@@ -51,8 +58,17 @@ export function createModsEndpoint(client: HttpClient) {
     update: (serverId: string, modId: string, dto: UpdateServerModDto): Promise<ServerModDto> =>
       client.patch(`/api/v1/servers/${serverId}/mods/${modId}`, serverModSchema, dto),
 
-    delete: (serverId: string, modId: string): Promise<{ success: boolean }> =>
-      client.delete(`/api/v1/servers/${serverId}/mods/${modId}`, deleteModResponseSchema),
+    delete: (
+      serverId: string,
+      modId: string,
+      options?: { deleteCache?: boolean },
+    ): Promise<{ success: boolean }> => {
+      const qs = options?.deleteCache ? '?deleteCache=true' : '';
+      return client.delete(
+        `/api/v1/servers/${serverId}/mods/${modId}${qs}`,
+        deleteModResponseSchema,
+      );
+    },
 
     reorder: (serverId: string, dto: ReorderServerModsDto): Promise<ServerModsListResponseDto> =>
       client.put(`/api/v1/servers/${serverId}/mods/reorder`, serverModsListResponseSchema, dto),
@@ -63,6 +79,32 @@ export function createModsEndpoint(client: HttpClient) {
         serverModsListResponseSchema,
         undefined,
         { timeoutMs: WORKSHOP_TIMEOUT_MS },
+      ),
+
+    download: (serverId: string, modId: string): Promise<TaskAcceptedResponseDto> =>
+      client.post(`/api/v1/servers/${serverId}/mods/${modId}/download`, taskAcceptedResponseSchema),
+
+    downloadBatch: (
+      serverId: string,
+      dto?: BatchDownloadModsDto,
+    ): Promise<TaskAcceptedResponseDto> =>
+      client.post(
+        `/api/v1/servers/${serverId}/mods/download-batch`,
+        taskAcceptedResponseSchema,
+        dto ?? {},
+      ),
+
+    verify: (serverId: string, dto?: VerifyServerModsDto): Promise<TaskAcceptedResponseDto> =>
+      client.post(`/api/v1/servers/${serverId}/mods/verify`, taskAcceptedResponseSchema, dto ?? {}),
+
+    replaceRealFolders: (
+      serverId: string,
+      dto: ReplaceRealFoldersDto,
+    ): Promise<ReplaceRealFoldersResponseDto> =>
+      client.post(
+        `/api/v1/servers/${serverId}/mods/replace-real-folders`,
+        replaceRealFoldersResponseSchema,
+        dto,
       ),
 
     importPreset: (

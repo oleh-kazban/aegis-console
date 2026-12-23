@@ -91,6 +91,11 @@ Routes live in `apps/server/src/routes/`, one file per area, each registered wit
 | `GET`, `PATCH /api/v1/settings/steam`                                                                               | Steam settings                                                                                                                                                                                                                                                     |
 | `POST /api/v1/settings/steam/session/login`, `session/clear`, `challenge/respond`, `challenge/abort`, `diagnostics` | SteamCMD session and diagnostics                                                                                                                                                                                                                                   |
 | `POST /api/v1/workshop/lookup`, `GET /api/v1/workshop/search`                                                       | Workshop lookup and search                                                                                                                                                                                                                                         |
+| `GET /api/v1/settings/steam/health`; `POST .../detect`, `.../install`                                               | SteamCMD health (any operator), auto-detect and guided install (admin) ([Steam](steam.md#8-steamcmd-health-detect-and-install))                                                                                                                                    |
+| `GET /api/v1/tasks`; `POST /api/v1/tasks/:taskId/cancel`                                                            | Background SteamCMD tasks; cancel (admin) ([Steam](steam.md#9-background-tasks))                                                                                                                                                                                   |
+| `POST /api/v1/servers/:id/mods/:modId/download`, `.../mods/download-batch`, `.../mods/verify`                       | Start a Workshop mod download or verify task, `202 { task }` (admin)                                                                                                                                                                                               |
+| `DELETE /api/v1/servers/:id/mods/:modId?deleteCache=true`                                                           | Remove a mod and, when asked, its Workshop cache (`409` while a task uses the id)                                                                                                                                                                                  |
+| `GET /api/v1/servers/:id/update-status`; `POST .../update`                                                          | DayZ server build check (any operator) and an update or verify task, `202 { task }` (admin) ([Steam](steam.md#11-server-updates))                                                                                                                                  |
 
 The request and response shapes are Zod schemas in `libs/api-contracts`, and the typed calls are in `libs/api-client`.
 
@@ -114,7 +119,7 @@ The request and response shapes are Zod schemas in `libs/api-contracts`, and the
 
 Every error response uses one envelope, built by `sendApiError` (`utils/api-error.ts`): the HTTP status, a phrase, an `errorCode`, a message, and optional `params` and `fieldErrors`.
 
-- The codes are the `apiErrorCodeSchema` enum in `libs/api-contracts/src/lib/error.contract.ts` (75 codes). The web app maps each code to a translated message in `apps/web/src/core/i18n`.
+- The codes are the `apiErrorCodeSchema` enum in `libs/api-contracts/src/lib/error.contract.ts` (90 codes). The web app maps each code to a translated message in `apps/web/src/core/i18n`.
 - Client-only conditions (timeout, network failure, unreadable body) are not server codes and never enter `apiErrorCodeSchema`. The codes `STORAGE_PATH_INVALID`, `STORAGE_PATH_NOT_WRITABLE`, `INVALID_STEAMCMD_PATH` and `INSUFFICIENT_STORAGE_SPACE` show the server message in the web toast.
 - `formatZodFieldErrors` converts a `ZodError` into `fieldErrors` keyed by field name.
 - An unexpected error is logged in full and answered with `500 INTERNAL_SERVER_ERROR` and a generic message, so internals never reach the client.
@@ -123,6 +128,8 @@ Every error response uses one envelope, built by `sendApiError` (`utils/api-erro
 - Expired session rows are deleted when the daemon starts (`prepareIdentity`) and whenever a sign-in creates a session (`issueSignIn`).
 
 The Steam sign-in adds `STEAM_PASSWORD_REJECTED` and `STEAM_LOGIN_FAILED`. They travel in the `steam.auth.failed` event, not in an HTTP response ([Steam](steam.md#4-steam-guard-challenge)).
+
+The SteamCMD features add `STEAMCMD_INSTALL_FAILED`, `STEAM_WORKSHOP_PATH_NOT_CONFIGURED`, `SERVER_STEAMCMD_TASK_RUNNING` and use `TASK_CONCURRENCY_CONFLICT` for a second SteamCMD task ([Steam](steam.md#error-codes-of-this-feature)). A failed background task carries its code in `errorCode` of the task, not in an HTTP response.
 
 A new error gets a new code in the contract, a message in the web locale file, and a test.
 
@@ -142,19 +149,20 @@ Two kinds of streams, both SSE:
 
 - **Broadcast stream** (`GET /realtime/sse`). `SseHub` sends every event to every connected client and a `: ping` comment every 15 seconds. Each stream is tied to the user and the session that opened it. The hub closes the streams of a session when it ends: sign-out, revoking that session, revoke-others (all except the caller), a password change (all except the caller) and refresh-token reuse. `revokeSessions` (`services/identity/sessions.ts`) deletes the rows first and then closes the streams. Every 15 seconds the hub also checks each stream's session and closes the streams of a missing or expired session; the check does not update `last_active_at`. If the check throws, the hub fails closed: it closes that session's streams and logs the error (session id, no token); other sessions are still checked. Events today:
 
-| Event                          | Sent when                                                                  |
-| :----------------------------- | :------------------------------------------------------------------------- |
-| `server.status.changed`        | A server changes state                                                     |
-| `server.stop.failed`           | A delayed stop came due but could not run                                  |
-| `server.restart.failed`        | A restart failed in its stop or its start phase                            |
-| `server.telemetry`             | A new process and host sample of a server                                  |
-| `log.rotated`                  | The followed log file was replaced by a newer one (sent on the log stream) |
-| `server.log.alert`             | The log monitor raised an alert (fault, or error storm), message redacted  |
-| `server.telemetry`             | A new CPU and memory sample of a running server                            |
-| `steam.auth.status`            | The SteamCMD session status changes                                        |
-| `steam.auth.challenge`         | Steam asks for a Guard code                                                |
-| `steam.auth.challenge.expired` | A challenge was not answered in time                                       |
-| `steam.auth.failed`            | A SteamCMD sign-in failed, with `{ code, reason? }`                        |
+| Event                          | Sent when                                                                     |
+| :----------------------------- | :---------------------------------------------------------------------------- |
+| `server.status.changed`        | A server changes state                                                        |
+| `server.stop.failed`           | A delayed stop came due but could not run                                     |
+| `server.restart.failed`        | A restart failed in its stop or its start phase                               |
+| `server.telemetry`             | A new process and host sample of a server                                     |
+| `log.rotated`                  | The followed log file was replaced by a newer one (sent on the log stream)    |
+| `server.log.alert`             | The log monitor raised an alert (fault, or error storm), message redacted     |
+| `server.telemetry`             | A new CPU and memory sample of a running server                               |
+| `steam.auth.status`            | The SteamCMD session status changes                                           |
+| `steam.auth.challenge`         | Steam asks for a Guard code                                                   |
+| `steam.auth.challenge.expired` | A challenge was not answered in time                                          |
+| `steam.auth.failed`            | A SteamCMD sign-in failed, with `{ code, reason? }`                           |
+| `task.progress`                | A background task starts, changes phase or progress, or ends, with `{ task }` |
 
 - **Per-client stream** (`openEventStream`). The route owns the response (`reply.hijack()`), sets `Content-Type: text/event-stream` and `X-Accel-Buffering: no`, and sends a heartbeat every 15 seconds. The log stream uses it to send `log.lines` events. It is also tied to the session: the route registers it with the hub (`SseHub.track`), so every session end and a failing check close it like a broadcast stream, and the log follower stops with it. The hub does not write to it; the stream keeps its own heartbeat. A reverse proxy in front must not buffer these responses.
 

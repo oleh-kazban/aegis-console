@@ -25,7 +25,7 @@ Aegis stores its own state in one SQLite file. Game files stay on disk in their 
 
 ## 2. Migrations
 
-- Migrations are written by hand in `migrations.ts`, in an ordered array. Each has an id (`0001_initial_users` ... `0023_player_identity`), a name and an `up` function. Drizzle's own migrator and `drizzle-kit` are not used.
+- Migrations are written by hand in `migrations.ts`, in an ordered array. Each has an id (`0001_initial_users` ... `0025_server_mod_keys`), a name and an `up` function. Drizzle's own migrator and `drizzle-kit` are not used.
 - Applied ids are recorded in `_dsm_migrations` (`id`, `name`, `applied_at`).
 - `runMigrations` runs all pending migrations inside one `IMMEDIATE` transaction, so two processes that start together do not apply them twice.
 - The existing migrations are idempotent: they use `CREATE TABLE IF NOT EXISTS` and check `table_info` before `ALTER TABLE`. A new migration follows the same pattern, gets the next number, and updates `schema.ts` in the same change.
@@ -33,7 +33,7 @@ Aegis stores its own state in one SQLite file. Game files stay on disk in their 
 
 ## 3. Tables
 
-Ten application tables.
+Application tables.
 
 | Table                      | Purpose                                                                                |
 | :------------------------- | :------------------------------------------------------------------------------------- |
@@ -42,6 +42,7 @@ Ten application tables.
 | `servers`                  | Managed DayZ servers: paths, ports, RCON, launch options, tracked process state        |
 | `steam_settings`           | One row (`id = 'default'`): SteamCMD paths, auth mode, encrypted credentials           |
 | `server_mods`              | Mods per server: source, load target, order, Workshop sync state                       |
+| `server_mod_keys`          | `.bikey` files Aegis copied into a server's `keys/` folder, per mod (ownership ledger) |
 | `server_restart_schedules` | Daily restart times per server: time of day, enabled flag, last handled run            |
 | `config_edit_locks`        | Edit lease per server and file kind, with an expiry                                    |
 | `server_config_revisions`  | Content and hash of each committed config write, with its source and author            |
@@ -52,9 +53,10 @@ Ten application tables.
 
 - `sessions.user_id` references `users` with `ON DELETE CASCADE`.
 - `sessions` also holds `refresh_jti` (the current refresh token id), `previous_refresh_jti` and `refresh_rotated_at` (ms, the time of the last rotation). Migration 0013 adds them and deletes sessions without a refresh token id. Rows whose `expires_at` has passed are deleted at start and on each sign-in.
+- `server_mod_keys.server_id` references `servers` and `server_mod_keys.mod_id` references `server_mods`, both with `ON DELETE CASCADE`.
 - `server_mods.server_id`, `server_restart_schedules.server_id`, `server_players.server_id`, `server_rpt_cursors.server_id` and both config tables reference `servers` with `ON DELETE CASCADE`.
 - `config_edit_locks.user_id` cascades with the user. `server_config_revisions.user_id` is set to `NULL` when the user is deleted, so the history stays.
-- `config_edit_locks` has the primary key `(server_id, file_kind)`. `server_config_revisions` has an index on `(server_id, file_kind, created_at DESC)`. `server_mods` has unique indexes on `(server_id, workshop_id)` and `(server_id, folder_name)`. `server_restart_schedules` has a unique index on `(server_id, time_of_day)`.
+- `config_edit_locks` has the primary key `(server_id, file_kind)`. `server_config_revisions` has an index on `(server_id, file_kind, created_at DESC)`. `server_mods` has unique indexes on `(server_id, workshop_id)` and `(server_id, folder_name)`. `server_restart_schedules` has a unique index on `(server_id, time_of_day)`. `server_mod_keys` has a unique index on `(server_id, mod_id, key_file_name_lower)` and an index on `(server_id, key_file_name_lower)`.
 
 ### Notes on columns
 
@@ -66,6 +68,7 @@ Ten application tables.
 - **`servers.rcon_password`** is a legacy plaintext column, nullable. Migration `0006` moves its content into `rcon_password_encrypted` and sets it to `NULL`. New writes use only the encrypted column; the plaintext column is still read as a fallback for rows that were not migrated.
 - **`server_restart_schedules.time_of_day`** is `HH:MM` in the time zone of the Aegis computer. Migration `0020` adds 00:00, 06:00, 12:00 and 18:00, switched off, to existing servers; new servers get the same. `last_handled_at` (ms) marks the run that is already done with, so a cancelled or skipped run does not come back after an Aegis restart.
 - **`steam_settings`** is a singleton: one row with the id `default`, created by migration `0004`. It stores encrypted values for the Steam password, the branch password and the Steam Web API key. `steam_cmd_path`, `steam_workshop_path` and `steam_meta_path` are nullable: `null` means not configured. Migration `0016` rebuilds the table to drop their `NOT NULL` (SQLite cannot drop it in place; every other column is copied unchanged by SQL) and clears the paths `0004` guessed for the platform. On a fresh database it clears every guess; on an existing database it clears a guess only when that path does not exist on disk, and keeps any other value. An older Aegis build cannot read a `null` path (GET fails) until each path is set again, so to roll back restore the database file saved before the upgrade.
+- **`server_mod_keys`** (migration `0025`) holds one row per key file a mod put into `keys/`: the file name, its lower-case form, the path inside the mod, the SHA-256 and the copy time. A key file in `keys/` with no row is not owned by Aegis and is never overwritten or deleted. A file is deleted only when no other enabled mod has a row for the same lower-case name. To roll back, restore the database file, or drop the table and delete its id from `_dsm_migrations`; the copied keys stay on disk. See [Steam](steam.md#the-key-ledger).
 - **`server_players`** (migration `0022`) is unique on `(server_id, guid)`. `steam64` (migration `0023`) is `NULL` until the player appears in an RPT log; the Bohemia UID is derived on read and not stored. `last_ip` is `''` when the player was only seen in a log. **Retention:** a player not seen for 90 days is deleted, at start and then daily. To roll back both migrations, restore the database file, or drop the table and the column and delete the rows from `_dsm_migrations`. See [player identity](player-identity.md).
 - **`server_config_revisions.source`** and **`file_kind`** are enums defined in `libs/api-contracts` (`CONFIG_REVISION_SOURCE_VALUES`, `CONFIG_FILE_KIND_VALUES`).
 

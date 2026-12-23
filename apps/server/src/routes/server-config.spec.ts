@@ -514,6 +514,35 @@ describe('Server config routes (/api/v1/servers/:id/config)', () => {
       expect(serverRow().maxPlayers).toBe(31);
     });
 
+    it('refuses with 409 SERVER_STEAMCMD_TASK_RUNNING while a SteamCMD task targets the server', async () => {
+      const loaded = await lockAndLoad();
+      const diskBefore = fs.readFileSync(cfgPath);
+      let release!: () => void;
+      const gate = new Promise<void>(resolve => {
+        release = resolve;
+      });
+      app.taskRegistry.startSteamCmdTask({
+        kind: 'server_update',
+        serverId: SERVER_ID,
+        label: 'task',
+        run: () => gate,
+      });
+
+      try {
+        const res = await call('PUT', base, {
+          body: { sessionToken: TAB_1, baseHash: loaded.contentHash, content: loaded.content },
+        });
+
+        expect(expectApiError(res, 409, 'SERVER_STEAMCMD_TASK_RUNNING').params).toEqual({
+          name: serverRow().name,
+        });
+        expect(fs.readFileSync(cfgPath).equals(diskBefore)).toBe(true);
+      } finally {
+        release();
+        await vi.waitFor(() => expect(app.taskRegistry.isSteamCmdBusy()).toBe(false));
+      }
+    });
+
     it('refuses without the lock, with a stale hash, invalid content, or oversized content, leaving disk unchanged', async () => {
       const loaded = await lockAndLoad();
       const diskBefore = fs.readFileSync(cfgPath);

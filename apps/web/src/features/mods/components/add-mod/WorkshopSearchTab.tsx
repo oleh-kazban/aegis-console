@@ -40,6 +40,9 @@ export function WorkshopSearchTab({
     selectedItems,
     markAsInstalled,
     setMarkAsInstalled,
+    installAfterAdd,
+    setInstallAfterAdd,
+    isWorkshopReady,
     isSearching,
     isAdding,
     handleSearch,
@@ -123,6 +126,12 @@ export function WorkshopSearchTab({
                 markAsInstalled={markAsInstalled}
                 onMarkAsInstalledChange={setMarkAsInstalled}
                 markAsInstalledDescription={t('mods.addMod.search.markInstalledHint')}
+                installAfterAdd={installAfterAdd}
+                onInstallAfterAddChange={setInstallAfterAdd}
+                installAfterAddDisabled={!isWorkshopReady}
+                installAfterAddHint={
+                  isWorkshopReady ? undefined : t('steam.health.unavailableTooltip')
+                }
               />
             </>
           )}

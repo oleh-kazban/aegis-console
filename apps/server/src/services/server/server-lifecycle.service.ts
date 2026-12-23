@@ -147,6 +147,8 @@ export interface ServerLifecycleDeps {
   configSync?: { recordExternalChange(server: Server): void };
   /** Where replaced BattlEye files are backed up; without it a start writes no BattlEye config. */
   configBackupDir?: string;
+  /** True while a running SteamCMD task targets the server or writes one of its Workshop mods. */
+  steamCmdBlocks?: (serverId: string, workshopIds: readonly string[]) => boolean;
 }
 
 /** RCON bound to all interfaces is reached through loopback (DSM runs on the game host). */
@@ -167,6 +169,7 @@ const LIFECYCLE_STATUS_CODES: Partial<Record<ApiErrorCode, number>> = {
   SERVER_RCON_LOGIN_FAILED: 502,
   SERVER_STOP_ALREADY_PENDING: 409,
   SERVER_STOP_NOT_PENDING: 409,
+  SERVER_STEAMCMD_TASK_RUNNING: 409,
 };
 
 export class LifecycleError extends Error {
@@ -278,6 +281,7 @@ export class ServerLifecycleService {
   private readonly rcon: RconSessionFactory;
   private readonly configSync: ServerLifecycleDeps['configSync'];
   private readonly configBackupDir: string | undefined;
+  private readonly steamCmdBlocks: ServerLifecycleDeps['steamCmdBlocks'];
 
   constructor(
     deps: ServerLifecycleDeps,
@@ -286,6 +290,7 @@ export class ServerLifecycleService {
     ({ db: this.db, sqlite: this.sqlite, processes: this.processes, locks: this.locks } = deps);
     this.configSync = deps.configSync;
     this.configBackupDir = deps.configBackupDir;
+    this.steamCmdBlocks = deps.steamCmdBlocks;
     this.rcon = deps.rcon ?? (target => new BattlEyeRconClient(target));
     this.readyPollMs = options.readyPollMs ?? DEFAULT_READY_POLL_MS;
     this.readinessProbe = options.readinessProbe ?? a2sReadinessProbe;
@@ -352,6 +357,16 @@ export class ServerLifecycleService {
           .where(eq(serverMods.serverId, serverId))
           .orderBy(asc(serverMods.loadOrder))
           .all();
+        const workshopIds = mods.flatMap(mod =>
+          mod.enabled && mod.workshopId ? [mod.workshopId] : [],
+        );
+        if (this.steamCmdBlocks?.(serverId, workshopIds)) {
+          throw new LifecycleError(
+            'SERVER_STEAMCMD_TASK_RUNNING',
+            `"${current.name}" cannot start while a SteamCMD task is changing its files.`,
+            { name: current.name },
+          );
+        }
         const folders = resolveModFolders(current.installPath, mods);
         const launch = buildLaunchCommandPreview(current, mods, this.platform, folders).command;
         if (!launch.ready) {

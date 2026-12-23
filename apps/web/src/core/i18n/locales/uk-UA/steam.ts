@@ -161,4 +161,36 @@ export const steamUkUA = {
     diagFailed: 'Не вдалося запустити діагностику SteamCMD',
     saveFailed: 'Не вдалося зберегти налаштування Steam',
   },
+  health: {
+    status: {
+      ready: 'Знайдено',
+      not_configured: 'Не налаштовано',
+      not_found: 'Не знайдено',
+      not_executable: 'Не виконуваний',
+    },
+    sources: {
+      managed: 'Керований Aegis',
+      path: 'Системний PATH',
+      default: 'Стандартна тека',
+      steam_library: 'Бібліотека Steam',
+    },
+    detectAction: 'Знайти SteamCMD',
+    detectFoundTitle: 'Знайдено {{count}} встановлень SteamCMD — натисніть, щоб вибрати:',
+    detectNoneTitle: 'SteamCMD не знайдено',
+    detectNoneDescription:
+      'У PATH, стандартних теках і бібліотеках Steam не знайдено SteamCMD. Скористайтеся «Встановити SteamCMD» або введіть шлях вручну.',
+    detectFailed: 'Не вдалося знайти SteamCMD',
+    installAction: 'Встановити SteamCMD',
+    installConfirmTitle: 'Встановити SteamCMD автоматично?',
+    installConfirmDescription:
+      'Aegis завантажить офіційний архів SteamCMD від Valve у власну теку даних, розпакує його та автоматично збереже шлях.',
+    installConfirmButton: 'Завантажити й встановити',
+    installSuccessTitle: 'SteamCMD встановлено',
+    installSuccessDescription: 'SteamCMD встановлено та налаштовано за шляхом {{path}}.',
+    installFailed: 'Не вдалося встановити SteamCMD',
+    unavailableTooltip:
+      'SteamCMD не налаштовано або недоступний. Налаштуйте його у параметрах Steam.',
+    workshopPathMissingTooltip:
+      'Теку завантажень Workshop не налаштовано. Укажіть її у параметрах Steam.',
+  },
 };

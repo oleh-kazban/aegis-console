@@ -95,7 +95,7 @@ Report what was run and what was not: the types and modes used, the viewports, t
 ## 7. Definition of done
 
 1. Tests written and passing, with coverage meeting both levels.
-2. `pnpm typecheck`, `pnpm lint` and `pnpm format:check` pass. Every pull request also runs `pnpm lint:types` (deprecated calls and unawaited promises).
+2. `pnpm typecheck`, `pnpm lint` and `pnpm format:check` pass. Every pull request also runs `pnpm lint:types` (deprecated calls and unawaited promises). On a whole-repository run the default Node heap can run out of memory (`TD-SRV-033`); use `NODE_OPTIONS=--max-old-space-size=12288 pnpm lint:types` (about two minutes).
 3. Manual testing done for visible changes, with the types and modes the task required.
 4. `git status --short` is clean of stray files.
 5. The report says exactly what ran and what did not.

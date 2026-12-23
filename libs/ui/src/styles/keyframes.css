@@ -53,6 +53,28 @@
   animation: progress-indeterminate 1.5s infinite ease-in-out;
 }
 
+/* Progress Bar Active Highlight */
+@keyframes progress-shimmer {
+  0% {
+    transform: translateX(-100%);
+  }
+
+  100% {
+    transform: translateX(200%);
+  }
+}
+
+.animate-progress-shimmer {
+  animation: progress-shimmer 1.6s infinite linear;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-progress-shimmer {
+    animation: none;
+    display: none;
+  }
+}
+
 /* Shimmer Wave Animation */
 @keyframes shimmer {
   100% {

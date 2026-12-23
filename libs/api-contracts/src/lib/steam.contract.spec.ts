@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { apiErrorCodeSchema } from './error.contract';
 import {
+  isSafeSteamArg,
   isSafeSteamUsername,
   STEAM_APP_IDS,
   STEAM_GUARD_TIMEOUT_SECONDS,
@@ -396,17 +397,78 @@ describe('Steam Contracts (libs/api-contracts)', () => {
       expect(issueFor('p'.repeat(129))?.message).toBe(`${label} can be at most 128 characters.`);
     });
 
-    it.each(['pass\nword', 'pass\rword', 'password\r\n'])(
-      'refuses a line break (%j) with a field error',
-      value => {
-        expect(issueFor(value)?.path).toEqual([field]);
-        expect(issueFor(value)?.message).toBe(`${label} cannot contain a line break.`);
-      },
-    );
+    // branchPassword is trimmed first, so a trailing line break is stripped, not refused (SR-2 follow-up).
+    const lineBreaks = ['pass\nword', 'pass\rword'];
+    if (field === 'steamPassword') lineBreaks.push('password\r\n');
+    it.each(lineBreaks)('refuses a line break (%j) with a field error', value => {
+      expect(issueFor(value)?.path).toEqual([field]);
+      expect(issueFor(value)?.message).toBe(`${label} cannot contain a line break.`);
+    });
 
     it.each(['pass\u0000word', '\u0000'])('refuses a NUL (%j) with a field error', value => {
       expect(issueFor(value)?.path).toEqual([field]);
       expect(issueFor(value)?.message).toBe(`${label} cannot contain a NUL character.`);
+    });
+  });
+
+  describe('branch and branchPassword argv safety (SR-2)', () => {
+    it.each(['public', 'experimental', 'stable_1.28'])('accepts the branch %j', branch => {
+      expect(updateSteamSettingsSchema.parse({ branch }).branch).toBe(branch);
+    });
+
+    it.each(['-beta', '+quit', 'a b', 'a\tb', 'a\nb'])('rejects the branch %j', branch => {
+      const result = updateSteamSettingsSchema.safeParse({ branch });
+      expect(result.success).toBe(false);
+      expect(result.error?.issues[0]?.path).toEqual(['branch']);
+    });
+
+    it('accepts the branch password beta-password-99', () => {
+      expect(
+        updateSteamSettingsSchema.parse({ branchPassword: 'beta-password-99' }).branchPassword,
+      ).toBe('beta-password-99');
+    });
+
+    it('trims the branch password before validating it', () => {
+      expect(
+        updateSteamSettingsSchema.parse({ branchPassword: '  trimmed  ' }).branchPassword,
+      ).toBe('trimmed');
+      expect(
+        updateSteamSettingsSchema.parse({ branchPassword: 'trimmed\r\n' }).branchPassword,
+      ).toBe('trimmed');
+    });
+
+    it('turns a whitespace-only branch password into an empty string (the schema has no minimum length)', () => {
+      expect(updateSteamSettingsSchema.parse({ branchPassword: '   ' }).branchPassword).toBe('');
+    });
+
+    it('accepts an omitted branchPassword', () => {
+      expect(updateSteamSettingsSchema.parse({}).branchPassword).toBeUndefined();
+    });
+
+    it('rejects a branch password that starts with a sign only after trimming', () => {
+      const result = updateSteamSettingsSchema.safeParse({ branchPassword: '  +pw  ' });
+      expect(result.success).toBe(false);
+      expect(result.error?.issues[0]?.path).toEqual(['branchPassword']);
+    });
+
+    it.each(['-pw', '+pw', 'pass word', 'pass\tword', 'pass\u0001word'])(
+      'rejects the branch password %j on the branchPassword field',
+      branchPassword => {
+        const result = updateSteamSettingsSchema.safeParse({ branchPassword });
+        expect(result.success).toBe(false);
+        expect(result.error?.issues[0]?.path).toEqual(['branchPassword']);
+      },
+    );
+
+    it.each([
+      ['public', true],
+      ['beta-password-99', true],
+      ['-x', false],
+      ['+x', false],
+      ['a b', false],
+      ['a\u0000b', false],
+    ])('isSafeSteamArg(%j) is %s', (value, expected) => {
+      expect(isSafeSteamArg(value)).toBe(expected);
     });
   });
 

@@ -263,4 +263,29 @@ export const maintenanceUkUA = {
       confirmDelete: 'Видалити архів',
     },
   },
+  updates: {
+    title: 'Оновлення сервера й цілісність файлів',
+    subtitle:
+      'Порівнюйте встановлену збірку виділеного сервера DayZ зі Steam, встановлюйте оновлення й перевіряйте файли.',
+    status: {
+      up_to_date: 'Актуальна версія',
+      update_available: 'Доступне оновлення',
+      unknown: 'Збірка невідома',
+    },
+    buildSummary: 'Встановлено: {{installed}} · Остання: {{latest}} ({{branch}})',
+    checkAction: 'Перевірити оновлення',
+    updateAction: 'Оновити сервер',
+    verifyAction: 'Перевірити файли',
+    stopRequired: 'Зупиніть сервер перед оновленням або перевіркою файлів.',
+    checkedTitle: 'Перевірку оновлень завершено',
+    checkFailed: 'Не вдалося перевірити оновлення',
+    updateStartedTitle: 'Оновлення сервера розпочато',
+    verifyStartedTitle: 'Перевірку файлів розпочато',
+    taskStartedDescription:
+      'SteamCMD працює у фоні. Відстежуйте прогрес у верхній панелі або нижче.',
+    actionFailed: 'Не вдалося запустити оновлення сервера',
+    verifyConfirmTitle: 'Перевірити файли сервера DayZ?',
+    verifyConfirmDescription:
+      'SteamCMD перевірить усі базові файли сервера DayZ. Змінені вручну файли гри можуть бути скинуті; profiles/ і serverDZ.cfg залишаться без змін.',
+  },
 };

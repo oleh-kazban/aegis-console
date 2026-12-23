@@ -19,8 +19,38 @@ export const modsUkUA = {
     description:
       'Прибрати «{{name}}» із {{serverName}}? Порядок завантаження буде перераховано автоматично.',
     confirm: 'Прибрати мод',
+    deleteCacheLabel:
+      'Також видалити кешовані файли Workshop із диска (не використовуються іншими серверами)',
+  },
+  replace: {
+    menuAction: 'Зробити копію й замінити...',
+    title: 'Резервна копія й заміна справжніх тек',
+    description:
+      'Ці теки в каталозі сервера є справжніми теками, а не посиланнями на завантаження Workshop. Кожну буде перейменовано на резервну копію й замінено посиланням. Нічого не видаляється.',
+    listLabel: 'Справжні теки для заміни',
+    backupName:
+      "Ім'я копії: {{pattern}} (локальний час сервера). Якщо ім'я зайняте, додається номер. Видаліть копії вручну, щоб звільнити місце.",
+    confirm: 'Зробити копію й замінити',
+    batchLimit:
+      'Цей запуск обробить перші теки: {{count}}. Ще {{remaining}} залишаться в банері; запустіть повторно після завершення.',
+    moreRemain: 'Залишилось справжніх тек: {{count}}.',
+    successToast: 'Зроблено копію й замінено тек: {{count}}',
+    downloadStarted: 'Розпочато завантаження модів: {{count}}.',
+    partialTitle: 'Деякі теки не замінено',
+    reasonGroup: 'Модів: {{count}}: {{reason}}',
+    skipped: 'Пропущено: {{count}}',
+    failedFallback: 'Не вдалося зробити копії й замінити теки',
   },
   banners: {
+    realFoldersTitle: 'Справжні теки блокують посилання Workshop',
+    realFoldersBody_one: 'У каталозі сервера {{count}} мод має справжню теку замість посилання.',
+    realFoldersBody_few: 'У каталозі сервера {{count}} моди мають справжні теки замість посилань.',
+    realFoldersBody_many:
+      'У каталозі сервера {{count}} модів мають справжні теки замість посилань.',
+    realFoldersBody_other:
+      'У каталозі сервера {{count}} моду мають справжні теки замість посилань.',
+    realFoldersLocked: 'Зупиніть сервер, щоб замінити теки.',
+    realFoldersBusy: 'Виконується завдання SteamCMD.',
     lockedTitle: 'Сервер активний – налаштування модів заблоковано',
     lockedBody:
       'Цей сервер зараз має стан <status>{{status}}</status>. Поки процес активний, додавати, редагувати, вмикати, переставляти й видаляти моди не можна. Перевіряти оновлення в Steam Workshop можна й далі.',
@@ -295,5 +325,31 @@ export const modsUkUA = {
     removeFailed: 'Не вдалося прибрати мод',
     reorderFailed: 'Не вдалося зберегти порядок завантаження',
     updateCheckFailed: 'Не вдалося перевірити оновлення',
+  },
+  diskStatus: {
+    missing: 'Немає на диску',
+    broken_link: 'Пошкоджене посилання',
+    key_missing: 'Немає .bikey',
+    real_folder: 'Справжня тека',
+    real_folder_hint: 'Замість посилання на завантаження Workshop існує справжня тека.',
+  },
+  sync: {
+    downloadAction: 'Завантажити / Оновити',
+    downloadAll: 'Завантажити / Оновити всі',
+    verifyAction: 'Перевірити файли',
+    verifyAll: 'Перевірити моди',
+    installAfterAdd: 'Встановити через SteamCMD після додавання',
+    installAfterAddHint:
+      'Автоматично завантажує файли Workshop, створює посилання @теки та копіює .bikey.',
+    downloadStartedTitle: 'Завантаження мода розпочато',
+    downloadStartedDescription: 'SteamCMD завантажує й підключає «{{name}}» у фоні.',
+    batchStartedTitle: 'Пакетне завантаження модів розпочато',
+    batchStartedDescription: 'SteamCMD завантажує відсутні й застарілі моди в одному сеансі.',
+    verifyStartedTitle: 'Перевірку модів розпочато',
+    verifySingleDescription: 'Перевіряємо файли, посилання та .bikey для «{{name}}».',
+    verifyAllDescription:
+      'Перевіряємо файли, посилання та .bikey для всіх увімкнених модів Workshop.',
+    downloadFailed: 'Не вдалося запустити завантаження мода',
+    verifyFailed: 'Не вдалося запустити перевірку модів',
   },
 };

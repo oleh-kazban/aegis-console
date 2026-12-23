@@ -120,6 +120,15 @@ describe('CustomToast', () => {
     });
   });
 
+  it('renders a multi-line description with line breaks preserved (whitespace-pre-line)', () => {
+    const text = '6/31 mods installed; 25 failed.\n25 mods: reason — A, B, C and 22 more';
+    render(<CustomToast t={dummyToast} title="Partial" description={text} type="warning" />);
+
+    const description = screen.getByText((_, el) => el?.tagName === 'P' && el.textContent === text);
+    expect(description).toHaveClass('whitespace-pre-line');
+    expect(description.textContent).toContain('\n');
+  });
+
   it('rejects the removed error type (R-BLK-6)', () => {
     // @ts-expect-error danger is the only name for the severe type
     render(<CustomToast t={dummyToast} title="Old name" type="error" />);

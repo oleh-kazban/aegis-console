@@ -81,4 +81,27 @@ export const registerSteamRoutes: FastifyPluginAsync = async fastify => {
       return sendServiceFailure(reply, err);
     }
   });
+
+  // GET /api/v1/settings/steam/health (DSM-00344: readable by any signed-in operator for gating/banner)
+  fastify.get('/health', { onRequest: [fastify.authenticate] }, async (_request, reply) => {
+    return reply.send(await service.getHealth());
+  });
+
+  // POST /api/v1/settings/steam/detect (DSM-00342)
+  fastify.post('/detect', adminOnly(fastify), async (_request, reply) => {
+    try {
+      return reply.send(await service.detectSteamCmd());
+    } catch (err) {
+      return sendServiceFailure(reply, err);
+    }
+  });
+
+  // POST /api/v1/settings/steam/install (DSM-00343)
+  fastify.post('/install', adminOnly(fastify), async (_request, reply) => {
+    try {
+      return reply.send(await service.installSteamCmd());
+    } catch (err) {
+      return sendServiceFailure(reply, err);
+    }
+  });
 };

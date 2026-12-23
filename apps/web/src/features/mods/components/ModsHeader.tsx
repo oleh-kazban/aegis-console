@@ -1,6 +1,6 @@
 import { Trans, useTranslation } from 'react-i18next';
 
-import { Download, Plus, RefreshCw, Upload } from 'lucide-react';
+import { CloudDownload, Download, Plus, RefreshCw, ShieldCheck, Upload } from 'lucide-react';
 
 import type { ServerStatus } from '@aegis/api-contracts';
 import { Button, StatusTag } from '@aegis/ui';
@@ -11,8 +11,14 @@ export function ModsHeader({
   serverStatus,
   isServerLocked,
   isCheckingUpdates,
+  isDownloadingBatch,
+  isVerifyingMods,
+  isWorkshopReady = true,
+  steamDisabledReason,
   hasWorkshopMods,
   onCheckUpdates,
+  onDownloadBatch,
+  onVerifyAll,
   onOpenImportModal,
   onOpenExportModal,
   onOpenAddModal,
@@ -21,14 +27,21 @@ export function ModsHeader({
   serverStatus: ServerStatus;
   isServerLocked: boolean;
   isCheckingUpdates: boolean;
+  isDownloadingBatch?: boolean;
+  isVerifyingMods?: boolean;
+  isWorkshopReady?: boolean;
+  steamDisabledReason?: string;
   hasWorkshopMods: boolean;
   onCheckUpdates: () => void;
+  onDownloadBatch?: () => void;
+  onVerifyAll?: () => void;
   onOpenImportModal: () => void;
   onOpenExportModal: () => void;
   onOpenAddModal: () => void;
 }) {
   const { t } = useTranslation();
   const statusPresentation = getServerStatusPresentation(serverStatus);
+  const steamActionsBlocked = isServerLocked || !hasWorkshopMods || !isWorkshopReady;
 
   return (
     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-[var(--color-border)]">
@@ -60,6 +73,30 @@ export function ModsHeader({
         >
           {t('mods.header.checkUpdates')}
         </Button>
+        {onDownloadBatch && (
+          <Button
+            variant="secondary"
+            leftIcon={CloudDownload}
+            disabled={steamActionsBlocked}
+            isLoading={Boolean(isDownloadingBatch)}
+            title={!isWorkshopReady ? steamDisabledReason : undefined}
+            onClick={onDownloadBatch}
+          >
+            {t('mods.sync.downloadAll')}
+          </Button>
+        )}
+        {onVerifyAll && (
+          <Button
+            variant="secondary"
+            leftIcon={ShieldCheck}
+            disabled={steamActionsBlocked}
+            isLoading={Boolean(isVerifyingMods)}
+            title={!isWorkshopReady ? steamDisabledReason : undefined}
+            onClick={onVerifyAll}
+          >
+            {t('mods.sync.verifyAll')}
+          </Button>
+        )}
         <Button
           variant="secondary"
           leftIcon={Upload}

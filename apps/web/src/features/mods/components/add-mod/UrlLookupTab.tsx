@@ -34,6 +34,9 @@ export function UrlLookupTab({
     selectedItems,
     markAsInstalled,
     setMarkAsInstalled,
+    installAfterAdd,
+    setInstallAfterAdd,
+    isWorkshopReady,
     isLookingUp,
     isSubmitting,
     handleLookup,
@@ -99,6 +102,12 @@ export function UrlLookupTab({
                 markAsInstalled={markAsInstalled}
                 onMarkAsInstalledChange={setMarkAsInstalled}
                 markAsInstalledDescription={t('mods.addMod.url.markInstalledHint')}
+                installAfterAdd={installAfterAdd}
+                onInstallAfterAddChange={setInstallAfterAdd}
+                installAfterAddDisabled={!isWorkshopReady}
+                installAfterAddHint={
+                  isWorkshopReady ? undefined : t('steam.health.unavailableTooltip')
+                }
               />
             </>
           )}

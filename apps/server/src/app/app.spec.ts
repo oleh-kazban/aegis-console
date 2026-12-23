@@ -109,6 +109,7 @@ describe('Fastify App', () => {
           configBackups: path.join(root, 'backups', 'configs'),
           maps: path.join(root, 'maps'),
           logArchives: path.join(root, 'archives', 'logs'),
+          steamCmd: path.join(root, 'steamcmd'),
         });
       } finally {
         await app.close();

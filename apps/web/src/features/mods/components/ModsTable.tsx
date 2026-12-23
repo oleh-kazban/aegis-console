@@ -2,7 +2,7 @@ import { useTranslation } from 'react-i18next';
 
 import { Box, Plus } from 'lucide-react';
 
-import type { ServerModDto } from '@aegis/api-contracts';
+import type { BackgroundTaskItemDto, ServerModDto } from '@aegis/api-contracts';
 import {
   Button,
   Table,
@@ -79,7 +79,11 @@ function ModTableRow({
   index,
   totalMods,
   isServerLocked,
+  isWorkshopReady,
+  isReplaceDisabled,
   canReorder,
+  stageItem,
+  now,
   isDragging,
   dropIndicator,
   itemProps,
@@ -87,6 +91,9 @@ function ModTableRow({
   onToggleEnabled,
   onEdit,
   onMarkSynced,
+  onDownload,
+  onVerify,
+  onReplaceRealFolder,
   onMoveUp,
   onMoveDown,
   onDelete,
@@ -97,11 +104,18 @@ function ModTableRow({
     index,
     totalMods,
     isServerLocked,
+    isWorkshopReady,
+    isReplaceDisabled,
     canReorder,
+    stageItem,
+    now,
     handleProps,
     onToggleEnabled,
     onEdit,
     onMarkSynced,
+    onDownload,
+    onVerify,
+    onReplaceRealFolder,
     onMoveUp,
     onMoveDown,
     onDelete,
@@ -132,11 +146,18 @@ export function ModsTable({
   totalMods,
   hasAnyMods,
   isServerLocked,
+  isWorkshopReady,
+  isReplaceDisabled,
   canReorder,
   sortable,
+  stageItems,
+  now,
   onToggleEnabled,
   onEdit,
   onMarkSynced,
+  onDownload,
+  onVerify,
+  onReplaceRealFolder,
   onMoveUp,
   onMoveDown,
   onDelete,
@@ -149,11 +170,19 @@ export function ModsTable({
   totalMods: number;
   hasAnyMods: boolean;
   isServerLocked: boolean;
+  isWorkshopReady?: boolean;
+  isReplaceDisabled?: boolean;
   canReorder: boolean;
   sortable: ReturnType<typeof useSortableList<ServerModDto>>;
+  /** Per-mod stage of the running task, by mod id. */
+  stageItems?: ReadonlyMap<string, BackgroundTaskItemDto>;
+  now?: number;
   onToggleEnabled: (mod: ServerModDto, enabled: boolean) => void;
   onEdit: (mod: ServerModDto) => void;
   onMarkSynced: (mod: ServerModDto) => void;
+  onDownload?: (mod: ServerModDto) => void;
+  onVerify?: (mod: ServerModDto) => void;
+  onReplaceRealFolder?: (mod: ServerModDto) => void;
   onMoveUp: (mod: ServerModDto) => void;
   onMoveDown: (mod: ServerModDto) => void;
   onDelete: (mod: ServerModDto) => void;
@@ -203,7 +232,11 @@ export function ModsTable({
               index={idx}
               totalMods={totalMods}
               isServerLocked={isServerLocked}
+              isWorkshopReady={isWorkshopReady}
+              isReplaceDisabled={isReplaceDisabled}
               canReorder={canReorder}
+              stageItem={stageItems?.get(mod.id)}
+              now={now}
               isDragging={isItemDragging(mod.id)}
               dropIndicator={getItemDropIndicator(mod.id)}
               itemProps={getItemProps(mod.id)}
@@ -211,6 +244,9 @@ export function ModsTable({
               onToggleEnabled={enabled => onToggleEnabled(mod, enabled)}
               onEdit={() => onEdit(mod)}
               onMarkSynced={() => onMarkSynced(mod)}
+              onDownload={onDownload ? () => onDownload(mod) : undefined}
+              onVerify={onVerify ? () => onVerify(mod) : undefined}
+              onReplaceRealFolder={onReplaceRealFolder ? () => onReplaceRealFolder(mod) : undefined}
               onMoveUp={() => onMoveUp(mod)}
               onMoveDown={() => onMoveDown(mod)}
               onDelete={() => onDelete(mod)}

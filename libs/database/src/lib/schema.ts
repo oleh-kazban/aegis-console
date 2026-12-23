@@ -295,3 +295,33 @@ export const serverLogRetentionPolicies = sqliteTable('server_log_retention_poli
 
 export type ServerLogRetentionPolicyRecord = typeof serverLogRetentionPolicies.$inferSelect;
 export type NewServerLogRetentionPolicyRecord = typeof serverLogRetentionPolicies.$inferInsert;
+
+/** Tracks `.bikey` files copied by Aegis into `<installPath>/keys/` per mod (DSM-00337/00338). */
+export const serverModKeys = sqliteTable(
+  'server_mod_keys',
+  {
+    id: text('id').primaryKey(),
+    serverId: text('server_id')
+      .notNull()
+      .references(() => servers.id, { onDelete: 'cascade' }),
+    modId: text('mod_id')
+      .notNull()
+      .references(() => serverMods.id, { onDelete: 'cascade' }),
+    keyFileName: text('key_file_name').notNull(),
+    keyFileNameLower: text('key_file_name_lower').notNull(),
+    sourceRelPath: text('source_rel_path').notNull(),
+    sha256: text('sha256').notNull(),
+    copiedAt: integer('copied_at', { mode: 'timestamp_ms' }).notNull(),
+  },
+  table => [
+    uniqueIndex('uidx_server_mod_keys_server_mod_file').on(
+      table.serverId,
+      table.modId,
+      table.keyFileNameLower,
+    ),
+    index('idx_server_mod_keys_server_file').on(table.serverId, table.keyFileNameLower),
+  ],
+);
+
+export type ServerModKeyRecord = typeof serverModKeys.$inferSelect;
+export type NewServerModKeyRecord = typeof serverModKeys.$inferInsert;

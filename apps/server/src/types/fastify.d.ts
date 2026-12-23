@@ -21,7 +21,12 @@ import type { RestartSchedulerService } from '../services/server/restart-schedul
 import type { ServerService } from '../services/server/server.service';
 import type { ServerDzConfigService } from '../services/server/server-dz-config.service';
 import type { ServerLifecycleService } from '../services/server/server-lifecycle.service';
+import type { ModReplaceService } from '../services/steam/mod-replace.service';
+import type { ModSyncService } from '../services/steam/mod-sync.service';
+import type { ServerUpdateService } from '../services/steam/server-update.service';
+import type { SteamHealthService } from '../services/steam/steam-health.service';
 import type { SteamSettingsService } from '../services/steam/steam-settings.service';
+import type { BackgroundTaskRegistry } from '../services/tasks/task-registry.service';
 import type { ServerTelemetryService } from '../services/telemetry/server-telemetry.service';
 import type { MapPackService } from '../services/world/map-pack.service';
 import type { WorldLootService } from '../services/world/world-loot.service';
@@ -62,7 +67,12 @@ declare module 'fastify' {
     telemetry: ServerTelemetryService;
     logMonitor: ServerLogMonitor;
     logCleanup: ServerLogCleanupService;
+    steamHealth: SteamHealthService;
     steamSettingsService: SteamSettingsService;
+    taskRegistry: BackgroundTaskRegistry;
+    modSync: ModSyncService;
+    modReplace: ModReplaceService;
+    serverUpdate: ServerUpdateService;
     mapPacks: MapPackService;
     worldTactical: WorldTacticalService;
     worldLoot: WorldLootService;

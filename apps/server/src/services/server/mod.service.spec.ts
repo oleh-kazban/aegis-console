@@ -1,4 +1,7 @@
 import { eq } from 'drizzle-orm';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
@@ -198,6 +201,56 @@ describe('ModService', () => {
       expect(list.mods.map(m => m.syncStatus)).toEqual(['update_available', 'local']);
       expect(list.updateAvailableCount).toBe(1);
       expect(list.launchPreview.modFlag).toBe(`-mod=@CF;@${M_B}`);
+    });
+
+    it('getList of an unknown server returns an empty list without disk metadata', () => {
+      const list = service.getList('99999999-9999-4999-8999-999999999999');
+
+      expect(list.mods).toEqual([]);
+      expect(list.updateAvailableCount).toBe(0);
+    });
+
+    it('getList allows deleting the Workshop cache only for ids no other server uses', () => {
+      seedWorkshop(M_A, '100', 0);
+      seedWorkshop(M_B, '200', 1);
+      seedLocal(M_C, 2);
+      seedMod(FOREIGN, { serverId: OTHER_SERVER_ID, workshopId: '200' });
+
+      const flags = Object.fromEntries(
+        service.getList(SERVER_ID).mods.map(m => [m.id, m.canDeleteWorkshopCache]),
+      );
+
+      expect(flags).toEqual({ [M_A]: true, [M_B]: false, [M_C]: false });
+    });
+
+    it('getList reports real_folder for a real Workshop folder, but not for a local mod or a link', () => {
+      const installPath = fs.mkdtempSync(path.join(os.tmpdir(), 'aegis-mod-list-'));
+      try {
+        dbInstance.db.update(servers).set({ installPath }).where(eq(servers.id, SERVER_ID)).run();
+        seedWorkshop(M_A, '100', 0, '@RealWorkshop');
+        seedWorkshop(M_B, '200', 1, '@Linked');
+        seedMod(M_C, {
+          sourceType: MOD_SOURCE_TYPE.LOCAL,
+          loadOrder: 2,
+          folderName: '@RealLocal',
+        });
+        fs.mkdirSync(path.join(installPath, '@RealWorkshop'));
+        fs.mkdirSync(path.join(installPath, '@RealLocal'));
+        fs.mkdirSync(path.join(installPath, 'target'));
+        fs.symlinkSync(
+          path.join(installPath, 'target'),
+          path.join(installPath, '@Linked'),
+          'junction',
+        );
+
+        const status = Object.fromEntries(
+          service.getList(SERVER_ID).mods.map(m => [m.id, m.installStatus]),
+        );
+
+        expect(status).toEqual({ [M_A]: 'real_folder', [M_B]: 'installed', [M_C]: 'installed' });
+      } finally {
+        fs.rmSync(installPath, { recursive: true, force: true });
+      }
     });
 
     it('exportPreset lists enabled workshop mods only, split by load target, without local mods', () => {
@@ -595,6 +648,33 @@ describe('ModService', () => {
       );
 
       expect(updated.name).toBe('Same folder');
+    });
+
+    it('copies the mod keys when a disabled mod is enabled and removes them when it is disabled', () => {
+      const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'aegis-mod-toggle-'));
+      try {
+        dbInstance.db
+          .update(servers)
+          .set({ installPath: tmp })
+          .where(eq(servers.id, SERVER_ID))
+          .run();
+        fs.mkdirSync(path.join(tmp, '@CF', 'keys'), { recursive: true });
+        fs.writeFileSync(path.join(tmp, '@CF', 'keys', 'cf.bikey'), 'KEY');
+        const mod = seedMod(M_A, { workshopId: '100', folderName: '@CF', enabled: false });
+        const keyFile = path.join(tmp, 'keys', 'cf.bikey');
+
+        const enabled = service.update(
+          serverRow(),
+          mod,
+          updateServerModSchema.parse({ enabled: true }),
+        );
+        expect(fs.readFileSync(keyFile, 'utf8')).toBe('KEY');
+
+        service.update(serverRow(), enabled, updateServerModSchema.parse({ enabled: false }));
+        expect(fs.existsSync(keyFile)).toBe(false);
+      } finally {
+        fs.rmSync(tmp, { recursive: true, force: true });
+      }
     });
 
     it('markSynced sets the sync time to the remote update time of a workshop mod', () => {
