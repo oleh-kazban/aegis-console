@@ -6,6 +6,7 @@ import {
   CheckCircle2,
   Download,
   ExternalLink,
+  FolderSync,
   GripVertical,
   Pencil,
   ShieldCheck,
@@ -68,11 +69,13 @@ export function buildModRowMenuOptions(params: {
   totalMods: number;
   isServerLocked: boolean;
   isWorkshopReady?: boolean;
+  isReplaceDisabled?: boolean;
   canReorder: boolean;
   onEdit: () => void;
   onMarkSynced: () => void;
   onDownload?: () => void;
   onVerify?: () => void;
+  onReplaceRealFolder?: () => void;
   onMoveUp: () => void;
   onMoveDown: () => void;
   onDelete: () => void;
@@ -83,11 +86,13 @@ export function buildModRowMenuOptions(params: {
     totalMods,
     isServerLocked,
     isWorkshopReady = false,
+    isReplaceDisabled = isServerLocked,
     canReorder,
     onEdit,
     onMarkSynced,
     onDownload,
     onVerify,
+    onReplaceRealFolder,
     onMoveUp,
     onMoveDown,
     onDelete,
@@ -120,6 +125,15 @@ export function buildModRowMenuOptions(params: {
         icon: <ShieldCheck className="w-3.5 h-3.5" />,
         disabled: isServerLocked || !isWorkshopReady,
         onSelect: onVerify,
+      });
+    }
+    if (onReplaceRealFolder && mod.installStatus === 'real_folder') {
+      options.push({
+        id: 'replace-real-folder',
+        label: i18n.t('mods.replace.menuAction'),
+        icon: <FolderSync className="w-3.5 h-3.5" />,
+        disabled: isServerLocked || isReplaceDisabled,
+        onSelect: onReplaceRealFolder,
       });
     }
     options.push({
@@ -184,6 +198,7 @@ export interface ModCellContext {
   totalMods: number;
   isServerLocked: boolean;
   isWorkshopReady?: boolean;
+  isReplaceDisabled?: boolean;
   canReorder: boolean;
   /** This mod's entry in the running task, if any. */
   stageItem?: BackgroundTaskItemDto;
@@ -194,6 +209,7 @@ export interface ModCellContext {
   onMarkSynced: () => void;
   onDownload?: () => void;
   onVerify?: () => void;
+  onReplaceRealFolder?: () => void;
   onMoveUp: () => void;
   onMoveDown: () => void;
   onDelete: () => void;
@@ -313,7 +329,13 @@ export const MOD_COLUMN_REGISTRY: Record<ModColumnId, ModColumnDefinition> = {
           {stageItem && stageItem.stage !== 'done' && renderStageTag(stageItem, now)}
           <StatusTag status={badge.status} label={badge.label} />
           {diskIssue && (
-            <Tag variant="subtle" color={diskIssue === 'broken_link' ? 'danger' : 'warning'}>
+            <Tag
+              variant="subtle"
+              color={diskIssue === 'broken_link' ? 'danger' : 'warning'}
+              title={
+                diskIssue === 'real_folder' ? i18n.t('mods.diskStatus.real_folder_hint') : undefined
+              }
+            >
               {i18n.t(`mods.diskStatus.${diskIssue}`)}
             </Tag>
           )}
@@ -385,11 +407,13 @@ export const MOD_COLUMN_REGISTRY: Record<ModColumnId, ModColumnDefinition> = {
       totalMods,
       isServerLocked,
       isWorkshopReady,
+      isReplaceDisabled,
       canReorder,
       onEdit,
       onMarkSynced,
       onDownload,
       onVerify,
+      onReplaceRealFolder,
       onMoveUp,
       onMoveDown,
       onDelete,
@@ -402,11 +426,13 @@ export const MOD_COLUMN_REGISTRY: Record<ModColumnId, ModColumnDefinition> = {
           totalMods,
           isServerLocked,
           isWorkshopReady,
+          isReplaceDisabled,
           canReorder,
           onEdit,
           onMarkSynced,
           onDownload,
           onVerify,
+          onReplaceRealFolder,
           onMoveUp,
           onMoveDown,
           onDelete,

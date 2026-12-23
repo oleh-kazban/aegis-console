@@ -10,7 +10,15 @@ export function ModsStatusBanners({
   isFiltered,
   isCustomSorted,
   onResetSort,
+  realFolderCount = 0,
+  isReplaceDisabled = false,
+  replaceDisabledReason,
+  onReplaceRealFolders,
 }: {
+  realFolderCount?: number;
+  isReplaceDisabled?: boolean;
+  replaceDisabledReason?: string;
+  onReplaceRealFolders?: () => void;
   serverStatus: ServerStatus;
   isServerLocked: boolean;
   updateAvailableCount: number;
@@ -40,6 +48,22 @@ export function ModsStatusBanners({
             values={{ status: t(`serverStatus.${serverStatus}`) }}
             components={{ status: <strong className="uppercase" /> }}
           />
+        </Notice>
+      )}
+
+      {realFolderCount > 0 && (
+        <Notice variant="warning" title={t('mods.banners.realFoldersTitle')}>
+          <div className="flex flex-col gap-2 pt-1 sm:flex-row sm:items-center">
+            <span>{t('mods.banners.realFoldersBody', { count: realFolderCount })}</span>
+            <Button
+              variant="primary"
+              disabled={isReplaceDisabled}
+              title={replaceDisabledReason}
+              onClick={onReplaceRealFolders}
+            >
+              {t('mods.replace.menuAction')}
+            </Button>
+          </div>
         </Notice>
       )}
 

@@ -80,6 +80,7 @@ function ModTableRow({
   totalMods,
   isServerLocked,
   isWorkshopReady,
+  isReplaceDisabled,
   canReorder,
   stageItem,
   now,
@@ -92,6 +93,7 @@ function ModTableRow({
   onMarkSynced,
   onDownload,
   onVerify,
+  onReplaceRealFolder,
   onMoveUp,
   onMoveDown,
   onDelete,
@@ -103,6 +105,7 @@ function ModTableRow({
     totalMods,
     isServerLocked,
     isWorkshopReady,
+    isReplaceDisabled,
     canReorder,
     stageItem,
     now,
@@ -112,6 +115,7 @@ function ModTableRow({
     onMarkSynced,
     onDownload,
     onVerify,
+    onReplaceRealFolder,
     onMoveUp,
     onMoveDown,
     onDelete,
@@ -143,6 +147,7 @@ export function ModsTable({
   hasAnyMods,
   isServerLocked,
   isWorkshopReady,
+  isReplaceDisabled,
   canReorder,
   sortable,
   stageItems,
@@ -152,6 +157,7 @@ export function ModsTable({
   onMarkSynced,
   onDownload,
   onVerify,
+  onReplaceRealFolder,
   onMoveUp,
   onMoveDown,
   onDelete,
@@ -165,6 +171,7 @@ export function ModsTable({
   hasAnyMods: boolean;
   isServerLocked: boolean;
   isWorkshopReady?: boolean;
+  isReplaceDisabled?: boolean;
   canReorder: boolean;
   sortable: ReturnType<typeof useSortableList<ServerModDto>>;
   /** Per-mod stage of the running task, by mod id. */
@@ -175,6 +182,7 @@ export function ModsTable({
   onMarkSynced: (mod: ServerModDto) => void;
   onDownload?: (mod: ServerModDto) => void;
   onVerify?: (mod: ServerModDto) => void;
+  onReplaceRealFolder?: (mod: ServerModDto) => void;
   onMoveUp: (mod: ServerModDto) => void;
   onMoveDown: (mod: ServerModDto) => void;
   onDelete: (mod: ServerModDto) => void;
@@ -225,6 +233,7 @@ export function ModsTable({
               totalMods={totalMods}
               isServerLocked={isServerLocked}
               isWorkshopReady={isWorkshopReady}
+              isReplaceDisabled={isReplaceDisabled}
               canReorder={canReorder}
               stageItem={stageItems?.get(mod.id)}
               now={now}
@@ -237,6 +246,7 @@ export function ModsTable({
               onMarkSynced={() => onMarkSynced(mod)}
               onDownload={onDownload ? () => onDownload(mod) : undefined}
               onVerify={onVerify ? () => onVerify(mod) : undefined}
+              onReplaceRealFolder={onReplaceRealFolder ? () => onReplaceRealFolder(mod) : undefined}
               onMoveUp={() => onMoveUp(mod)}
               onMoveDown={() => onMoveDown(mod)}
               onDelete={() => onDelete(mod)}

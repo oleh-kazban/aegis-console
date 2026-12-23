@@ -8,7 +8,10 @@ import { i18n, notifyApiError, notifySuccess } from '@aegis/web/core';
 import { TASKS_QUERY_KEY } from '../../../core/realtime/task-progress.realtime';
 import { modsQueryKeys, useInvalidateMods } from '../mods.queries';
 
-export function useModMutations(serverId: string, options: { onDeleted?: () => void } = {}) {
+export function useModMutations(
+  serverId: string,
+  options: { onDeleted?: () => void; onReplaced?: () => void } = {},
+) {
   const queryClient = useQueryClient();
   const invalidateMods = useInvalidateMods(serverId);
 
@@ -131,7 +134,54 @@ export function useModMutations(serverId: string, options: { onDeleted?: () => v
     onError: (err: Error) => notifyApiError(err, i18n.t('mods.sync.verifyFailed')),
   });
 
+  const replaceRealFoldersMutation = useMutation({
+    mutationFn: ({ modIds }: { modIds: string[]; remaining: number }) =>
+      apiClient.mods.replaceRealFolders(serverId, { modIds }),
+    onSuccess: ({ results, task, downloadError }, { remaining }) => {
+      options.onReplaced?.();
+      invalidateMods();
+      void queryClient.invalidateQueries({ queryKey: TASKS_QUERY_KEY });
+
+      const done = results.filter(
+        r => r.outcome === 'replaced' || r.outcome === 'awaiting_download',
+      ).length;
+      const skipped = results.filter(r => r.outcome === 'skipped').length;
+      const reasons = new Map<string, number>();
+      for (const r of results) {
+        if (r.outcome === 'failed' || (r.outcome === 'skipped' && r.reason)) {
+          const reason = r.reason ?? r.reasonCode ?? r.outcome;
+          reasons.set(reason, (reasons.get(reason) ?? 0) + 1);
+        }
+      }
+      const lines = [...reasons].map(([reason, count]) =>
+        i18n.t('mods.replace.reasonGroup', { count, reason }),
+      );
+      if (downloadError) lines.push(downloadError);
+
+      if (lines.length > 0) {
+        if (done > 0) lines.unshift(i18n.t('mods.replace.successToast', { count: done }));
+        if (remaining > 0) lines.push(i18n.t('mods.replace.moreRemain', { count: remaining }));
+        if (skipped > 0) lines.push(i18n.t('mods.replace.skipped', { count: skipped }));
+        showToast.error(i18n.t('mods.replace.partialTitle'), lines.join('\n'));
+        return;
+      }
+      const parts = [i18n.t('mods.replace.successToast', { count: done })];
+      if (task) {
+        const downloads = results.filter(r => r.outcome === 'awaiting_download').length;
+        parts.push(i18n.t('mods.replace.downloadStarted', { count: downloads }));
+      }
+      if (skipped > 0) parts.push(i18n.t('mods.replace.skipped', { count: skipped }));
+      if (remaining > 0) parts.push(i18n.t('mods.replace.moreRemain', { count: remaining }));
+      showToast.success(parts[0] ?? '', parts.slice(1).join(' ') || undefined);
+    },
+    onError: (err: Error) => {
+      options.onReplaced?.();
+      notifyApiError(err, i18n.t('mods.replace.failedFallback'));
+    },
+  });
+
   return {
+    replaceRealFoldersMutation,
     toggleMutation,
     markSyncedMutation,
     deleteMutation,

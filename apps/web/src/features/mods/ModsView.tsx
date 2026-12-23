@@ -27,9 +27,13 @@ import { ModsHeader } from './components/ModsHeader';
 import { ModsStatusBanners } from './components/ModsStatusBanners';
 import { ModsTable } from './components/ModsTable';
 import { ModsToolbar } from './components/ModsToolbar';
+import { ReplaceRealFoldersDialog } from './components/ReplaceRealFoldersDialog';
 import { useModMutations } from './hooks/useModMutations';
 import { useModsList } from './hooks/useModsList';
 import { useModsTableState } from './hooks/useModsTableState';
+
+// Matches the `modIds` cap in replaceRealFoldersSchema.
+const REPLACE_REAL_FOLDERS_MAX = 200;
 
 export function ModsView() {
   const { t } = useTranslation();
@@ -42,6 +46,7 @@ export function ModsView() {
   const [editingMod, setEditingMod] = useState<ServerModDto | null>(null);
   const [deletingMod, setDeletingMod] = useState<ServerModDto | null>(null);
   const [deleteWorkshopCache, setDeleteWorkshopCache] = useState(false);
+  const [replacingMods, setReplacingMods] = useState<ServerModDto[] | null>(null);
 
   const serverId = activeServerId ?? '';
   const { isReady: isSteamCmdReady, isWorkshopReady } = useSteamCmdHealth();
@@ -93,13 +98,25 @@ export function ModsView() {
     downloadMutation,
     downloadBatchMutation,
     verifyMutation,
+    replaceRealFoldersMutation,
   } = useModMutations(serverId, {
+    onReplaced: () => setReplacingMods(null),
     onDeleted: () => {
       setDeletingMod(null);
       setDeleteWorkshopCache(false);
     },
   });
 
+  const realFolderMods = mods.filter(m => m.installStatus === 'real_folder');
+  const isReplaceDisabled =
+    isServerLocked || activeModTask !== undefined || replaceRealFoldersMutation.isPending;
+  let replaceDisabledReason: string | undefined;
+  if (isServerLocked) replaceDisabledReason = t('mods.banners.realFoldersLocked');
+  else if (activeModTask) replaceDisabledReason = t('mods.banners.realFoldersBusy');
+  const remainingReal =
+    replacingMods && replacingMods.length > 1
+      ? Math.max(0, realFolderMods.length - replacingMods.length)
+      : 0;
   const sortable = useSortableList({
     items: mods,
     getId: mod => mod.id,
@@ -208,6 +225,12 @@ export function ModsView() {
           isFiltered={isFiltered}
           isCustomSorted={isCustomSorted}
           onResetSort={tableState.resetSort}
+          realFolderCount={realFolderMods.length}
+          isReplaceDisabled={isReplaceDisabled}
+          replaceDisabledReason={replaceDisabledReason}
+          onReplaceRealFolders={() =>
+            setReplacingMods(realFolderMods.slice(0, REPLACE_REAL_FOLDERS_MAX))
+          }
         />
 
         <ModsToolbar
@@ -233,6 +256,7 @@ export function ModsView() {
           hasAnyMods={mods.length > 0}
           isServerLocked={isServerLocked}
           isWorkshopReady={isWorkshopReady}
+          isReplaceDisabled={isReplaceDisabled}
           canReorder={canReorder}
           sortable={sortable}
           stageItems={stageItems}
@@ -242,6 +266,7 @@ export function ModsView() {
           onMarkSynced={mod => markSyncedMutation.mutate(mod)}
           onDownload={mod => downloadMutation.mutate(mod)}
           onVerify={mod => verifyMutation.mutate(mod)}
+          onReplaceRealFolder={mod => setReplacingMods([mod])}
           onMoveUp={mod => sortable.moveItem(mod.id, 'up')}
           onMoveDown={mod => sortable.moveItem(mod.id, 'down')}
           onDelete={mod => {
@@ -284,6 +309,21 @@ export function ModsView() {
           isServerLocked={isServerLocked}
           onClose={() => setEditingMod(null)}
         />
+
+        {replacingMods && (
+          <ReplaceRealFoldersDialog
+            mods={replacingMods}
+            isLoading={replaceRealFoldersMutation.isPending}
+            remaining={remainingReal}
+            onConfirm={() =>
+              replaceRealFoldersMutation.mutate({
+                modIds: replacingMods.map(m => m.id),
+                remaining: remainingReal,
+              })
+            }
+            onCancel={() => setReplacingMods(null)}
+          />
+        )}
 
         {deletingMod && (
           <Confirmation
