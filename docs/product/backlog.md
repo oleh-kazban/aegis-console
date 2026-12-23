@@ -2091,7 +2091,7 @@
 - **Parent**: `DSM-00118`
 - **Depends On**: `DSM-00162`
 - **High-Level Requirements**:
-  `POST /api/v1/servers/:id/backups` archives the mission persistence (`storage_*`) of a stopped server into `manager-data/backups/<serverId>/` with a timestamped name, and `GET` lists them; a running server is refused with a dedicated error code.
+  `POST /api/v1/servers/:id/backups` archives the mission folder, `profiles/` and configuration of a stopped server ([backups](backups.md)) into `manager-data/backups/servers/<serverId>/` with a timestamped name, and `GET` lists them; a running server is refused with a dedicated error code.
 - **Scope Boundaries**:
   - **Included**: Archive writer, create and list endpoints, contract, tests.
   - **Excluded / Deferred**: Other scopes (`DSM-00218`); live snapshots of a running server.
@@ -2106,7 +2106,7 @@
 - **Parent**: `DSM-00118`
 - **Depends On**: `DSM-00214`
 - **High-Level Requirements**:
-  `/settings/backups` lists a server's backups (date, scope, size) with a "Back up now" action and result toasts; the action is disabled with a reason while the server runs.
+  `/settings/backups` lists a server's backups (date, size, file count) with a "Back up now" action and result toasts; the action is disabled with a reason while the server runs.
 - **Scope Boundaries**:
   - **Included**: View, action, states, tests.
   - **Excluded / Deferred**: Download, delete, restore.
@@ -2136,7 +2136,7 @@
 - **Parent**: `DSM-00118`
 - **Depends On**: `DSM-00215`
 - **High-Level Requirements**:
-  Operators delete a backup after confirmation; only files inside the backup directory can be deleted.
+  Operators delete one backup, or several selected ones, after confirmation; only files inside the backup directory can be deleted.
 - **Scope Boundaries**:
   - **Included**: Endpoint with path guard, confirmation, toasts, tests.
   - **Excluded / Deferred**: Retention (`DSM-00220`).
