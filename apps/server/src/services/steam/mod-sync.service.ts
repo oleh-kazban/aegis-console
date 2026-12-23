@@ -43,7 +43,7 @@ import {
 } from './mod-failure';
 import type { SteamHealthService } from './steam-health.service';
 import { type SteamRunnerService, steamRunnerService } from './steam-runner.service';
-import { parseSteamCmdProgressLine } from './steamcmd-output-parser';
+import { parseSteamCmdProgressLines, type SteamCmdProgressEvent } from './steamcmd-output-parser';
 import { assertServerIdleForSteamCmdTask } from './task-start-guard';
 
 /** The slice of a pino logger the batch outcome log needs. */
@@ -139,13 +139,17 @@ export class ModSyncService {
           enabled: m.enabled,
           loadTarget: m.loadTarget,
           trackedKeyNames: trackedKeys.get(m.id),
+          workshop: true,
         });
         const outdated =
           !m.syncedWorkshopUpdatedAt ||
           Boolean(
             m.remoteUpdatedAt && m.remoteUpdatedAt.getTime() > m.syncedWorkshopUpdatedAt.getTime(),
           );
-        return diskStatus !== MOD_INSTALL_STATUS.INSTALLED || outdated;
+        const present =
+          diskStatus === MOD_INSTALL_STATUS.INSTALLED ||
+          diskStatus === MOD_INSTALL_STATUS.REAL_FOLDER;
+        return !present || outdated;
       });
     }
 
@@ -250,7 +254,7 @@ export class ModSyncService {
     });
   }
 
-  private async assertPreconditions(
+  public async assertPreconditions(
     server: Server,
     workshopIds: string[],
   ): Promise<{ settings: SteamSettings; workshopRoot: string }> {
@@ -493,10 +497,28 @@ export class ModSyncService {
     batch: ModBatchProgress;
     onProgress: TaskRunContext['updateProgress'];
   }): void {
-    const { line, validate, modByWorkshopId, batch, onProgress } = params;
-    const event = parseSteamCmdProgressLine(line);
-    if (!event || !('workshopId' in event)) return;
+    const { line } = params;
+    for (const event of parseSteamCmdProgressLines(line)) {
+      if ('workshopId' in event) this.handleWorkshopEvent(params, event);
+    }
+  }
 
+  private handleWorkshopEvent(
+    params: {
+      server: Server;
+      workshopRoot: string;
+      workshopAppId: number;
+      validate: boolean;
+      modByWorkshopId: ReadonlyMap<string, ServerMod & { workshopId: string }>;
+      batch: ModBatchProgress;
+      onProgress: TaskRunContext['updateProgress'];
+    },
+    event: Extract<
+      SteamCmdProgressEvent,
+      { kind: 'workshop_start' | 'workshop_success' | 'workshop_error' }
+    >,
+  ): void {
+    const { validate, modByWorkshopId, batch, onProgress } = params;
     const phase = validate ? 'verifying' : 'downloading';
     const label = modByWorkshopId.get(event.workshopId)?.name ?? event.workshopId;
     const patch = () => ({ phase, ...batch.progressPatch() });

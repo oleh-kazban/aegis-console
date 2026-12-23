@@ -199,6 +199,7 @@ export class ModService {
         enabled: row.enabled,
         loadTarget: row.loadTarget,
         trackedKeyNames: trackedKeyMap.get(row.id),
+        workshop: row.sourceType === MOD_SOURCE_TYPE.WORKSHOP,
       });
       const canDeleteWorkshopCache =
         row.sourceType === MOD_SOURCE_TYPE.WORKSHOP &&

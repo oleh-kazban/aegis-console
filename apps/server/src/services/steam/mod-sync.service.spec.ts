@@ -1,4 +1,5 @@
 import { eq } from 'drizzle-orm';
+import { EventEmitter } from 'node:events';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -19,6 +20,19 @@ import { REASON_TEXT } from './mod-failure';
 import { type ModSyncLogger, ModSyncService } from './mod-sync.service';
 import { SteamHealthService } from './steam-health.service';
 import type { SteamRunnerService } from './steam-runner.service';
+import { runSteamCmdSession } from './steamcmd-session';
+
+const mockSpawn = vi.hoisted(() => vi.fn());
+
+// The end-to-end line test runs the real session code against a fake SteamCMD process.
+vi.mock('./steamcmd-console', async () => ({
+  spawnInConsole: (await import('node:child_process')).spawn,
+}));
+vi.mock('node:child_process', async importOriginal => ({
+  ...(await importOriginal<typeof import('node:child_process')>()),
+  spawn: mockSpawn,
+}));
+vi.mock('./steamcmd-log-tail', () => ({ startSteamCmdLogTail: () => vi.fn() }));
 
 describe('ModSyncService', () => {
   let tmpDir: string;
@@ -569,6 +583,26 @@ describe('ModSyncService', () => {
       }
     });
 
+    it('treats a real folder as present: skips it unless outdated, and still downloads a missing mod', async () => {
+      const { dbInst, server, addMod, service, sessions, taskRegistry } = harness();
+      try {
+        addMod(1, { syncedWorkshopUpdatedAt: NOW, remoteUpdatedAt: NOW }); // real folder, current
+        addMod(2, { syncedWorkshopUpdatedAt: NOW, remoteUpdatedAt: LATER }); // real folder, outdated
+        addMod(3, { syncedWorkshopUpdatedAt: NOW, remoteUpdatedAt: NOW }); // nothing on disk
+        mount('@Mod1');
+        mount('@Mod2');
+
+        const task = await service.downloadBatch(server, { scope: 'missing_and_outdated' });
+        await vi.waitFor(() => expect(taskRegistry.get(task.id)?.state).not.toBe('running'));
+
+        expect(
+          sessions[0].commands.filter((_, i) => i % 3 === 2).sort((a, b) => a.localeCompare(b)),
+        ).toEqual(['200', '300']);
+      } finally {
+        dbInst.close();
+      }
+    });
+
     it('refuses with 400 when no mod is missing or outdated', async () => {
       const { dbInst, server, addMod, service, runner } = harness();
       try {
@@ -771,6 +805,91 @@ describe('ModSyncService', () => {
           h.dbInst.close();
         }
       }
+
+      it('finishes every mod when a start and its success arrive joined in one line', async () => {
+        const { task } = await runBatch({
+          count: 3,
+          lines: [1, 2, 3].map(n => `Downloading item ${n}00 ...\r${okLine(n)} (5 bytes)`),
+        });
+
+        expect(task).toMatchObject({ state: 'succeeded' });
+        expect(task?.partial).toBeFalsy();
+        expect(task?.progress.items?.map(i => i.reasonCode)).not.toContain('NO_RESULT');
+        expect(task?.progress).toMatchObject({ completedItems: 3, percent: 100 });
+      });
+
+      it('finishes a mod from raw SteamCMD chunks split on a lone \\r through the real line splitting', async () => {
+        const { task } = await runBatch({
+          count: 1,
+          onHarness: h => {
+            vi.mocked(h.runner.runSession).mockImplementationOnce(async ({ onLine }) => {
+              const child = Object.assign(new EventEmitter(), {
+                stdin: Object.assign(new EventEmitter(), { write: vi.fn(), writable: true }),
+                stdout: new EventEmitter(),
+                stderr: new EventEmitter(),
+                kill: vi.fn(),
+              });
+              mockSpawn.mockReturnValue(child);
+              const session = runSteamCmdSession({
+                binaryPath: 'steamcmd',
+                args: [],
+                accountSignIn: false,
+                onLine,
+              });
+              child.stdout.emit('data', Buffer.from('Downloading item 100 ...'));
+              child.stdout.emit(
+                'data',
+                Buffer.from('\rSuccess. Downloaded item 100 to "x" (5 bytes) \r\n'),
+              );
+              child.emit('close', 0);
+              const result = await session.done;
+              return { code: 0, output: '', cancelled: false, stalled: false, ...result };
+            });
+          },
+        });
+
+        expect(task).toMatchObject({ state: 'succeeded' });
+        expect(task?.progress.items?.map(i => i.reasonCode)).not.toContain('NO_RESULT');
+        expect(task?.progress).toMatchObject({ completedItems: 1, percent: 100 });
+      });
+
+      it('finishes 22 mods whose start and success arrive joined, at 100 percent', async () => {
+        const { task } = await runBatch({
+          count: 22,
+          lines: Array.from(
+            { length: 22 },
+            (_, i) => `Downloading item ${i + 1}00 ...\r${okLine(i + 1)}`,
+          ),
+        });
+
+        expect(task).toMatchObject({ state: 'succeeded' });
+        expect(task?.partial).toBeFalsy();
+        expect(task?.progress).toMatchObject({ completedItems: 22, percent: 100 });
+        expect(task?.progress.items?.map(i => i.reasonCode)).not.toContain('NO_RESULT');
+      });
+
+      it('settles A and starts B when the start of B follows the success of A in one line', async () => {
+        const { task } = await runBatch({
+          count: 2,
+          lines: [`${okLine(1)}\rDownloading item 200 ...`, okLine(2)],
+        });
+
+        expect(task).toMatchObject({ state: 'succeeded' });
+        expect(task?.progress).toMatchObject({ completedItems: 2, percent: 100 });
+      });
+
+      it('records a failure from an error event joined after a start', async () => {
+        const { task } = await runBatch({
+          count: 2,
+          lines: [
+            'Downloading item 100 ...\rERROR! Download item 100 failed (Timeout).',
+            okLine(2),
+          ],
+        });
+
+        expect(task?.progress.items?.[0]).toMatchObject({ outcome: 'failed', reason: 'Timeout' });
+        expect(task?.progress).toMatchObject({ completedItems: 2 });
+      });
 
       it('groups real-folder failures by reason with three names and "and N more" (AC-1)', async () => {
         const { task } = await runBatch({ count: 5, real: [2, 3, 4, 5] });

@@ -94,6 +94,28 @@ describe('Mods Endpoint (libs/api-client)', () => {
     );
   });
 
+  it('replaces real folders via POST /api/v1/servers/:id/mods/replace-real-folders', async () => {
+    const response = {
+      results: [{ modId: MOD_ID, name: 'CF', folderName: '@CF', outcome: 'replaced' }],
+    };
+    const fetchSpy = mockJsonFetch(response);
+    const dto = { modIds: [MOD_ID] };
+
+    const res = await mods.replaceRealFolders(SERVER_ID, dto);
+    expect(res.results[0]?.outcome).toBe('replaced');
+    expect(fetchSpy).toHaveBeenCalledWith(
+      `https://test-server/api/v1/servers/${SERVER_ID}/mods/replace-real-folders`,
+      expect.objectContaining({ method: 'POST', body: JSON.stringify(dto) }),
+    );
+  });
+
+  it('rejects a replace response with an unknown outcome', async () => {
+    mockJsonFetch({ results: [{ modId: MOD_ID, name: 'CF', folderName: '@CF', outcome: 'x' }] });
+    await expect(mods.replaceRealFolders(SERVER_ID, { modIds: [MOD_ID] })).rejects.toBeInstanceOf(
+      ValidationError,
+    );
+  });
+
   it('adds a single mod via POST /api/v1/servers/:id/mods', async () => {
     const fetchSpy = mockJsonFetch(sampleModDto, 201);
     const dto = {

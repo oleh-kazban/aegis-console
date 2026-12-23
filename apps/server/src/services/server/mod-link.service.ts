@@ -222,15 +222,149 @@ export function unlinkServerMod(
   return true;
 }
 
-/** Probes `<installPath>/@<folderName>` and `<installPath>/keys/` for a mod's on-disk status. */
+export type ModBackupReasonCode = 'STORAGE_PATH_INVALID' | 'NOT_A_REAL_FOLDER' | 'BACKUP_FAILED';
+
+/** A backup or restore failure with its per-mod reason code; the message may hold paths (log only). */
+export class ModBackupError extends ServiceError {
+  constructor(
+    errorCode: ApiErrorCode,
+    message: string,
+    readonly reasonCode: ModBackupReasonCode,
+  ) {
+    super(400, errorCode, message);
+    this.name = 'ModBackupError';
+  }
+}
+
+const MAX_BACKUP_COUNTER = 99;
+
+function backupTimestamp(now: Date): string {
+  const p = (n: number, len = 2) => String(n).padStart(len, '0');
+  return (
+    `${p(now.getFullYear(), 4)}${p(now.getMonth() + 1)}${p(now.getDate())}` +
+    `-${p(now.getHours())}${p(now.getMinutes())}${p(now.getSeconds())}`
+  );
+}
+
+export interface BackupRealModFolderOptions {
+  installPath: string;
+  folderName: string;
+  now?: Date;
+  platform?: NodeJS.Platform;
+}
+
+/**
+ * Renames the real directory `<installPath>/<folderName>` to `<folderName>.bak-<yyyymmdd-hhmmss>`
+ * (`-2`..`-99` when taken). Rename only: nothing is deleted or overwritten. Synchronous, so a caller
+ * can hold its guards across the rename.
+ */
+export function backupRealModFolder(options: BackupRealModFolderOptions): {
+  backupName: string;
+  backupPath: string;
+  linkPath: string;
+} {
+  const platform = options.platform ?? process.platform;
+  const folderName = options.folderName.trim();
+  if (!modFolderNameSchema.safeParse(folderName).success) {
+    throw new ModBackupError(
+      'STORAGE_PATH_INVALID',
+      `Invalid mod folder name '${folderName}'.`,
+      'STORAGE_PATH_INVALID',
+    );
+  }
+  const installReal = safeRealpath(options.installPath);
+  if (!installReal) {
+    throw new ModBackupError(
+      'STORAGE_PATH_INVALID',
+      `Server install path does not exist: '${options.installPath}'.`,
+      'STORAGE_PATH_INVALID',
+    );
+  }
+  const linkPath = path.join(installReal, folderName);
+  /* v8 ignore if -- @preserve: defence in depth, unreachable after modFolderNameSchema */
+  if (
+    path.dirname(linkPath) !== installReal ||
+    !isPathContainedWithin(linkPath, installReal, platform, false)
+  ) {
+    throw new ModBackupError(
+      'STORAGE_PATH_INVALID',
+      `Mod folder is not a direct child of the install directory: '${folderName}'.`,
+      'STORAGE_PATH_INVALID',
+    );
+  }
+  const existing = safeLstat(linkPath);
+  if (!existing.exists || existing.stat.isSymbolicLink() || !existing.stat.isDirectory()) {
+    throw new ModBackupError(
+      'VALIDATION_FAILED',
+      `'${folderName}' is not a real folder.`,
+      'NOT_A_REAL_FOLDER',
+    );
+  }
+
+  const base = `${folderName}.bak-${backupTimestamp(options.now ?? new Date())}`;
+  for (let counter = 1; counter <= MAX_BACKUP_COUNTER; counter++) {
+    const backupName = counter === 1 ? base : `${base}-${counter}`;
+    const backupPath = path.join(installReal, backupName);
+    if (safeLstat(backupPath).exists) continue;
+    try {
+      fs.renameSync(linkPath, backupPath);
+    } catch (err) {
+      throw new ModBackupError(
+        'VALIDATION_FAILED',
+        `Could not rename '${linkPath}' to '${backupName}': ${err instanceof Error ? err.message : String(err)}`,
+        'BACKUP_FAILED',
+      );
+    }
+    return { backupName, backupPath, linkPath };
+  }
+  throw new ModBackupError(
+    'VALIDATION_FAILED',
+    `No free backup name for '${folderName}' (tried ${MAX_BACKUP_COUNTER}).`,
+    'BACKUP_FAILED',
+  );
+}
+
+/** Renames a backup back to `linkPath`, only when `linkPath` is absent and the backup is a directory. */
+export function restoreModFolderBackup(linkPath: string, backupPath: string): void {
+  if (safeLstat(linkPath).exists) {
+    throw new ModBackupError(
+      'VALIDATION_FAILED',
+      `Cannot restore backup '${path.basename(backupPath)}': '${linkPath}' already exists.`,
+      'BACKUP_FAILED',
+    );
+  }
+  const backup = safeLstat(backupPath);
+  if (!backup.exists || !backup.stat.isDirectory()) {
+    throw new ModBackupError(
+      'VALIDATION_FAILED',
+      `Backup '${path.basename(backupPath)}' is not a directory.`,
+      'BACKUP_FAILED',
+    );
+  }
+  try {
+    fs.renameSync(backupPath, linkPath);
+  } catch (err) {
+    throw new ModBackupError(
+      'VALIDATION_FAILED',
+      `Restore failed; the original folder is kept as '${path.basename(backupPath)}': ${err instanceof Error ? err.message : String(err)}`,
+      'BACKUP_FAILED',
+    );
+  }
+}
+
+/**
+ * Probes `<installPath>/@<folderName>` and `<installPath>/keys/` for a mod's on-disk status.
+ * With `workshop`, a real (non-link) directory reports `real_folder`.
+ */
 export function probeModInstallStatus(params: {
   installPath: string;
   folderName: string;
   enabled: boolean;
   loadTarget: ModLoadTarget;
   trackedKeyNames?: readonly string[];
+  workshop?: boolean;
 }): ModInstallStatus {
-  const { installPath, folderName, enabled, loadTarget, trackedKeyNames } = params;
+  const { installPath, folderName, enabled, loadTarget, trackedKeyNames, workshop } = params;
   const trimmed = folderName.trim();
   if (!trimmed || !path.isAbsolute(installPath)) {
     return MOD_INSTALL_STATUS.MISSING;
@@ -240,6 +374,10 @@ export function probeModInstallStatus(params: {
   const lstat = safeLstat(linkPath);
   if (!lstat.exists) {
     return MOD_INSTALL_STATUS.MISSING;
+  }
+
+  if (workshop && lstat.stat.isDirectory() && !lstat.stat.isSymbolicLink()) {
+    return MOD_INSTALL_STATUS.REAL_FOLDER;
   }
 
   const stat = safeStat(linkPath);

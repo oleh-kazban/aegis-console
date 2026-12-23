@@ -62,6 +62,7 @@ import {
   type ReadinessProbe,
   ServerLifecycleService,
 } from '../services/server/server-lifecycle.service';
+import { ModReplaceService } from '../services/steam/mod-replace.service';
 import { ModSyncService } from '../services/steam/mod-sync.service';
 import { ServerUpdateService } from '../services/steam/server-update.service';
 import { SteamHealthService } from '../services/steam/steam-health.service';
@@ -150,9 +151,16 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
   app.decorate('serverDzConfig', serverDzConfig);
   const steamHealth = new SteamHealthService(dbInstance.db);
   app.decorate('steamHealth', steamHealth);
+  const modSync = new ModSyncService({
+    db: dbInstance.db,
+    steamHealth,
+    taskRegistry,
+    logger: app.log,
+  });
+  app.decorate('modSync', modSync);
   app.decorate(
-    'modSync',
-    new ModSyncService({ db: dbInstance.db, steamHealth, taskRegistry, logger: app.log }),
+    'modReplace',
+    new ModReplaceService({ db: dbInstance.db, taskRegistry, modSync, logger: app.log }),
   );
   app.decorate(
     'serverUpdate',

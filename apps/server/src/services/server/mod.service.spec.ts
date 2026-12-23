@@ -223,6 +223,36 @@ describe('ModService', () => {
       expect(flags).toEqual({ [M_A]: true, [M_B]: false, [M_C]: false });
     });
 
+    it('getList reports real_folder for a real Workshop folder, but not for a local mod or a link', () => {
+      const installPath = fs.mkdtempSync(path.join(os.tmpdir(), 'aegis-mod-list-'));
+      try {
+        dbInstance.db.update(servers).set({ installPath }).where(eq(servers.id, SERVER_ID)).run();
+        seedWorkshop(M_A, '100', 0, '@RealWorkshop');
+        seedWorkshop(M_B, '200', 1, '@Linked');
+        seedMod(M_C, {
+          sourceType: MOD_SOURCE_TYPE.LOCAL,
+          loadOrder: 2,
+          folderName: '@RealLocal',
+        });
+        fs.mkdirSync(path.join(installPath, '@RealWorkshop'));
+        fs.mkdirSync(path.join(installPath, '@RealLocal'));
+        fs.mkdirSync(path.join(installPath, 'target'));
+        fs.symlinkSync(
+          path.join(installPath, 'target'),
+          path.join(installPath, '@Linked'),
+          'junction',
+        );
+
+        const status = Object.fromEntries(
+          service.getList(SERVER_ID).mods.map(m => [m.id, m.installStatus]),
+        );
+
+        expect(status).toEqual({ [M_A]: 'real_folder', [M_B]: 'installed', [M_C]: 'installed' });
+      } finally {
+        fs.rmSync(installPath, { recursive: true, force: true });
+      }
+    });
+
     it('exportPreset lists enabled workshop mods only, split by load target, without local mods', () => {
       seedMod(M_A, { workshopId: '100', name: 'A', loadOrder: 0 });
       seedMod(M_B, {

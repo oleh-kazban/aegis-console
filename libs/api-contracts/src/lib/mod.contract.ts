@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+import { backgroundTaskSchema } from './task.contract';
+
 export const MOD_SOURCE_TYPE = {
   WORKSHOP: 'workshop',
   LOCAL: 'local',
@@ -47,6 +49,8 @@ export const MOD_INSTALL_STATUS = {
   MISSING: 'missing',
   BROKEN_LINK: 'broken_link',
   KEY_MISSING: 'key_missing',
+  /** A Workshop mod whose `@folder` is a real directory, not a link (blocks Workshop linking). */
+  REAL_FOLDER: 'real_folder',
 } as const;
 
 export const MOD_INSTALL_STATUS_VALUES = [
@@ -54,6 +58,7 @@ export const MOD_INSTALL_STATUS_VALUES = [
   MOD_INSTALL_STATUS.MISSING,
   MOD_INSTALL_STATUS.BROKEN_LINK,
   MOD_INSTALL_STATUS.KEY_MISSING,
+  MOD_INSTALL_STATUS.REAL_FOLDER,
 ] as const;
 
 export const modInstallStatusSchema = z.enum(MOD_INSTALL_STATUS_VALUES);
@@ -319,3 +324,27 @@ export const verifyServerModsSchema = z.object({
   modId: z.uuid().optional(),
 });
 export type VerifyServerModsDto = z.input<typeof verifyServerModsSchema>;
+
+export const replaceRealFoldersSchema = z.object({
+  modIds: z.array(z.uuid()).min(1).max(200),
+});
+export type ReplaceRealFoldersDto = z.input<typeof replaceRealFoldersSchema>;
+
+export const replaceRealFolderItemSchema = z.object({
+  modId: z.string(),
+  name: z.string(),
+  folderName: z.string(),
+  outcome: z.enum(['replaced', 'awaiting_download', 'skipped', 'failed']),
+  /** Sibling folder name only, never a path. */
+  backupName: z.string().optional(),
+  reasonCode: z.string().optional(),
+  reason: z.string().max(300).optional(),
+});
+export type ReplaceRealFolderItemDto = z.infer<typeof replaceRealFolderItemSchema>;
+
+export const replaceRealFoldersResponseSchema = z.object({
+  results: z.array(replaceRealFolderItemSchema),
+  task: backgroundTaskSchema.optional(),
+  downloadError: z.string().optional(),
+});
+export type ReplaceRealFoldersResponseDto = z.infer<typeof replaceRealFoldersResponseSchema>;

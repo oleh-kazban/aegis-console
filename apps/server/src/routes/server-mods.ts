@@ -12,6 +12,7 @@ import {
   importServerModsSchema,
   modIdParamSchema,
   reorderServerModsSchema,
+  replaceRealFoldersSchema,
   updateServerModSchema,
   verifyServerModsSchema,
 } from '@aegis/api-contracts';
@@ -246,6 +247,25 @@ export const registerServerModsRoutes: FastifyPluginAsync = async fastify => {
       try {
         const task = await fastify.modSync.downloadBatch(server, body);
         return reply.status(202).send({ task });
+      } catch (err) {
+        return sendServiceFailure(reply, err);
+      }
+    },
+  );
+
+  // POST /api/v1/servers/:id/mods/replace-real-folders
+  fastify.post<{ Params: { id: string } }>(
+    '/:id/mods/replace-real-folders',
+    { onRequest: [fastify.authenticate, requireAdmin] },
+    async (request, reply) => {
+      const server = resolveServerByIdOrSendError(fastify, request.params, reply);
+      if (!server) return;
+
+      const body = parseOrSend(reply, replaceRealFoldersSchema, request.body);
+      if (!body) return;
+
+      try {
+        return reply.send(await fastify.modReplace.replace(server, body.modIds));
       } catch (err) {
         return sendServiceFailure(reply, err);
       }

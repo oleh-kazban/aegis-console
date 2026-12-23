@@ -13,6 +13,9 @@ import {
   type ModPresetDto,
   modPresetSchema,
   type ReorderServerModsDto,
+  type ReplaceRealFoldersDto,
+  type ReplaceRealFoldersResponseDto,
+  replaceRealFoldersResponseSchema,
   type ServerModDto,
   serverModSchema,
   type ServerModsListResponseDto,
@@ -93,6 +96,16 @@ export function createModsEndpoint(client: HttpClient) {
 
     verify: (serverId: string, dto?: VerifyServerModsDto): Promise<TaskAcceptedResponseDto> =>
       client.post(`/api/v1/servers/${serverId}/mods/verify`, taskAcceptedResponseSchema, dto ?? {}),
+
+    replaceRealFolders: (
+      serverId: string,
+      dto: ReplaceRealFoldersDto,
+    ): Promise<ReplaceRealFoldersResponseDto> =>
+      client.post(
+        `/api/v1/servers/${serverId}/mods/replace-real-folders`,
+        replaceRealFoldersResponseSchema,
+        dto,
+      ),
 
     importPreset: (
       serverId: string,
