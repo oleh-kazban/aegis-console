@@ -32,6 +32,7 @@ function makeMod(overrides: Partial<ServerModDto>): ServerModDto {
     name: 'Community Framework',
     sizeBytes: null,
     remoteUpdatedAt: NOW_ISO,
+    remoteCheckedAt: null,
     syncedWorkshopUpdatedAt: NOW_ISO,
     lastSyncedAt: NOW_ISO,
     syncStatus: 'up_to_date',

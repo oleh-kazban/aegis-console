@@ -49,6 +49,7 @@ function makeMod(id: string, name: string, loadOrder: number): ServerModDto {
     name,
     sizeBytes: 1024,
     remoteUpdatedAt: NOW_ISO,
+    remoteCheckedAt: null,
     syncedWorkshopUpdatedAt: NOW_ISO,
     lastSyncedAt: NOW_ISO,
     syncStatus: 'up_to_date',

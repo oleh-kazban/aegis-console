@@ -70,6 +70,7 @@ import { ModSyncService } from '../services/steam/mod-sync.service';
 import { ServerUpdateService } from '../services/steam/server-update.service';
 import { SteamHealthService } from '../services/steam/steam-health.service';
 import { SteamSettingsService } from '../services/steam/steam-settings.service';
+import { steamWorkshopService } from '../services/steam/steam-workshop.service';
 import { BackgroundTaskRegistry } from '../services/tasks/task-registry.service';
 import { ServerTelemetryService } from '../services/telemetry/server-telemetry.service';
 import { MapPackService } from '../services/world/map-pack.service';
@@ -203,6 +204,7 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
     steamHealth,
     taskRegistry,
     logger: app.log,
+    workshop: steamWorkshopService,
   });
   app.decorate('modSync', modSync);
   app.decorate(

@@ -14,6 +14,7 @@ const row: ServerMod = {
   name: 'CF',
   sizeBytes: 1048576,
   remoteUpdatedAt: new Date('2026-11-03T08:00:00.000Z'),
+  remoteCheckedAt: new Date('2026-11-03T09:00:00.000Z'),
   syncedWorkshopUpdatedAt: new Date('2026-11-02T08:00:00.000Z'),
   lastSyncedAt: new Date('2026-11-02T09:00:00.000Z'),
   enabled: true,
@@ -36,6 +37,7 @@ describe('mod mapper wire JSON (R-DATE-3)', () => {
         name: 'CF',
         sizeBytes: 1048576,
         remoteUpdatedAt: '2026-11-03T08:00:00.000Z',
+        remoteCheckedAt: '2026-11-03T09:00:00.000Z',
         syncedWorkshopUpdatedAt: '2026-11-02T08:00:00.000Z',
         lastSyncedAt: '2026-11-02T09:00:00.000Z',
         syncStatus: 'update_available',
@@ -51,11 +53,13 @@ describe('mod mapper wire JSON (R-DATE-3)', () => {
     const dto = toServerModDto({
       ...row,
       remoteUpdatedAt: null,
+      remoteCheckedAt: null,
       syncedWorkshopUpdatedAt: null,
       lastSyncedAt: null,
     });
 
     expect(dto.remoteUpdatedAt).toBeNull();
+    expect(dto.remoteCheckedAt).toBeNull();
     expect(dto.syncedWorkshopUpdatedAt).toBeNull();
     expect(dto.lastSyncedAt).toBeNull();
   });

@@ -81,7 +81,7 @@ export const modsEnUS = {
     sizeBytes: 'Size',
     syncStatus: 'Sync Status',
     remoteUpdatedAt: 'Workshop Updated',
-    lastSyncedAt: 'Last Synced',
+    lastSyncedAt: 'Last installed',
     createdAt: 'Added',
     enabled: 'Enabled',
     actions: 'Actions',
@@ -91,6 +91,8 @@ export const modsEnUS = {
     updateAvailable: 'Update available',
     notSynced: 'Not synced',
     local: 'Local',
+    lastChecked: 'Last checked: {{value}}',
+    neverChecked: 'never',
   },
   targets: {
     clientServer: 'Client & Server',

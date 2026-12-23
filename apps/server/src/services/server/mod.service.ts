@@ -110,6 +110,7 @@ function buildNewWorkshopModRow(
     name: input.name,
     sizeBytes: input.sizeBytes,
     remoteUpdatedAt: input.remoteUpdatedAt,
+    remoteCheckedAt: input.remoteUpdatedAt ? now : null,
     syncedWorkshopUpdatedAt: input.markInstalled ? (input.remoteUpdatedAt ?? now) : null,
     lastSyncedAt: input.markInstalled ? now : null,
     enabled: input.enabled,
@@ -298,6 +299,7 @@ export class ModService {
         name: data.name,
         sizeBytes: data.sourceType === MOD_SOURCE_TYPE.WORKSHOP ? (data.sizeBytes ?? null) : null,
         remoteUpdatedAt,
+        remoteCheckedAt: remoteUpdatedAt ? now : null,
         syncedWorkshopUpdatedAt: markInstalled ? (remoteUpdatedAt ?? now) : null,
         lastSyncedAt: markInstalled ? now : null,
         enabled: data.enabled,
@@ -579,36 +581,64 @@ export class ModService {
         .map(m => m.workshopId)
         .filter((id): id is string => Boolean(id));
 
-      try {
-        const metadataMap = await this.workshop().fetchPublishedFileMetadataMap(workshopIds);
-        const updateMetadata = this.deps.sqlite.transaction(() => {
-          const now = new Date();
-          for (const mod of workshopMods) {
-            const meta = mod.workshopId ? metadataMap.get(mod.workshopId) : undefined;
-            if (!meta) continue;
-            this.deps.db
-              .update(serverMods)
-              .set({
-                sizeBytes: meta.sizeBytes ?? mod.sizeBytes,
-                remoteUpdatedAt: meta.remoteUpdatedAt ?? mod.remoteUpdatedAt,
-                updatedAt: now,
-              })
-              .where(eq(serverMods.id, mod.id))
-              .run();
-          }
-        });
-        updateMetadata();
-      } catch (err) {
-        if (err instanceof SteamWorkshopError) {
-          throw new ServiceError(err.statusCode, err.errorCode, err.message, {
-            params: err.params,
-          });
-        }
-        throw err;
-      }
+      const metadataMap = await this.fetchWorkshopMetadata(workshopIds);
+      this.applyWorkshopMetadata(workshopMods, metadataMap);
     }
 
     return this.getList(server.id);
+  }
+
+  private async fetchWorkshopMetadata(
+    workshopIds: string[],
+  ): Promise<Map<string, PublishedFileMetadata>> {
+    try {
+      return await this.workshop().fetchPublishedFileMetadataMap(workshopIds);
+    } catch (err) {
+      if (err instanceof SteamWorkshopError) {
+        throw new ServiceError(err.statusCode, err.errorCode, err.message, {
+          params: err.params,
+        });
+      }
+      throw err;
+    }
+  }
+
+  private applyWorkshopMetadata(
+    mods: ServerMod[],
+    metadataMap: Map<string, PublishedFileMetadata>,
+  ): void {
+    this.deps.sqlite.transaction(() => {
+      const now = new Date();
+      for (const mod of mods) {
+        const meta = mod.workshopId ? metadataMap.get(mod.workshopId) : undefined;
+        if (!meta) continue;
+        this.deps.db
+          .update(serverMods)
+          .set({
+            sizeBytes: meta.sizeBytes ?? mod.sizeBytes,
+            remoteUpdatedAt: meta.remoteUpdatedAt ?? mod.remoteUpdatedAt,
+            remoteCheckedAt: now,
+            updatedAt: now,
+          })
+          .where(eq(serverMods.id, mod.id))
+          .run();
+      }
+    })();
+  }
+
+  /** Refreshes one Workshop mod from Steam before a manual "mark synced"; throws when Steam gives no data. */
+  async refreshWorkshopMod(mod: ServerMod): Promise<ServerMod> {
+    if (mod.sourceType !== MOD_SOURCE_TYPE.WORKSHOP || !mod.workshopId) return mod;
+    const metadataMap = await this.fetchWorkshopMetadata([mod.workshopId]);
+    if (!metadataMap.get(mod.workshopId)?.remoteUpdatedAt) {
+      throw new ServiceError(
+        502,
+        'STEAM_WORKSHOP_API_ERROR',
+        'Steam returned no data for this Workshop item, so it cannot be marked as synced.',
+      );
+    }
+    this.applyWorkshopMetadata([mod], metadataMap);
+    return this.deps.db.select().from(serverMods).where(eq(serverMods.id, mod.id)).get() ?? mod;
   }
 
   private workshop(): Pick<SteamWorkshopService, 'fetchPublishedFileMetadataMap'> {
@@ -757,6 +787,7 @@ export class ModService {
       if (item.metadata) {
         patch.sizeBytes = item.metadata.sizeBytes;
         patch.remoteUpdatedAt = item.metadata.remoteUpdatedAt;
+        patch.remoteCheckedAt = now;
       }
       if (Object.keys(patch).length > 0) {
         db.update(serverMods)
