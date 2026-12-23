@@ -239,7 +239,7 @@ export class ServerBackupService {
     const backups: ServerBackupDto[] = [];
     for (const name of names
       .filter(entry => SERVER_BACKUP_ID_REGEX.test(entry))
-      .sort()
+      .sort((a, b) => a.localeCompare(b))
       .reverse()) {
       const filePath = path.join(dir, name);
       // Deleted between the folder listing and here.

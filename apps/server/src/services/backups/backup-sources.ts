@@ -100,7 +100,7 @@ export async function scanBackupSources(
       throw unreadable(name, err);
     });
     const next = new Set(ancestors).add(real);
-    for (const child of children.sort()) {
+    for (const child of children.sort((a, b) => a.localeCompare(b))) {
       if (child.startsWith(PROBE_FILE_PREFIX)) continue;
       await visit(path.join(logicalPath, child), skip, next);
     }
