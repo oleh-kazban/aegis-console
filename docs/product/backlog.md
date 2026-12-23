@@ -282,7 +282,7 @@
 | `DSM-00387` | Log Rotation & Archiving card on `/maintenance`                                          | `Story` | `P1 (High)`     | `DONE`      | `DSM-00383`, `DSM-00384`, `DSM-00385`                           |
 | `DSM-00388` | Storage summary badge on `/logs` linking to `/maintenance`                               | `Story` | `P3 (Low)`      | `DONE`      | `DSM-00383`, `DSM-00387`                                        |
 | `DSM-00389` | Restore a historical log archive into the profiles folder                                | `Story` | `P2 (Medium)`   | `DONE`      | `DSM-00385`                                                     |
-| `DSM-00390` | Show when Workshop mod versions were fetched and installed, and refresh before sync      | `Bug`   | `P1 (High)`     | `TODO`      | `DSM-00119`, `DSM-00375`                                        |
+| `DSM-00390` | Show when Workshop mod versions were fetched and installed, and refresh before sync      | `Bug`   | `P1 (High)`     | `DONE`      | `DSM-00119`, `DSM-00375`                                        |
 
 ---
 
@@ -4596,12 +4596,12 @@
 
 - **Priority**: `P1 (High)`
 - **Type**: `Bug`
-- **Status**: `TODO`
+- **Status**: `DONE`
 - **Depends On**: `DSM-00119`, `DSM-00375`
 - **High-Level Requirements**:
   The `/mods` table showed a stale **Workshop Updated** date, because the date was only refreshed by Check updates. A download marked the mod synced from that stale date, so the status read "Up to date" without asking Steam, and a later check could flip it to "Update available". Every download, batch download, verify, relink and manual mark-synced now fetches the Workshop metadata first, stores the fresh update date, size and the time of the check (`remoteCheckedAt`), and stamps the mod synced from the fresh date. If the fetch fails, or Steam omits the mod or its update time, the download still runs, the mod is not marked synced and the task message carries a warning. The table shows Workshop Updated and **Last installed** (was Last Synced) as relative time with the exact date in a tooltip, and the status tag tooltip shows when Steam was last checked.
 - **Scope Boundaries**:
   - **Included**: `remote_checked_at` column and migration, contract field, metadata refresh in the download, verify, relink and mark-synced paths, relative-time cells and tooltips, `en-US` / `uk-UA` strings, unit tests.
-  - **Excluded / Deferred**: Refreshing Steam metadata before the "missing and outdated" batch scope picks its targets; a warning field on the relink result (the reason is only logged); a live check on a real server (pending).
+  - **Excluded / Deferred**: Refreshing Steam metadata before the "missing and outdated" batch scope picks its targets; a warning field on the relink result (the reason is only logged).
 
 ---
