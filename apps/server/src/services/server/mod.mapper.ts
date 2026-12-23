@@ -64,6 +64,7 @@ export function toServerModDto(row: ServerMod, disk?: ModDiskMetadata): ServerMo
     name: row.name,
     sizeBytes: row.sizeBytes,
     remoteUpdatedAt: toIsoOrNull(row.remoteUpdatedAt),
+    remoteCheckedAt: toIsoOrNull(row.remoteCheckedAt),
     syncedWorkshopUpdatedAt: toIsoOrNull(row.syncedWorkshopUpdatedAt),
     lastSyncedAt: toIsoOrNull(row.lastSyncedAt),
     syncStatus: computeModSyncStatus(row),
