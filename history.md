@@ -633,6 +633,57 @@ Migration and migration test.
 
 ---
 
+## [DSM-00217] Delete a backup with confirmation
+
+- **Type**: `Story`
+- **Priority**: `P2 (Medium)`
+- **Status**: `DONE`
+- **Dependencies**: `DSM-00215`
+
+### Summary
+
+Operators delete one backup, or several selected ones, after confirmation; only files inside the backup directory can be deleted.
+
+### Delivered Capabilities
+
+Endpoint with path guard, confirmation, toasts, tests.
+
+---
+
+## [DSM-00215] Backups page: list backups and create one
+
+- **Type**: `Story`
+- **Priority**: `P1 (High)`
+- **Status**: `DONE`
+- **Dependencies**: `DSM-00214`
+
+### Summary
+
+`/settings/backups` lists a server's backups (date, size, file count) with a "Back up now" action and result toasts; the action is disabled with a reason while the server runs.
+
+### Delivered Capabilities
+
+View, action, states, tests.
+
+---
+
+## [DSM-00214] Create an on-demand backup of server persistence
+
+- **Type**: `Story`
+- **Priority**: `P1 (High)`
+- **Status**: `DONE`
+- **Dependencies**: `DSM-00162`
+
+### Summary
+
+`POST /api/v1/servers/:id/backups` archives the mission folder, `profiles/` and configuration of a stopped server ([backups](backups.md)) into `manager-data/backups/servers/<serverId>/` with a timestamped name, and `GET` lists them; a running server is refused with a dedicated error code.
+
+### Delivered Capabilities
+
+Archive writer, create and list endpoints, contract, tests.
+
+---
+
 ## [DSM-00207] LogViewer component in @aegis/ui
 
 - **Type**: `Task`

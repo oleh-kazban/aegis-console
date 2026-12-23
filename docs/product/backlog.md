@@ -116,10 +116,10 @@
 | `DSM-00211` | Download the full current log file                                                       | `Story` | `P2 (Medium)`   | `BACKLOG`   | `DSM-00206`                                                     |
 | `DSM-00212` | Live ADM log view at /logs/adm                                                           | `Story` | `P1 (High)`     | `BACKLOG`   | `DSM-00208`                                                     |
 | `DSM-00213` | Live script log view at /logs/script                                                     | `Story` | `P2 (Medium)`   | `BACKLOG`   | `DSM-00208`                                                     |
-| `DSM-00214` | Create an on-demand backup of server persistence                                         | `Story` | `P1 (High)`     | `BACKLOG`   | `DSM-00162`                                                     |
-| `DSM-00215` | Backups page: list backups and create one                                                | `Story` | `P1 (High)`     | `BACKLOG`   | `DSM-00214`                                                     |
+| `DSM-00214` | Create an on-demand backup of server persistence                                         | `Story` | `P1 (High)`     | `DONE`      | `DSM-00162`                                                     |
+| `DSM-00215` | Backups page: list backups and create one                                                | `Story` | `P1 (High)`     | `DONE`      | `DSM-00214`                                                     |
 | `DSM-00216` | Download a backup archive                                                                | `Story` | `P2 (Medium)`   | `BACKLOG`   | `DSM-00215`                                                     |
-| `DSM-00217` | Delete a backup with confirmation                                                        | `Story` | `P2 (Medium)`   | `BACKLOG`   | `DSM-00215`                                                     |
+| `DSM-00217` | Delete a backup with confirmation                                                        | `Story` | `P2 (Medium)`   | `DONE`      | `DSM-00215`                                                     |
 | `DSM-00218` | Choose backup scope: profiles, configs or full install                                   | `Story` | `P2 (Medium)`   | `BACKLOG`   | `DSM-00215`                                                     |
 | `DSM-00219` | Restore a persistence backup                                                             | `Story` | `P1 (High)`     | `BACKLOG`   | `DSM-00215`                                                     |
 | `DSM-00220` | Keep only the last N backups per server                                                  | `Story` | `P3 (Low)`      | `BACKLOG`   | `DSM-00217`                                                     |
@@ -2087,7 +2087,7 @@
 
 - **Priority**: `P1 (High)`
 - **Type**: `Story`
-- **Status**: `BACKLOG`
+- **Status**: `DONE`
 - **Parent**: `DSM-00118`
 - **Depends On**: `DSM-00162`
 - **High-Level Requirements**:
@@ -2102,7 +2102,7 @@
 
 - **Priority**: `P1 (High)`
 - **Type**: `Story`
-- **Status**: `BACKLOG`
+- **Status**: `DONE`
 - **Parent**: `DSM-00118`
 - **Depends On**: `DSM-00214`
 - **High-Level Requirements**:
@@ -2132,7 +2132,7 @@
 
 - **Priority**: `P2 (Medium)`
 - **Type**: `Story`
-- **Status**: `BACKLOG`
+- **Status**: `DONE`
 - **Parent**: `DSM-00118`
 - **Depends On**: `DSM-00215`
 - **High-Level Requirements**:
