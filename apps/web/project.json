@@ -3,6 +3,7 @@
   "$schema": "../../node_modules/nx/schemas/project-schema.json",
   "sourceRoot": "apps/web/src",
   "projectType": "application",
+  "implicitDependencies": ["modules"],
   "tags": ["scope:client", "type:app"],
   "targets": {
     "build": {

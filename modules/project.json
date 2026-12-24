@@ -1,0 +1,52 @@
+{
+  "name": "modules",
+  "$schema": "../node_modules/nx/schemas/project-schema.json",
+  "sourceRoot": "modules",
+  "projectType": "library",
+  "tags": ["scope:module"],
+  "targets": {
+    "generate": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "options": {
+        "command": "tsx scripts/modules.ts"
+      }
+    },
+    "lint": {
+      "executor": "nx:run-commands",
+      "inputs": ["default", "^production", "moduleSet", "{workspaceRoot}/scripts/**/*"],
+      "options": {
+        "command": "eslint modules modules-external scripts/modules.ts scripts/eslint \"scripts/__tests__/module*.spec.ts\" --max-warnings 0 --no-warn-ignored --no-error-on-unmatched-pattern"
+      }
+    },
+    "typecheck": {
+      "executor": "nx:run-commands",
+      "inputs": ["default", "^production", "moduleSet", "{workspaceRoot}/scripts/**/*"],
+      "options": {
+        "command": "tsc -p modules/tsconfig.generated.json --noEmit"
+      }
+    },
+    "test": {
+      "executor": "nx:run-commands",
+      "inputs": [
+        "default",
+        "^production",
+        "moduleSet",
+        "{workspaceRoot}/scripts/**/*",
+        "{workspaceRoot}/apps/server/src/app/app.ts",
+        "{workspaceRoot}/apps/web/src/main.tsx",
+        "{workspaceRoot}/apps/web/src/styles/theme.css",
+        "{workspaceRoot}/eslint.config.js"
+      ],
+      "options": {
+        "command": "vitest run --config modules/vitest.config.ts"
+      }
+    },
+    "test:coverage": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "vitest run --coverage --config modules/vitest.config.ts"
+      }
+    }
+  }
+}

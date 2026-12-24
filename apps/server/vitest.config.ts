@@ -24,7 +24,7 @@ export default mergeConfig(
     test: {
       coverage: {
         reportsDirectory: coverageDirectory(projectDir),
-        exclude: ['src/main.ts', 'src/types/**'],
+        exclude: ['src/main.ts', 'src/types/**', 'src/modules.generated.ts'],
       },
     },
   }),

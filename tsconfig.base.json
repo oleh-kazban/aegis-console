@@ -25,6 +25,7 @@
       "@aegis/database/*": ["libs/database/src/*"],
       "@aegis/dayz-config": ["libs/dayz-config/src/index.ts"],
       "@aegis/dayz-config/*": ["libs/dayz-config/src/*"],
+      "@aegis/module-api": ["libs/api-contracts/src/module-api.ts"],
       "@aegis/platform": ["libs/platform/src/index.ts"],
       "@aegis/platform/*": ["libs/platform/src/*"],
       "@aegis/rcon": ["libs/rcon/src/index.ts"],

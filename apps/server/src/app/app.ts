@@ -22,6 +22,7 @@ import { dataPaths } from '../config/data-dir';
 import { type EnvConfig } from '../config/env';
 import { listenWarning } from '../config/network';
 import { resolveSessionSecret } from '../config/session-secret';
+import { modules } from '../modules.generated';
 import { registerAuthRoutes } from '../routes/auth';
 import { registerHealthRoutes } from '../routes/health';
 import { registerLaunchCommandRoutes } from '../routes/launch-command';
@@ -118,6 +119,8 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
     trustProxy: options.config.TRUST_PROXY,
     ...options.serverOptions,
   });
+
+  app.log.debug({ modules: modules.map(m => m.manifest.id) }, 'Modules in this build');
 
   const paths = dataPaths(options.config.DSM_DATA_DIR);
   configureVaultKeyDir(paths.dataDir);
