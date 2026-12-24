@@ -1,0 +1,151 @@
+# Modularity
+
+|              |                                                                  |
+| :----------- | :--------------------------------------------------------------- |
+| **Status**   | Accepted by the owner. Nothing here is built (`DSM-00392`)       |
+| **Verified** | Against the code and a local Expansion Bundle server, 2026-12-24 |
+| **Audience** | Maintainers and AI agents                                        |
+
+## 1. Goal
+
+Some features are useless on servers that do not run the mod they edit. An operator sees only what works on their server and what they want to use. A build contains only the modules it lists.
+
+## 2. Terms
+
+| Term             | Meaning                                                                            |
+| :--------------- | :--------------------------------------------------------------------------------- |
+| **Core**         | Always present: dashboard, lifecycle, settings, mods, players, logs, backups, auth |
+| **Module**       | A feature that can be turned off for a server, or left out of a build, as one unit |
+| **Requirement**  | What a module needs on a server, for example Expansion AI                          |
+| **Contribution** | What a module adds: menu item, page, server routes, map layers                     |
+| **Active**       | In the build, and for this server either set to On, or set to Auto and detected    |
+
+A module is not the same as a menu item. It can add none, one or several, and it can add parts to core pages.
+
+## 3. Decisions
+
+| Id  | Decision                                                                              | State   |
+| :-- | :------------------------------------------------------------------------------------ | :------ |
+| D1  | Modules are compiled into the build. No module federation and no runtime plugins      | Decided |
+| D2  | A module that is not active shows nothing: no menu item, page, button or map layer    | Decided |
+| D3  | A build takes an explicit list of module ids. A folder that is not listed is not used | Decided |
+| D4  | Core never imports a module. A module does not import another module                  | Decided |
+| D5  | State is per server: Auto (default), On or Off                                        | Decided |
+| D6  | One settings page lists every module in the build, also the inactive ones             | Decided |
+
+D6 is the one exception to D2. Without it an operator cannot turn a module back on.
+
+## 4. Scope
+
+**In the first version**
+
+- The module mechanism: manifest, build list, detection, per-server state, server and web gates.
+- The settings page (D6).
+- One module, `expansion-ai`. It owns the existing AI map layers: AI Patrols, Dynamic Gas AI and AI Roaming.
+
+**Not in the first version**
+
+- The patrol editor. It is the next item of `expansion-ai` and needs its own requirements.
+- Turning the tactical map, loot heatmap, economy editor or Discord into modules.
+- Database tables owned by a module.
+- Dependencies between modules.
+
+## 5. Requirements
+
+### Acceptance criteria
+
+- AC-1: On a server with an enabled mod that contains Expansion AI, `expansion-ai` in Auto is active.
+- AC-2: On a server without it, `expansion-ai` in Auto is not active: the tactical map shows none of its three layers, even when patrol files are still on disk.
+- AC-3: Off hides the same on a server that has Expansion AI. On shows the layers when detection fails.
+- AC-4: The state of one server does not change another server.
+- AC-5: A request to a route of an inactive module answers 404 with `MODULE_UNAVAILABLE`. A request without a session answers 401, as on every other route.
+- AC-6: Changing a module's state shows a green toast and updates the menu and the map without a reload. A failure shows a red toast.
+- AC-7: Changing the state never creates, changes or deletes a game file.
+- AC-8: A build whose list does not name a module contains none of its code, in the server bundle and in the web bundle.
+- AC-9: A build with an empty list starts, passes type checks, and shows no trace of modules except an empty settings page.
+- AC-10: An import from core into a module, or from one module into another, fails the lint check.
+
+### Non-functional
+
+- Only `root` and `admin` read and change module state (the default role gate).
+- All new text exists in `en-US` and `uk-UA`.
+- Detection reads file names only. It does not open or parse mod files.
+
+## 6. Design
+
+### Layout
+
+```text
+modules/                  modules in this repository
+  expansion-ai/
+    manifest.ts           pure data: id, requirement, menu items, owned map layers
+    contracts/            Zod schemas
+    server/               Fastify plugin
+    web/                  page, dictionaries
+modules-external/         ignored by git; same shape per module
+modules/build-list.json   ids in the build
+```
+
+`server/`, `web/` and `contracts/` appear only when the module needs them. `expansion-ai` starts with a manifest alone.
+
+### Manifest (sketch)
+
+```ts
+export const manifest: ModuleManifest = {
+  id: 'expansion-ai',
+  nameKey: 'modules.expansionAi.name',
+  requires: { addons: ['ai_scripts.pbo'] },
+  mapLayerIds: ['expansion-patrols', 'expansion-dynamic-gas-ai', 'expansion-roaming'],
+};
+```
+
+### Build
+
+A script reads the build list and writes git-ignored files that import the listed modules: one for the server, one for the web, and one CSS file with an `@source` line per module. Tailwind skips git-ignored folders, so external modules get no styles without it. The script runs before `serve`, `build`, `typecheck` and `test`. A different list can be passed with the `AEGIS_MODULES_FILE` environment variable.
+
+### Detection and state
+
+- A requirement is met when an enabled entry of `server_mods` has the named addon file in `<installPath>/<folderName>/addons`. Expansion ships as one bundle, so a mod id alone does not tell which parts are present; the bundle contains `ai_scripts.pbo`.
+- A mod loaded only through extra launch arguments is not seen. On covers that case.
+- A new migration adds `server_module_settings (server_id, module_id, state)` with the states `on` and `off`. No row means Auto. Rows are deleted with their server.
+
+### API
+
+| Route                                       | Does                                                         |
+| :------------------------------------------ | :----------------------------------------------------------- |
+| `GET /api/v1/servers/:id/modules`           | Per module in the build: `id`, `state`, `detected`, `active` |
+| `PUT /api/v1/servers/:id/modules/:moduleId` | Sets `auto`, `on` or `off`. An unknown id answers 404        |
+| `/api/v1/servers/:id/modules/:moduleId/...` | The module's own routes                                      |
+
+The schemas of the first two go into `libs/api-contracts` and `libs/api-client`.
+
+### Server gate
+
+Core registers each module plugin under its own prefix and adds, in this order, `app.authenticate` and the active check for the whole plugin. A module cannot forget either. Because the prefix starts with `/api/v1/servers/:id`, the backup lock also covers module writes. The state `PUT` changes no server file, so it joins the routes that stay open during a backup.
+
+For map layers, the tactical state response drops the `mapLayerIds` of inactive modules. The parsers stay where they are today.
+
+### Web
+
+- One query per active server returns the module list. Menu and pages read it. While it loads, module items are hidden.
+- One route, `/modules/$moduleId`, renders a module's page. An inactive or unknown id redirects to the dashboard. The breadcrumb of this route comes from the manifest.
+- Module menu items go into a new `expansion` section. An empty section is not shown.
+- The settings page is `/settings/modules`, with one Auto / On / Off control per module and the text "Detected" or "Not detected".
+- A module uses core only through a `module-api` entry point on each side. It exposes what the first modules need and grows on demand.
+- The constant `ModuleFlags` in `core/features` stay as they are until those features become modules.
+
+### Conventions this changes
+
+A module keeps its own Zod schemas and API calls in its folder instead of `libs/api-contracts` and `libs/api-client`, so that leaving it out removes them. The browser and Node boundaries apply to `web/` and `server/` as they do to `apps/`. Update [conventions](../engineering/conventions.md) when this is built. The route drift and role gate tests must include module routes.
+
+## 7. Delivery order
+
+1. Build list, script, lint rules and tests for AC-8 to AC-10. Check first that Tailwind, Vite, esbuild and TypeScript accept the two module folders, including when `modules-external/` does not exist.
+2. Detection, state, API and the server gate (AC-1 to AC-5, AC-7).
+3. Settings page, menu and map behaviour (AC-6).
+4. Patrol editor, from its own requirements.
+
+## 8. Open questions
+
+1. Does a standalone Expansion AI mod (not the bundle) ship `ai_scripts.pbo`? Not verified.
+2. The patrol drawing proof of concept on the tactical map is not gated. Is it removed when the editor gets its own page?

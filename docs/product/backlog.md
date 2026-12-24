@@ -1,8 +1,8 @@
 # Product Backlog: DayZ Server Manager (`DSM`)
 
 > **Project Acronym:** `DSM`
-> **Last Updated:** `2026-12-23`
-> **Next Available ID:** `DSM-00391`
+> **Last Updated:** `2026-12-24`
+> **Next Available ID:** `DSM-00397`
 
 ---
 
@@ -126,14 +126,14 @@
 | `DSM-00221` | Wipe server persistence with keyword confirmation                                        | `Story` | `P1 (High)`     | `BACKLOG`   | `DSM-00214`                                                     |
 | `DSM-00222` | Spike: parse and edit a large types.xml in a Web Worker without losing formatting        | `Spike` | `P1 (High)`     | `BACKLOG`   | `None`                                                          |
 | `DSM-00223` | View types.xml in a read-only editor                                                     | `Story` | `P1 (High)`     | `BACKLOG`   | `DSM-00123`, `DSM-00136`                                        |
-| `DSM-00224` | Edit and save types.xml in the raw editor                                                | `Story` | `P1 (High)`     | `BACKLOG`   | `DSM-00223`                                                     |
+| `DSM-00224` | Edit and save types.xml in the raw editor                                                | `Story` | `P1 (High)`     | `BACKLOG`   | `DSM-00223`, `DSM-00391`                                        |
 | `DSM-00225` | Virtualised rows for the Table component                                                 | `Task`  | `P1 (High)`     | `BACKLOG`   | `None`                                                          |
 | `DSM-00226` | Browse types.xml as a virtualised table                                                  | `Story` | `P1 (High)`     | `BACKLOG`   | `DSM-00222`, `DSM-00223`, `DSM-00225`                           |
 | `DSM-00227` | Filter types by name, category, usage and tier                                           | `Story` | `P2 (Medium)`   | `BACKLOG`   | `DSM-00226`                                                     |
 | `DSM-00228` | Edit one type's values from the table                                                    | `Story` | `P2 (Medium)`   | `BACKLOG`   | `DSM-00226`, `DSM-00224`                                        |
 | `DSM-00229` | Batch-edit nominal, min and lifetime for selected types                                  | `Story` | `P2 (Medium)`   | `BACKLOG`   | `DSM-00228`                                                     |
 | `DSM-00230` | Validate types.xml values and references                                                 | `Story` | `P2 (Medium)`   | `BACKLOG`   | `DSM-00224`                                                     |
-| `DSM-00231` | View and edit cfgspawnabletypes.xml in the raw editor                                    | `Story` | `P2 (Medium)`   | `BACKLOG`   | `DSM-00224`                                                     |
+| `DSM-00231` | View and edit cfgspawnabletypes.xml in the raw editor                                    | `Story` | `P2 (Medium)`   | `BACKLOG`   | `DSM-00224`, `DSM-00391`                                        |
 | `DSM-00232` | TimeSeriesChart component in @aegis/ui                                                   | `Task`  | `P1 (High)`     | `BACKLOG`   | `None`                                                          |
 | `DSM-00233` | Live CPU and memory charts at /system                                                    | `Story` | `P1 (High)`     | `BACKLOG`   | `DSM-00178`, `DSM-00179`, `DSM-00173`, `DSM-00232`              |
 | `DSM-00234` | Historical time-range selector (15m, 1h, 6h, 24h)                                        | `Story` | `P2 (Medium)`   | `BACKLOG`   | `DSM-00233`, `DSM-00181`                                        |
@@ -283,6 +283,12 @@
 | `DSM-00388` | Storage summary badge on `/logs` linking to `/maintenance`                               | `Story` | `P3 (Low)`      | `DONE`      | `DSM-00383`, `DSM-00387`                                        |
 | `DSM-00389` | Restore a historical log archive into the profiles folder                                | `Story` | `P2 (Medium)`   | `DONE`      | `DSM-00385`                                                     |
 | `DSM-00390` | Show when Workshop mod versions were fetched and installed, and refresh before sync      | `Bug`   | `P1 (High)`     | `DONE`      | `DSM-00119`, `DSM-00375`                                        |
+| `DSM-00391` | Edit init.c and cfggameplay.json in a Mission files editor                               | `Story` | `P1 (High)`     | `BACKLOG`   | `DSM-00124`, `DSM-00136`                                        |
+| `DSM-00392` | Modularity: core and modules (Epic)                                                      | `Epic`  | `P1 (High)`     | `BACKLOG`   | `DSM-00393`–`DSM-00395`                                         |
+| `DSM-00393` | Module build list and module folders                                                     | `Task`  | `P1 (High)`     | `BACKLOG`   | `None`                                                          |
+| `DSM-00394` | Detect and switch modules per server                                                     | `Story` | `P1 (High)`     | `BACKLOG`   | `DSM-00393`                                                     |
+| `DSM-00395` | Modules settings page and Expansion menu section                                         | `Story` | `P1 (High)`     | `BACKLOG`   | `DSM-00394`                                                     |
+| `DSM-00396` | Expansion AI patrol editor                                                               | `Story` | `P2 (Medium)`   | `BACKLOG`   | `DSM-00395`                                                     |
 
 ---
 
@@ -2240,7 +2246,7 @@
 - **Type**: `Story`
 - **Status**: `BACKLOG`
 - **Parent**: `DSM-00120`
-- **Depends On**: `DSM-00223`
+- **Depends On**: `DSM-00223`, `DSM-00391`
 - **High-Level Requirements**:
   Operators edit the raw XML and save; malformed XML is refused with inline diagnostics, otherwise the file is written atomically after a timestamped `.bak` copy.
 - **Scope Boundaries**:
@@ -2345,7 +2351,7 @@
 - **Type**: `Story`
 - **Status**: `BACKLOG`
 - **Parent**: `DSM-00120`
-- **Depends On**: `DSM-00224`
+- **Depends On**: `DSM-00224`, `DSM-00391`
 - **High-Level Requirements**:
   `/economy/cfgspawnabletypes` offers the same raw view / save flow for `cfgspawnabletypes.xml`.
 - **Scope Boundaries**:
@@ -4603,5 +4609,112 @@
 - **Scope Boundaries**:
   - **Included**: `remote_checked_at` column and migration, contract field, metadata refresh in the download, verify, relink and mark-synced paths, relative-time cells and tooltips, `en-US` / `uk-UA` strings, unit tests.
   - **Excluded / Deferred**: Refreshing Steam metadata before the "missing and outdated" batch scope picks its targets; a warning field on the relink result (the reason is only logged).
+
+---
+
+### [DSM-00391] Edit init.c and cfggameplay.json in a Mission files editor
+
+- **Priority**: `P1 (High)`
+- **Type**: `Story`
+- **Status**: `BACKLOG`
+- **Depends On**: `DSM-00124`, `DSM-00136`
+- **High-Level Requirements**:
+  Operators view and edit server-specific files of the active mission in one raw editor, without access to the host. The editor has a fixed list of files and is built so that later stories add files to it (`DSM-00224`, `DSM-00231`).
+- **Acceptance Criteria**:
+  1. The editor offers only `init.c` and `cfggameplay.json` of the server's active mission. The server holds the allowlist. The API accepts no file path from the client.
+  2. The editor reuses `CodeEditor`. Every save writes atomically and keeps a backup of the previous content.
+  3. The previous version of a file is restored with one click.
+  4. A `cfggameplay.json` with a JSON syntax error is not saved, and the error shows inline. `init.c` is saved without a syntax check.
+  5. After a save, the editor states that the change takes effect after a server restart.
+  6. When `serverDZ.cfg` does not set `enableCfgGameplayFile = 1`, the editor states that the server does not read `cfggameplay.json`.
+  7. Reading and writing require the admin or root role. `init.c` is code that runs on the server.
+  8. Saving and restoring are possible only while the server is stopped and the operator holds the edit lock, as for `serverDZ.cfg` (`DSM-00124`). The editor opens read-only. Server start is blocked while the lock is held.
+- **Scope Boundaries**:
+  - **Included**: Path-safe read, write and restore endpoints, editor screen, toasts, `en-US` / `uk-UA` strings, tests.
+  - **Excluded / Deferred**: Other mission files, a file browser, Enforce Script checks, `types.xml` (`DSM-00222`–`DSM-00230`).
+- **Undecided**:
+  - Whether a game update or file verification overwrites these files in stock `dayzOffline.*` missions. Not tested. If it does, the editor warns about it.
+
+---
+
+### [DSM-00392] Modularity: core and modules (Epic)
+
+- **Priority**: `P1 (High)`
+- **Type**: `Epic`
+- **Status**: `BACKLOG`
+- **Depends On**: `DSM-00393`–`DSM-00395`
+- **High-Level Requirements**:
+  Operators see only the features that work on their server and that they want. A build contains only the modules it lists. Requirements and design: [modularity](modularity.md).
+- **Scope Boundaries**:
+  - **Included**: Module mechanism and the `expansion-ai` module with the AI map layers.
+  - **Excluded / Deferred**: Runtime plugins, module federation, turning existing pages into modules.
+
+---
+
+### [DSM-00393] Module build list and module folders
+
+- **Priority**: `P1 (High)`
+- **Type**: `Task`
+- **Status**: `BACKLOG`
+- **Parent**: `DSM-00392`
+- **Depends On**: `None`
+- **High-Level Requirements**:
+  A build takes an explicit list of modules. Requirements and design: [modularity](modularity.md).
+- **Acceptance Criteria**:
+  AC-8, AC-9 and AC-10.
+- **Scope Boundaries**:
+  - **Included**: Module folders, build list, generation script, lint rules.
+  - **Excluded / Deferred**: Detection, state and UI.
+
+---
+
+### [DSM-00394] Detect and switch modules per server
+
+- **Priority**: `P1 (High)`
+- **Type**: `Story`
+- **Status**: `BACKLOG`
+- **Parent**: `DSM-00392`
+- **Depends On**: `DSM-00393`
+- **High-Level Requirements**:
+  Aegis detects per server whether a module works there, and the operator can override it. Requirements and design: [modularity](modularity.md).
+- **Acceptance Criteria**:
+  AC-1 to AC-5 and AC-7.
+- **Scope Boundaries**:
+  - **Included**: `expansion-ai` manifest, detection, migration, API, server gate, hiding the AI map layers.
+  - **Excluded / Deferred**: The settings page.
+
+---
+
+### [DSM-00395] Modules settings page and Expansion menu section
+
+- **Priority**: `P1 (High)`
+- **Type**: `Story`
+- **Status**: `BACKLOG`
+- **Parent**: `DSM-00392`
+- **Depends On**: `DSM-00394`
+- **High-Level Requirements**:
+  Operators switch modules on a settings page. Module menu items are in an Expansion section. Requirements and design: [modularity](modularity.md).
+- **Acceptance Criteria**:
+  AC-6.
+- **Scope Boundaries**:
+  - **Included**: `/settings/modules`, the `Expansion` menu section, module route, `en-US` / `uk-UA` strings.
+  - **Excluded / Deferred**: Any module page of its own.
+
+---
+
+### [DSM-00396] Expansion AI patrol editor
+
+- **Priority**: `P2 (Medium)`
+- **Type**: `Story`
+- **Status**: `BACKLOG`
+- **Parent**: `DSM-00392`
+- **Depends On**: `DSM-00395`
+- **High-Level Requirements**:
+  Operators create and edit Expansion AI patrols on a map, on a page of the `expansion-ai` module, separate from the tactical map. Requirements and design: [modularity](modularity.md).
+- **Acceptance Criteria**:
+  Not written yet.
+- **Scope Boundaries**:
+  - **Included**: To be decided in the requirements.
+  - **Excluded / Deferred**: To be decided in the requirements.
 
 ---
