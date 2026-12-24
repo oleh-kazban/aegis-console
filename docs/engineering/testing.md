@@ -21,6 +21,8 @@ Vitest, React Testing Library, `@testing-library/user-event`, `@vitest/coverage-
 
 Run tests through Nx: `pnpm nx run <project>:test` and `pnpm test:coverage`.
 
+The `modules` project checks every module in `modules/`, the listed modules in `modules-external/` and the module tooling in `scripts/`. A web test in a module sets `// @vitest-environment jsdom`.
+
 ## 3. Coverage policy
 
 Two independent levels, both mandatory:

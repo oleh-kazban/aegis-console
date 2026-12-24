@@ -4,6 +4,23 @@ This document records all completed product backlog items and operational featur
 
 ---
 
+## [DSM-00393] Module build list and module folders
+
+- **Type**: `Task`
+- **Priority**: `P1 (High)`
+- **Status**: `DONE`
+- **Dependencies**: `None`
+
+### Summary
+
+A build takes an explicit list of modules. Requirements and design: the modularity document in docs/product, AC-8 to AC-10.
+
+### Delivered Capabilities
+
+Module folders, build list, generation script, lint rules.
+
+---
+
 ## [DSM-00390] Show when Workshop mod versions were fetched and installed, and refresh before sync
 
 - **Type**: `Bug`

@@ -16,6 +16,17 @@ These rules follow the four pillars (security, consistency, comfort, modern UI/U
 - Production builds never include test mocks or development fixtures. Guard dev-only code with `import.meta.env.DEV` so it is tree-shaken.
 - Package scope is `@aegis/*`. Do not introduce other scopes.
 
+### Modules
+
+A module lives in `modules/<id>/`, or in the git-ignored `modules-external/<id>/` when it is kept outside this repository. `manifest.ts` is required. `server/index.ts`, `web/index.ts(x)` and `contracts/` are optional. ESLint (`aegis/module-boundaries`) enforces these rules:
+
+- Core (`apps/`, `libs/`) never imports a module. The generated `modules.generated.ts` files are the only exception.
+- A module imports only its own files, installed packages and `@aegis/module-api`.
+- A module keeps its own Zod schemas and API calls in its folder, not in `libs/api-contracts` or `libs/api-client`.
+- `web/` imports no Node or server package and no own `server/`. `server/` imports no own `web/`.
+- `contracts/` imports only `zod`, `@aegis/module-api` and its own files. `manifest.ts` imports types only.
+- A module has no ESLint config of its own, and an external module is a real folder, not a link.
+
 ## 2. Contract-first API
 
 1. Define or change the Zod schema in `libs/api-contracts`.

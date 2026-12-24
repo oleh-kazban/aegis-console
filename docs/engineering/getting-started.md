@@ -55,6 +55,15 @@ Copy `.env.example` to `.env.local`. The daemon validates its environment with Z
 | `DSM_SERVER_STOP_TIMEOUT_MS`       | `60000`                                       | Time to wait for a graceful stop before force-killing                                      |
 | `STEAM_VAULT_KEY`, `DSM_VAULT_KEY` | none                                          | Key for encrypted secrets. Without one, a key file is created in `manager-data/.vault.key` |
 | `VITE_API_URL`                     | empty                                         | Web app: API origin. Empty uses the Vite proxy                                             |
+| `AEGIS_MODULES_FILE`               | `modules/build-list.json`                     | Build and check commands: another module list. Set it in the shell only (see "Modules")    |
+
+### Modules
+
+A build contains only the modules named in the build list, a JSON array of ids such as `["expansion-ai"]`. Each id is a folder in `modules/` or in the git-ignored `modules-external/`. `AEGIS_MODULES_FILE` (absolute, or relative to the repository root) replaces `modules/build-list.json`. A missing list, an unknown, repeated or ambiguous id, or a broken module folder stops the command.
+
+Set `AEGIS_MODULES_FILE` in the shell only. Nx commands also read `.env*` files, but `pnpm lint`, `pnpm lint:types` and `pnpm check:cycles` do not, so a value in such a file gives them a different module set.
+
+`pnpm` scripts and Nx targets generate the files that include the listed modules before they run. The editor reports the generated imports as missing until a command has run once. A running dev server does not re-read the list: restart it after a change. Use one list at a time in one checkout.
 
 ### Behind a reverse proxy
 

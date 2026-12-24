@@ -1,10 +1,10 @@
 # Modularity
 
-|              |                                                                  |
-| :----------- | :--------------------------------------------------------------- |
-| **Status**   | Accepted by the owner. Nothing here is built (`DSM-00392`)       |
-| **Verified** | Against the code and a local Expansion Bundle server, 2026-12-24 |
-| **Audience** | Maintainers and AI agents                                        |
+|              |                                                                    |
+| :----------- | :----------------------------------------------------------------- |
+| **Status**   | Accepted by the owner. Only delivery step 1 is built (`DSM-00393`) |
+| **Verified** | Against the code and a local Expansion Bundle server, 2026-12-24   |
+| **Audience** | Maintainers and AI agents                                          |
 
 ## 1. Goal
 
@@ -87,6 +87,8 @@ modules/build-list.json   ids in the build
 ```
 
 `server/`, `web/` and `contracts/` appear only when the module needs them. `expansion-ai` starts with a manifest alone.
+
+The build list is a JSON array of ids (lowercase letters, digits and hyphens). `@aegis/module-api` holds the `ModuleManifest` type. The server and web entry points are added when a module first needs one.
 
 ### Manifest (sketch)
 

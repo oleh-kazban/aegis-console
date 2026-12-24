@@ -285,7 +285,7 @@
 | `DSM-00390` | Show when Workshop mod versions were fetched and installed, and refresh before sync      | `Bug`   | `P1 (High)`     | `DONE`      | `DSM-00119`, `DSM-00375`                                        |
 | `DSM-00391` | Edit init.c and cfggameplay.json in a Mission files editor                               | `Story` | `P1 (High)`     | `BACKLOG`   | `DSM-00124`, `DSM-00136`                                        |
 | `DSM-00392` | Modularity: core and modules (Epic)                                                      | `Epic`  | `P1 (High)`     | `BACKLOG`   | `DSM-00393`–`DSM-00395`                                         |
-| `DSM-00393` | Module build list and module folders                                                     | `Task`  | `P1 (High)`     | `BACKLOG`   | `None`                                                          |
+| `DSM-00393` | Module build list and module folders                                                     | `Task`  | `P1 (High)`     | `DONE`      | `None`                                                          |
 | `DSM-00394` | Detect and switch modules per server                                                     | `Story` | `P1 (High)`     | `BACKLOG`   | `DSM-00393`                                                     |
 | `DSM-00395` | Modules settings page and Expansion menu section                                         | `Story` | `P1 (High)`     | `BACKLOG`   | `DSM-00394`                                                     |
 | `DSM-00396` | Expansion AI patrol editor                                                               | `Story` | `P2 (Medium)`   | `BACKLOG`   | `DSM-00395`                                                     |
@@ -4655,13 +4655,11 @@
 
 - **Priority**: `P1 (High)`
 - **Type**: `Task`
-- **Status**: `BACKLOG`
+- **Status**: `DONE`
 - **Parent**: `DSM-00392`
 - **Depends On**: `None`
 - **High-Level Requirements**:
-  A build takes an explicit list of modules. Requirements and design: [modularity](modularity.md).
-- **Acceptance Criteria**:
-  AC-8, AC-9 and AC-10.
+  A build takes an explicit list of modules. Requirements and design: the modularity document in docs/product, AC-8 to AC-10.
 - **Scope Boundaries**:
   - **Included**: Module folders, build list, generation script, lint rules.
   - **Excluded / Deferred**: Detection, state and UI.
