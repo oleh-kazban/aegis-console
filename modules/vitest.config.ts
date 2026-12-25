@@ -21,9 +21,26 @@ export default defineConfig(async () => {
       plugins: [react()],
       resolve: {
         alias: {
+          // The longer keys first: an alias also matches the paths under it.
+          '@aegis/module-api/server/testing': path.join(
+            workspaceRoot,
+            'apps/server/src/module-api/__fixtures__/testing.ts',
+          ),
+          '@aegis/module-api/server': path.join(
+            workspaceRoot,
+            'apps/server/src/module-api/index.ts',
+          ),
+          '@aegis/module-api/web/testing': path.join(
+            workspaceRoot,
+            'apps/web/src/module-api/__fixtures__/testing.tsx',
+          ),
+          '@aegis/module-api/web': path.join(workspaceRoot, 'apps/web/src/module-api/index.ts'),
           '@aegis/module-api': path.join(workspaceRoot, 'libs/api-contracts/src/module-api.ts'),
           '@aegis/api-contracts': libEntry('api-contracts'),
           '@aegis/api-client': path.join(workspaceRoot, 'libs/api-client/src'),
+          '@aegis/database': libEntry('database'),
+          '@aegis/platform': libEntry('platform'),
+          '@aegis/rcon': libEntry('rcon'),
           '@aegis/dayz-config': path.join(workspaceRoot, 'libs/dayz-config/src'),
           '@aegis/ui': path.join(workspaceRoot, 'libs/ui/src'),
           '@aegis/web': path.join(workspaceRoot, 'apps/web/src'),

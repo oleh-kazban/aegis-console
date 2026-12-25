@@ -2,11 +2,13 @@
   "extends": "../tsconfig.base.json",
   "compilerOptions": {
     "jsx": "react-jsx",
-    "types": ["node", "vite/client"]
+    "types": ["node", "vite/client", "@fastify/jwt"]
   },
   "include": [
     "./**/*.ts",
     "./**/*.tsx",
+    "../apps/server/src/types/*.d.ts",
+    "../apps/web/src/**/*.d.ts",
     "../scripts/modules.ts",
     "../scripts/__tests__/module*.spec.ts"
   ]

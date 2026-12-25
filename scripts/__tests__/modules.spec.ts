@@ -131,6 +131,15 @@ describe('listed modules', () => {
     expect(await read(SERVER_OUT)).not.toContain('ModuleWeb');
   });
 
+  it("type-checks module code with core's global declarations", async () => {
+    await list();
+    await generate(root);
+
+    expect(JSON.parse(await read(TSCONFIG_OUT)).include).toEqual(
+      expect.arrayContaining(['../apps/server/src/types/*.d.ts', '../apps/web/src/**/*.d.ts']),
+    );
+  });
+
   it('type-checks a listed external module', async () => {
     await manifest('modules-external/beta', 'beta');
     await list('beta');

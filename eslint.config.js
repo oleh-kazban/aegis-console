@@ -181,14 +181,15 @@ export default tseslint.config(
               sourceTag: 'scope:shared',
               onlyDependOnLibsWithTags: ['scope:shared', 'scope:contracts'],
             },
-            {
-              sourceTag: 'scope:module',
-              onlyDependOnLibsWithTags: ['scope:contracts'],
-            },
           ],
         },
       ],
     },
+  },
+  {
+    // `aegis/module-boundaries` is an allowlist and stricter; Nx would refuse the entries in apps.
+    files: ['{modules,modules-external}/**/*.{ts,tsx}'],
+    rules: { '@nx/enforce-module-boundaries': 'off' },
   },
   {
     files: ['**/*.{js,ts,tsx}'],

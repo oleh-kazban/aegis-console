@@ -117,6 +117,9 @@ export async function generate(root: string): Promise<void> {
     include: [
       './**/*.ts',
       './**/*.tsx',
+      // Module code compiles core entries, which need core's global declarations.
+      '../apps/server/src/types/*.d.ts',
+      '../apps/web/src/**/*.d.ts',
       '../scripts/modules.ts',
       '../scripts/__tests__/module*.spec.ts',
       ...entries

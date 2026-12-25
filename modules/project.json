@@ -21,7 +21,14 @@
     },
     "typecheck": {
       "executor": "nx:run-commands",
-      "inputs": ["default", "^production", "moduleSet", "{workspaceRoot}/scripts/**/*"],
+      "inputs": [
+        "default",
+        "^production",
+        "moduleSet",
+        "{workspaceRoot}/scripts/**/*",
+        "{workspaceRoot}/apps/server/src/**/*",
+        "{workspaceRoot}/apps/web/src/**/*"
+      ],
       "options": {
         "command": "tsc -p modules/tsconfig.generated.json --noEmit"
       }
@@ -33,9 +40,8 @@
         "^production",
         "moduleSet",
         "{workspaceRoot}/scripts/**/*",
-        "{workspaceRoot}/apps/server/src/app/app.ts",
-        "{workspaceRoot}/apps/web/src/core/modules/module-registry.ts",
-        "{workspaceRoot}/apps/web/src/styles/theme.css",
+        "{workspaceRoot}/apps/server/src/**/*",
+        "{workspaceRoot}/apps/web/src/**/*",
         "{workspaceRoot}/eslint.config.js"
       ],
       "options": {

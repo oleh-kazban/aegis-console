@@ -1,5 +1,5 @@
 // `aegis/module-boundaries`: core never imports a module, and a module imports only its own
-// files, installed packages and `@aegis/module-api`.
+// files, installed packages, the `@aegis/module-api` entries, `@aegis/ui` and `@aegis/api-contracts`.
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 
@@ -11,8 +11,13 @@ const MODULE_TARGET = /^(?:modules|modules-external)\/(?:[a-z0-9-]+(?:\/|$)|[^/]
 const ROOT_RELATIVE = /^(?:modules|modules-external|apps|libs)(?:\/|$)/;
 const WEB_FORBIDDEN =
   /^(?:node:|(?:better-sqlite3|fastify|drizzle-orm|node-pty|fs|child_process)(?:\/|$)|@fastify\/)/;
-const MODULE_API = /^@aegis\/module-api(?:\/|$)/;
+// The public entries, by exact name; the group is the side an entry belongs to.
+const MODULE_API = /^@aegis\/module-api(?:\/(server|web)(?:\/testing)?)?$/;
+const SHARED_LIBS = new Set(['@aegis/ui', '@aegis/api-contracts']);
+// What `manifest.ts` and `contracts/` may use besides zod.
+const CONTRACT_ALIASES = new Set(['@aegis/module-api', '@aegis/api-contracts']);
 const TEST_FILE = /\.(?:spec|test)\.[tj]sx?$/;
+const FIXTURE_FILE = /(?:^|\/)__fixtures__\//;
 
 /** Ids of the build list that have a folder in `modules-external/`. A bad list yields none. */
 export function listedExternalIds(root) {
@@ -52,11 +57,31 @@ function contractsViolation({ specifier, typeOnly, rest }, target, inside) {
   return isIn(inside, 'contracts') ? null : 'contractsLocal';
 }
 
+const isContractsFile = rest =>
+  (rest === 'manifest.ts' || rest.startsWith('contracts/')) && !TEST_FILE.test(rest);
+
+/** The message id for an `@aegis/*` import a module file must not have, or `null`. */
+function aliasViolation({ specifier, typeOnly, rest }) {
+  const entry = MODULE_API.exec(specifier);
+  if (!entry && !SHARED_LIBS.has(specifier)) return 'core';
+  if (isContractsFile(rest)) {
+    if (!CONTRACT_ALIASES.has(specifier)) return 'contractsPackage';
+    // `@aegis/module-api` is types only, so there is nothing to run.
+    const runs = specifier !== '@aegis/module-api' && !typeOnly;
+    return rest === 'manifest.ts' && runs ? 'manifestRuntime' : null;
+  }
+  const side = entry?.[1];
+  if (rest.startsWith('web/') && side === 'server') return 'webServer';
+  if (rest.startsWith('server/') && side === 'web') return 'serverWeb';
+  // The test kits build apps and sign sessions: never part of a shipped module.
+  const inTest = TEST_FILE.test(rest) || FIXTURE_FILE.test(rest);
+  return specifier.endsWith('/testing') && !inTest ? 'testOnly' : null;
+}
+
 /** The message id for an import a module file must not have, or `null`. */
 function moduleViolation(found) {
   const { specifier, file, folder, rest } = found;
-  if (MODULE_API.test(specifier)) return null;
-  if (specifier.startsWith('@aegis/')) return 'core';
+  if (specifier.startsWith('@aegis/')) return aliasViolation(found);
 
   const target = resolveSpecifier(specifier, file);
   if (target !== null && target !== folder && !target.startsWith(`${folder}/`)) {
@@ -64,7 +89,7 @@ function moduleViolation(found) {
   }
   const inside = target?.slice(folder.length + 1);
 
-  if ((rest === 'manifest.ts' || rest.startsWith('contracts/')) && !TEST_FILE.test(rest)) {
+  if (isContractsFile(rest)) {
     return contractsViolation(found, target, inside);
   }
   return partViolation(found, target, inside);
@@ -101,10 +126,12 @@ export const moduleBoundaries = {
       coreImportsModule: 'Core must not import a module: "{{specifier}}".',
       otherModule: 'A module must not import another module: "{{specifier}}".',
       outside: 'A module must not import a file outside its own folder: "{{specifier}}".',
-      core: 'A module uses core only through @aegis/module-api: "{{specifier}}".',
+      core: 'A module uses core only through the @aegis/module-api entries, @aegis/ui and @aegis/api-contracts: "{{specifier}}".',
+      testOnly: 'Only tests and __fixtures__ may import a test kit: "{{specifier}}".',
       dynamic: 'A module must import with a literal path: "{{specifier}}".',
       manifestRuntime: 'manifest.ts may only import types: "{{specifier}}".',
-      contractsPackage: 'Module contracts may use no package but zod: "{{specifier}}".',
+      contractsPackage:
+        'Module contracts may use no package but zod, @aegis/module-api and @aegis/api-contracts: "{{specifier}}".',
       contractsLocal: 'Module contracts may import only from contracts/: "{{specifier}}".',
       webPackage: 'Module web code must not import a server package: "{{specifier}}".',
       webServer: 'Module web code must not import server code: "{{specifier}}".',
