@@ -2,7 +2,7 @@
 
 |              |                                              |
 | :----------- | :------------------------------------------- |
-| **Status**   | Accepted by the owner. Step 1 is built       |
+| **Status**   | Accepted by the owner. Steps 1 and 2 built   |
 | **Verified** | Current state checked in the code 2026-12-25 |
 | **Audience** | Maintainers and AI agents                    |
 

@@ -66,7 +66,7 @@ Routing is code-based with TanStack Router (`router.tsx`). The router context ca
 - `/` redirects to `/dashboard`. `/sign-in` redirects signed-in users to `/dashboard` (setup users to `/setup`) and accepts a `redirect` parameter.
 - `/setup` is the one-purpose screen of the setup account, outside the shell. It sends signed-out users to `/sign-in` and other users to `/dashboard`. The layout route sends a `setup` user to `/setup`.
 - Every other route sits under a layout route whose `beforeLoad` sends signed-out users to `/sign-in?redirect=<current URL>`.
-- Index routes redirect to the first child: `/logs` to `/logs/rpt`, `/world` to `/world/map`, `/economy` to `/economy/types`, `/settings` to `/settings/steam`.
+- Index routes redirect to the first child: `/logs` to `/logs/rpt`, `/economy` to `/economy/types`, `/settings` to `/settings/steam`.
 - Some routes check a feature flag in `beforeLoad` and redirect to `/dashboard` when it is off.
 
 | Route                                                                               | State       | Flag                   |
@@ -75,7 +75,6 @@ Routing is code-based with TanStack Router (`router.tsx`). The router context ca
 | `/mods`                                                                             | Implemented | `modsManager`          |
 | `/players`                                                                          | Implemented |                        |
 | `/system`, `/audit`, `/logs/rpt`, `/logs/adm`, `/logs/script`                       | Placeholder |                        |
-| `/world/map`, `/world/loot`                                                         | Placeholder | `worldMap`             |
 | `/economy/types`, `/economy/cfgspawnabletypes`                                      | Placeholder | `economyWorkbench`     |
 | `/settings/discord`                                                                 | Placeholder | `discordNotifications` |
 | `/settings/app`, `/settings/operators`, `/settings/automation`, `/settings/backups` | Placeholder |                        |
@@ -84,7 +83,7 @@ Routing is code-based with TanStack Router (`router.tsx`). The router context ca
 
 A placeholder route renders `PlaceholderView`. The [feature map](../product/feature-map.md) lists what each page will do.
 
-**Feature flags** (`ModuleFlags`) are constants today: `worldMap`, `economyWorkbench`, `modsManager`, `discordNotifications` and `multiServerFleet` are on, `combatForensics` is off. `FeatureFlagsProvider` accepts overrides but nothing sets them at runtime.
+**Feature flags** (`ModuleFlags`) are constants today: `economyWorkbench`, `modsManager`, `discordNotifications` and `multiServerFleet` are on, `combatForensics` is off. `FeatureFlagsProvider` accepts overrides but nothing sets them at runtime.
 
 ## 5. Active server and navigation scopes
 

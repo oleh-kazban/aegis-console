@@ -41,12 +41,13 @@ D6 is the one exception to D2. Without it an operator cannot turn a module back 
 
 - The module mechanism: manifest, build list, detection, per-server state, server and web gates.
 - The settings page (D6).
-- One module, `expansion-ai`. It owns the existing AI map layers: AI Patrols, Dynamic Gas AI and AI Roaming.
+- The module `expansion-ai`. It owns the existing AI map layers: AI Patrols, Dynamic Gas AI and AI Roaming.
+- The module `world`, added by [community edition](community-edition.md) step 2. It owns the tactical map, loot heatmap and map packs, requires no addon, and keeps the packs in `<dataDir>/maps`.
 
 **Not in the first version**
 
 - The patrol editor. It is the next item of `expansion-ai` and needs its own requirements.
-- Turning the tactical map, loot heatmap, economy editor or Discord into modules. See [community edition](community-edition.md).
+- Turning the economy editor or Discord into modules. See [community edition](community-edition.md).
 - Database tables owned by a module.
 - Dependencies between modules.
 
@@ -120,6 +121,7 @@ A script reads the build list and writes git-ignored files that import the liste
 ### Detection and state
 
 - A requirement is met when a mod that the server loads (an enabled entry of `server_mods` that is not client-optional) has the named addon file in `<installPath>/<folder>/addons`. `<folder>` is the one server start resolves, so a renamed folder still counts. An entry without a folder name never counts. The `addons` folder and the file name are matched without regard to case. Expansion ships as one bundle, so a mod id alone does not tell which parts are present; the bundle contains `ai_scripts.pbo`.
+- A module with no required addon is always detected, also when the install path is empty or relative. A path that is not absolute is never read.
 - A mod that Aegis does not list (for example, on a server started outside Aegis) is not seen. On covers that case.
 - A new migration adds `server_module_settings (server_id, module_id, state)` with the states `on` and `off`. No row means Auto. Rows are deleted with their server.
 
@@ -141,16 +143,16 @@ Core registers each module plugin under its own prefix and adds, in this order, 
 
 The data folder is `<dataDir>/modules/<id>`, or the top-level folder the manifest names in `dataFolder`. Core refuses `database`, `backups`, `archives`, `steamcmd`, `modules`, a name outside `a-z0-9-` and a name two modules share. The module creates the folder on its first write.
 
-For map layers, the tactical state response drops the `mapLayerIds` of inactive modules. The parsers stay where they are today.
+For map layers, the tactical state response drops the `mapLayerIds` of inactive modules. The parsers are in `modules/world`.
 
 ### Web
 
-- One query per active server returns the module list. Menu and pages read it. While it loads, module items are hidden. A state change, a mod change, a finished download and a server settings save refresh it, the tactical map and every query keyed with `moduleQueryKey(serverId, '<module id>', ...)`.
+- One query per active server returns the module list. Menu and pages read it. While it loads, module items are hidden. A state change, a mod change, a finished download and a server settings save refresh it and every query keyed with `moduleQueryKey(serverId, '<module id>', ...)`.
 - `web/index.ts(x)` of a module exports `pages` and optionally `messages`. A page has an `id`, a `title` (breadcrumb and tab title), a `Component` and optionally `menu: { section, label, icon }` with the section `world`, `configuration` or `expansion`. Names are in `en-US` and `uk-UA`.
 - A page lives at `/modules/<id>/<page>`. It draws its own container and heading, and the no-server state when `serverId` is null. An inactive or unknown module, an unknown page and the bare `/modules/<id>` redirect to the dashboard.
 - Module menu items follow the core items of their section, in build-list order and then page order. A section that core hides by flag still shows its module items. With no server there are no module items.
 - `messages` comes from `defineMessages(en, uk)`, which fails the type check on a missing key or plural form. The texts live in the i18next namespace of the module id. `errors.<CODE>` and `notifications.<CODE>` entries name the module's codes; a code that core or another module uses stops the web start. The module adds its error codes to `ModuleErrorCodes` in `contracts/` and its dictionary type to `ModuleMessages` in `web/`.
-- The settings page is `/settings/modules`, with one Auto / On / Off control per module and the text "Detected" or "Not detected". Its menu item is hidden in a build without modules.
+- The settings page is `/settings/modules`, with one Auto / On / Off control per module and the text "Detected" or "Not detected". A module with no required addon has no such tag. Its menu item is hidden in a build without modules.
 - The entries expose what the first modules need and grow on demand.
 - The constant `ModuleFlags` in `core/features` stay as they are until those features become modules.
 

@@ -918,13 +918,13 @@ The audit read the daemon's source (36 files, about 10,300 lines), ran its tests
 
 #### TD-SRV-027 · A crafted map pack or mission file can block the server for minutes · Medium
 
-- **Verified:** by reading the code; no crafted file was run. A deflated pack entry with a forged small uncompressed size is still decoded in full, up to about 1032 times the upload size, in a synchronous call (`services/world/map-pack-zip.ts`). The lazy regexes over mission files are quadratic within the 5 MiB cap (`services/world/world-overlays-zones.ts`, `world-vanilla-overlays.ts`).
+- **Verified:** by reading the code; no crafted file was run. A deflated pack entry with a forged small uncompressed size is still decoded in full, up to about 1032 times the upload size, in a synchronous call (`modules/world/server/map-pack-zip.ts`). The lazy regexes over mission files are quadratic within the 5 MiB cap (`modules/world/server/world-overlays-zones.ts`, `world-vanilla-overlays.ts`).
 - **Impact:** the manager stops responding until the work ends or it is restarted. Both need an administrator to import the pack or place the file.
 - **Recommendation:** inflate with `zlib.inflateRawSync` and `maxOutputLength`, or move the import to a worker thread. Read the XML files with `forEachNamedBlock`.
 
 #### TD-SRV-028 · A failed map pack import rollback can leave the old pack hidden · Low
 
-- **Verified:** by reading `importPackZip` in `services/world/map-pack.service.ts`. If removing the new folder or renaming the backup fails, the old pack stays in `.backup-*` and the second error replaces the first. A crash between the two renames has the same result.
+- **Verified:** by reading `importPackZip` in `modules/world/server/map-pack.service.ts`. If removing the new folder or renaming the backup fails, the old pack stays in `.backup-*` and the second error replaces the first. A crash between the two renames has the same result.
 - **Impact:** the pack is not listed until someone renames the folder back. No data is lost.
 - **Recommendation:** recover `.backup-*` folders at start-up and keep the original error.
 

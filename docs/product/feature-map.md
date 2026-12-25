@@ -87,12 +87,12 @@ This map answers one question: what works today, and what does not. Statuses com
 
 ## Economy and world
 
-| Capability                 | PBI         | Status      | Notes                                                                                                                 |
-| :------------------------- | :---------- | :---------- | :-------------------------------------------------------------------------------------------------------------------- |
-| `types.xml` workbench      | `DSM-00120` | Placeholder | `/economy/types`, behind the `economyWorkbench` flag                                                                  |
-| `cfgspawnabletypes` editor | `DSM-00120` | Placeholder | `/economy/cfgspawnabletypes`                                                                                          |
-| World map (tactical map)   | `DSM-00141` | Built       | `/world/map`: imported map packs, player positions from the ADM log or the telemetry mod, mission overlays, measuring |
-| Loot heatmap               | `DSM-00142` | Built       | `/world/loot`: spawn density, item finder, category and usage filters, zero-spawn items, gas zones                    |
+| Capability                 | PBI         | Status      | Notes                                                                                                                                          |
+| :------------------------- | :---------- | :---------- | :--------------------------------------------------------------------------------------------------------------------------------------------- |
+| `types.xml` workbench      | `DSM-00120` | Placeholder | `/economy/types`, behind the `economyWorkbench` flag                                                                                           |
+| `cfgspawnabletypes` editor | `DSM-00120` | Placeholder | `/economy/cfgspawnabletypes`                                                                                                                   |
+| World map (tactical map)   | `DSM-00141` | Built       | `/modules/world/map` (module `world`): imported map packs, player positions from the ADM log or the telemetry mod, mission overlays, measuring |
+| Loot heatmap               | `DSM-00142` | Built       | `/modules/world/loot` (module `world`): spawn density, item finder, category and usage filters, zero-spawn items, gas zones                    |
 
 ## Integrations and appliance
 

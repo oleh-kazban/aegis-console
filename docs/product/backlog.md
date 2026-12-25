@@ -290,7 +290,7 @@
 | `DSM-00395` | Modules settings page and Expansion menu section                                         | `Story` | `P1 (High)`     | `DONE`      | `DSM-00394`                                                     |
 | `DSM-00396` | Expansion AI patrol editor                                                               | `Story` | `P2 (Medium)`   | `BACKLOG`   | `DSM-00395`                                                     |
 | `DSM-00397` | Module entry points, shared routes, several pages and dictionaries                       | `Task`  | `P1 (High)`     | `DONE`      | `DSM-00395`                                                     |
-| `DSM-00398` | Move the tactical map and loot heatmap into a world module                               | `Task`  | `P1 (High)`     | `BACKLOG`   | `DSM-00397`                                                     |
+| `DSM-00398` | Move the tactical map and loot heatmap into a world module                               | `Task`  | `P1 (High)`     | `DONE`      | `DSM-00397`                                                     |
 | `DSM-00399` | Move the world and expansion-ai modules to the private module repository                 | `Task`  | `P1 (High)`     | `BACKLOG`   | `DSM-00398`                                                     |
 | `DSM-00400` | Community edition cleanup                                                                | `Task`  | `P1 (High)`     | `BACKLOG`   | `DSM-00399`                                                     |
 
@@ -4736,7 +4736,7 @@
 
 - **Priority**: `P1 (High)`
 - **Type**: `Task`
-- **Status**: `BACKLOG`
+- **Status**: `DONE`
 - **Parent**: `DSM-00392`
 - **Depends On**: `DSM-00397`
 - **High-Level Requirements**:

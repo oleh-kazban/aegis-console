@@ -4,6 +4,23 @@ This document records all completed product backlog items and operational featur
 
 ---
 
+## [DSM-00398] Move the tactical map and loot heatmap into a world module
+
+- **Type**: `Task`
+- **Priority**: `P1 (High)`
+- **Status**: `DONE`
+- **Dependencies**: `DSM-00397`
+
+### Summary
+
+The map is a module with unchanged behaviour. Requirements and design: the community edition document in docs/product, step 2 and AC-4 to AC-7.
+
+### Delivered Capabilities
+
+Map and loot pages, map packs, overlay parsers, routes, contracts and strings.
+
+---
+
 ## [DSM-00397] Module entry points, shared routes, several pages and dictionaries
 
 - **Type**: `Task`
