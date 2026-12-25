@@ -3,7 +3,7 @@ import { vi } from 'vitest';
 
 export const FAKE_MODULE_ID = 'fake-module';
 
-/** A test-only module with a read and a write route, plus hooks of its own, all spied on. */
+/** A test-only module with a read and a write route of each kind, plus hooks of its own, all spied on. */
 export function createFakeModule() {
   const handler = vi.fn();
   const hook = vi.fn();
@@ -25,5 +25,6 @@ export function createFakeModule() {
     requires: { addons: ['fake.pbo'] },
     mapLayerIds: [],
   };
-  return { entry: { manifest, part: { routes } }, handler, hook };
+  // The appliance routes are the same plugin under the module's other prefix.
+  return { entry: { manifest, part: { routes, appRoutes: routes } }, handler, hook };
 }

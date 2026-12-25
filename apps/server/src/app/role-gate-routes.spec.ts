@@ -93,7 +93,11 @@ const DUMMY_PARAM = '00000000-0000-4000-8000-000000000000';
 const MODULES = [...builtModules, createFakeModule().entry];
 // Module routes get their auth hook from the wrapper scope, which `route.onRequest` does not list.
 const isModuleRoute = (url: string) =>
-  MODULES.some(m => url.startsWith(`/api/v1/servers/:id/modules/${m.manifest.id}/`));
+  MODULES.some(
+    m =>
+      url.startsWith(`/api/v1/servers/:id/modules/${m.manifest.id}/`) ||
+      url.startsWith(`/api/v1/modules/${m.manifest.id}/`),
+  );
 
 interface RouteEntry {
   key: string;
@@ -185,6 +189,17 @@ describe('role gate over every registered route', () => {
     for (const route of targets) {
       const res = await app.inject({ method: route.method as 'GET', url: concreteUrl(route) });
       expect(res.statusCode, route.key).toBe(401);
+    }
+  });
+
+  it('gates the appliance routes of a module behind the default role gate', async () => {
+    const targets = routes.filter(r => r.url.startsWith('/api/v1/modules/'));
+    expect(targets.length).toBeGreaterThan(0);
+
+    for (const route of targets) {
+      const res = await callAs(route, 'viewer');
+      expect(res.statusCode, route.key).toBe(403);
+      expect(res.json().errorCode, route.key).toBe('AUTH_FORBIDDEN_ADMIN_REQUIRED');
     }
   });
 

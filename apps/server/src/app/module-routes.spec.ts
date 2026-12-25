@@ -1,5 +1,5 @@
 import type { FastifyInstance, FastifyPluginAsync } from 'fastify';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -167,5 +167,146 @@ describe('module routes gate', () => {
 
   it('refuses to start when a module server part has no routes plugin', () => {
     expect(() => build([{ manifest: fake.entry.manifest, part: {} }])).toThrow(/routes/);
+  });
+
+  const appCall = (role: string | null = 'admin', method: 'GET' | 'POST' = 'GET') =>
+    app.inject({
+      method,
+      url: `/api/v1/modules/${FAKE_MODULE_ID}/ping`,
+      headers: role ? bearer(role) : {},
+    });
+
+  it.each(['root', 'admin'])('serves an appliance route to %s while Off', async role => {
+    await setState('off');
+
+    expect((await appCall(role)).json()).toEqual({ pong: true });
+    expect((await appCall(role, 'POST')).statusCode).toBe(200);
+  });
+
+  it('serves an appliance route with no server registered', async () => {
+    const empty = initDatabase({ dbPath: ':memory:' });
+    const other = buildApp({
+      config: loadEnv({
+        SESSION_SECRET: 'test-session-secret-at-least-32-chars-long!',
+        LOG_LEVEL: 'silent',
+        DSM_DATA_DIR: path.join(root, 'empty'),
+      }),
+      db: empty,
+      processManager: new FakeProcessManager(),
+      modules: [fake.entry],
+    });
+    await other.ready();
+
+    const res = await other.inject({
+      url: `/api/v1/modules/${FAKE_MODULE_ID}/ping`,
+      headers: { authorization: `Bearer ${signSession(other, { role: 'admin' }).accessToken}` },
+    });
+    await other.close();
+    empty.close();
+
+    expect(res.statusCode).toBe(200);
+  });
+
+  it.each([
+    [null, 401],
+    ['viewer', 403],
+    ['setup', 403],
+  ])('refuses role %s on an appliance route before any module code', async (role, status) => {
+    const res = await appCall(role);
+
+    expect(res.statusCode).toBe(status);
+    expect(fake.hook).not.toHaveBeenCalled();
+    expect(fake.handler).not.toHaveBeenCalled();
+  });
+
+  it('answers 404 for a module that is not in the build', async () => {
+    const res = await app.inject({ url: '/api/v1/modules/other/ping', headers: bearer('admin') });
+
+    expect(res.statusCode).toBe(404);
+  });
+
+  it.each(['routes', 'appRoutes'] as const)('starts with only %s', async name => {
+    const other = build([
+      { manifest: fake.entry.manifest, part: { [name]: fake.entry.part[name] } },
+    ]);
+
+    await expect(Promise.resolve(other.ready())).resolves.toBeDefined();
+    await other.close();
+  });
+
+  it.each([{}, { appRoutes: 'nope' }, { routes: async () => undefined, appRoutes: {} }])(
+    'refuses to start, naming the module, for the server part %o',
+    part => {
+      expect(() => build([{ manifest: fake.entry.manifest, part }])).toThrow(FAKE_MODULE_ID);
+    },
+  );
+
+  it.each(['routes', 'appRoutes'] as const)(
+    'refuses to start when %s takes its root, leaves its prefix or uses "?"',
+    async name => {
+      for (const url of ['/', '', 'outside', '/a?b']) {
+        const plugin: FastifyPluginAsync = async scope => {
+          scope.put(url, async () => ({}));
+        };
+        const other = build([{ manifest: fake.entry.manifest, part: { [name]: plugin } }]);
+
+        await expect(Promise.resolve(other.ready()), url).rejects.toThrow(
+          new RegExp(`${FAKE_MODULE_ID}.*cannot register the route|already declared`),
+        );
+        await other.close();
+      }
+    },
+  );
+
+  const withFolder = (id: string, dataFolder: string | undefined, seen: string[] = []) => ({
+    manifest: { ...fake.entry.manifest, id, dataFolder },
+    part: {
+      appRoutes: (async (_scope, context: { dataDir: string }) => {
+        seen.push(context.dataDir);
+      }) as FastifyPluginAsync<{ dataDir: string }>,
+    },
+  });
+
+  it.each([
+    [undefined, ['modules', 'alpha']],
+    ['maps', ['maps']],
+  ])('gives a module with data folder %s its own directory, not created', async (name, parts) => {
+    const seen: string[] = [];
+    const other = build([withFolder('alpha', name, seen)]);
+    await other.ready();
+    await other.close();
+
+    expect(seen).toEqual([path.join(root, 'data', ...parts)]);
+    expect(existsSync(seen[0])).toBe(false);
+  });
+
+  it.each(['database', 'backups', 'archives', 'steamcmd', 'modules', '..', 'a/b', 'a\\b', ''])(
+    'refuses to start with the data folder "%s"',
+    folder => {
+      expect(() => build([withFolder('alpha', folder)])).toThrow('alpha');
+    },
+  );
+
+  it('refuses a data folder that another module names', () => {
+    expect(() => build([withFolder('alpha', 'maps'), withFolder('beta', 'maps')])).toThrow('beta');
+  });
+
+  it('tells a module which map layers are inactive on a server', async () => {
+    type Layers = (server: { id: string; installPath: string }) => Set<string>;
+    let layers: Layers | undefined;
+    const appRoutes: FastifyPluginAsync<{ inactiveMapLayerIds: Layers }> = async (
+      _scope,
+      context,
+    ) => {
+      layers = context.inactiveMapLayerIds;
+    };
+    const manifest = { ...fake.entry.manifest, mapLayerIds: ['fake-zones'] };
+    const other = build([{ manifest, part: { appRoutes } }]);
+    await other.ready();
+
+    const inactive = layers?.({ id: SERVER_ID, installPath: root });
+    await other.close();
+
+    expect([...(inactive ?? [])]).toEqual(['fake-zones']);
   });
 });
