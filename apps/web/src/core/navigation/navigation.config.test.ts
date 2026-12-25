@@ -57,7 +57,10 @@ describe('Navigation & Breadcrumb Manifest (ARCH-01 Zero Drift)', () => {
 
   it('ensures every non-redirect leaf route under authedRoute carries staticData.breadcrumb matching ROUTE_BREADCRUMBS', () => {
     const authedChildren = getAuthedChildRoutes();
-    const leafRoutes = authedChildren.filter(route => Boolean(route.options?.component));
+    // The module page takes its breadcrumb from the module, so it has no static one.
+    const leafRoutes = authedChildren.filter(
+      route => Boolean(route.options?.component) && route.options?.path !== '/modules/$moduleId',
+    );
 
     expect(leafRoutes.length).toBeGreaterThan(0);
 
@@ -74,6 +77,7 @@ describe('Navigation & Breadcrumb Manifest (ARCH-01 Zero Drift)', () => {
     const leafRoutePaths = new Set(
       authedChildren
         .filter(route => Boolean(route.options?.component))
+        .filter(route => route.options?.path !== '/modules/$moduleId')
         .map(route => route.options?.path),
     );
 
@@ -114,6 +118,11 @@ describe('Navigation & Breadcrumb Manifest (ARCH-01 Zero Drift)', () => {
     expect(isKnownRoute('/mods/')).toBe(true);
     expect(isKnownRoute('/no-such-page')).toBe(false);
     expect(isKnownRoute('/mods/unknown')).toBe(false);
+    // Any module id keeps ?serverId; the page decides what to do with it.
+    expect(isKnownRoute('/modules/some-id')).toBe(true);
+    expect(isKnownRoute('/modules/some-id/')).toBe(true);
+    expect(isKnownRoute('/modules')).toBe(false);
+    expect(isKnownRoute('/modules/some-id/deeper')).toBe(false);
 
     expect(getNavigationScope('/settings/steam')).toBe('appliance');
     expect(getNavigationScope('/profile')).toBe('user');
@@ -160,7 +169,7 @@ describe('Navigation & Breadcrumb Manifest (ARCH-01 Zero Drift)', () => {
     }
   });
 
-  it('marks exactly the nine server pages as requiring a server', () => {
+  it('marks exactly the ten server pages as requiring a server', () => {
     const required = SERVER_NAVIGATION_SECTIONS.flatMap(section => section.items)
       .filter(item => item.requiresServer)
       .map(item => item.to);
@@ -175,6 +184,7 @@ describe('Navigation & Breadcrumb Manifest (ARCH-01 Zero Drift)', () => {
       '/economy/types',
       '/settings/backups',
       '/settings/discord',
+      '/settings/modules',
     ]);
   });
 });

@@ -12,7 +12,7 @@ import { detectModules } from './module-detection';
 
 const AI: ModuleManifest = {
   id: 'expansion-ai',
-  nameKey: 'modules.expansionAi.name',
+  name: { 'en-US': 'Expansion AI', 'uk-UA': 'Expansion AI' },
   requires: { addons: ['ai_scripts.pbo'] },
   mapLayerIds: [],
 };

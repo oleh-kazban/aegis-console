@@ -14,6 +14,7 @@ import { flavorEnUS } from './flavor';
 import { logsEnUS } from './logs';
 import { maintenanceEnUS } from './maintenance';
 import { modsEnUS } from './mods';
+import { modulesEnUS } from './modules';
 import { playersEnUS } from './players';
 import { profileEnUS } from './profile';
 import { serverSettingsEnUS } from './serverSettings';
@@ -35,6 +36,7 @@ const appEnUS = {
   logs: logsEnUS,
   theme: themeEnUS,
   mods: modsEnUS,
+  modules: modulesEnUS,
   players: playersEnUS,
   steam: steamEnUS,
   serverSettings: serverSettingsEnUS,
@@ -107,7 +109,8 @@ export type NotificationCode =
   | 'MAP_PACK_DELETED'
   | 'BACKUP_STARTED'
   | 'BACKUP_CANCELLED'
-  | 'BACKUPS_DELETED';
+  | 'BACKUPS_DELETED'
+  | 'MODULE_STATE_SAVED';
 
 export type ToastTranslationEntry = {
   title: string;
@@ -621,6 +624,10 @@ export const enUSTranslations: TranslationCatalog = {
     },
   },
   notifications: {
+    MODULE_STATE_SAVED: {
+      title: 'Module updated',
+      description: '{{name}}: mode set to {{state}}.',
+    },
     CONNECTION_RESTORED: {
       title: 'Connection restored',
       description: 'The Aegis server is reachable again.',

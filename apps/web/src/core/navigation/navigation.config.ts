@@ -10,6 +10,7 @@ import {
   LayoutDashboard,
   type LucideIcon,
   MapIcon,
+  Puzzle,
   ShieldCheck,
   Sliders,
   Terminal,
@@ -44,7 +45,8 @@ export type AppRoutePath =
   | '/settings/discord'
   | '/settings/operators'
   | '/settings/automation'
-  | '/settings/backups';
+  | '/settings/backups'
+  | '/settings/modules';
 
 export type NavigationScope = 'server' | 'appliance' | 'user';
 
@@ -70,7 +72,8 @@ export function isUserRoute(pathname: string): boolean {
 /** True when the path is one of the app's routes (a trailing slash is ignored). */
 export function isKnownRoute(pathname: string): boolean {
   const path = pathname.length > 1 && pathname.endsWith('/') ? pathname.slice(0, -1) : pathname;
-  return Object.hasOwn(ROUTE_BREADCRUMBS, path);
+  // Module pages: the ids come from the build, so they are matched by shape.
+  return Object.hasOwn(ROUTE_BREADCRUMBS, path) || /^\/modules\/[^/]+$/.test(path);
 }
 
 export function isServerRoute(pathname: string): boolean {
@@ -112,6 +115,7 @@ export const ROUTE_BREADCRUMBS = {
   '/settings/operators': 'shell.nav.settingsOperators',
   '/settings/automation': 'shell.nav.settingsAutomation',
   '/settings/backups': 'shell.nav.settingsBackups',
+  '/settings/modules': 'shell.nav.settingsModules',
 } as const satisfies Record<AppRoutePath, `shell.nav.${string}`>;
 
 export type RouteLabelKey = (typeof ROUTE_BREADCRUMBS)[AppRoutePath];
@@ -230,6 +234,12 @@ export const SERVER_NAVIGATION_SECTIONS: NavigationSectionConfig[] = [
         label: ROUTE_BREADCRUMBS['/settings/discord'],
         icon: Bell,
         featureFlag: 'discordNotifications',
+        requiresServer: true,
+      },
+      {
+        to: '/settings/modules',
+        label: ROUTE_BREADCRUMBS['/settings/modules'],
+        icon: Puzzle,
         requiresServer: true,
       },
     ],

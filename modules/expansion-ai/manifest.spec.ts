@@ -3,10 +3,10 @@ import { describe, expect, it } from 'vitest';
 import { manifest } from './manifest';
 
 describe('expansion-ai manifest', () => {
-  it('declares the id, name key, required addon and owned map layers', () => {
+  it('declares the id, names, required addon and owned map layers', () => {
     expect(manifest).toEqual({
       id: 'expansion-ai',
-      nameKey: 'modules.expansionAi.name',
+      name: { 'en-US': 'Expansion AI', 'uk-UA': 'Expansion AI' },
       requires: { addons: ['ai_scripts.pbo'] },
       mapLayerIds: ['expansion-patrols', 'expansion-dynamic-gas-ai', 'expansion-roaming'],
     });

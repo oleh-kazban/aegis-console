@@ -22,6 +22,7 @@ import { Dashboard } from './features/dashboard';
 import { LogsView } from './features/logs';
 import { MaintenanceView } from './features/maintenance';
 import { ModsView } from './features/mods';
+import { ModulePage, ModulesView } from './features/modules';
 import { RootNotFound } from './features/not-found';
 import { PlayersView } from './features/players';
 import { ProfileView } from './features/profile';
@@ -387,6 +388,20 @@ const settingsBackupsRoute = createRoute({
   component: BackupsView,
 });
 
+const settingsModulesRoute = createRoute({
+  getParentRoute: () => authedRoute,
+  path: '/settings/modules',
+  staticData: { breadcrumb: ROUTE_BREADCRUMBS['/settings/modules'], scope: 'server' },
+  component: ModulesView,
+});
+
+// The breadcrumb is the module's own name, so there is no static one.
+const moduleRoute = createRoute({
+  getParentRoute: () => authedRoute,
+  path: '/modules/$moduleId',
+  component: ModulePage,
+});
+
 // 6. Construct complete route tree
 const routeTree = rootRoute.addChildren([
   indexRoute,
@@ -419,6 +434,8 @@ const routeTree = rootRoute.addChildren([
     settingsOperatorsRoute,
     settingsAutomationRoute,
     settingsBackupsRoute,
+    settingsModulesRoute,
+    moduleRoute,
   ]),
 ]);
 

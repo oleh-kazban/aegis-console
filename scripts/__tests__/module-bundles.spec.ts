@@ -23,7 +23,7 @@ async function fixture(location: string, id: string, width: number): Promise<voi
   const dir = `${location}/${id}`;
   await put(
     `${dir}/manifest.ts`,
-    `export const manifest = { id: '${id}', nameKey: '${id}-NAMEKEY' };\n`,
+    `export const manifest = { id: '${id}', name: { 'en-US': '${id}-NAMEKEY' } };\n`,
   );
   await put(`${dir}/server/index.ts`, `export const marker = '${id}-SERVERMARK';\n`);
   await put(
@@ -144,7 +144,7 @@ describe('an unlisted module', () => {
 describe('the app entry points', () => {
   it.each([
     ['apps/server/src/app/app.ts', "from '../modules.generated'"],
-    ['apps/web/src/main.tsx', "from './modules.generated'"],
+    ['apps/web/src/core/modules/module-registry.ts', "from '../../modules.generated'"],
     ['apps/web/src/styles/theme.css', "@import './modules.generated.css';"],
   ])('%s includes the generated file', async (file, statement) => {
     await expect(readFile(path.join(workspace, file), 'utf8')).resolves.toContain(statement);

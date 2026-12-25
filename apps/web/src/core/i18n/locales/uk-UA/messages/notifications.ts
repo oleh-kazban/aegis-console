@@ -270,6 +270,10 @@ export const notificationsUkUA = {
     title: 'Пакет мапи імпортовано',
     description: '«{{name}}» імпортовано ({{tiles}} тайлів WebP).',
   },
+  MODULE_STATE_SAVED: {
+    title: 'Модуль оновлено',
+    description: '{{name}}: вибрано режим «{{state}}».',
+  },
   MAP_PACK_DELETED: {
     title: 'Пакет мапи видалено',
     description: 'Пакет мапи видалено.',

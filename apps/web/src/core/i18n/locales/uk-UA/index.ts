@@ -10,6 +10,7 @@ import { logsUkUA } from './logs';
 import { maintenanceUkUA } from './maintenance';
 import { messagesUkUA } from './messages';
 import { modsUkUA } from './mods';
+import { modulesUkUA } from './modules';
 import { playersUkUA } from './players';
 import { profileUkUA } from './profile';
 import { serverSettingsUkUA } from './serverSettings';
@@ -35,6 +36,7 @@ export const ukUATranslations: DeepPartial<TranslationCatalog> = {
   logs: logsUkUA,
   theme: themeUkUA,
   mods: modsUkUA,
+  modules: modulesUkUA,
   players: playersUkUA,
   steam: steamUkUA,
   serverSettings: serverSettingsUkUA,

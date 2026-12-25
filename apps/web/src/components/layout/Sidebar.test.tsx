@@ -27,6 +27,11 @@ const mockActiveServer = {
 const mockUseActiveServer = vi.fn();
 const mockUseNavigationContext = vi.fn();
 
+// Never the real build list: these specs use the fixture modules.
+vi.mock('../../modules.generated', async () => ({
+  modules: (await import('../../core/modules/__fixtures__/fake-modules')).fakeModules,
+}));
+
 vi.mock('./ServerSelector', () => ({
   ServerSelector: () => <div>dayz (local)</div>,
 }));
@@ -246,6 +251,7 @@ describe('Sidebar', () => {
       'Types workbench',
       'Backups',
       'Discord webhooks',
+      'Modules',
     ];
 
     function mockServerState(state: {
@@ -273,7 +279,7 @@ describe('Sidebar', () => {
       expect(screen.queryByText(LOAD_FAILED_REASON)).not.toBeInTheDocument();
     }
 
-    it('disables all nine server pages and points them at one shared reason', () => {
+    it('disables all ten server pages and points them at one shared reason', () => {
       mockServerState({});
       renderSidebar();
 
@@ -287,7 +293,7 @@ describe('Sidebar', () => {
         expect(item?.tagName).not.toBe('A');
       }
       expect(reasons[0].id).not.toBe('');
-      expect(document.querySelectorAll('[aria-disabled="true"]')).toHaveLength(9);
+      expect(document.querySelectorAll('[aria-disabled="true"]')).toHaveLength(10);
     });
 
     it('keeps Server settings, Dashboard and System telemetry as links with no server', () => {

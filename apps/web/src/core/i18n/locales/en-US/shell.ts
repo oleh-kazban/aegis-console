@@ -23,6 +23,7 @@ export const shellEnUS = {
     settingsOperators: 'Console operators',
     settingsAutomation: 'Automation & watchdog',
     settingsBackups: 'Backups',
+    settingsModules: 'Modules',
   },
   navSections: {
     overview: { title: 'Overview', ariaLabel: 'Overview Navigation' },
@@ -33,6 +34,7 @@ export const shellEnUS = {
     infrastructure: { title: 'Infrastructure', ariaLabel: 'Infrastructure Navigation' },
     appliance: { title: 'Appliance', ariaLabel: 'Appliance Navigation' },
     account: { title: 'Account', ariaLabel: 'Account Navigation' },
+    expansion: { title: 'Expansion', ariaLabel: 'Expansion Navigation' },
   },
   sidebar: {
     backToServerConsole: 'Back to server console',

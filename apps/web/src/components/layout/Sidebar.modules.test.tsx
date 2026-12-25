@@ -1,0 +1,206 @@
+import type { ReactNode } from 'react';
+
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest';
+
+import { apiClient } from '@aegis/api-client';
+import {
+  APPLIANCE_NAVIGATION_SECTIONS,
+  FeatureFlagsProvider,
+  SERVER_NAVIGATION_SECTIONS,
+  serverQueryKeys,
+  useLayoutStore,
+} from '@aegis/web/core';
+import { i18n } from '@aegis/web/core/i18n';
+
+import {
+  allFakeModules,
+  fakeModules,
+  modulesResponse,
+} from '../../core/modules/__fixtures__/fake-modules';
+
+import { Sidebar } from './Sidebar';
+
+const state = vi.hoisted(() => ({
+  server: null as { id: string; name: string } | null,
+  scope: 'server',
+}));
+
+vi.mock('../../modules.generated', async () => ({
+  modules: (await import('../../core/modules/__fixtures__/fake-modules')).fakeModules,
+}));
+vi.mock('./ServerSelector', () => ({ ServerSelector: () => null }));
+vi.mock('./UserProfile', () => ({ UserProfile: () => null }));
+vi.mock('@aegis/web/core', async importOriginal => {
+  const actual = await importOriginal<typeof import('@aegis/web/core')>();
+  return {
+    ...actual,
+    useActiveServer: () => ({ activeServer: state.server, isLoading: false, error: null }),
+    useNavigationContext: () => ({
+      scope: state.scope,
+      sections:
+        state.scope === 'server'
+          ? actual.SERVER_NAVIGATION_SECTIONS
+          : actual.APPLIANCE_NAVIGATION_SECTIONS,
+    }),
+  };
+});
+vi.mock('@tanstack/react-router', () => ({
+  Link: ({ children, to, search }: { children: ReactNode; to: string; search?: unknown }) => (
+    <a href={to} data-search={JSON.stringify(typeof search === 'function' ? search({}) : search)}>
+      {children}
+    </a>
+  ),
+  useLocation: () => ({ pathname: '/dashboard' }),
+}));
+
+const A = { id: '11111111-1111-4111-8111-111111111111', name: 'A' };
+const B = { id: '22222222-2222-4222-8222-222222222222', name: 'B' };
+
+let client: QueryClient;
+let list: MockInstance<typeof apiClient.serverModules.list>;
+
+const view = () => (
+  <QueryClientProvider client={client}>
+    <FeatureFlagsProvider>
+      <Sidebar />
+    </FeatureFlagsProvider>
+  </QueryClientProvider>
+);
+const expansion = () => screen.queryByRole('navigation', { name: /expansion/i });
+const configurationLinks = () => within(screen.getByRole('navigation', { name: /configuration/i }));
+const loaded = () => waitFor(() => expect(client.isFetching()).toBe(0));
+
+beforeEach(() => {
+  client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  state.server = A;
+  state.scope = 'server';
+  useLayoutStore.setState({ isMobileSidebarOpen: false });
+  list = vi
+    .spyOn(apiClient.serverModules, 'list')
+    .mockImplementation(async () => modulesResponse('fake-patrol', 'fake-loot', 'fake-trader'));
+});
+
+afterEach(async () => {
+  vi.restoreAllMocks();
+  fakeModules.splice(0, fakeModules.length, ...allFakeModules);
+  await i18n.changeLanguage('en-US');
+});
+
+describe('the Modules item', () => {
+  it('is the last Configuration item and keeps the server', async () => {
+    render(view());
+    await loaded();
+
+    const links = configurationLinks().getAllByRole('link');
+    expect(links.at(-1)).toHaveTextContent('Modules');
+    expect(links.at(-1)).toHaveAttribute('href', '/settings/modules');
+    expect(links.at(-1)).toHaveAttribute('data-search', JSON.stringify({ serverId: A.id }));
+  });
+
+  it('is in the mobile drawer too, with the Expansion section', async () => {
+    useLayoutStore.setState({ isMobileSidebarOpen: true });
+    render(view());
+    act(() => useLayoutStore.setState({ isMobileSidebarOpen: true }));
+    await loaded();
+
+    const drawer = within(screen.getByTestId('mobile-sidebar-drawer'));
+    expect(drawer.getByRole('link', { name: 'Modules' })).toBeInTheDocument();
+    expect(drawer.getByRole('link', { name: 'Patrol menu' })).toBeInTheDocument();
+  });
+
+  it('is inert with no server, with no Expansion section and no request', () => {
+    state.server = null;
+
+    render(view());
+
+    expect(screen.queryByRole('link', { name: 'Modules' })).not.toBeInTheDocument();
+    expect(screen.getByText('Modules').closest('[aria-disabled="true"]')).not.toBeNull();
+    expect(expansion()).not.toBeInTheDocument();
+    expect(list).not.toHaveBeenCalled();
+  });
+
+  it('and the section and request are absent for a build with no modules', () => {
+    fakeModules.splice(0);
+
+    render(view());
+
+    expect(screen.queryByText('Modules')).not.toBeInTheDocument();
+    expect(expansion()).not.toBeInTheDocument();
+    expect(list).not.toHaveBeenCalled();
+  });
+});
+
+describe('the Expansion section', () => {
+  it('comes last with one item per active module that has a menu item', async () => {
+    render(view());
+
+    const section = await screen.findByRole('navigation', { name: /expansion/i });
+
+    expect(screen.getAllByRole('navigation').at(-1)).toBe(section);
+    const links = within(section).getAllByRole('link');
+    expect(links.map(link => link.getAttribute('href'))).toEqual([
+      '/modules/fake-patrol',
+      '/modules/fake-trader',
+    ]);
+    expect(links[0]).toHaveTextContent('Patrol menu');
+    expect(links[0]).toHaveAttribute('data-search', JSON.stringify({ serverId: A.id }));
+  });
+
+  it('uses the menu names of the current language', async () => {
+    await i18n.changeLanguage('uk-UA');
+
+    render(view());
+
+    expect(await screen.findByRole('link', { name: 'Меню патрулів' })).toBeInTheDocument();
+    expect(screen.getByText('Розширення')).toBeInTheDocument();
+  });
+
+  it.each([
+    ['only modules without a menu item are active', async () => modulesResponse('fake-loot')],
+    ['the list fails to load', () => Promise.reject(new Error('down'))],
+    ['the list is loading', () => new Promise<never>(() => undefined)],
+  ])('is absent when %s', async (name, answer) => {
+    list.mockImplementation(answer);
+
+    render(view());
+    await waitFor(() => expect(list).toHaveBeenCalled());
+    if (name !== 'the list is loading') await loaded();
+
+    expect(expansion()).not.toBeInTheDocument();
+    expect(screen.queryByText('Expansion')).not.toBeInTheDocument();
+  });
+
+  it('is not shown outside the server scope', async () => {
+    state.scope = 'appliance';
+
+    render(view());
+    await loaded();
+
+    expect(SERVER_NAVIGATION_SECTIONS).not.toBe(APPLIANCE_NAVIGATION_SECTIONS);
+    expect(expansion()).not.toBeInTheDocument();
+  });
+
+  it('follows a state change of the server', async () => {
+    render(view());
+    await screen.findByRole('link', { name: 'Patrol menu' });
+    list.mockResolvedValue(modulesResponse());
+
+    await act(() => client.invalidateQueries({ queryKey: serverQueryKeys.modules(A.id) }));
+
+    await waitFor(() => expect(expansion()).not.toBeInTheDocument());
+  });
+
+  it('hides the items of the previous server until the new list arrives', async () => {
+    const { rerender } = render(view());
+    await screen.findByRole('link', { name: 'Patrol menu' });
+    list.mockImplementation(() => new Promise(() => undefined));
+    state.server = B;
+
+    rerender(view());
+
+    expect(expansion()).not.toBeInTheDocument();
+    expect(list).toHaveBeenLastCalledWith(B.id);
+  });
+});

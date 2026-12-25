@@ -21,7 +21,7 @@ export function createFakeModule() {
   };
   const manifest = {
     id: FAKE_MODULE_ID,
-    nameKey: 'modules.fake.name',
+    name: { 'en-US': 'Fake', 'uk-UA': 'Fake' },
     requires: { addons: ['fake.pbo'] },
     mapLayerIds: [],
   };

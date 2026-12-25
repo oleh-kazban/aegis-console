@@ -119,6 +119,18 @@ describe('listed modules', () => {
     expect(await read(CSS_OUT)).not.toContain('alpha');
   });
 
+  it('types the web parts as ModuleWeb so a wrong export fails the type check', async () => {
+    await manifest('modules/alpha', 'alpha');
+    await list('alpha');
+
+    await generate(root);
+
+    const web = await read(WEB_OUT);
+    expect(web).toContain("import type { ModuleWeb } from './core/modules/module-web';");
+    expect(web).toContain('part?: ModuleWeb }[]');
+    expect(await read(SERVER_OUT)).not.toContain('ModuleWeb');
+  });
+
   it('type-checks a listed external module', async () => {
     await manifest('modules-external/beta', 'beta');
     await list('beta');

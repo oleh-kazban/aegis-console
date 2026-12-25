@@ -15,6 +15,8 @@ export const serverQueryKeys = {
   list: () => [...serverQueryKeys.all, 'list'] as const,
   detail: (id: string) => [...serverQueryKeys.all, 'detail', id] as const,
   launchCommand: (id: string) => [...serverQueryKeys.all, 'launch-command', id] as const,
+  /** State of each module in the build on a server (DSM-00395). */
+  modules: (id: string) => [...serverQueryKeys.all, 'modules', id] as const,
   /** Live A2S info of a running server (DSM-00190). */
   query: (id: string) => [...serverQueryKeys.all, 'query', id] as const,
   /** Every player of a server: online, stored, banned and whitelisted (DSM-00368). */
@@ -80,6 +82,12 @@ export const serverQueries = {
     queryOptions({
       queryKey: serverQueryKeys.detail(id),
       queryFn: () => apiClient.servers.get(id),
+      enabled: Boolean(id),
+    }),
+  modules: (id: string) =>
+    queryOptions({
+      queryKey: serverQueryKeys.modules(id),
+      queryFn: () => apiClient.serverModules.list(id),
       enabled: Boolean(id),
     }),
   /** Launch context (platform, mod folders) and the saved compiled command (DSM-00125). */

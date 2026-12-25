@@ -19,7 +19,7 @@ const A = '11111111-1111-4111-a111-111111111111';
 const B = '22222222-2222-4222-a222-222222222222';
 const AI: ModuleManifest = {
   id: 'expansion-ai',
-  nameKey: 'modules.expansionAi.name',
+  name: { 'en-US': 'Expansion AI', 'uk-UA': 'Expansion AI' },
   requires: { addons: ['ai_scripts.pbo'] },
   mapLayerIds: ['expansion-patrols', 'expansion-roaming'],
 };

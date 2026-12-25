@@ -34,7 +34,7 @@
         "moduleSet",
         "{workspaceRoot}/scripts/**/*",
         "{workspaceRoot}/apps/server/src/app/app.ts",
-        "{workspaceRoot}/apps/web/src/main.tsx",
+        "{workspaceRoot}/apps/web/src/core/modules/module-registry.ts",
         "{workspaceRoot}/apps/web/src/styles/theme.css",
         "{workspaceRoot}/eslint.config.js"
       ],

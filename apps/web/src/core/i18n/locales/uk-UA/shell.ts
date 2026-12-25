@@ -23,6 +23,7 @@ export const shellUkUA = {
     settingsOperators: 'Оператори консолі',
     settingsAutomation: 'Автоматизація і watchdog',
     settingsBackups: 'Резервні копії',
+    settingsModules: 'Модулі',
   },
   navSections: {
     overview: { title: 'Огляд', ariaLabel: 'Навігація: огляд' },
@@ -33,6 +34,7 @@ export const shellUkUA = {
     infrastructure: { title: 'Інфраструктура', ariaLabel: 'Навігація: інфраструктура' },
     appliance: { title: 'Застосунок', ariaLabel: 'Навігація: застосунок' },
     account: { title: 'Обліковий запис', ariaLabel: 'Навігація: обліковий запис' },
+    expansion: { title: 'Розширення', ariaLabel: 'Навігація: розширення' },
   },
   sidebar: {
     backToServerConsole: 'Назад до консолі сервера',

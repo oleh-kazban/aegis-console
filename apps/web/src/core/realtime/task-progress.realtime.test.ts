@@ -6,6 +6,7 @@ import { showToast } from '@aegis/ui';
 
 import { modsQueryKeys } from '../../features/mods/mods.queries';
 import { i18n } from '../i18n';
+import { serverQueryKeys } from '../server/server.queries';
 
 import { applyTaskProgress, TASKS_QUERY_KEY } from './task-progress.realtime';
 
@@ -190,5 +191,20 @@ describe('applyTaskProgress cache', () => {
     applyTaskProgress(qc, { task: task({ state: 'succeeded', serverId: null }) });
 
     expect(spy).not.toHaveBeenCalled();
+  });
+});
+
+describe('applyTaskProgress module detection', () => {
+  it('refreshes the module list of the server when its download finishes', () => {
+    vi.spyOn(showToast, 'success').mockImplementation(() => undefined as never);
+    const qc = new QueryClient();
+    qc.setQueryData(serverQueryKeys.modules('a'), {});
+    qc.setQueryData(serverQueryKeys.modules('b'), {});
+
+    applyTaskProgress(qc, { task: task({ state: 'succeeded', serverId: 'a' }) });
+
+    expect(qc.getQueryState(serverQueryKeys.modules('a'))?.isInvalidated).toBe(true);
+    expect(qc.getQueryState(serverQueryKeys.modules('b'))?.isInvalidated).toBe(false);
+    vi.restoreAllMocks();
   });
 });

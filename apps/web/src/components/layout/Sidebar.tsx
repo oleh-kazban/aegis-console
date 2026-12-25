@@ -1,18 +1,22 @@
 import { useEffect, useId } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { useQuery } from '@tanstack/react-query';
 import { Link, useLocation } from '@tanstack/react-router';
 import { ArrowLeft, type LucideIcon, RadioTower, X } from 'lucide-react';
 
 import {
   type NavigationScope,
   type NavigationSectionId,
-  type RouteLabelKey,
+  serverQueries,
   useActiveServer,
   useFeatureFlags,
   useLayoutStore,
   useNavigationContext,
 } from '@aegis/web/core';
+
+// Direct path: keeps the mocks of the core barrel working.
+import { expansionItems, hasModules } from '../../core/modules/module-registry';
 
 import { Logo } from './Logo';
 import { ServerSelector } from './ServerSelector';
@@ -27,7 +31,8 @@ Architectural Note:
 ==================================================================== */
 interface SidebarSectionItem {
   to: string;
-  label: RouteLabelKey;
+  /** Already translated. */
+  label: string;
   icon: LucideIcon;
   requiresServer?: boolean;
 }
@@ -126,7 +131,7 @@ function SidebarContent({
                       className={`${linkBaseClasses} text-[var(--color-text-muted)] opacity-50 cursor-not-allowed`}
                     >
                       <Icon className="w-4.25 h-4.25 shrink-0" />
-                      <span className="truncate">{t(item.label)}</span>
+                      <span className="truncate">{item.label}</span>
                     </div>
                   );
                 }
@@ -141,7 +146,7 @@ function SidebarContent({
                     onClick={onNavigate}
                   >
                     <Icon className="w-4.25 h-4.25 shrink-0" />
-                    <span className="truncate">{t(item.label)}</span>
+                    <span className="truncate">{item.label}</span>
                   </Link>
                 );
               })}
@@ -176,7 +181,7 @@ function SidebarContent({
 }
 
 export function Sidebar() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { isEnabled } = useFeatureFlags();
   const { isMobileSidebarOpen, closeMobileSidebar } = useLayoutStore();
   const { activeServer, isLoading, error } = useActiveServer();
@@ -184,6 +189,11 @@ export function Sidebar() {
 
   const location = useLocation();
   const pathname = location?.pathname;
+
+  const { data: serverModules } = useQuery({
+    ...serverQueries.modules(activeServer?.id ?? ''),
+    enabled: hasModules() && Boolean(activeServer),
+  });
 
   // Auto-close mobile sidebar on route change
   useEffect(() => {
@@ -220,15 +230,16 @@ export function Sidebar() {
       : 'shell.sidebar.noServerReason';
   }
 
-  const visibleSections = sections
+  const visibleSections: SidebarSection[] = sections
     .map(section => {
       if (section.featureFlag && !isEnabled(section.featureFlag)) {
         return null;
       }
 
-      const visibleItems = section.items.filter(
-        item => !item.featureFlag || isEnabled(item.featureFlag),
-      );
+      const visibleItems = section.items
+        .filter(item => !item.featureFlag || isEnabled(item.featureFlag))
+        .filter(item => item.to !== '/settings/modules' || hasModules())
+        .map(item => ({ ...item, label: t(item.label) }));
 
       if (visibleItems.length === 0) {
         return null;
@@ -240,6 +251,11 @@ export function Sidebar() {
       };
     })
     .filter((section): section is NonNullable<typeof section> => section !== null);
+
+  if (scope === 'server') {
+    const items = expansionItems(serverModules, i18n.language);
+    if (items.length > 0) visibleSections.push({ id: 'expansion', items });
+  }
 
   return (
     <>
