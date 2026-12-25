@@ -21,10 +21,11 @@ These rules follow the four pillars (security, consistency, comfort, modern UI/U
 A module lives in `modules/<id>/`, or in the git-ignored `modules-external/<id>/` when it is kept outside this repository. `manifest.ts` is required. `server/index.ts`, `web/index.ts(x)` and `contracts/` are optional. ESLint (`aegis/module-boundaries`) enforces these rules:
 
 - Core (`apps/`, `libs/`) never imports a module. The generated `modules.generated.ts` files are the only exception.
-- A module imports only its own files, installed packages and `@aegis/module-api`.
+- A module imports only its own files, installed packages, the `@aegis/module-api` entries, `@aegis/ui` and `@aegis/api-contracts`. `web/` does not import the server entry, and `server/` does not import the web entry. The entries are listed in [modularity](../product/modularity.md#entry-points).
 - A module keeps its own Zod schemas and API calls in its folder, not in `libs/api-contracts` or `libs/api-client`.
 - `web/` imports no Node or server package and no own `server/`. `server/` imports no own `web/`.
-- `contracts/` imports only `zod`, `@aegis/module-api` and its own files. `manifest.ts` imports types only.
+- A module owns its error and message codes and their `en-US` and `uk-UA` texts (`defineMessages`). A code must not repeat a core code or another module's code. The type check requires a `title` and a `description` (or plural `description_*`) in every `errors` and `notifications` entry. It does not require an entry for each code in `ModuleErrorCodes`, because that list is shared by all modules: a module's tests check that its own codes have texts. Cached module data uses `moduleQueryKey`.
+- `contracts/` imports only `zod`, `@aegis/module-api`, `@aegis/api-contracts` and its own files. `manifest.ts` imports types only.
 - A module has no ESLint config of its own, and an external module is a real folder, not a link.
 
 ## 2. Contract-first API

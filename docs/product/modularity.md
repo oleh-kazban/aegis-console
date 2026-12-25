@@ -88,7 +88,19 @@ modules/build-list.json   ids in the build
 
 `server/`, `web/` and `contracts/` appear only when the module needs them. `expansion-ai` starts with a manifest alone.
 
-The build list is a JSON array of ids (lowercase letters, digits and hyphens). `@aegis/module-api` holds the `ModuleManifest` type. The server and web entry points are added when a module first needs one.
+The build list is a JSON array of ids (lowercase letters, digits and hyphens).
+
+### Entry points
+
+A module uses core only through these imports, `@aegis/ui`, `@aegis/api-contracts`, installed packages and its own files.
+
+- `@aegis/module-api`: Types only: `ModuleManifest`, `LocalizedText`, `ModuleErrorCodes`, `ModuleMessages`, `UkDictionary`.
+- `@aegis/module-api/server`: `ModuleRoutes`, `ModuleContext`, the `servers` table, `requireAdmin`, `ServiceError`, `sendApiError`, `sendServiceFailure`, `parseAdmLine`.
+- `@aegis/module-api/web`: `api`, `ApiError`, `useActiveServer`, `PageContainer`, `EmptyServersState`, toasts, `resolveApiErrorMessage`, `moduleQueryKey`, `defineMessages`, page types.
+- `@aegis/module-api/server/testing`: Test kit for server parts.
+- `@aegis/module-api/web/testing`: Test kit for web parts.
+
+The entries are aliases into `apps/server` and `apps/web`. The server entry passes no configuration or secret; the web entry passes no session token. Modules are compiled, trusted code, so this limits mistakes, not hostile code.
 
 ### Manifest (sketch)
 
@@ -123,23 +135,32 @@ The schemas of the first two go into `libs/api-contracts` and `libs/api-client`.
 
 ### Server gate
 
-Core registers each module plugin under its own prefix and adds, in this order, `app.authenticate` and the active check for the whole plugin. A module cannot forget either. A module's `server/index.ts` exports its plugin as `routes`. The module root (`modules/:moduleId`) is reserved for the state `PUT`: a module route must be below it. Because the prefix starts with `/api/v1/servers/:id`, the backup lock also covers module writes. The state `PUT` changes no server file, so it joins the routes that stay open during a backup.
+Core registers each module plugin under its own prefix and adds, in this order, `app.authenticate` and the active check for the whole plugin. A module cannot forget either. A module's `server/index.ts` exports `routes`, `appRoutes` or both; a server part with neither stops the start. Each plugin receives `ModuleContext` as its options: the database, the module's data folder and the inactive map layer ids of a server. The module root (`modules/:moduleId`) is reserved for the state `PUT`: a route of `routes` must be below it. Because the prefix of `routes` starts with `/api/v1/servers/:id`, the backup lock also covers its writes. The state `PUT` changes no server file, so it joins the routes that stay open during a backup.
+
+`appRoutes` belong to no server and are mounted at `/api/v1/modules/<id>`. They require a session and pass the role gate, with no active check, and the backup lock does not cover them.
+
+The data folder is `<dataDir>/modules/<id>`, or the top-level folder the manifest names in `dataFolder`. Core refuses `database`, `backups`, `archives`, `steamcmd`, `modules`, a name outside `a-z0-9-` and a name two modules share. The module creates the folder on its first write.
 
 For map layers, the tactical state response drops the `mapLayerIds` of inactive modules. The parsers stay where they are today.
 
 ### Web
 
-- One query per active server returns the module list. Menu and pages read it. While it loads, module items are hidden. A state change, a mod change, a finished download and a server settings save refresh it and the tactical map.
-- `web/index.ts(x)` of a module exports `Page` and optionally `menu: { label }`, both names in `en-US` and `uk-UA`. `Page` receives `serverId` and renders the body only: core draws the page header. A module has at most one menu item and one page.
-- One route, `/modules/<id>`, renders a module's page. An inactive or unknown id, or a module without a page, redirects to the dashboard. The breadcrumb and tab title come from the manifest name.
-- Module menu items go into the `Expansion` section, after Configuration. An empty section is not shown.
+- One query per active server returns the module list. Menu and pages read it. While it loads, module items are hidden. A state change, a mod change, a finished download and a server settings save refresh it, the tactical map and every query keyed with `moduleQueryKey(serverId, '<module id>', ...)`.
+- `web/index.ts(x)` of a module exports `pages` and optionally `messages`. A page has an `id`, a `title` (breadcrumb and tab title), a `Component` and optionally `menu: { section, label, icon }` with the section `world`, `configuration` or `expansion`. Names are in `en-US` and `uk-UA`.
+- A page lives at `/modules/<id>/<page>`. It draws its own container and heading, and the no-server state when `serverId` is null. An inactive or unknown module, an unknown page and the bare `/modules/<id>` redirect to the dashboard.
+- Module menu items follow the core items of their section, in build-list order and then page order. A section that core hides by flag still shows its module items. With no server there are no module items.
+- `messages` comes from `defineMessages(en, uk)`, which fails the type check on a missing key or plural form. The texts live in the i18next namespace of the module id. `errors.<CODE>` and `notifications.<CODE>` entries name the module's codes; a code that core or another module uses stops the web start. The module adds its error codes to `ModuleErrorCodes` in `contracts/` and its dictionary type to `ModuleMessages` in `web/`.
 - The settings page is `/settings/modules`, with one Auto / On / Off control per module and the text "Detected" or "Not detected". Its menu item is hidden in a build without modules.
-- A module uses core only through a `module-api` entry point on each side. It exposes what the first modules need and grows on demand.
+- The entries expose what the first modules need and grow on demand.
 - The constant `ModuleFlags` in `core/features` stay as they are until those features become modules.
 
 ### Conventions this changes
 
 A module keeps its own Zod schemas and API calls in its folder instead of `libs/api-contracts` and `libs/api-client`, so that leaving it out removes them. The browser and Node boundaries apply to `web/` and `server/` as they do to `apps/`. Update [conventions](../engineering/conventions.md) when this is built. The route drift and role gate tests must include module routes.
+
+### Fixture module
+
+`modules/fixture/` proves the entry points. The default build list does not name it. Run it with `AEGIS_MODULES_FILE=modules/fixture/build-list.json`.
 
 ## 7. Delivery order
 

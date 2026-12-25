@@ -80,7 +80,7 @@ Routing is code-based with TanStack Router (`router.tsx`). The router context ca
 | `/settings/discord`                                                                 | Placeholder | `discordNotifications` |
 | `/settings/app`, `/settings/operators`, `/settings/automation`, `/settings/backups` | Placeholder |                        |
 | `/settings/modules`                                                                 | Implemented |                        |
-| `/modules/<id>`                                                                     | Implemented | active module          |
+| `/modules/<id>/<page>`                                                              | Implemented | active module          |
 
 A placeholder route renders `PlaceholderView`. The [feature map](../product/feature-map.md) lists what each page will do.
 

@@ -4,6 +4,23 @@ This document records all completed product backlog items and operational featur
 
 ---
 
+## [DSM-00397] Module entry points, shared routes, several pages and dictionaries
+
+- **Type**: `Task`
+- **Priority**: `P1 (High)`
+- **Status**: `DONE`
+- **Dependencies**: `DSM-00395`
+
+### Summary
+
+A module can hold a whole feature. Requirements and design: the community edition document in docs/product, step 1 and AC-8.
+
+### Delivered Capabilities
+
+Server and web entry points of `@aegis/module-api`, routes that belong to no server, several pages per module, menu sections, module dictionaries and errors, proven with a fixture module.
+
+---
+
 ## [DSM-00395] Modules settings page and Expansion menu section
 
 - **Type**: `Story`

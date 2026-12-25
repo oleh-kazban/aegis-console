@@ -2,7 +2,7 @@
 
 |              |                                              |
 | :----------- | :------------------------------------------- |
-| **Status**   | Accepted by the owner. Nothing built         |
+| **Status**   | Accepted by the owner. Step 1 is built       |
 | **Verified** | Current state checked in the code 2026-12-25 |
 | **Audience** | Maintainers and AI agents                    |
 
@@ -85,13 +85,13 @@ The mechanism today cannot hold `world`. It needs:
 
 The server entry exposes what `world` uses, and no more:
 
-- the database and the server and mod tables,
+- the database and the server table (no `world` code reads the mod tables),
 - the module data folder (map packs stay where they are on disk),
 - the inactive layer ids of a server,
 - the role guard, the API error response and `ServiceError`,
 - the ADM line parser.
 
-The web entry exposes: the API request function, the active server, the page container and the no-server state, the success and error toasts, and a test kit.
+The web entry exposes: the API request function, the active server, the page container and the no-server state, the success and error toasts, and a test kit. The server side has a test kit too, because module tests import no core code.
 
 Routes move:
 
