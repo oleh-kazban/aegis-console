@@ -62,9 +62,11 @@ function ModuleRow({ serverId, item }: { serverId: string; item: ServerModuleDto
         <h2 className="text-sm font-semibold text-[var(--color-text-main)] wrap-anywhere">
           {name}
         </h2>
-        <Tag color={item.detected ? 'success' : 'default'}>
-          {item.detected ? t('modules.page.detected') : t('modules.page.notDetected')}
-        </Tag>
+        {manifest?.requires.addons.length !== 0 && (
+          <Tag color={item.detected ? 'success' : 'default'}>
+            {item.detected ? t('modules.page.detected') : t('modules.page.notDetected')}
+          </Tag>
+        )}
       </div>
       <Select<ModuleState>
         ref={triggerRef}
@@ -97,7 +99,9 @@ function ModuleListSkeleton() {
           >
             <div className="space-y-1.5">
               <Skeleton width={160} decorative={index > 0} aria-label={t('modules.page.loading')} />
-              <Skeleton width={96} height={24} decorative />
+              {manifest.requires.addons.length > 0 && (
+                <Skeleton width={96} height={24} decorative />
+              )}
             </div>
             <Skeleton decorative className="h-9 w-full sm:w-36" />
           </li>

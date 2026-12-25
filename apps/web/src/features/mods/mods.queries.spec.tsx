@@ -4,8 +4,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { renderHook } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
+import { moduleQueryKey } from '../../core/modules/module-query-key';
 import { serverQueryKeys } from '../../core/server/server.queries';
-import { worldQueryKeys } from '../world/world.queries';
 
 import { modsQueryKeys, useInvalidateMods } from './mods.queries';
 
@@ -15,7 +15,7 @@ describe('useInvalidateMods', () => {
     const own = [
       modsQueryKeys.list('a'),
       serverQueryKeys.modules('a'),
-      worldQueryKeys.tactical('a'),
+      moduleQueryKey('a', 'world', 'tactical'),
     ];
     const other = serverQueryKeys.modules('b');
     for (const key of [...own, other]) queryClient.setQueryData(key, {});

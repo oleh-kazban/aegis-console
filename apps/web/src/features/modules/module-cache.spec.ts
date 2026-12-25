@@ -4,7 +4,6 @@ import { describe, expect, it } from 'vitest';
 import { moduleQueryKey } from '../../core/modules/module-query-key';
 import { serverQueryKeys } from '../../core/server/server.queries';
 import { removeServerQueries } from '../server-settings/server-cache';
-import { worldQueryKeys } from '../world/world.queries';
 
 import { invalidateModuleState } from './module-cache';
 
@@ -13,12 +12,12 @@ describe('invalidateModuleState', () => {
     const queryClient = new QueryClient();
     const own = [
       serverQueryKeys.modules('a'),
-      worldQueryKeys.tactical('a'),
+      moduleQueryKey('a', 'world', 'tactical'),
       moduleQueryKey('a', 'fake-patrol', 'items'),
     ];
     const others = [
       serverQueryKeys.modules('b'),
-      worldQueryKeys.tactical('b'),
+      moduleQueryKey('b', 'world', 'tactical'),
       moduleQueryKey('b', 'fake-patrol', 'items'),
       serverQueryKeys.detail('a'),
     ];

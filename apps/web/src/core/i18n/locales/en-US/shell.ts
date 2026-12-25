@@ -11,8 +11,6 @@ export const shellEnUS = {
     logsAdm: 'Administration logs',
     logsScript: 'Script logs',
     logsCrash: 'Crash logs',
-    worldMap: 'Tactical map',
-    worldLoot: 'Loot heatmap',
     economyTypes: 'Types workbench',
     economySpawnableTypes: 'Spawnable types',
     profile: 'Operator profile',
@@ -191,16 +189,6 @@ export const shellEnUS = {
         title: 'Script Engine Logs',
         description:
           'Live streaming Enforce script output, mod execution traces, and unhandled exceptions.',
-      },
-      worldMap: {
-        title: 'Tactical GIS World Map',
-        description:
-          'High-resolution interactive world map with real-time entity tracking and coordinate navigation.',
-      },
-      worldLoot: {
-        title: 'Central Economy Loot Heatmap',
-        description:
-          'Spatial loot distribution density and tier cluster visualization across the map.',
       },
       economyTypes: {
         title: 'Types Workbench',

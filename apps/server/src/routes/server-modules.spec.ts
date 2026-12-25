@@ -23,6 +23,8 @@ const SERVER_ID = '11111111-1111-4111-a111-111111111111';
 const UNKNOWN_ID = '99999999-9999-4999-a999-999999999999';
 const LIST = `/api/v1/servers/${SERVER_ID}/modules`;
 const ONE = `${LIST}/expansion-ai`;
+// The default build's second module: it requires no addon, so it is always detected.
+const WORLD = { id: 'world', state: 'auto', detected: true, active: true };
 
 /** Every entry under a folder with its content and modification time. */
 function snapshot(dir: string): string[] {
@@ -86,7 +88,7 @@ describe('server module routes (DSM-00394)', () => {
 
     expect(res.statusCode).toBe(200);
     expect(serverModulesResponseSchema.parse(res.json())).toEqual({
-      modules: [{ id: 'expansion-ai', state: 'auto', detected: true, active: true }],
+      modules: [{ id: 'expansion-ai', state: 'auto', detected: true, active: true }, WORLD],
     });
   });
 
@@ -103,7 +105,7 @@ describe('server module routes (DSM-00394)', () => {
     expect([first.statusCode, again.statusCode]).toEqual([200, 200]);
     expect(serverModuleSchema.parse(first.json())).toEqual(expected);
     expect(again.json()).toEqual(expected);
-    expect((await get()).json()).toEqual({ modules: [expected] });
+    expect((await get()).json()).toEqual({ modules: [expected, WORLD] });
   });
 
   it('returns to the stored-nothing behaviour on auto', async () => {

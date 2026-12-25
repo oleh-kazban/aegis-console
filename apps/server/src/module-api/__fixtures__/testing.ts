@@ -21,6 +21,8 @@ import { loadEnv } from '../../config/env';
 import { insertServer } from '../../services/modules/__fixtures__/module-server';
 import { FakeProcessManager } from '../../services/server/__fixtures__/fake-process-manager';
 
+export { type DatabaseInstance, initDatabase } from '@aegis/database';
+
 type ClientMethods = 'get' | 'post' | 'put' | 'patch' | 'delete' | 'postBinary' | 'getBlob';
 
 export type ModuleTestEntry = NonNullable<BuildAppOptions['modules']>[number];

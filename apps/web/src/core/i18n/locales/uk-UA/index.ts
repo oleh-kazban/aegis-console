@@ -18,7 +18,6 @@ import { shellUkUA } from './shell';
 import { steamUkUA } from './steam';
 import { themeUkUA } from './theme';
 import { uiUkUA } from './ui';
-import { worldUkUA } from './world';
 
 type DeepPartial<T> = T extends string ? T : { [K in keyof T]?: DeepPartial<T[K]> };
 
@@ -43,5 +42,4 @@ export const ukUATranslations: DeepPartial<TranslationCatalog> = {
   maintenance: maintenanceUkUA,
   profile: profileUkUA,
   ui: uiUkUA,
-  world: worldUkUA,
 };

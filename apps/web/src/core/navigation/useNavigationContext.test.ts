@@ -114,7 +114,6 @@ describe('useNavigationContext', () => {
         '/mods',
         '/maintenance',
         '/logs/rpt',
-        '/world/map',
         '/economy/types',
         '/settings/server',
         '/settings/discord',

@@ -28,7 +28,6 @@ import { PlayersView } from './features/players';
 import { ProfileView } from './features/profile';
 import { ServerSettingsView } from './features/server-settings';
 import { SteamSettingsView } from './features/steam';
-import { LootHeatmapView, TacticalMapView } from './features/world';
 import {
   DEFAULT_MODULE_FLAGS,
   type FeatureFlagsContextValue,
@@ -251,39 +250,6 @@ const logsCrashRoute = createRoute({
   component: () => <LogsView kind="crash" />,
 });
 
-// World Subsystem (Gated by worldMap)
-const worldIndexRoute = createRoute({
-  getParentRoute: () => authedRoute,
-  path: '/world',
-  beforeLoad: () => {
-    throw redirect({ to: '/world/map' });
-  },
-});
-
-const worldMapRoute = createRoute({
-  getParentRoute: () => authedRoute,
-  path: '/world/map',
-  staticData: { breadcrumb: ROUTE_BREADCRUMBS['/world/map'] },
-  beforeLoad: ({ context }) => {
-    if (!context?.features?.isEnabled?.('worldMap')) {
-      throw redirect({ to: '/dashboard' });
-    }
-  },
-  component: TacticalMapView,
-});
-
-const worldLootRoute = createRoute({
-  getParentRoute: () => authedRoute,
-  path: '/world/loot',
-  staticData: { breadcrumb: ROUTE_BREADCRUMBS['/world/loot'] },
-  beforeLoad: ({ context }) => {
-    if (!context?.features?.isEnabled?.('worldMap')) {
-      throw redirect({ to: '/dashboard' });
-    }
-  },
-  component: LootHeatmapView,
-});
-
 // Economy Subsystem (Gated by economyWorkbench)
 const economyIndexRoute = createRoute({
   getParentRoute: () => authedRoute,
@@ -426,9 +392,6 @@ const routeTree = rootRoute.addChildren([
     logsAdmRoute,
     logsScriptRoute,
     logsCrashRoute,
-    worldIndexRoute,
-    worldMapRoute,
-    worldLootRoute,
     economyIndexRoute,
     economyTypesRoute,
     economySpawnsRoute,

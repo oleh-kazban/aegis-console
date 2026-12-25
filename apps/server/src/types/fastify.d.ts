@@ -30,9 +30,6 @@ import type { SteamHealthService } from '../services/steam/steam-health.service'
 import type { SteamSettingsService } from '../services/steam/steam-settings.service';
 import type { BackgroundTaskRegistry } from '../services/tasks/task-registry.service';
 import type { ServerTelemetryService } from '../services/telemetry/server-telemetry.service';
-import type { MapPackService } from '../services/world/map-pack.service';
-import type { WorldLootService } from '../services/world/world-loot.service';
-import type { WorldTacticalService } from '../services/world/world-tactical.service';
 declare module 'fastify' {
   interface FastifyInstance {
     moduleState: ModuleStateService;
@@ -77,9 +74,6 @@ declare module 'fastify' {
     modSync: ModSyncService;
     modReplace: ModReplaceService;
     serverUpdate: ServerUpdateService;
-    mapPacks: MapPackService;
-    worldTactical: WorldTacticalService;
-    worldLoot: WorldLootService;
   }
 }
 

@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react';
+import { cleanup, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { apiClient } from '@aegis/api-client';
@@ -106,16 +106,18 @@ describe('Router Topology & Navigation', () => {
     });
   });
 
-  it('redirects /world/map to /dashboard when worldMap feature is disabled', async () => {
-    renderRoute('/world/map', mockAdminAuth, {
-      ...DEFAULT_MODULE_FLAGS,
-      worldMap: false,
-    });
+  it.each(['/world', '/world/map', '/world/loot'])(
+    'shows the not-found page at the old address %s',
+    async address => {
+      renderRoute('/no-such-page', mockAdminAuth);
+      const unknown = (await screen.findAllByRole('heading'))[0].textContent ?? '';
+      cleanup();
 
-    await waitFor(() => {
-      expect(screen.getByRole('heading', { name: 'Dashboard' })).toBeInTheDocument();
-    });
-  });
+      renderRoute(address, mockAdminAuth);
+
+      expect(await screen.findByRole('heading', { name: unknown })).toBeInTheDocument();
+    },
+  );
 
   it('renders /settings/operators and /settings/steam for authenticated operators', async () => {
     vi.spyOn(apiClient.steam, 'getSettings').mockResolvedValueOnce({

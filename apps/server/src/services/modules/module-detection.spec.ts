@@ -135,6 +135,17 @@ describe('detectModules', () => {
     }
   });
 
+  it.each(['missing', 'relative/dir', ''])(
+    'always detects a module with no required addon, with install path %j',
+    installPath => {
+      const free: ModuleManifest = { ...AI, id: 'free', requires: { addons: [] } };
+      const target = installPath === 'missing' ? path.join(root, 'missing') : installPath;
+
+      expect([...detectModules(target, [], [free])]).toEqual(['free']);
+      expect([...detectModules(target, [mod('@Expansion')], [free, AI])]).toEqual(['free']);
+    },
+  );
+
   it('requires every addon of a manifest, from any of the loaded mods', () => {
     const both: ModuleManifest = {
       ...AI,

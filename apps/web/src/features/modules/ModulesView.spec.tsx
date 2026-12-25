@@ -10,7 +10,7 @@ import { queryClient, serverQueryKeys } from '@aegis/web/core';
 import { i18n } from '@aegis/web/core/i18n';
 
 import { allFakeModules, fakeModules } from '../../core/modules/__fixtures__/fake-modules';
-import { worldQueryKeys } from '../world/world.queries';
+import { moduleQueryKey } from '../../core/modules/module-query-key';
 
 import { ModulesView } from './ModulesView';
 
@@ -106,9 +106,37 @@ describe('the module list', () => {
   });
 });
 
+describe('a module that requires no addon', () => {
+  beforeEach(() => {
+    const [patrol, loot] = allFakeModules;
+    const free = { ...patrol, manifest: { ...patrol.manifest, requires: { addons: [] } } };
+    fakeModules.splice(0, fakeModules.length, free, loot);
+  });
+
+  it('shows no detection tag, while a module that requires one keeps it', async () => {
+    render(view());
+
+    await control('Patrols');
+    const [free, required] = screen.getAllByRole('listitem');
+    expect(within(free).queryByText(/detected/i)).not.toBeInTheDocument();
+    expect(within(free).getByRole('combobox')).toHaveTextContent('Auto');
+    expect(within(required).getByText('Not detected')).toBeInTheDocument();
+  });
+
+  it('has no tag placeholder while loading', () => {
+    list.mockImplementation(never);
+
+    render(view());
+
+    const [free, required] = screen.getAllByRole('listitem');
+    const placeholders = (row: HTMLElement) => row.querySelectorAll('.animate-pulse').length;
+    expect(placeholders(free)).toBe(placeholders(required) - 1);
+  });
+});
+
 describe('changing a state', () => {
   it('saves at once, shows the green toast and refreshes the list and the map', async () => {
-    queryClient.setQueryData(worldQueryKeys.tactical(A), {});
+    queryClient.setQueryData(moduleQueryKey(A, 'world', 'tactical'), {});
     render(view());
 
     await choose('Patrols', 'Off');
@@ -122,7 +150,9 @@ describe('changing a state', () => {
       ),
     );
     await waitFor(() => expect(list).toHaveBeenCalledTimes(2));
-    expect(queryClient.getQueryState(worldQueryKeys.tactical(A))?.isInvalidated).toBe(true);
+    expect(queryClient.getQueryState(moduleQueryKey(A, 'world', 'tactical'))?.isInvalidated).toBe(
+      true,
+    );
   });
 
   it('disables only that control, showing the chosen value, until the stored state is back', async () => {

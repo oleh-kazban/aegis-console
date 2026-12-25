@@ -29,7 +29,12 @@ export default mergeConfig(
     },
     test: {
       environment: 'jsdom',
-      setupFiles: [path.join(projectDir, 'test-setup.ts')],
+      // In this order: the second isolates the specs from what the first one imports.
+      setupFiles: [
+        path.join(projectDir, 'test-setup.ts'),
+        path.join(projectDir, '__fixtures__/test-setup.isolate.ts'),
+      ],
+      sequence: { setupFiles: 'list' },
       include: ['src/**/*.{test,spec}.tsx'],
       coverage: {
         reportsDirectory: coverageDirectory(projectDir),

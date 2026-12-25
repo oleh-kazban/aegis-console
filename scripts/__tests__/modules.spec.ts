@@ -73,7 +73,7 @@ describe('an empty list', () => {
 });
 
 describe('the default build list', () => {
-  it('names expansion-ai only', async () => {
+  it('names expansion-ai and world', async () => {
     await expect(resolveModules(workspace)).resolves.toEqual([
       {
         id: 'expansion-ai',
@@ -82,6 +82,7 @@ describe('the default build list', () => {
         server: false,
         web: false,
       },
+      { id: 'world', dir: 'modules/world', external: false, server: true, web: true },
     ]);
   });
 });

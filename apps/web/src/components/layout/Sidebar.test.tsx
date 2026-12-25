@@ -143,7 +143,8 @@ describe('Sidebar', () => {
       expect(screen.getByText('Overview')).toBeInTheDocument();
       expect(screen.getByText('Operations')).toBeInTheDocument();
       expect(screen.getByText('Observability')).toBeInTheDocument();
-      expect(screen.getByText('World')).toBeInTheDocument();
+      // The World section holds module items only, and none are loaded here.
+      expect(screen.queryByText('World')).not.toBeInTheDocument();
       expect(screen.getByText('Configuration')).toBeInTheDocument();
 
       // Appliance Sections should NOT be in server scope
@@ -174,14 +175,6 @@ describe('Sidebar', () => {
       expect(screen.getByRole('link', { name: /server logs/i })).toHaveAttribute(
         'href',
         '/logs/rpt',
-      );
-      expect(screen.getByRole('link', { name: /tactical map/i })).toHaveAttribute(
-        'href',
-        '/world/map',
-      );
-      expect(screen.getByRole('link', { name: /loot heatmap/i })).toHaveAttribute(
-        'href',
-        '/world/loot',
       );
       expect(screen.getByRole('link', { name: /types workbench/i })).toHaveAttribute(
         'href',
@@ -216,14 +209,6 @@ describe('Sidebar', () => {
       expect(screen.getByRole('link', { name: /server settings/i })).toBeInTheDocument();
     });
 
-    it('prunes world navigation links when worldMap feature flag is disabled', () => {
-      renderSidebar({ worldMap: false });
-
-      expect(screen.queryByText('World')).not.toBeInTheDocument();
-      expect(screen.queryByRole('link', { name: /tactical map/i })).not.toBeInTheDocument();
-      expect(screen.queryByRole('link', { name: /loot heatmap/i })).not.toBeInTheDocument();
-    });
-
     it('prunes mods, economy workbench, and discord webhooks when their respective flags are disabled', () => {
       renderSidebar({
         modsManager: false,
@@ -246,8 +231,6 @@ describe('Sidebar', () => {
       'Mods',
       'Maintenance',
       'Server logs',
-      'Tactical map',
-      'Loot heatmap',
       'Types workbench',
       'Backups',
       'Discord webhooks',
@@ -279,7 +262,7 @@ describe('Sidebar', () => {
       expect(screen.queryByText(LOAD_FAILED_REASON)).not.toBeInTheDocument();
     }
 
-    it('disables all ten server pages and points them at one shared reason', () => {
+    it('disables all eight server pages and points them at one shared reason', () => {
       mockServerState({});
       renderSidebar();
 
@@ -293,7 +276,7 @@ describe('Sidebar', () => {
         expect(item?.tagName).not.toBe('A');
       }
       expect(reasons[0].id).not.toBe('');
-      expect(document.querySelectorAll('[aria-disabled="true"]')).toHaveLength(10);
+      expect(document.querySelectorAll('[aria-disabled="true"]')).toHaveLength(8);
     });
 
     it('keeps Server settings, Dashboard and System telemetry as links with no server', () => {

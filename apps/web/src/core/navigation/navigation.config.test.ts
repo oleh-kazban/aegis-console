@@ -46,7 +46,8 @@ describe('Navigation & Breadcrumb Manifest (ARCH-01 Zero Drift)', () => {
     for (const section of NAVIGATION_SECTIONS) {
       expect(seenSectionIds.has(section.id)).toBe(false);
       seenSectionIds.add(section.id);
-      expect(section.items.length).toBeGreaterThan(0);
+      // The World section holds module items only.
+      expect(section.items.length > 0 || section.id === 'world').toBe(true);
 
       for (const item of section.items) {
         expect(seenPaths.has(item.to)).toBe(false);
@@ -173,7 +174,7 @@ describe('Navigation & Breadcrumb Manifest (ARCH-01 Zero Drift)', () => {
     }
   });
 
-  it('marks exactly the ten server pages as requiring a server', () => {
+  it('marks exactly the eight server pages as requiring a server', () => {
     const required = SERVER_NAVIGATION_SECTIONS.flatMap(section => section.items)
       .filter(item => item.requiresServer)
       .map(item => item.to);
@@ -183,8 +184,6 @@ describe('Navigation & Breadcrumb Manifest (ARCH-01 Zero Drift)', () => {
       '/mods',
       '/maintenance',
       '/logs/rpt',
-      '/world/map',
-      '/world/loot',
       '/economy/types',
       '/settings/backups',
       '/settings/discord',

@@ -24,8 +24,6 @@ export function detectModules(
   mods: FolderedMod[],
   manifests: readonly ModuleManifest[],
 ): Set<string> {
-  if (manifests.length === 0 || !path.isAbsolute(installPath)) return new Set();
-
   // An entry without a folder name never counts, even if start would find a folder for it.
   const loaded = mods.filter(
     mod =>
@@ -34,7 +32,10 @@ export function detectModules(
       mod.folderName.trim() !== '',
   );
   const files = new Set<string>();
-  for (const { folderName } of resolveModFolders(installPath, loaded).mods) {
+  // Nothing to look for without a required addon; a non-absolute path is never read.
+  const read =
+    manifests.some(manifest => manifest.requires.addons.length > 0) && path.isAbsolute(installPath);
+  for (const { folderName } of read ? resolveModFolders(installPath, loaded).mods : []) {
     // The stored name is untrusted: only a plain `@` folder is ever joined to the install path.
     if (modFolderNameSchema.safeParse(folderName).data !== folderName) continue;
     const modDir = path.join(installPath, folderName);

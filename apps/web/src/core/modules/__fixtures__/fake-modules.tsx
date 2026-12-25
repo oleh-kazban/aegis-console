@@ -8,7 +8,12 @@ import type { ModuleManifest } from '@aegis/module-api';
 import type { ModulePageDef, ModuleWeb } from '../module-web';
 
 function manifest(id: string, en: string, uk: string): ModuleManifest {
-  return { id, name: { 'en-US': en, 'uk-UA': uk }, requires: { addons: [] }, mapLayerIds: [] };
+  return {
+    id,
+    name: { 'en-US': en, 'uk-UA': uk },
+    requires: { addons: [`${id}.pbo`] },
+    mapLayerIds: [],
+  };
 }
 
 /** A page that draws its own heading and remembers what it was mounted for, so a missing remount shows. */

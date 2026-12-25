@@ -19,31 +19,31 @@ const PUBLIC_ROUTES = [
   'POST /api/v1/auth/refresh',
 ];
 const ADMIN_GUARDED_ROUTES = [
-  'DELETE /api/v1/maps/:mapId',
   'DELETE /api/v1/servers/:id',
+  'DELETE /api/v1/modules/world/maps/:mapId',
   'DELETE /api/v1/servers/:id/bans/:target',
   'DELETE /api/v1/servers/:id/mods/:modId',
   'DELETE /api/v1/servers/:id/restart-schedules/:scheduleId',
   'DELETE /api/v1/servers/:id/whitelist/:playerId',
-  'GET /api/v1/maps',
-  'GET /api/v1/maps/:mapId/landmarks',
-  'GET /api/v1/maps/:mapId/tiles/:layer/:z/:xy',
+  'GET /api/v1/modules/world/maps',
+  'GET /api/v1/modules/world/maps/:mapId/landmarks',
+  'GET /api/v1/modules/world/maps/:mapId/tiles/:layer/:z/:xy',
   'GET /api/v1/servers/:id/config/server-dz',
   'GET /api/v1/servers/:id/config/server-dz/revisions',
   'GET /api/v1/servers/:id/config/server-dz/revisions/:revisionId',
   'GET /api/v1/servers/:id/launch-command',
+  'GET /api/v1/servers/:id/modules/world/loot',
+  'GET /api/v1/servers/:id/modules/world/tactical',
   'GET /api/v1/servers/:id/players',
   'GET /api/v1/servers/:id/query',
   'GET /api/v1/servers/:id/telemetry',
-  'GET /api/v1/servers/:id/world/loot',
-  'GET /api/v1/servers/:id/world/tactical',
   'GET /api/v1/settings/steam',
   'GET /api/v1/workshop/search',
   'PATCH /api/v1/servers/:id',
   'PATCH /api/v1/servers/:id/mods/:modId',
   'PATCH /api/v1/servers/:id/restart-schedules/:scheduleId',
   'PATCH /api/v1/settings/steam',
-  'POST /api/v1/maps/import',
+  'POST /api/v1/modules/world/maps/import',
   'POST /api/v1/servers',
   'POST /api/v1/servers/:id/bans',
   'POST /api/v1/servers/:id/config/battleye/sync',
@@ -252,7 +252,8 @@ describe('role gate over every registered route', () => {
   it('uses the shared requireAdmin on every pinned route, after an auth hook (AC-9)', () => {
     const guarded = routes.filter(isAdminGuarded);
     expect(guarded).toHaveLength(ADMIN_GUARDED_ROUTE_COUNT);
-    for (const route of guarded) {
+    // A module route has its auth hook on the wrapper scope; the 401 test above covers it.
+    for (const route of guarded.filter(r => !isModuleRoute(r.url))) {
       expect(hasAuthHook(route), route.key).toBe(true);
       const authIndex = route.hooks.findIndex(
         h => h === app.authenticate || h === app.authenticateSse,

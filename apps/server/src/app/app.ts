@@ -46,7 +46,6 @@ import { registerSetupRoutes } from '../routes/setup';
 import { registerSteamRoutes } from '../routes/steam';
 import { registerTaskRoutes } from '../routes/tasks';
 import { registerWorkshopRoutes } from '../routes/workshop';
-import { registerMapsRoutes, registerServerWorldRoutes } from '../routes/world';
 import { ServerBackupService } from '../services/backups/server-backup.service';
 import { LoginAttemptGuard } from '../services/identity/attempt-guard';
 import { findLiveSession, touchSession } from '../services/identity/sessions';
@@ -76,9 +75,6 @@ import { SteamSettingsService } from '../services/steam/steam-settings.service';
 import { steamWorkshopService } from '../services/steam/steam-workshop.service';
 import { BackgroundTaskRegistry } from '../services/tasks/task-registry.service';
 import { ServerTelemetryService } from '../services/telemetry/server-telemetry.service';
-import { MapPackService } from '../services/world/map-pack.service';
-import { WorldLootService } from '../services/world/world-loot.service';
-import { WorldTacticalService } from '../services/world/world-tactical.service';
 import { sendApiError } from '../utils/api-error';
 import { serializeRequest } from '../utils/log-redaction';
 
@@ -240,15 +236,11 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
       steamCmdDir: paths.steamCmd,
     }),
   );
-  const mapPacks = new MapPackService(paths.maps);
-  app.decorate('mapPacks', mapPacks);
   const moduleState = new ModuleStateService(
     dbInstance.db,
     modules.map(m => m.manifest),
   );
   app.decorate('moduleState', moduleState);
-  app.decorate('worldTactical', new WorldTacticalService(dbInstance.db, mapPacks, moduleState));
-  app.decorate('worldLoot', new WorldLootService(dbInstance.db, mapPacks));
   app.decorate('serverQuery', new ServerQueryService({ query: options.a2sQuery }));
   app.decorate(
     'modService',
@@ -535,8 +527,6 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
   app.register(registerServerUpdateRoutes, { prefix: '/api/v1/servers' });
   app.register(registerServerLogRoutes, { prefix: '/api/v1/servers' });
   app.register(registerServerBackupRoutes, { prefix: '/api/v1/servers' });
-  app.register(registerServerWorldRoutes, { prefix: '/api/v1/servers' });
-  app.register(registerMapsRoutes, { prefix: '/api/v1/maps' });
   app.register(registerRealtimeRoutes, { prefix: '/api/v1/realtime' });
   app.register(registerSteamRoutes, { prefix: '/api/v1/settings/steam' });
   app.register(registerTaskRoutes, { prefix: '/api/v1/tasks' });

@@ -62,9 +62,9 @@ const B = { id: '22222222-2222-4222-8222-222222222222', name: 'B' };
 let client: QueryClient;
 let list: MockInstance<typeof apiClient.serverModules.list>;
 
-const view = (world = true) => (
+const view = () => (
   <QueryClientProvider client={client}>
-    <FeatureFlagsProvider initialFlags={{ ...DEFAULT_MODULE_FLAGS, worldMap: world }}>
+    <FeatureFlagsProvider initialFlags={DEFAULT_MODULE_FLAGS}>
       <Sidebar />
     </FeatureFlagsProvider>
   </QueryClientProvider>
@@ -149,11 +149,7 @@ describe('module menu items', () => {
     render(view());
     await screen.findByRole('link', { name: 'Patrol menu' });
 
-    expect(links(/world/i).slice(-2)).toEqual([
-      '/modules/fake-patrol/routes',
-      '/modules/fake-trader/market',
-    ]);
-    expect(links(/world/i).length).toBeGreaterThan(2);
+    expect(links(/world/i)).toEqual(['/modules/fake-patrol/routes', '/modules/fake-trader/market']);
     expect(links(/configuration/i).slice(-2)).toEqual([
       '/settings/modules',
       '/modules/fake-patrol/setup',
@@ -177,17 +173,10 @@ describe('module menu items', () => {
     expect(icon).toHaveAttribute('aria-hidden', 'true');
   });
 
-  it('keeps a section with only its module items when the World flag is off', async () => {
-    render(view(false));
-    await screen.findByRole('link', { name: 'Patrol menu' });
-
-    expect(links(/world/i)).toEqual(['/modules/fake-patrol/routes', '/modules/fake-trader/market']);
-  });
-
-  it('leaves no empty section with the World flag off and no module item', async () => {
+  it('leaves no empty World section without a module item', async () => {
     list.mockResolvedValue(modulesResponse());
 
-    render(view(false));
+    render(view());
     await loaded();
 
     expect(screen.queryByRole('navigation', { name: /world/i })).not.toBeInTheDocument();

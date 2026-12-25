@@ -17,7 +17,8 @@ import { ServerHero } from './ServerHero';
 
 vi.mock('@aegis/api-client', async importOriginal => {
   const actual = await importOriginal<typeof import('@aegis/api-client')>();
-  return { ...actual, apiClient: { servers: { get: vi.fn() } } };
+  // Keeps `client`: the listed modules' web parts bind it through `@aegis/module-api/web`.
+  return { ...actual, apiClient: { ...actual.apiClient, servers: { get: vi.fn() } } };
 });
 
 vi.mock('@aegis/web/core', async importOriginal => {

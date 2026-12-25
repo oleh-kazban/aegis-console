@@ -6,10 +6,8 @@ import {
   Cpu,
   DatabaseBackup,
   FileCode2,
-  Flame,
   LayoutDashboard,
   type LucideIcon,
-  MapIcon,
   Puzzle,
   ShieldCheck,
   Sliders,
@@ -34,8 +32,6 @@ export type AppRoutePath =
   | '/logs/adm'
   | '/logs/script'
   | '/logs/crash'
-  | '/world/map'
-  | '/world/loot'
   | '/economy/types'
   | '/economy/cfgspawnabletypes'
   | '/profile'
@@ -103,8 +99,6 @@ export const ROUTE_BREADCRUMBS = {
   '/logs/adm': 'shell.nav.logsAdm',
   '/logs/script': 'shell.nav.logsScript',
   '/logs/crash': 'shell.nav.logsCrash',
-  '/world/map': 'shell.nav.worldMap',
-  '/world/loot': 'shell.nav.worldLoot',
   '/economy/types': 'shell.nav.economyTypes',
   '/economy/cfgspawnabletypes': 'shell.nav.economySpawnableTypes',
   '/profile': 'shell.nav.profile',
@@ -191,22 +185,9 @@ export const SERVER_NAVIGATION_SECTIONS: NavigationSectionConfig[] = [
     ],
   },
   {
+    // Filled by module pages only.
     id: 'world',
-    featureFlag: 'worldMap',
-    items: [
-      {
-        to: '/world/map',
-        label: ROUTE_BREADCRUMBS['/world/map'],
-        icon: MapIcon,
-        requiresServer: true,
-      },
-      {
-        to: '/world/loot',
-        label: ROUTE_BREADCRUMBS['/world/loot'],
-        icon: Flame,
-        requiresServer: true,
-      },
-    ],
+    items: [],
   },
   {
     id: 'configuration',

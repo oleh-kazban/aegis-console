@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { serverQueryKeys } from '@aegis/web/core';
 
-import { worldQueryKeys } from '../world/world.queries';
+import { moduleQueryKey } from '../../core/modules/module-query-key';
 
 import { serverConfigQueryKeys } from './components/server-config/server-config.queries';
 import { invalidateServerChanged, removeServerQueries } from './server-cache';
@@ -19,8 +19,8 @@ function seededClient() {
     launch: serverQueryKeys.launchCommand(ID),
     modules: serverQueryKeys.modules(ID),
     otherModules: serverQueryKeys.modules(OTHER),
-    tactical: worldQueryKeys.tactical(ID),
-    otherTactical: worldQueryKeys.tactical(OTHER),
+    tactical: moduleQueryKey(ID, 'world', 'tactical'),
+    otherTactical: moduleQueryKey(OTHER, 'world', 'tactical'),
     cfg: serverConfigQueryKeys.serverDz(ID),
     revisions: serverConfigQueryKeys.revisions(ID),
     otherDetail: serverQueryKeys.detail(OTHER),

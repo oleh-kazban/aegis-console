@@ -11,8 +11,6 @@ export const shellUkUA = {
     logsAdm: 'Журнали адміністрування',
     logsScript: 'Журнали скриптів',
     logsCrash: 'Журнали збоїв',
-    worldMap: 'Тактична мапа',
-    worldLoot: 'Теплова мапа луту',
     economyTypes: 'Редактор types',
     economySpawnableTypes: 'Spawnable-типи',
     profile: 'Профіль оператора',
@@ -193,15 +191,6 @@ export const shellUkUA = {
         title: 'Журнали скриптового рушія',
         description:
           'Вивід скриптів Enforce у реальному часі, трасування виконання модів і необроблені винятки.',
-      },
-      worldMap: {
-        title: 'Тактична ГІС-мапа світу',
-        description:
-          'Інтерактивна мапа світу високої роздільності з відстеженням об’єктів у реальному часі та навігацією за координатами.',
-      },
-      worldLoot: {
-        title: 'Теплова мапа луту Central Economy',
-        description: 'Щільність розподілу луту та кластери рівнів на мапі.',
       },
       economyTypes: {
         title: 'Редактор types',

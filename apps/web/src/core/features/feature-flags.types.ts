@@ -1,5 +1,4 @@
 export interface ModuleFlags {
-  worldMap: boolean;
   economyWorkbench: boolean;
   modsManager: boolean;
   discordNotifications: boolean;
@@ -8,7 +7,6 @@ export interface ModuleFlags {
 }
 
 export const DEFAULT_MODULE_FLAGS: ModuleFlags = {
-  worldMap: true,
   economyWorkbench: true,
   modsManager: true,
   discordNotifications: true,
