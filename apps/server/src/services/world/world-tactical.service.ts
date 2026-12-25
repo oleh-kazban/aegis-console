@@ -11,6 +11,7 @@ import type {
 } from '@aegis/api-contracts';
 import { type DsmDatabase, servers } from '@aegis/database';
 
+import type { ModuleStateService } from '../modules/module-state.service';
 import { ServiceError } from '../service-error';
 
 import type { MapPackService } from './map-pack.service';
@@ -255,6 +256,7 @@ export class WorldTacticalService {
   constructor(
     private readonly db: DsmDatabase,
     private readonly mapPacks: MapPackService,
+    private readonly moduleState?: Pick<ModuleStateService, 'inactiveMapLayerIds'>,
   ) {}
 
   private getCachedOverlays(
@@ -285,7 +287,11 @@ export class WorldTacticalService {
     const matchedPack = this.mapPacks.findPackByWorldName(worldName);
     const profileDir = resolveServerProfileDir(server);
     const missionDir = resolveServerMissionDir(server);
-    const overlays = this.getCachedOverlays(missionDir, profileDir);
+    // Filtered into a new array: the cached one is shared by servers with the same folders.
+    const hidden = this.moduleState?.inactiveMapLayerIds(server);
+    const overlays = this.getCachedOverlays(missionDir, profileDir).filter(
+      layer => !hidden?.has(layer.id),
+    );
     const adm = collectAdmSnapshot(profileDir, server.status === 'running', this.admCache);
 
     if (profileDir && server.status === 'running') {

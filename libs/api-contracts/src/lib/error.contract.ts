@@ -100,6 +100,7 @@ export const apiErrorCodeSchema = z.enum([
   'SERVER_BACKUP_FILES_CHANGED',
   'SERVER_BACKUP_VERIFY_FAILED',
   'SERVER_BACKUP_DELETE_FAILED',
+  'MODULE_UNAVAILABLE',
 ]);
 export type ApiErrorCode = z.infer<typeof apiErrorCodeSchema>;
 

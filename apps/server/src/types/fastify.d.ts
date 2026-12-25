@@ -8,6 +8,7 @@ import type { ServerBackupService } from '../services/backups/server-backup.serv
 import type { LoginAttemptGuard } from '../services/identity/attempt-guard';
 import type { ServerLogCleanupService } from '../services/logs/server-log-cleanup';
 import type { ServerLogMonitor } from '../services/logs/server-log-monitor';
+import type { ModuleStateService } from '../services/modules/module-state.service';
 import type { PlayerListService } from '../services/players/player-list.service';
 import type { PlayerModerationService } from '../services/players/player-moderation.service';
 import type { PlayerRosterService } from '../services/players/player-roster.service';
@@ -34,6 +35,7 @@ import type { WorldLootService } from '../services/world/world-loot.service';
 import type { WorldTacticalService } from '../services/world/world-tactical.service';
 declare module 'fastify' {
   interface FastifyInstance {
+    moduleState: ModuleStateService;
     authenticate: (request: FastifyRequest, reply: FastifyReply) => Promise<void>;
     /** Like `authenticate`, but does not require the session row to exist (sign-out). */
     authenticateIgnoringSession: (request: FastifyRequest, reply: FastifyReply) => Promise<void>;

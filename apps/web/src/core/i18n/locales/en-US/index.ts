@@ -490,6 +490,10 @@ export const enUSTranslations: TranslationCatalog = {
       description:
         '"{{name}}" cannot be started or changed while a backup is running. Wait for it to finish.',
     },
+    MODULE_UNAVAILABLE: {
+      title: 'Module Unavailable',
+      description: 'This module is not available on this server.',
+    },
     SERVER_BACKUP_UNSAFE_LINK: {
       title: 'Backup Refused: Unsafe Link',
       description: "'{{path}}' points outside the install folder.",
