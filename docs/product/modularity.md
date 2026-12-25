@@ -2,7 +2,7 @@
 
 |              |                                                                  |
 | :----------- | :--------------------------------------------------------------- |
-| **Status**   | Accepted by the owner. Delivery steps 1 and 2 are built          |
+| **Status**   | Accepted by the owner. Delivery steps 1 to 3 are built           |
 | **Verified** | Against the code and a local Expansion Bundle server, 2026-12-24 |
 | **Audience** | Maintainers and AI agents                                        |
 
@@ -78,10 +78,10 @@ D6 is the one exception to D2. Without it an operator cannot turn a module back 
 ```text
 modules/                  modules in this repository
   expansion-ai/
-    manifest.ts           pure data: id, requirement, menu items, owned map layers
+    manifest.ts           pure data: id, names, requirement, owned map layers
     contracts/            Zod schemas
     server/               Fastify plugin
-    web/                  page, dictionaries
+    web/                  page and menu name
 modules-external/         ignored by git; same shape per module
 modules/build-list.json   ids in the build
 ```
@@ -95,7 +95,7 @@ The build list is a JSON array of ids (lowercase letters, digits and hyphens). `
 ```ts
 export const manifest: ModuleManifest = {
   id: 'expansion-ai',
-  nameKey: 'modules.expansionAi.name',
+  name: { 'en-US': 'Expansion AI', 'uk-UA': 'Expansion AI' },
   requires: { addons: ['ai_scripts.pbo'] },
   mapLayerIds: ['expansion-patrols', 'expansion-dynamic-gas-ai', 'expansion-roaming'],
 };
@@ -129,10 +129,11 @@ For map layers, the tactical state response drops the `mapLayerIds` of inactive 
 
 ### Web
 
-- One query per active server returns the module list. Menu and pages read it. While it loads, module items are hidden.
-- One route, `/modules/$moduleId`, renders a module's page. An inactive or unknown id redirects to the dashboard. The breadcrumb of this route comes from the manifest.
-- Module menu items go into a new `expansion` section. An empty section is not shown.
-- The settings page is `/settings/modules`, with one Auto / On / Off control per module and the text "Detected" or "Not detected".
+- One query per active server returns the module list. Menu and pages read it. While it loads, module items are hidden. A state change, a mod change, a finished download and a server settings save refresh it and the tactical map.
+- `web/index.ts(x)` of a module exports `Page` and optionally `menu: { label }`, both names in `en-US` and `uk-UA`. `Page` receives `serverId` and renders the body only: core draws the page header. A module has at most one menu item and one page.
+- One route, `/modules/<id>`, renders a module's page. An inactive or unknown id, or a module without a page, redirects to the dashboard. The breadcrumb and tab title come from the manifest name.
+- Module menu items go into the `Expansion` section, after Configuration. An empty section is not shown.
+- The settings page is `/settings/modules`, with one Auto / On / Off control per module and the text "Detected" or "Not detected". Its menu item is hidden in a build without modules.
 - A module uses core only through a `module-api` entry point on each side. It exposes what the first modules need and grows on demand.
 - The constant `ModuleFlags` in `core/features` stay as they are until those features become modules.
 

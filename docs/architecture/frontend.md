@@ -51,6 +51,7 @@ The dashboard header pictures are static files in `public/assets/images/hero/`: 
 | `core/i18n`          | i18next setup and the message catalog                                                                        |
 | `core/navigation`    | Route paths, scopes, breadcrumbs and the sidebar configuration                                               |
 | `core/features`      | Module feature flags                                                                                         |
+| `core/modules`       | The registry of the modules in the build and the type of a module's web part                                 |
 | `core/table-columns` | Saved column choice of a table (order and visibility) and the pinned action column on phones                 |
 | `core/storage`       | Typed `localStorage` and `sessionStorage` drivers, validated with Zod                                        |
 | `core/layout`        | The layout store (mobile sidebar)                                                                            |
@@ -78,6 +79,8 @@ Routing is code-based with TanStack Router (`router.tsx`). The router context ca
 | `/economy/types`, `/economy/cfgspawnabletypes`                                      | Placeholder | `economyWorkbench`     |
 | `/settings/discord`                                                                 | Placeholder | `discordNotifications` |
 | `/settings/app`, `/settings/operators`, `/settings/automation`, `/settings/backups` | Placeholder |                        |
+| `/settings/modules`                                                                 | Implemented |                        |
+| `/modules/<id>`                                                                     | Implemented | active module          |
 
 A placeholder route renders `PlaceholderView`. The [feature map](../product/feature-map.md) lists what each page will do.
 

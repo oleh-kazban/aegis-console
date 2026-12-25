@@ -287,7 +287,7 @@
 | `DSM-00392` | Modularity: core and modules (Epic)                                                      | `Epic`  | `P1 (High)`     | `BACKLOG`   | `DSM-00393`–`DSM-00395`                                         |
 | `DSM-00393` | Module build list and module folders                                                     | `Task`  | `P1 (High)`     | `DONE`      | `None`                                                          |
 | `DSM-00394` | Detect and switch modules per server                                                     | `Story` | `P1 (High)`     | `DONE`      | `DSM-00393`                                                     |
-| `DSM-00395` | Modules settings page and Expansion menu section                                         | `Story` | `P1 (High)`     | `BACKLOG`   | `DSM-00394`                                                     |
+| `DSM-00395` | Modules settings page and Expansion menu section                                         | `Story` | `P1 (High)`     | `DONE`      | `DSM-00394`                                                     |
 | `DSM-00396` | Expansion AI patrol editor                                                               | `Story` | `P2 (Medium)`   | `BACKLOG`   | `DSM-00395`                                                     |
 
 ---
@@ -4685,13 +4685,11 @@
 
 - **Priority**: `P1 (High)`
 - **Type**: `Story`
-- **Status**: `BACKLOG`
+- **Status**: `DONE`
 - **Parent**: `DSM-00392`
 - **Depends On**: `DSM-00394`
 - **High-Level Requirements**:
-  Operators switch modules on a settings page. Module menu items are in an Expansion section. Requirements and design: [modularity](modularity.md).
-- **Acceptance Criteria**:
-  AC-6.
+  Operators switch modules on a settings page. Module menu items are in an Expansion section. Requirements and design: the modularity document in docs/product, AC-6.
 - **Scope Boundaries**:
   - **Included**: `/settings/modules`, the `Expansion` menu section, module route, `en-US` / `uk-UA` strings.
   - **Excluded / Deferred**: Any module page of its own.

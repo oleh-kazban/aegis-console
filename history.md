@@ -4,6 +4,23 @@ This document records all completed product backlog items and operational featur
 
 ---
 
+## [DSM-00395] Modules settings page and Expansion menu section
+
+- **Type**: `Story`
+- **Priority**: `P1 (High)`
+- **Status**: `DONE`
+- **Dependencies**: `DSM-00394`
+
+### Summary
+
+Operators switch modules on a settings page. Module menu items are in an Expansion section. Requirements and design: the modularity document in docs/product, AC-6.
+
+### Delivered Capabilities
+
+`/settings/modules`, the `Expansion` menu section, module route, `en-US` / `uk-UA` strings.
+
+---
+
 ## [DSM-00394] Detect and switch modules per server
 
 - **Type**: `Story`
