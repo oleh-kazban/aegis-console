@@ -1,10 +1,10 @@
 # Modularity
 
-|              |                                                                    |
-| :----------- | :----------------------------------------------------------------- |
-| **Status**   | Accepted by the owner. Only delivery step 1 is built (`DSM-00393`) |
-| **Verified** | Against the code and a local Expansion Bundle server, 2026-12-24   |
-| **Audience** | Maintainers and AI agents                                          |
+|              |                                                                  |
+| :----------- | :--------------------------------------------------------------- |
+| **Status**   | Accepted by the owner. Delivery steps 1 and 2 are built          |
+| **Verified** | Against the code and a local Expansion Bundle server, 2026-12-24 |
+| **Audience** | Maintainers and AI agents                                        |
 
 ## 1. Goal
 
@@ -107,8 +107,8 @@ A script reads the build list and writes git-ignored files that import the liste
 
 ### Detection and state
 
-- A requirement is met when an enabled entry of `server_mods` has the named addon file in `<installPath>/<folderName>/addons`. Expansion ships as one bundle, so a mod id alone does not tell which parts are present; the bundle contains `ai_scripts.pbo`.
-- A mod loaded only through extra launch arguments is not seen. On covers that case.
+- A requirement is met when a mod that the server loads (an enabled entry of `server_mods` that is not client-optional) has the named addon file in `<installPath>/<folder>/addons`. `<folder>` is the one server start resolves, so a renamed folder still counts. An entry without a folder name never counts. The `addons` folder and the file name are matched without regard to case. Expansion ships as one bundle, so a mod id alone does not tell which parts are present; the bundle contains `ai_scripts.pbo`.
+- A mod that Aegis does not list (for example, on a server started outside Aegis) is not seen. On covers that case.
 - A new migration adds `server_module_settings (server_id, module_id, state)` with the states `on` and `off`. No row means Auto. Rows are deleted with their server.
 
 ### API
@@ -119,11 +119,11 @@ A script reads the build list and writes git-ignored files that import the liste
 | `PUT /api/v1/servers/:id/modules/:moduleId` | Sets `auto`, `on` or `off`. An unknown id answers 404        |
 | `/api/v1/servers/:id/modules/:moduleId/...` | The module's own routes                                      |
 
-The schemas of the first two go into `libs/api-contracts` and `libs/api-client`.
+The schemas of the first two go into `libs/api-contracts` and `libs/api-client`. An id that is not in the build answers 404 `MODULE_UNAVAILABLE` on the `PUT`.
 
 ### Server gate
 
-Core registers each module plugin under its own prefix and adds, in this order, `app.authenticate` and the active check for the whole plugin. A module cannot forget either. Because the prefix starts with `/api/v1/servers/:id`, the backup lock also covers module writes. The state `PUT` changes no server file, so it joins the routes that stay open during a backup.
+Core registers each module plugin under its own prefix and adds, in this order, `app.authenticate` and the active check for the whole plugin. A module cannot forget either. A module's `server/index.ts` exports its plugin as `routes`. The module root (`modules/:moduleId`) is reserved for the state `PUT`: a module route must be below it. Because the prefix starts with `/api/v1/servers/:id`, the backup lock also covers module writes. The state `PUT` changes no server file, so it joins the routes that stay open during a backup.
 
 For map layers, the tactical state response drops the `mapLayerIds` of inactive modules. The parsers stay where they are today.
 

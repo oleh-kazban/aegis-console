@@ -1,7 +1,7 @@
 # Product Backlog: DayZ Server Manager (`DSM`)
 
 > **Project Acronym:** `DSM`
-> **Last Updated:** `2026-12-24`
+> **Last Updated:** `2026-12-25`
 > **Next Available ID:** `DSM-00397`
 
 ---
@@ -286,7 +286,7 @@
 | `DSM-00391` | Edit init.c and cfggameplay.json in a Mission files editor                               | `Story` | `P1 (High)`     | `BACKLOG`   | `DSM-00124`, `DSM-00136`                                        |
 | `DSM-00392` | Modularity: core and modules (Epic)                                                      | `Epic`  | `P1 (High)`     | `BACKLOG`   | `DSM-00393`–`DSM-00395`                                         |
 | `DSM-00393` | Module build list and module folders                                                     | `Task`  | `P1 (High)`     | `DONE`      | `None`                                                          |
-| `DSM-00394` | Detect and switch modules per server                                                     | `Story` | `P1 (High)`     | `BACKLOG`   | `DSM-00393`                                                     |
+| `DSM-00394` | Detect and switch modules per server                                                     | `Story` | `P1 (High)`     | `DONE`      | `DSM-00393`                                                     |
 | `DSM-00395` | Modules settings page and Expansion menu section                                         | `Story` | `P1 (High)`     | `BACKLOG`   | `DSM-00394`                                                     |
 | `DSM-00396` | Expansion AI patrol editor                                                               | `Story` | `P2 (Medium)`   | `BACKLOG`   | `DSM-00395`                                                     |
 
@@ -4670,13 +4670,11 @@
 
 - **Priority**: `P1 (High)`
 - **Type**: `Story`
-- **Status**: `BACKLOG`
+- **Status**: `DONE`
 - **Parent**: `DSM-00392`
 - **Depends On**: `DSM-00393`
 - **High-Level Requirements**:
-  Aegis detects per server whether a module works there, and the operator can override it. Requirements and design: [modularity](modularity.md).
-- **Acceptance Criteria**:
-  AC-1 to AC-5 and AC-7.
+  Aegis detects per server whether a module works there, and the operator can override it. Requirements and design: the modularity document in docs/product, AC-1 to AC-5 and AC-7.
 - **Scope Boundaries**:
   - **Included**: `expansion-ai` manifest, detection, migration, API, server gate, hiding the AI map layers.
   - **Excluded / Deferred**: The settings page.

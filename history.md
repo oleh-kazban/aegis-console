@@ -4,6 +4,23 @@ This document records all completed product backlog items and operational featur
 
 ---
 
+## [DSM-00394] Detect and switch modules per server
+
+- **Type**: `Story`
+- **Priority**: `P1 (High)`
+- **Status**: `DONE`
+- **Dependencies**: `DSM-00393`
+
+### Summary
+
+Aegis detects per server whether a module works there, and the operator can override it. Requirements and design: the modularity document in docs/product, AC-1 to AC-5 and AC-7.
+
+### Delivered Capabilities
+
+`expansion-ai` manifest, detection, migration, API, server gate, hiding the AI map layers.
+
+---
+
 ## [DSM-00393] Module build list and module folders
 
 - **Type**: `Task`
