@@ -12,6 +12,12 @@ export default mergeConfig(
     root: projectDir,
     resolve: {
       alias: {
+        // The longer key first: an alias also matches the paths under it.
+        '@aegis/module-api/server/testing': path.join(
+          projectDir,
+          'src/module-api/__fixtures__/testing.ts',
+        ),
+        '@aegis/module-api/server': path.join(projectDir, 'src/module-api/index.ts'),
         '@aegis/api-client': libEntry('api-client'),
         '@aegis/api-contracts': libEntry('api-contracts'),
         '@aegis/database': libEntry('database'),
