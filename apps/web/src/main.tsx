@@ -1,11 +1,15 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 
+import { registerWebModules } from './core/modules/register-modules';
 import { App } from './App';
+import { modules } from './modules.generated';
 
 import './styles/theme.css';
 
 import './core/i18n';
+
+registerWebModules(modules);
 
 const rootElement = document.getElementById('root');
 

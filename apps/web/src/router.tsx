@@ -395,7 +395,14 @@ const settingsModulesRoute = createRoute({
   component: ModulesView,
 });
 
-// The breadcrumb is the module's own name, so there is no static one.
+// The breadcrumb is the page's own title, so there is no static one.
+const modulePageRoute = createRoute({
+  getParentRoute: () => authedRoute,
+  path: '/modules/$moduleId/$pageId',
+  component: ModulePage,
+});
+
+// A module has no page of its own: the bare address redirects.
 const moduleRoute = createRoute({
   getParentRoute: () => authedRoute,
   path: '/modules/$moduleId',
@@ -436,6 +443,7 @@ const routeTree = rootRoute.addChildren([
     settingsBackupsRoute,
     settingsModulesRoute,
     moduleRoute,
+    modulePageRoute,
   ]),
 ]);
 

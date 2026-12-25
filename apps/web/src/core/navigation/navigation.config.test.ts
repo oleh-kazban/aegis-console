@@ -36,6 +36,8 @@ function getAuthedChildRoutes(): InspectableRouteNode[] {
   return authedNode?.children ?? [];
 }
 
+const isModulePath = (path?: string) => Boolean(path?.startsWith('/modules/'));
+
 describe('Navigation & Breadcrumb Manifest (ARCH-01 Zero Drift)', () => {
   it('ensures every item in NAVIGATION_SECTIONS references a valid ROUTE_BREADCRUMBS key with matching label', () => {
     const seenSectionIds = new Set<string>();
@@ -57,9 +59,9 @@ describe('Navigation & Breadcrumb Manifest (ARCH-01 Zero Drift)', () => {
 
   it('ensures every non-redirect leaf route under authedRoute carries staticData.breadcrumb matching ROUTE_BREADCRUMBS', () => {
     const authedChildren = getAuthedChildRoutes();
-    // The module page takes its breadcrumb from the module, so it has no static one.
+    // A module page takes its breadcrumb from the module, so it has no static one.
     const leafRoutes = authedChildren.filter(
-      route => Boolean(route.options?.component) && route.options?.path !== '/modules/$moduleId',
+      route => Boolean(route.options?.component) && !isModulePath(route.options?.path),
     );
 
     expect(leafRoutes.length).toBeGreaterThan(0);
@@ -77,7 +79,7 @@ describe('Navigation & Breadcrumb Manifest (ARCH-01 Zero Drift)', () => {
     const leafRoutePaths = new Set(
       authedChildren
         .filter(route => Boolean(route.options?.component))
-        .filter(route => route.options?.path !== '/modules/$moduleId')
+        .filter(route => !isModulePath(route.options?.path))
         .map(route => route.options?.path),
     );
 
@@ -122,7 +124,9 @@ describe('Navigation & Breadcrumb Manifest (ARCH-01 Zero Drift)', () => {
     expect(isKnownRoute('/modules/some-id')).toBe(true);
     expect(isKnownRoute('/modules/some-id/')).toBe(true);
     expect(isKnownRoute('/modules')).toBe(false);
-    expect(isKnownRoute('/modules/some-id/deeper')).toBe(false);
+    expect(isKnownRoute('/modules/some-id/page')).toBe(true);
+    expect(isKnownRoute('/modules/some-id/page/')).toBe(true);
+    expect(isKnownRoute('/modules/some-id/page/deeper')).toBe(false);
 
     expect(getNavigationScope('/settings/steam')).toBe('appliance');
     expect(getNavigationScope('/profile')).toBe('user');

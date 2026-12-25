@@ -2,6 +2,7 @@ import type { QueryClient } from '@tanstack/react-query';
 
 import { serverQueryKeys } from '@aegis/web/core';
 
+import { moduleQueryKey } from '../../core/modules/module-query-key';
 import { invalidateModuleState } from '../modules/module-cache';
 
 import { serverConfigQueryKeys } from './components/server-config/server-config.queries';
@@ -27,5 +28,6 @@ export function removeServerQueries(queryClient: QueryClient, serverId: string):
   queryClient.removeQueries({ queryKey: serverQueryKeys.detail(serverId) });
   queryClient.removeQueries({ queryKey: serverQueryKeys.launchCommand(serverId) });
   queryClient.removeQueries({ queryKey: serverQueryKeys.modules(serverId) });
+  queryClient.removeQueries({ queryKey: moduleQueryKey(serverId) });
   queryClient.removeQueries({ queryKey: serverConfigQueryKeys.server(serverId) });
 }

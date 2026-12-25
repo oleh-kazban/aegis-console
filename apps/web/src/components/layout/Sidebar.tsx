@@ -16,7 +16,7 @@ import {
 } from '@aegis/web/core';
 
 // Direct path: keeps the mocks of the core barrel working.
-import { expansionItems, hasModules } from '../../core/modules/module-registry';
+import { hasModules, moduleMenuItems } from '../../core/modules/module-registry';
 
 import { Logo } from './Logo';
 import { ServerSelector } from './ServerSelector';
@@ -230,32 +230,23 @@ export function Sidebar() {
       : 'shell.sidebar.noServerReason';
   }
 
-  const visibleSections: SidebarSection[] = sections
-    .map(section => {
-      if (section.featureFlag && !isEnabled(section.featureFlag)) {
-        return null;
-      }
+  const moduleItems = scope === 'server' ? moduleMenuItems(serverModules, i18n.language) : [];
+  // Core has no expansion section: only module items fill it.
+  const allSections: typeof sections =
+    scope === 'server' ? [...sections, { id: 'expansion', items: [] }] : sections;
 
-      const visibleItems = section.items
-        .filter(item => !item.featureFlag || isEnabled(item.featureFlag))
-        .filter(item => item.to !== '/settings/modules' || hasModules())
-        .map(item => ({ ...item, label: t(item.label) }));
-
-      if (visibleItems.length === 0) {
-        return null;
-      }
-
-      return {
-        ...section,
-        items: visibleItems,
-      };
-    })
-    .filter((section): section is NonNullable<typeof section> => section !== null);
-
-  if (scope === 'server') {
-    const items = expansionItems(serverModules, i18n.language);
-    if (items.length > 0) visibleSections.push({ id: 'expansion', items });
-  }
+  const visibleSections: SidebarSection[] = allSections.flatMap(section => {
+    // A flag hides the core items of its section, not the module items.
+    const coreItems =
+      section.featureFlag && !isEnabled(section.featureFlag)
+        ? []
+        : section.items
+            .filter(item => !item.featureFlag || isEnabled(item.featureFlag))
+            .filter(item => item.to !== '/settings/modules' || hasModules())
+            .map(item => ({ ...item, label: t(item.label) }));
+    const items = [...coreItems, ...moduleItems.filter(item => item.section === section.id)];
+    return items.length > 0 ? [{ id: section.id, items }] : [];
+  });
 
   return (
     <>

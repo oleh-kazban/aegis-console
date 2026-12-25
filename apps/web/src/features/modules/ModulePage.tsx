@@ -1,12 +1,10 @@
-import { useTranslation } from 'react-i18next';
-
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Navigate, useParams } from '@tanstack/react-router';
 
 import { PageContainer } from '@aegis/web/components';
 import { serverQueries, serverQueryKeys, useActiveServer } from '@aegis/web/core';
 
-import { findModule, localized } from '../../core/modules/module-registry';
+import { findPage } from '../../core/modules/module-registry';
 
 import { ModulesLoadError } from './ModulesLoadError';
 
@@ -31,22 +29,23 @@ function LoadFailed({ onRetry }: { onRetry: () => void }) {
   );
 }
 
-/** Host of `/modules/<id>`: shows the page of a module that is active on the server. */
+/** Host of `/modules/<id>/<page>`: gates the page of a module; the page draws itself. */
 export function ModulePage() {
-  const { i18n } = useTranslation();
   const queryClient = useQueryClient();
-  // The id is only compared with the build list, never put into an API path.
-  const { moduleId } = useParams({ strict: false });
-  const entry = moduleId ? findModule(moduleId) : undefined;
-  const Page = entry?.part?.Page;
+  // The ids are only compared with the build list, never put into an API path.
+  const { moduleId, pageId } = useParams({ strict: false });
+  const page = moduleId && pageId ? findPage(moduleId, pageId) : undefined;
   const { activeServer, isLoading, error } = useActiveServer();
   const serverId = activeServer?.id ?? '';
   const { data, isError, isFetching, refetch } = useQuery({
     ...serverQueries.modules(serverId),
-    enabled: Boolean(Page) && Boolean(serverId),
+    enabled: Boolean(page) && Boolean(serverId),
   });
 
-  if (!entry || !Page) return toDashboard;
+  if (!page) return toDashboard;
+  const { Component } = page;
+  // Keyed, so no local state carries over between pages or servers.
+  const key = `${moduleId}/${pageId}/${serverId}`;
   if (isLoading && !activeServer) return <Placeholder />;
   if (!activeServer) {
     return error ? (
@@ -54,7 +53,7 @@ export function ModulePage() {
         onRetry={() => void queryClient.refetchQueries({ queryKey: serverQueryKeys.list() })}
       />
     ) : (
-      toDashboard
+      <Component key={key} serverId={null} />
     );
   }
   if (!data) return isError ? <LoadFailed onRetry={() => void refetch()} /> : <Placeholder />;
@@ -63,16 +62,5 @@ export function ModulePage() {
     return isFetching ? <Placeholder /> : toDashboard;
   }
 
-  return (
-    <PageContainer>
-      <div className="space-y-6">
-        <div className="border-b border-[var(--color-border)] pb-6">
-          <h1 className="text-2xl font-bold tracking-tight text-[var(--color-text-main)] wrap-anywhere">
-            {localized(entry.manifest.name, i18n.language)}
-          </h1>
-        </div>
-        <Page key={serverId} serverId={serverId} />
-      </div>
-    </PageContainer>
-  );
+  return <Component key={key} serverId={serverId} />;
 }

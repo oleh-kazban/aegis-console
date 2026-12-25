@@ -73,7 +73,7 @@ export function isUserRoute(pathname: string): boolean {
 export function isKnownRoute(pathname: string): boolean {
   const path = pathname.length > 1 && pathname.endsWith('/') ? pathname.slice(0, -1) : pathname;
   // Module pages: the ids come from the build, so they are matched by shape.
-  return Object.hasOwn(ROUTE_BREADCRUMBS, path) || /^\/modules\/[^/]+$/.test(path);
+  return Object.hasOwn(ROUTE_BREADCRUMBS, path) || /^\/modules\/[^/]+(\/[^/]+)?$/.test(path);
 }
 
 export function isServerRoute(pathname: string): boolean {

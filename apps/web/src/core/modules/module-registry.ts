@@ -1,5 +1,3 @@
-import { Blocks } from 'lucide-react';
-
 import type { ServerModulesResponseDto } from '@aegis/api-contracts';
 import type { LocalizedText } from '@aegis/module-api';
 
@@ -17,26 +15,33 @@ export function findModule(id: string) {
   return modules.find(entry => entry.manifest.id === id);
 }
 
-/** The module name for `/modules/<id>`, when that module has a page. */
-export function modulePageName(pathname: string, language: string): string | undefined {
-  const id = /^\/modules\/([^/]+)\/?$/.exec(pathname)?.[1];
-  const entry = id ? findModule(id) : undefined;
-  return entry?.part?.Page ? localized(entry.manifest.name, language) : undefined;
+export function findPage(moduleId: string, pageId: string) {
+  return findModule(moduleId)?.part?.pages?.find(page => page.id === pageId);
 }
 
-/** Menu items of the modules that are active on the server, in build-list order. */
-export function expansionItems(data: ServerModulesResponseDto | undefined, language: string) {
+/** The page title for `/modules/<id>/<page>`, when the build has that page. */
+export function modulePageName(pathname: string, language: string): string | undefined {
+  const [, moduleId, pageId] = /^\/modules\/([^/]+)\/([^/]+)\/?$/.exec(pathname) ?? [];
+  const page = pageId ? findPage(moduleId, pageId) : undefined;
+  return page && localized(page.title, language);
+}
+
+/** Menu items of the modules that are active on the server, in build-list then page order. */
+export function moduleMenuItems(data: ServerModulesResponseDto | undefined, language: string) {
   const active = new Set(data?.modules.filter(item => item.active).map(item => item.id));
   return modules.flatMap(({ manifest, part }) =>
-    part?.menu && active.has(manifest.id)
-      ? [
-          {
-            to: `/modules/${manifest.id}`,
-            label: localized(part.menu.label, language),
-            icon: Blocks,
-            requiresServer: true,
-          },
-        ]
-      : [],
+    (active.has(manifest.id) ? (part?.pages ?? []) : []).flatMap(({ id, menu }) =>
+      menu
+        ? [
+            {
+              section: menu.section,
+              to: `/modules/${manifest.id}/${id}`,
+              label: localized(menu.label, language),
+              icon: menu.icon,
+              requiresServer: true,
+            },
+          ]
+        : [],
+    ),
   );
 }

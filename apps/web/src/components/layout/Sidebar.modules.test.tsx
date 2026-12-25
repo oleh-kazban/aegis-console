@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } fr
 import { apiClient } from '@aegis/api-client';
 import {
   APPLIANCE_NAVIGATION_SECTIONS,
+  DEFAULT_MODULE_FLAGS,
   FeatureFlagsProvider,
   SERVER_NAVIGATION_SECTIONS,
   serverQueryKeys,
@@ -61,9 +62,9 @@ const B = { id: '22222222-2222-4222-8222-222222222222', name: 'B' };
 let client: QueryClient;
 let list: MockInstance<typeof apiClient.serverModules.list>;
 
-const view = () => (
+const view = (world = true) => (
   <QueryClientProvider client={client}>
-    <FeatureFlagsProvider>
+    <FeatureFlagsProvider initialFlags={{ ...DEFAULT_MODULE_FLAGS, worldMap: world }}>
       <Sidebar />
     </FeatureFlagsProvider>
   </QueryClientProvider>
@@ -89,14 +90,15 @@ afterEach(async () => {
 });
 
 describe('the Modules item', () => {
-  it('is the last Configuration item and keeps the server', async () => {
+  it('is the last core Configuration item and keeps the server', async () => {
     render(view());
     await loaded();
 
     const links = configurationLinks().getAllByRole('link');
-    expect(links.at(-1)).toHaveTextContent('Modules');
-    expect(links.at(-1)).toHaveAttribute('href', '/settings/modules');
-    expect(links.at(-1)).toHaveAttribute('data-search', JSON.stringify({ serverId: A.id }));
+    // Module items follow the core items of the section.
+    expect(links.at(-2)).toHaveTextContent('Modules');
+    expect(links.at(-2)).toHaveAttribute('href', '/settings/modules');
+    expect(links.at(-2)).toHaveAttribute('data-search', JSON.stringify({ serverId: A.id }));
   });
 
   it('is in the mobile drawer too, with the Expansion section', async () => {
@@ -132,23 +134,66 @@ describe('the Modules item', () => {
   });
 });
 
-describe('the Expansion section', () => {
-  it('comes last with one item per active module that has a menu item', async () => {
+const links = (name: RegExp) =>
+  within(screen.getByRole('navigation', { name }))
+    .getAllByRole('link')
+    .map(link => link.getAttribute('href'));
+const moduleLinks = () =>
+  screen
+    .queryAllByRole('link')
+    .map(link => link.getAttribute('href'))
+    .filter(href => href?.startsWith('/modules/'));
+
+describe('module menu items', () => {
+  it('sit in the section their page names, after the core items, in build then page order', async () => {
     render(view());
+    await screen.findByRole('link', { name: 'Patrol menu' });
 
-    const section = await screen.findByRole('navigation', { name: /expansion/i });
-
-    expect(screen.getAllByRole('navigation').at(-1)).toBe(section);
-    const links = within(section).getAllByRole('link');
-    expect(links.map(link => link.getAttribute('href'))).toEqual([
-      '/modules/fake-patrol',
-      '/modules/fake-trader',
+    expect(links(/world/i).slice(-2)).toEqual([
+      '/modules/fake-patrol/routes',
+      '/modules/fake-trader/market',
     ]);
-    expect(links[0]).toHaveTextContent('Patrol menu');
-    expect(links[0]).toHaveAttribute('data-search', JSON.stringify({ serverId: A.id }));
+    expect(links(/world/i).length).toBeGreaterThan(2);
+    expect(links(/configuration/i).slice(-2)).toEqual([
+      '/settings/modules',
+      '/modules/fake-patrol/setup',
+    ]);
+    expect(links(/expansion/i)).toEqual(['/modules/fake-trader/extra']);
+    expect(screen.getAllByRole('navigation').at(-1)).toBe(expansion());
+    expect(moduleLinks()).toHaveLength(4);
+    expect(screen.getByRole('link', { name: 'Patrol menu' })).toHaveAttribute(
+      'data-search',
+      JSON.stringify({ serverId: A.id }),
+    );
   });
 
-  it('uses the menu names of the current language', async () => {
+  it('draws the icon the page names as decoration', async () => {
+    render(view());
+
+    const link = await screen.findByRole('link', { name: 'Patrol menu' });
+
+    const icon = link.querySelector('svg');
+    expect(icon).toHaveClass('lucide-shield');
+    expect(icon).toHaveAttribute('aria-hidden', 'true');
+  });
+
+  it('keeps a section with only its module items when the World flag is off', async () => {
+    render(view(false));
+    await screen.findByRole('link', { name: 'Patrol menu' });
+
+    expect(links(/world/i)).toEqual(['/modules/fake-patrol/routes', '/modules/fake-trader/market']);
+  });
+
+  it('leaves no empty section with the World flag off and no module item', async () => {
+    list.mockResolvedValue(modulesResponse());
+
+    render(view(false));
+    await loaded();
+
+    expect(screen.queryByRole('navigation', { name: /world/i })).not.toBeInTheDocument();
+  });
+
+  it('uses the menu labels of the current language', async () => {
     await i18n.changeLanguage('uk-UA');
 
     render(view());
@@ -161,38 +206,40 @@ describe('the Expansion section', () => {
     ['only modules without a menu item are active', async () => modulesResponse('fake-loot')],
     ['the list fails to load', () => Promise.reject(new Error('down'))],
     ['the list is loading', () => new Promise<never>(() => undefined)],
-  ])('is absent when %s', async (name, answer) => {
+  ])('are absent, with no Expansion section, when %s', async (name, answer) => {
     list.mockImplementation(answer);
 
     render(view());
     await waitFor(() => expect(list).toHaveBeenCalled());
     if (name !== 'the list is loading') await loaded();
 
-    expect(expansion()).not.toBeInTheDocument();
+    expect(moduleLinks()).toEqual([]);
     expect(screen.queryByText('Expansion')).not.toBeInTheDocument();
   });
 
-  it('is not shown outside the server scope', async () => {
+  it('are not shown outside the server scope', async () => {
     state.scope = 'appliance';
 
     render(view());
     await loaded();
 
     expect(SERVER_NAVIGATION_SECTIONS).not.toBe(APPLIANCE_NAVIGATION_SECTIONS);
+    expect(moduleLinks()).toEqual([]);
     expect(expansion()).not.toBeInTheDocument();
   });
 
-  it('follows a state change of the server', async () => {
+  it('follow a state change of the server', async () => {
     render(view());
     await screen.findByRole('link', { name: 'Patrol menu' });
     list.mockResolvedValue(modulesResponse());
 
     await act(() => client.invalidateQueries({ queryKey: serverQueryKeys.modules(A.id) }));
 
-    await waitFor(() => expect(expansion()).not.toBeInTheDocument());
+    await waitFor(() => expect(moduleLinks()).toEqual([]));
+    expect(expansion()).not.toBeInTheDocument();
   });
 
-  it('hides the items of the previous server until the new list arrives', async () => {
+  it('of the previous server are hidden until the new list arrives', async () => {
     const { rerender } = render(view());
     await screen.findByRole('link', { name: 'Patrol menu' });
     list.mockImplementation(() => new Promise(() => undefined));
@@ -200,7 +247,7 @@ describe('the Expansion section', () => {
 
     rerender(view());
 
-    expect(expansion()).not.toBeInTheDocument();
+    expect(moduleLinks()).toEqual([]);
     expect(list).toHaveBeenLastCalledWith(B.id);
   });
 });

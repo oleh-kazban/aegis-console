@@ -16,6 +16,12 @@ export default defineConfig({
   },
   resolve: {
     alias: {
+      // The longer key first: an alias also matches the paths under it.
+      '@aegis/module-api/web/testing': path.resolve(
+        __dirname,
+        'src/module-api/__fixtures__/testing',
+      ),
+      '@aegis/module-api/web': path.resolve(__dirname, 'src/module-api'),
       '@aegis/api-contracts': path.resolve(workspaceRoot, 'libs/api-contracts/src'),
       '@aegis/api-client': path.resolve(workspaceRoot, 'libs/api-client/src'),
       '@aegis/dayz-config': path.resolve(workspaceRoot, 'libs/dayz-config/src'),
