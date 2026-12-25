@@ -2,7 +2,7 @@
 
 > **Project Acronym:** `DSM`
 > **Last Updated:** `2026-12-25`
-> **Next Available ID:** `DSM-00397`
+> **Next Available ID:** `DSM-00401`
 
 ---
 
@@ -284,11 +284,15 @@
 | `DSM-00389` | Restore a historical log archive into the profiles folder                                | `Story` | `P2 (Medium)`   | `DONE`      | `DSM-00385`                                                     |
 | `DSM-00390` | Show when Workshop mod versions were fetched and installed, and refresh before sync      | `Bug`   | `P1 (High)`     | `DONE`      | `DSM-00119`, `DSM-00375`                                        |
 | `DSM-00391` | Edit init.c and cfggameplay.json in a Mission files editor                               | `Story` | `P1 (High)`     | `BACKLOG`   | `DSM-00124`, `DSM-00136`                                        |
-| `DSM-00392` | Modularity: core and modules (Epic)                                                      | `Epic`  | `P1 (High)`     | `BACKLOG`   | `DSM-00393`–`DSM-00395`                                         |
+| `DSM-00392` | Modularity: core and modules (Epic)                                                      | `Epic`  | `P1 (High)`     | `BACKLOG`   | `DSM-00393`–`DSM-00400`                                         |
 | `DSM-00393` | Module build list and module folders                                                     | `Task`  | `P1 (High)`     | `DONE`      | `None`                                                          |
 | `DSM-00394` | Detect and switch modules per server                                                     | `Story` | `P1 (High)`     | `DONE`      | `DSM-00393`                                                     |
 | `DSM-00395` | Modules settings page and Expansion menu section                                         | `Story` | `P1 (High)`     | `DONE`      | `DSM-00394`                                                     |
 | `DSM-00396` | Expansion AI patrol editor                                                               | `Story` | `P2 (Medium)`   | `BACKLOG`   | `DSM-00395`                                                     |
+| `DSM-00397` | Module entry points, shared routes, several pages and dictionaries                       | `Task`  | `P1 (High)`     | `BACKLOG`   | `DSM-00395`                                                     |
+| `DSM-00398` | Move the tactical map and loot heatmap into a world module                               | `Task`  | `P1 (High)`     | `BACKLOG`   | `DSM-00397`                                                     |
+| `DSM-00399` | Move the world and expansion-ai modules to the private module repository                 | `Task`  | `P1 (High)`     | `BACKLOG`   | `DSM-00398`                                                     |
+| `DSM-00400` | Community edition cleanup                                                                | `Task`  | `P1 (High)`     | `BACKLOG`   | `DSM-00399`                                                     |
 
 ---
 
@@ -4642,12 +4646,12 @@
 - **Priority**: `P1 (High)`
 - **Type**: `Epic`
 - **Status**: `BACKLOG`
-- **Depends On**: `DSM-00393`–`DSM-00395`
+- **Depends On**: `DSM-00393`–`DSM-00395`, `DSM-00397`–`DSM-00400`
 - **High-Level Requirements**:
   Operators see only the features that work on their server and that they want. A build contains only the modules it lists. Requirements and design: [modularity](modularity.md).
 - **Scope Boundaries**:
-  - **Included**: Module mechanism and the `expansion-ai` module with the AI map layers.
-  - **Excluded / Deferred**: Runtime plugins, module federation, turning existing pages into modules.
+  - **Included**: Module mechanism, the `expansion-ai` module with the AI map layers, and the split into the [community edition](community-edition.md) and private modules.
+  - **Excluded / Deferred**: Runtime plugins and module federation.
 
 ---
 
@@ -4710,5 +4714,65 @@
 - **Scope Boundaries**:
   - **Included**: To be decided in the requirements.
   - **Excluded / Deferred**: To be decided in the requirements.
+
+---
+
+### [DSM-00397] Module entry points, shared routes, several pages and dictionaries
+
+- **Priority**: `P1 (High)`
+- **Type**: `Task`
+- **Status**: `BACKLOG`
+- **Parent**: `DSM-00392`
+- **Depends On**: `DSM-00395`
+- **High-Level Requirements**:
+  A module can hold a whole feature. Requirements and design: the community edition document in docs/product, step 1 and AC-8.
+- **Scope Boundaries**:
+  - **Included**: Server and web entry points of `@aegis/module-api`, routes that belong to no server, several pages per module, menu sections, module dictionaries and errors, proven with a fixture module.
+  - **Excluded / Deferred**: Moving any feature.
+
+---
+
+### [DSM-00398] Move the tactical map and loot heatmap into a world module
+
+- **Priority**: `P1 (High)`
+- **Type**: `Task`
+- **Status**: `BACKLOG`
+- **Parent**: `DSM-00392`
+- **Depends On**: `DSM-00397`
+- **High-Level Requirements**:
+  The map is a module with unchanged behaviour. Requirements and design: the community edition document in docs/product, step 2 and AC-4 to AC-7.
+- **Scope Boundaries**:
+  - **Included**: Map and loot pages, map packs, overlay parsers, routes, contracts and strings.
+  - **Excluded / Deferred**: The private module repository.
+
+---
+
+### [DSM-00399] Move the world and expansion-ai modules to the private module repository
+
+- **Priority**: `P1 (High)`
+- **Type**: `Task`
+- **Status**: `BACKLOG`
+- **Parent**: `DSM-00392`
+- **Depends On**: `DSM-00398`
+- **High-Level Requirements**:
+  Both modules are built from the private module repository. Requirements and design: the community edition document in docs/product, step 3, AC-4 to AC-9.
+- **Scope Boundaries**:
+  - **Included**: The private repository, its build list and its checks against a named commit of this repository.
+  - **Excluded / Deferred**: New features in either module.
+
+---
+
+### [DSM-00400] Community edition cleanup
+
+- **Priority**: `P1 (High)`
+- **Type**: `Task`
+- **Status**: `BACKLOG`
+- **Parent**: `DSM-00392`
+- **Depends On**: `DSM-00399`
+- **High-Level Requirements**:
+  This repository contains the core and the module mechanism only. Requirements and design: the community edition document in docs/product, AC-1 to AC-3.
+- **Scope Boundaries**:
+  - **Included**: Empty build list, removal of the placeholder pages and flags of leaving features, fixture-based mechanism tests, README and documents.
+  - **Excluded / Deferred**: The other placeholder pages.
 
 ---

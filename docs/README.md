@@ -12,6 +12,7 @@ Every document starts with a status block. Documents describe what the code does
 | [Feature map](product/feature-map.md)                             | What is built, partial, placeholder or planned                                       |
 | [Backlog](product/backlog.md)                                     | Product backlog items (source of `history.md`)                                       |
 | [Modularity](product/modularity.md)                               | Core and modules: mechanism and UI built, no feature moved into a module             |
+| [Community edition](product/community-edition.md)                 | What this repository keeps and what moves to private modules (accepted, not built)   |
 | [Open questions](product/open-questions.md)                       | Questions that wait for a product decision                                           |
 | [Identity and first-run setup](product/identity-and-first-run.md) | Requirements: secrets, roles, setup account (draft)                                  |
 | [Session handling](product/session-handling.md)                   | Requirements: sign-out, refresh tokens, event streams, client address (draft)        |

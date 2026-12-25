@@ -46,7 +46,7 @@ D6 is the one exception to D2. Without it an operator cannot turn a module back 
 **Not in the first version**
 
 - The patrol editor. It is the next item of `expansion-ai` and needs its own requirements.
-- Turning the tactical map, loot heatmap, economy editor or Discord into modules.
+- Turning the tactical map, loot heatmap, economy editor or Discord into modules. See [community edition](community-edition.md).
 - Database tables owned by a module.
 - Dependencies between modules.
 
