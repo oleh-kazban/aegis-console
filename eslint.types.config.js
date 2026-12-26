@@ -2,13 +2,13 @@
 // normal lint, so they run apart from it: `pnpm lint:types`, and a job on every pull request.
 import tseslint from 'typescript-eslint';
 
-import base from './eslint.config.js';
+import base, { moduleIgnores } from './eslint.config.js';
 
 export default [
   // Storybook's config folder is in no tsconfig.
-  { ignores: ['**/.storybook/**', 'dist/**'] },
+  { ignores: ['**/.storybook/**', 'dist/**', ...moduleIgnores] },
   {
-    files: ['{apps,libs}/**/*.{ts,tsx}'],
+    files: ['{apps,libs,modules,modules-external}/**/*.{ts,tsx}'],
     languageOptions: {
       parser: tseslint.parser,
       parserOptions: { projectService: true, tsconfigRootDir: import.meta.dirname },
@@ -19,6 +19,13 @@ export default [
     rules: {
       '@typescript-eslint/no-deprecated': 'error',
       '@typescript-eslint/no-floating-promises': 'error',
+    },
+  },
+  {
+    // No tsconfig sits above this folder, so the generated module one is named.
+    files: ['modules-external/**/*.{ts,tsx}'],
+    languageOptions: {
+      parserOptions: { projectService: false, project: 'modules/tsconfig.generated.json' },
     },
   },
 ];

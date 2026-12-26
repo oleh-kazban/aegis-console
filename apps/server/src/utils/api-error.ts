@@ -8,6 +8,7 @@ import type {
   ApiFieldError,
   ApiFieldErrorsMap,
 } from '@aegis/api-contracts';
+import type { ModuleErrorCode } from '@aegis/module-api';
 
 import { ServiceError } from '../services/service-error';
 
@@ -155,12 +156,14 @@ export interface ApiErrorDetails {
 export function sendApiError(
   reply: FastifyReply,
   statusCode: number,
-  errorCode: ApiErrorCode,
+  errorCode: ApiErrorCode | ModuleErrorCode,
   details: string | ApiErrorDetails,
 ) {
   const normalized: ApiErrorDetails = typeof details === 'string' ? { message: details } : details;
 
-  const payload: ApiErrorResponseDto = {
+  const payload: Omit<ApiErrorResponseDto, 'errorCode'> & {
+    errorCode: ApiErrorCode | ModuleErrorCode;
+  } = {
     statusCode,
     error: HTTP_STATUS_PHRASES[statusCode] ?? 'Error',
     errorCode,

@@ -197,7 +197,7 @@ describe('HttpClient', () => {
 
     const errInvalidFields = new ApiError('HTTP error', 400, {
       message: 12345,
-      errorCode: 'UNRECOGNIZED_ERROR_CODE',
+      errorCode: 'not a code',
       params: { nested: { invalid: true } },
       fieldErrors: { badField: { code: '', message: '' } },
     });
@@ -205,6 +205,19 @@ describe('HttpClient', () => {
     expect(errInvalidFields.errorCode).toBeUndefined();
     expect(errInvalidFields.params).toBeUndefined();
     expect(errInvalidFields.fieldErrors).toBeUndefined();
+  });
+
+  it.each([
+    ['FIXTURE_NAME_TAKEN', 'FIXTURE_NAME_TAKEN'],
+    ['A1_B', 'A1_B'],
+    ['lower_case', undefined],
+    ['1_CODE', undefined],
+    ['_CODE', undefined],
+    ['CODE ', undefined],
+    ['', undefined],
+    [5, undefined],
+  ])('reads the error code %j as %j, so module codes pass', (errorCode, expected) => {
+    expect(new ApiError('x', 409, { errorCode }).errorCode).toBe(expected);
   });
 
   it('uses backend message as primary ApiError.message when HTTP request fails with structured JSON', async () => {

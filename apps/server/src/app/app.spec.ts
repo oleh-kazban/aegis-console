@@ -108,7 +108,6 @@ describe('Fastify App', () => {
           database: path.join(root, 'database', 'manager.sqlite'),
           configBackups: path.join(root, 'backups', 'configs'),
           serverBackups: path.join(root, 'backups', 'servers'),
-          maps: path.join(root, 'maps'),
           logArchives: path.join(root, 'archives', 'logs'),
           steamCmd: path.join(root, 'steamcmd'),
         });

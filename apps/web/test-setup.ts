@@ -1,9 +1,17 @@
 import { cleanup, configure } from '@testing-library/react';
 import { afterEach, vi } from 'vitest';
 
+import { registerWebModules } from './src/core/modules/register-modules';
+
 import '@testing-library/jest-dom/vitest';
 // Start i18n once so components rendered alone get the real dictionary.
 import './src/core/i18n';
+
+// The listed modules register as in the app, so a bad page id or a taken code fails here too.
+// importActual: a plain import would cache the list and defeat the specs that mock it.
+const { modules } =
+  await vi.importActual<typeof import('./src/modules.generated')>('./src/modules.generated');
+registerWebModules(modules);
 
 // The first test that loads the lazy code editor can take over a second on a busy CI runner.
 configure({ asyncUtilTimeout: 5000 });

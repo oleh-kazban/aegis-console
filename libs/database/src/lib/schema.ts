@@ -276,6 +276,21 @@ export const serverRptCursors = sqliteTable(
   table => [primaryKey({ columns: [table.serverId, table.fileName] })],
 );
 
+/** Per-server module override; no row means Auto (DSM-00394). */
+export const serverModuleSettings = sqliteTable(
+  'server_module_settings',
+  {
+    serverId: text('server_id')
+      .notNull()
+      .references(() => servers.id, { onDelete: 'cascade' }),
+    moduleId: text('module_id').notNull(),
+    state: text('state', { enum: ['on', 'off'] }).notNull(),
+  },
+  table => [primaryKey({ columns: [table.serverId, table.moduleId] })],
+);
+
+export type ServerModuleSettingRecord = typeof serverModuleSettings.$inferSelect;
+
 /** Per-server DayZ log retention, archiving, and crash-dump pruning policy (DSM-00382). */
 export const serverLogRetentionPolicies = sqliteTable('server_log_retention_policies', {
   serverId: text('server_id')

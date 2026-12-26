@@ -24,7 +24,10 @@ import {
 import { useAuth } from '../auth.context';
 import { validateSetupForm } from '../setup.schema';
 
-const SESSION_ENDED_CODES = ['AUTH_SETUP_SESSION_EXPIRED', 'AUTH_SETUP_ALREADY_COMPLETE'];
+const SESSION_ENDED_CODES: readonly string[] = [
+  'AUTH_SETUP_SESSION_EXPIRED',
+  'AUTH_SETUP_ALREADY_COMPLETE',
+];
 
 export function SetupForm() {
   const { t } = useTranslation();

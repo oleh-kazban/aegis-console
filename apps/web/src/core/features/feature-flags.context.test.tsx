@@ -10,12 +10,12 @@ import {
 
 function TestConsumer() {
   const { flags } = useFeatureFlags();
-  const isMapEnabled = useFeatureFlag('worldMap');
+  const isFleetEnabled = useFeatureFlag('multiServerFleet');
   const isCombatEnabled = useFeatureFlag('combatForensics');
 
   return (
     <div>
-      <span data-testid="world-map">{isMapEnabled ? 'enabled' : 'disabled'}</span>
+      <span data-testid="fleet">{isFleetEnabled ? 'enabled' : 'disabled'}</span>
       <span data-testid="combat">{isCombatEnabled ? 'enabled' : 'disabled'}</span>
       <span data-testid="flags-count">{Object.keys(flags).length}</span>
     </div>
@@ -25,7 +25,7 @@ function TestConsumer() {
 describe('FeatureFlagsContext', () => {
   it('returns default module flags when used outside provider', () => {
     render(<TestConsumer />);
-    expect(screen.getByTestId('world-map')).toHaveTextContent('enabled');
+    expect(screen.getByTestId('fleet')).toHaveTextContent('enabled');
     expect(screen.getByTestId('combat')).toHaveTextContent('disabled');
     expect(screen.getByTestId('flags-count')).toHaveTextContent(
       String(Object.keys(DEFAULT_MODULE_FLAGS).length),
@@ -38,17 +38,17 @@ describe('FeatureFlagsContext', () => {
         <TestConsumer />
       </FeatureFlagsProvider>,
     );
-    expect(screen.getByTestId('world-map')).toHaveTextContent('enabled');
+    expect(screen.getByTestId('fleet')).toHaveTextContent('enabled');
     expect(screen.getByTestId('combat')).toHaveTextContent('disabled');
   });
 
   it('allows overriding specific flags via initialFlags', () => {
     render(
-      <FeatureFlagsProvider initialFlags={{ worldMap: false, combatForensics: true }}>
+      <FeatureFlagsProvider initialFlags={{ multiServerFleet: false, combatForensics: true }}>
         <TestConsumer />
       </FeatureFlagsProvider>,
     );
-    expect(screen.getByTestId('world-map')).toHaveTextContent('disabled');
+    expect(screen.getByTestId('fleet')).toHaveTextContent('disabled');
     expect(screen.getByTestId('combat')).toHaveTextContent('enabled');
   });
 });

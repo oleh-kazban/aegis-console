@@ -14,6 +14,12 @@ export default mergeConfig(
     plugins: [react()],
     resolve: {
       alias: {
+        // The longer key first: an alias also matches the paths under it.
+        '@aegis/module-api/web/testing': path.join(
+          projectDir,
+          'src/module-api/__fixtures__/testing.tsx',
+        ),
+        '@aegis/module-api/web': path.join(projectDir, 'src/module-api/index.ts'),
         '@aegis/api-contracts': path.join(workspaceRoot, 'libs/api-contracts/src'),
         '@aegis/api-client': path.join(workspaceRoot, 'libs/api-client/src'),
         '@aegis/dayz-config': path.join(workspaceRoot, 'libs/dayz-config/src'),
@@ -23,7 +29,12 @@ export default mergeConfig(
     },
     test: {
       environment: 'jsdom',
-      setupFiles: [path.join(projectDir, 'test-setup.ts')],
+      // In this order: the second isolates the specs from what the first one imports.
+      setupFiles: [
+        path.join(projectDir, 'test-setup.ts'),
+        path.join(projectDir, '__fixtures__/test-setup.isolate.ts'),
+      ],
+      sequence: { setupFiles: 'list' },
       include: ['src/**/*.{test,spec}.tsx'],
       coverage: {
         reportsDirectory: coverageDirectory(projectDir),

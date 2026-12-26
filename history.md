@@ -4,6 +4,125 @@ This document records all completed product backlog items and operational featur
 
 ---
 
+## [DSM-00400] Community edition cleanup
+
+- **Type**: `Task`
+- **Priority**: `P1 (High)`
+- **Status**: `DONE`
+- **Dependencies**: `DSM-00399`
+
+### Summary
+
+This repository contains the core and the module mechanism only. Requirements and design: the community edition document in docs/product, AC-1 to AC-3.
+
+### Delivered Capabilities
+
+Empty build list, removal of the placeholder pages and flags of leaving features, fixture-based mechanism tests, README and documents.
+
+---
+
+## [DSM-00399] Move the world and expansion-ai modules to the private module repository
+
+- **Type**: `Task`
+- **Priority**: `P1 (High)`
+- **Status**: `DONE`
+- **Dependencies**: `DSM-00398`
+
+### Summary
+
+Both modules are built from the private module repository. Requirements and design: the community edition document in docs/product, step 3, AC-4 to AC-9.
+
+### Delivered Capabilities
+
+The private repository, its build list and its checks against a named commit of this repository. A module cleanup before build and start, `pnpm start` and `pnpm start:full`, and an edition name in the running app.
+
+---
+
+## [DSM-00398] Move the tactical map and loot heatmap into a world module
+
+- **Type**: `Task`
+- **Priority**: `P1 (High)`
+- **Status**: `DONE`
+- **Dependencies**: `DSM-00397`
+
+### Summary
+
+The map is a module with unchanged behaviour. Requirements and design: the community edition document in docs/product, step 2 and AC-4 to AC-7.
+
+### Delivered Capabilities
+
+Map and loot pages, map packs, overlay parsers, routes, contracts and strings.
+
+---
+
+## [DSM-00397] Module entry points, shared routes, several pages and dictionaries
+
+- **Type**: `Task`
+- **Priority**: `P1 (High)`
+- **Status**: `DONE`
+- **Dependencies**: `DSM-00395`
+
+### Summary
+
+A module can hold a whole feature. Requirements and design: the community edition document in docs/product, step 1 and AC-8.
+
+### Delivered Capabilities
+
+Server and web entry points of `@aegis/module-api`, routes that belong to no server, several pages per module, menu sections, module dictionaries and errors, proven with a fixture module.
+
+---
+
+## [DSM-00395] Modules settings page and Expansion menu section
+
+- **Type**: `Story`
+- **Priority**: `P1 (High)`
+- **Status**: `DONE`
+- **Dependencies**: `DSM-00394`
+
+### Summary
+
+Operators switch modules on a settings page. Module menu items are in an Expansion section. Requirements and design: the modularity document in docs/product, AC-6.
+
+### Delivered Capabilities
+
+`/settings/modules`, the `Expansion` menu section, module route, `en-US` / `uk-UA` strings.
+
+---
+
+## [DSM-00394] Detect and switch modules per server
+
+- **Type**: `Story`
+- **Priority**: `P1 (High)`
+- **Status**: `DONE`
+- **Dependencies**: `DSM-00393`
+
+### Summary
+
+Aegis detects per server whether a module works there, and the operator can override it. Requirements and design: the modularity document in docs/product, AC-1 to AC-5 and AC-7.
+
+### Delivered Capabilities
+
+`expansion-ai` manifest, detection, migration, API, server gate, hiding the AI map layers.
+
+---
+
+## [DSM-00393] Module build list and module folders
+
+- **Type**: `Task`
+- **Priority**: `P1 (High)`
+- **Status**: `DONE`
+- **Dependencies**: `None`
+
+### Summary
+
+A build takes an explicit list of modules. Requirements and design: the modularity document in docs/product, AC-8 to AC-10.
+
+### Delivered Capabilities
+
+Module folders, build list, generation script, lint rules.
+
+---
+
 ## [DSM-00390] Show when Workshop mod versions were fetched and installed, and refresh before sync
 
 - **Type**: `Bug`

@@ -5,7 +5,8 @@ import { useLocation, useNavigate, useSearch } from '@tanstack/react-router';
 
 import type { ServerSummaryDto } from '@aegis/api-contracts';
 
-import { isKnownRoute, isServerRoute } from '../navigation';
+// Direct path: the barrel needs the router's types, which module code does not compile with.
+import { isKnownRoute, isServerRoute } from '../navigation/navigation.config';
 
 import { serverQueries } from './server.queries';
 

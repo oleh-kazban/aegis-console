@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react';
+import { cleanup, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { apiClient } from '@aegis/api-client';
@@ -40,14 +40,6 @@ describe('Router Topology & Navigation', () => {
 
     await waitFor(() => {
       expect(screen.getByRole('heading', { name: 'Dashboard' })).toBeInTheDocument();
-    });
-  });
-
-  it('renders dummy System Telemetry page on /system', async () => {
-    renderRoute('/system', mockAdminAuth);
-
-    await waitFor(() => {
-      expect(screen.getByRole('heading', { name: /system telemetry/i })).toBeInTheDocument();
     });
   });
 
@@ -106,15 +98,34 @@ describe('Router Topology & Navigation', () => {
     });
   });
 
-  it('redirects /world/map to /dashboard when worldMap feature is disabled', async () => {
-    renderRoute('/world/map', mockAdminAuth, {
-      ...DEFAULT_MODULE_FLAGS,
-      worldMap: false,
-    });
+  it.each([
+    '/world',
+    '/world/map',
+    '/world/loot',
+    '/system',
+    '/economy',
+    '/economy/types',
+    '/economy/cfgspawnabletypes',
+    '/settings/discord',
+  ])('shows the not-found page, without a redirect, at the old address %s', async address => {
+    renderRoute('/no-such-page', mockAdminAuth);
+    const unknown = (await screen.findAllByRole('heading'))[0].textContent ?? '';
+    cleanup();
 
-    await waitFor(() => {
-      expect(screen.getByRole('heading', { name: 'Dashboard' })).toBeInTheDocument();
-    });
+    const { history } = renderRoute(address, mockAdminAuth);
+
+    expect(await screen.findByRole('heading', { name: unknown })).toBeInTheDocument();
+    expect(history.location.pathname).toBe(address);
+  });
+
+  it.each([
+    ['/audit', 'Audit Event Stream'],
+    ['/settings/app', 'Aegis Appliance Settings'],
+    ['/settings/automation', 'Automation & Watchdog'],
+  ])('still opens the placeholder page at %s', async (path, title) => {
+    renderRoute(path, mockAdminAuth);
+
+    expect(await screen.findByRole('heading', { name: title })).toBeInTheDocument();
   });
 
   it('renders /settings/operators and /settings/steam for authenticated operators', async () => {
@@ -167,17 +178,6 @@ describe('Router Topology & Navigation', () => {
     });
   });
 
-  it('redirects /settings/discord and /economy/cfgspawnabletypes to /dashboard when their feature flags are disabled', async () => {
-    renderRoute('/settings/discord', mockAdminAuth, {
-      ...DEFAULT_MODULE_FLAGS,
-      discordNotifications: false,
-    });
-
-    await waitFor(() => {
-      expect(screen.getByRole('heading', { name: 'Dashboard' })).toBeInTheDocument();
-    });
-  });
-
   it('attaches staticData.breadcrumb to every leaf route under authedRoute matching ROUTE_BREADCRUMBS', () => {
     const router = createAppRouter();
     const topRoutes = (router.routeTree.children ?? []) as {
@@ -221,8 +221,8 @@ describe('Router Topology & Navigation', () => {
         // ROUTE_BREADCRUMBS holds dictionary keys; the title shows the English text.
         const text = i18n.t(label);
         const expected = isServerRoute(path)
-          ? `${text} · ${server.name} · Aegis`
-          : `${text} · Aegis`;
+          ? `${text} · ${server.name} · Aegis CE`
+          : `${text} · Aegis CE`;
         await waitFor(() => {
           expect(document.title).toBe(expected);
         });
@@ -234,15 +234,15 @@ describe('Router Topology & Navigation', () => {
       renderRoute('/dashboard', mockAdminAuth);
 
       await waitFor(() => {
-        expect(document.title).toBe('Dashboard · Aegis');
+        expect(document.title).toBe('Dashboard · Aegis CE');
       });
     });
 
-    it('titles the sign-in page "Sign in · Aegis"', async () => {
+    it('titles the sign-in page "Sign in · Aegis CE"', async () => {
       renderRoute('/sign-in', mockGuestAuth);
 
       await waitFor(() => {
-        expect(document.title).toBe('Sign in · Aegis');
+        expect(document.title).toBe('Sign in · Aegis CE');
       });
     });
 
@@ -261,12 +261,12 @@ describe('Router Topology & Navigation', () => {
       expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
       expect(screen.getByRole('navigation', { name: 'Breadcrumb' })).toBeInTheDocument();
       await waitFor(() => {
-        expect(document.title).toBe('Page not found · Aegis');
+        expect(document.title).toBe('Page not found · Aegis CE');
       });
       // The server list arrives after the first render: neither the title nor the URL may change.
       await waitFor(() => expect(apiClient.servers.list).toHaveBeenCalled());
       await new Promise(resolve => setTimeout(resolve, 100));
-      expect(document.title).toBe('Page not found · Aegis');
+      expect(document.title).toBe('Page not found · Aegis CE');
       expect(history.location.pathname).toBe('/no-such-page');
       expect(history.location.search).toBe('');
     });
