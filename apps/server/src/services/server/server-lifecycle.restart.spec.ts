@@ -100,6 +100,181 @@ describe('ServerLifecycleService.restart (DSM-00168)', () => {
   });
 
   describe('now', () => {
+    it('keeps a re-adopted stopping server stopping and restarts it once it exits', async () => {
+      const pid = await runningServer();
+      await service.restart(SERVER_ID);
+      service.close();
+      service = new ServerLifecycleService(
+        { db: dbInstance.db, sqlite: dbInstance.sqlite, processes, locks, rcon: rcon.factory },
+        {
+          readyPollMs: WINDOW,
+          readinessProbe: async () => true,
+          stopTimeoutMs: STOP_TIMEOUT,
+          pollIntervalMs: 500,
+          platform: 'linux',
+        },
+      );
+
+      await service.reconcile();
+
+      expect(row()).toMatchObject({ status: 'stopping', restartRequested: true });
+
+      processes.exit(pid, { code: 0, signal: null });
+      await vi.advanceTimersByTimeAsync(500);
+
+      expect(row()).toMatchObject({
+        status: 'starting',
+        lastExitReason: 'stopped',
+        restartRequested: false,
+      });
+      expect(processes.spawnCalls).toHaveLength(2);
+    });
+
+    describe('re-adopting a stopping server', () => {
+      /** Stops the running server, then replaces the service as an Aegis restart does. */
+      async function adoptStopping(restart = false, factory = rcon.factory): Promise<number> {
+        const pid = await runningServer();
+        await (restart ? service.restart(SERVER_ID) : service.gracefulStop(SERVER_ID));
+        service.close();
+        rcon.commands.length = 0;
+        service = new ServerLifecycleService(
+          { db: dbInstance.db, sqlite: dbInstance.sqlite, processes, locks, rcon: factory },
+          {
+            readyPollMs: WINDOW,
+            readinessProbe: async () => true,
+            stopTimeoutMs: STOP_TIMEOUT,
+            pollIntervalMs: 500,
+            platform: 'linux',
+            logger,
+          },
+        );
+        await service.reconcile();
+        await flush();
+        return pid;
+      }
+      const notResent = (reason: unknown) =>
+        expect(logger.warn).toHaveBeenCalledWith(
+          { serverId: SERVER_ID, reason },
+          'RCON #shutdown could not be re-sent; waiting for the watchdog',
+        );
+
+      it('sends #shutdown again and records the exit as stopped, without a new start', async () => {
+        const pid = await adoptStopping();
+        expect(rcon.commands).toEqual(['#shutdown']);
+        expect(row().status).toBe('stopping');
+
+        processes.exit(pid, { code: 0, signal: null });
+        await vi.advanceTimersByTimeAsync(500);
+
+        expect(row()).toMatchObject({ status: 'stopped', lastExitReason: 'stopped' });
+        await vi.advanceTimersByTimeAsync(STOP_TIMEOUT);
+        expect(processes.killCalls).toHaveLength(0);
+        expect(processes.spawnCalls).toHaveLength(1);
+      });
+
+      it('kills only after the full stop timeout, as shutdown_timeout', async () => {
+        await adoptStopping();
+
+        await vi.advanceTimersByTimeAsync(STOP_TIMEOUT - 1);
+        expect(processes.killCalls).toHaveLength(0);
+        await vi.advanceTimersByTimeAsync(1);
+
+        expect(processes.killCalls).toHaveLength(1);
+        expect(row()).toMatchObject({ status: 'stopped', lastExitReason: 'shutdown_timeout' });
+      });
+
+      it('starts again after the watchdog when a restart was requested', async () => {
+        await adoptStopping(true);
+
+        await vi.advanceTimersByTimeAsync(STOP_TIMEOUT);
+
+        expect(processes.spawnCalls).toHaveLength(2);
+        expect(row()).toMatchObject({ status: 'starting', lastExitReason: 'shutdown_timeout' });
+      });
+
+      const failures: [string, () => void, unknown][] = [
+        [
+          'the login fails',
+          () => (rcon.loginResult = { ok: false, error: 'timeout', message: 'No answer.' }),
+          'No answer.',
+        ],
+        [
+          'the command is not acknowledged',
+          () => (rcon.commandResult = { ok: false, error: 'timeout', message: 'No ack.' }),
+          'No ack.',
+        ],
+        [
+          'the session throws a non-Error',
+          () =>
+            (rcon.onLogin = () => {
+              throw 'socket closed';
+            }),
+          'socket closed',
+        ],
+      ];
+
+      it.each(failures)('keeps stopping and only warns when %s', async (_case, fail, reason) => {
+        const pid = await runningServer();
+        await service.gracefulStop(SERVER_ID);
+        service.close();
+        fail();
+        service = new ServerLifecycleService(
+          { db: dbInstance.db, sqlite: dbInstance.sqlite, processes, locks, rcon: rcon.factory },
+          { stopTimeoutMs: STOP_TIMEOUT, platform: 'linux', logger },
+        );
+
+        await expect(service.reconcile()).resolves.toBeUndefined();
+        await flush();
+
+        expect(row().status).toBe('stopping');
+        notResent(reason);
+        await vi.advanceTimersByTimeAsync(STOP_TIMEOUT);
+        expect(processes.killCalls).toEqual([{ pid, startToken: `token-${pid}` }]);
+      });
+
+      it('keeps stopping and only warns without an RCON password', async () => {
+        await runningServer();
+        await service.gracefulStop(SERVER_ID);
+        service.close();
+        setRow({ rconPassword: null });
+
+        await service.reconcile();
+        await flush();
+
+        expect(row().status).toBe('stopping');
+        notResent(expect.stringContaining('no BattlEye RCON password'));
+      });
+
+      it('does not wait for RCON, and the watchdog still runs', async () => {
+        const login = vi.fn(() => new Promise<never>(() => undefined));
+
+        await adoptStopping(false, target => ({ ...rcon.factory(target), login }));
+
+        expect(login).toHaveBeenCalledTimes(1);
+        expect(row().status).toBe('stopping');
+        await vi.advanceTimersByTimeAsync(STOP_TIMEOUT);
+        expect(row()).toMatchObject({ status: 'stopped', lastExitReason: 'shutdown_timeout' });
+      });
+
+      it('sends nothing when the process is gone by the time RCON logs in', async () => {
+        let finishLogin: () => void = () => undefined;
+        await adoptStopping(true, target => ({
+          ...rcon.factory(target),
+          login: () =>
+            new Promise(resolve => {
+              finishLogin = () => resolve({ ok: true });
+            }),
+        }));
+        await vi.advanceTimersByTimeAsync(STOP_TIMEOUT);
+        expect(processes.spawnCalls).toHaveLength(2);
+
+        finishLogin();
+        await flush();
+
+        expect(rcon.commands).toEqual([]);
+      });
+    });
+
     it('stops gracefully, then starts a new process once the old one has exited', async () => {
       const pid = await runningServer();
 

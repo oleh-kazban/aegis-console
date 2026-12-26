@@ -41,6 +41,7 @@ import {
 } from '@aegis/platform';
 import { BattlEyeRconClient, type RconCommandResult, type RconLoginResult } from '@aegis/rcon';
 
+import { createInitSequenceCheck } from '../logs/server-readiness';
 import { queryA2sInfo } from '../query/a2s-info.client';
 
 import { battlEyeConfigService } from './battleye-config.service';
@@ -246,6 +247,8 @@ function sameIdentity(a: ProcessIdentity, b: ProcessIdentity): boolean {
 interface WatchEntry {
   identity: ProcessIdentity;
   readyTimer: ReturnType<typeof setTimeout> | null;
+  /** Whether this run's mission has finished loading (DSM-00365); made at the first answer. */
+  initFinished?: () => Promise<boolean>;
   /** Graceful-stop watchdog (DSM-00163). */
   stopTimer: ReturnType<typeof setTimeout> | null;
 }
@@ -889,12 +892,19 @@ export class ServerLifecycleService {
 
   /** Tracks a process that survived a DSM restart and resumes its pending stop (DSM-00167). */
   private readopt(server: Server, identity: ProcessIdentity): void {
-    // A server that was still starting when DSM went down keeps waiting for its first answer.
+    // A server that was still starting when DSM went down keeps waiting until it is ready, and
+    // one that was stopping keeps stopping (DSM-00352).
     const stillStarting = server.status === SERVER_STATUS.STARTING;
-    if (!stillStarting) {
+    const stillStopping = server.status === SERVER_STATUS.STOPPING;
+    if (!stillStarting && !stillStopping) {
       this.transition(server.id, [server.status], { status: SERVER_STATUS.RUNNING });
     }
     this.watch(server.id, identity, { awaitReady: stillStarting });
+    if (stillStopping) {
+      this.armStopWatchdog(server.id, identity);
+      // DSM may have gone down before #shutdown was sent; DayZ must get its chance to save.
+      void this.resendShutdown(server, identity);
+    }
     this.options.logger?.info(
       { serverId: server.id, processPid: identity.pid },
       'Re-adopted DayZ server',
@@ -906,6 +916,27 @@ export class ServerLifecycleService {
       this.options.logger?.info(
         { serverId: server.id, executeAt: server.pendingStopAt.toISOString() },
         'Resumed pending stop',
+      );
+    }
+  }
+
+  /** Best effort and never awaited: the re-armed watchdog ends the stop either way. */
+  private async resendShutdown(server: Server, identity: ProcessIdentity): Promise<void> {
+    try {
+      await this.withRcon(server, async session => {
+        // The process may have exited, and a new one started, during the login.
+        if (!this.isWatching(server.id, identity)) {
+          return;
+        }
+        const shutdown = await session.command(RCON_SHUTDOWN_COMMAND);
+        if (!shutdown.ok) {
+          throw new Error(shutdown.message);
+        }
+      });
+    } catch (error) {
+      this.options.logger?.warn(
+        { serverId: server.id, reason: error instanceof Error ? error.message : String(error) },
+        'RCON #shutdown could not be re-sent; waiting for the watchdog',
       );
     }
   }
@@ -1014,8 +1045,9 @@ export class ServerLifecycleService {
   }
 
   /**
-   * DSM-00191: `starting` → `running` at the server's first answer on its query port. There is
-   * no deadline: a slow start stays `starting`, and an exit is caught by the liveness poll.
+   * DSM-00191/00365: `starting` → `running` once the server answers on its query port and its
+   * mission has finished loading. There is no deadline: a slow start stays `starting`, and an
+   * exit is caught by the liveness poll.
    */
   private scheduleReadinessCheck(serverId: string, identity: ProcessIdentity): void {
     const entry = this.watched.get(serverId);
@@ -1035,10 +1067,24 @@ export class ServerLifecycleService {
     if (!server || server.status !== SERVER_STATUS.STARTING) {
       return;
     }
-    const ready = await this.readinessProbe(server.queryPort).catch(() => false);
+    let ready = await this.readinessProbe(server.queryPort).catch(() => false);
+    const entry = this.watched.get(serverId);
     // The probe took time: a stop, an exit or a new start may have replaced this process.
-    if (!this.isWatching(serverId, identity)) {
+    if (!entry || !sameIdentity(entry.identity, identity)) {
       return;
+    }
+    if (ready) {
+      entry.initFinished ??= createInitSequenceCheck(server, error =>
+        this.options.logger?.warn(
+          { serverId, error: error instanceof Error ? error.message : String(error) },
+          'Server log could not be read; the server stays starting',
+        ),
+      );
+      ready = await entry.initFinished();
+      // So did the log read.
+      if (!this.isWatching(serverId, identity)) {
+        return;
+      }
     }
     if (ready) {
       // An answer on the port is not proof that it is still our process (a reused PID).
