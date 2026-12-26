@@ -32,7 +32,9 @@ export const appRoutes: ModuleRoutes = async (app, { dataDir }) => {
       if (isMissing(error)) return [];
       throw error;
     });
-    const ids = names.filter(name => itemIdSchema.safeParse(name).success).sort();
+    const ids = names
+      .filter(name => itemIdSchema.safeParse(name).success)
+      .sort((a, b) => a.localeCompare(b));
     return { count: ids.length, ids };
   }
 
