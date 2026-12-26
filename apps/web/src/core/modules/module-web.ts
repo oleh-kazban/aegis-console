@@ -12,7 +12,7 @@ export type ModulePageDef = {
   /** Draws its own container and header. `serverId` is null when no server is registered. */
   Component: ComponentType<{ serverId: string | null }>;
   menu?: {
-    section: 'world' | 'configuration' | 'expansion';
+    section: 'overview' | 'world' | 'configuration' | 'expansion';
     label: LocalizedText;
     icon: LucideIcon;
   };
