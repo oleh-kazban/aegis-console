@@ -14,6 +14,7 @@ const NX_STUB = `const fs = require('node:fs');
 fs.writeFileSync('serve-record.json', JSON.stringify({
   args: process.argv.slice(2),
   list: process.env.AEGIS_MODULES_FILE ?? null,
+  nxRoot: process.env.NX_WORKSPACE_ROOT_PATH,
   leftovers: fs.existsSync('dist'),
 }));
 process.exit(Number(process.env.STUB_EXIT ?? 0));
@@ -38,6 +39,7 @@ beforeEach(async () => {
   await put('modules/build-list.json', '[]');
   await put('node_modules/nx/dist/bin/nx.js', NX_STUB);
   await put('dist/old.js');
+  vi.stubEnv('NX_WORKSPACE_ROOT_PATH', undefined);
 });
 
 afterEach(async () => {
@@ -108,6 +110,15 @@ describe('node scripts/start.ts', () => {
     for (const file of ['start.ts', 'clean.ts', 'modules.ts']) {
       await copyFile(path.join(workspace, 'scripts', file), path.join(root, 'scripts', file));
     }
+  });
+
+  it('gives Nx an inherited workspace root with an uppercase drive letter', async () => {
+    vi.stubEnv('NX_WORKSPACE_ROOT_PATH', 'd:\\Aegis');
+
+    const result = run();
+
+    expect(result.status, result.stderr).toBe(0);
+    expect(await record()).toMatchObject({ nxRoot: 'D:\\Aegis' });
   });
 
   it('passes its argument on as the module list', async () => {
