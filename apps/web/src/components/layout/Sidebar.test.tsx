@@ -719,3 +719,65 @@ describe('Sidebar', () => {
     );
   });
 });
+
+describe('mobile drawer focus (PBI-3, PBI-4)', () => {
+  beforeEach(() => {
+    mockUseActiveServer.mockReturnValue({ activeServer: mockActiveServer });
+    mockUseNavigationContext.mockReturnValue({ scope: 'server', sections: [] });
+  });
+
+  afterEach(() => {
+    act(() => useLayoutStore.getState().closeMobileSidebar());
+  });
+
+  it('takes focus, keeps Tab inside and gives focus back on Escape', () => {
+    const opener = document.body.appendChild(document.createElement('button'));
+    opener.focus();
+    renderSidebar();
+
+    act(() => useLayoutStore.getState().openMobileSidebar());
+    const drawer = screen.getByTestId('mobile-sidebar-drawer');
+    const items = drawer.querySelectorAll<HTMLElement>('a[href], button:not([disabled])');
+    expect(drawer).toContainElement(document.activeElement as HTMLElement);
+
+    items[items.length - 1].focus();
+    fireEvent.keyDown(window, { key: 'Tab' });
+    expect(items[0]).toHaveFocus();
+    fireEvent.keyDown(window, { key: 'Tab', shiftKey: true });
+    expect(items[items.length - 1]).toHaveFocus();
+
+    act(() => {
+      fireEvent.keyDown(window, { key: 'Escape' });
+    });
+    expect(opener).toHaveFocus();
+    opener.remove();
+  });
+
+  it('leaves the keys of a dialog above the drawer alone', () => {
+    renderSidebar();
+    act(() => useLayoutStore.getState().openMobileSidebar());
+    const dialog = document.body.appendChild(document.createElement('dialog'));
+    dialog.open = true;
+
+    expect(fireEvent.keyDown(document.body, { key: 'Tab' })).toBe(true);
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+    expect(useLayoutStore.getState().isMobileSidebarOpen).toBe(true);
+    dialog.remove();
+  });
+
+  it('closes when the window reaches the desktop width', () => {
+    let onChange = () => {};
+    const media = vi.spyOn(window, 'matchMedia').mockReturnValue({
+      matches: true,
+      addEventListener: (_: string, listener: () => void) => (onChange = listener),
+      removeEventListener: vi.fn(),
+    } as unknown as MediaQueryList);
+    renderSidebar();
+    act(() => useLayoutStore.getState().openMobileSidebar());
+
+    act(() => onChange());
+
+    expect(useLayoutStore.getState().isMobileSidebarOpen).toBe(false);
+    media.mockRestore();
+  });
+});

@@ -1,4 +1,4 @@
-import { useEffect, useId } from 'react';
+import { useEffect, useId, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { useQuery } from '@tanstack/react-query';
@@ -201,19 +201,46 @@ export function Sidebar() {
     closeMobileSidebar();
   }, [pathname, closeMobileSidebar]);
 
-  // Handle Escape key
+  // The drawer is modal: it takes focus, keeps Tab inside, closes on Escape and gives focus back.
+  const drawerRef = useRef<HTMLElement>(null);
   useEffect(() => {
-    if (!isMobileSidebarOpen) return;
+    const drawer = drawerRef.current;
+    if (!isMobileSidebarOpen || !drawer) return;
+
+    const opener = document.activeElement;
+    const focusable = () =>
+      drawer.querySelectorAll<HTMLElement>('a[href], button:not([disabled]), [tabindex="0"]');
+    drawer.querySelector('button')?.focus();
+
+    // The drawer is hidden from `lg` up, so it must not stay open there with the trap active.
+    const desktop = window.matchMedia('(min-width: 1024px)');
+    const handleDesktop = () => desktop.matches && closeMobileSidebar();
 
     const handleKeyDown = (e: KeyboardEvent) => {
+      // A modal dialog above the drawer handles its own keys.
+      // Checked on the document: from such a dialog Tab can pass through `body`.
+      if (document.querySelector('dialog[open]')) return;
       if (e.key === 'Escape') {
         closeMobileSidebar();
+        return;
+      }
+      if (e.key !== 'Tab') return;
+      const items = focusable();
+      const [from, to] = e.shiftKey
+        ? [items[0], items[items.length - 1]]
+        : [items[items.length - 1], items[0]];
+      if (document.activeElement === from || !drawer.contains(document.activeElement)) {
+        e.preventDefault();
+        to?.focus();
       }
     };
 
     window.addEventListener('keydown', handleKeyDown);
+    desktop.addEventListener('change', handleDesktop);
     return () => {
+      desktop.removeEventListener('change', handleDesktop);
       window.removeEventListener('keydown', handleKeyDown);
+      if (opener instanceof HTMLElement && opener.isConnected) opener.focus();
     };
   }, [isMobileSidebarOpen, closeMobileSidebar]);
 
@@ -261,6 +288,7 @@ export function Sidebar() {
             aria-hidden="true"
           />
           <aside
+            ref={drawerRef}
             id="mobile-sidebar"
             role="dialog"
             aria-modal="true"
