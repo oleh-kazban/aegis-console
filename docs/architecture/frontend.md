@@ -135,7 +135,7 @@ Zustand is used for three small client-only stores: the layout (mobile sidebar),
 
 ## 10. Internationalization
 
-`i18next` and `react-i18next` are set up in `core/i18n`. The only locale is `en-US` (`locales/en-US.ts`), used as the fallback as well. Most visible text outside the error catalog is still written directly in components.
+`i18next` and `react-i18next` are set up in `core/i18n`. The locales are `en-US`, used as the fallback, and `uk-UA` (`locales/`).
 
 _Decided:_ the app will be translated into at least Ukrainian, Polish, German, Italian and French. The work is package 9 of the [UI kit fix plan](../engineering/ui-kit-fix-plan.md) for the kit; the app's own strings need the same treatment.
 
@@ -153,11 +153,9 @@ Specs sit next to the code (`*.test.tsx`, `*.spec.ts`) and run with Vitest and R
 
 ## 14. Known gaps
 
-- 15 of 21 routes are placeholders (section 4).
+- Some routes are placeholders (section 4).
 - Feature flags cannot change at runtime (section 4).
 - Two SSE connections can be open at once (section 8).
-- Only the `en-US` locale exists (section 10).
 - Toast results stay out of the bell; only `notifyBackground` writes to it (section 9).
-- Password rules are written in three places (TD-09).
 - Tokens are kept in browser storage, not in `HttpOnly` cookies. This is the current design, not a decision about the future.
 - The two modal systems and other kit issues are in the [register](../tech-debt.md).
