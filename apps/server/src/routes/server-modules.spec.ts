@@ -32,13 +32,14 @@ const PLAIN = { id: 'fake-plain', state: 'auto', detected: true, active: true };
 
 /** Every entry under a folder with its content and modification time. */
 function snapshot(dir: string): string[] {
-  return readdirSync(dir, { recursive: true, encoding: 'utf8' })
-    .sort()
-    .map(name => {
-      const full = path.join(dir, name);
-      const info = statSync(full);
-      return `${name}|${info.mtimeMs}|${info.isFile() ? readFileSync(full, 'utf8') : ''}`;
-    });
+  return readdirSync(dir, { recursive: true, withFileTypes: true })
+    .map(entry => {
+      const full = path.join(entry.parentPath, entry.name);
+      // The type comes from the listing, so no path is checked before it is read.
+      const content = entry.isFile() ? readFileSync(full, 'utf8') : '';
+      return `${path.relative(dir, full)}|${statSync(full).mtimeMs}|${content}`;
+    })
+    .sort();
 }
 
 describe('server module routes (DSM-00394)', () => {
