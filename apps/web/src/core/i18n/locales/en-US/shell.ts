@@ -2,7 +2,6 @@
 export const shellEnUS = {
   nav: {
     dashboard: 'Dashboard',
-    system: 'System telemetry',
     players: 'Players',
     mods: 'Mods',
     maintenance: 'Maintenance',
@@ -11,13 +10,10 @@ export const shellEnUS = {
     logsAdm: 'Administration logs',
     logsScript: 'Script logs',
     logsCrash: 'Crash logs',
-    economyTypes: 'Types workbench',
-    economySpawnableTypes: 'Spawnable types',
     profile: 'Operator profile',
     settingsServer: 'Server settings',
     settingsSteam: 'Steam CMD & Workshop',
     settingsApp: 'Appliance settings',
-    settingsDiscord: 'Discord webhooks',
     settingsOperators: 'Console operators',
     settingsAutomation: 'Automation & watchdog',
     settingsBackups: 'Backups',
@@ -165,11 +161,6 @@ export const shellEnUS = {
   placeholder: {
     badge: 'Planned Feature',
     pages: {
-      system: {
-        title: 'System Telemetry',
-        description:
-          'Host aggregate resources, DayZ server process footprint, and manager service utilization over time.',
-      },
       audit: {
         title: 'Audit Event Stream',
         description:
@@ -190,25 +181,10 @@ export const shellEnUS = {
         description:
           'Live streaming Enforce script output, mod execution traces, and unhandled exceptions.',
       },
-      economyTypes: {
-        title: 'Types Workbench',
-        description:
-          'High-performance virtualized types.xml editor with pre-commit XML schema validation and diff rollback.',
-      },
-      economySpawnableTypes: {
-        title: 'Spawnable Types Editor',
-        description:
-          'cfgspawnabletypes.xml weapon attachments, vehicle parts, and cargo preset configuration.',
-      },
       settingsApp: {
         title: 'Aegis Appliance Settings',
         description:
           'Daemon web server port, reverse proxy trust, database WAL management, and module toggles.',
-      },
-      settingsDiscord: {
-        title: 'Discord Notifications',
-        description:
-          'Outbound webhook channels for lifecycle announcements, admin alerts, and 30-second live status presence.',
       },
       settingsOperators: {
         title: 'Console Operators',

@@ -1,11 +1,8 @@
 import {
-  Activity,
-  Bell,
   Box,
   CloudDownload,
   Cpu,
   DatabaseBackup,
-  FileCode2,
   LayoutDashboard,
   type LucideIcon,
   Puzzle,
@@ -23,7 +20,6 @@ import type { TranslationCatalog } from '../i18n/locales/en-US';
 
 export type AppRoutePath =
   | '/dashboard'
-  | '/system'
   | '/players'
   | '/mods'
   | '/maintenance'
@@ -32,13 +28,10 @@ export type AppRoutePath =
   | '/logs/adm'
   | '/logs/script'
   | '/logs/crash'
-  | '/economy/types'
-  | '/economy/cfgspawnabletypes'
   | '/profile'
   | '/settings/server'
   | '/settings/app'
   | '/settings/steam'
-  | '/settings/discord'
   | '/settings/operators'
   | '/settings/automation'
   | '/settings/backups'
@@ -90,7 +83,6 @@ export interface RouteBreadcrumbMeta {
 /** Dictionary key of each route's label; translated where it is shown (R-STR-1). */
 export const ROUTE_BREADCRUMBS = {
   '/dashboard': 'shell.nav.dashboard',
-  '/system': 'shell.nav.system',
   '/players': 'shell.nav.players',
   '/mods': 'shell.nav.mods',
   '/maintenance': 'shell.nav.maintenance',
@@ -99,13 +91,10 @@ export const ROUTE_BREADCRUMBS = {
   '/logs/adm': 'shell.nav.logsAdm',
   '/logs/script': 'shell.nav.logsScript',
   '/logs/crash': 'shell.nav.logsCrash',
-  '/economy/types': 'shell.nav.economyTypes',
-  '/economy/cfgspawnabletypes': 'shell.nav.economySpawnableTypes',
   '/profile': 'shell.nav.profile',
   '/settings/server': 'shell.nav.settingsServer',
   '/settings/steam': 'shell.nav.settingsSteam',
   '/settings/app': 'shell.nav.settingsApp',
-  '/settings/discord': 'shell.nav.settingsDiscord',
   '/settings/operators': 'shell.nav.settingsOperators',
   '/settings/automation': 'shell.nav.settingsAutomation',
   '/settings/backups': 'shell.nav.settingsBackups',
@@ -141,11 +130,6 @@ export const SERVER_NAVIGATION_SECTIONS: NavigationSectionConfig[] = [
         to: '/dashboard',
         label: ROUTE_BREADCRUMBS['/dashboard'],
         icon: LayoutDashboard,
-      },
-      {
-        to: '/system',
-        label: ROUTE_BREADCRUMBS['/system'],
-        icon: Activity,
       },
     ],
   },
@@ -193,13 +177,6 @@ export const SERVER_NAVIGATION_SECTIONS: NavigationSectionConfig[] = [
     id: 'configuration',
     items: [
       {
-        to: '/economy/types',
-        label: ROUTE_BREADCRUMBS['/economy/types'],
-        icon: FileCode2,
-        featureFlag: 'economyWorkbench',
-        requiresServer: true,
-      },
-      {
         to: '/settings/server',
         label: ROUTE_BREADCRUMBS['/settings/server'],
         icon: Sliders,
@@ -208,13 +185,6 @@ export const SERVER_NAVIGATION_SECTIONS: NavigationSectionConfig[] = [
         to: '/settings/backups',
         label: ROUTE_BREADCRUMBS['/settings/backups'],
         icon: DatabaseBackup,
-        requiresServer: true,
-      },
-      {
-        to: '/settings/discord',
-        label: ROUTE_BREADCRUMBS['/settings/discord'],
-        icon: Bell,
-        featureFlag: 'discordNotifications',
         requiresServer: true,
       },
       {

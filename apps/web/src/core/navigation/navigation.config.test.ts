@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
 import { createAppRouter } from '../../router';
+import { DEFAULT_MODULE_FLAGS } from '../features/feature-flags.types';
+import { i18n } from '../i18n';
 
 import {
   APPLIANCE_NAVIGATION_SECTIONS,
@@ -103,7 +105,6 @@ describe('Navigation & Breadcrumb Manifest (ARCH-01 Zero Drift)', () => {
 
     expect(isApplianceRoute('/dashboard')).toBe(false);
     expect(isApplianceRoute('/settings/server')).toBe(false);
-    expect(isApplianceRoute('/settings/discord')).toBe(false);
     expect(isApplianceRoute('/players')).toBe(false);
     expect(isApplianceRoute('/profile')).toBe(false);
 
@@ -174,7 +175,67 @@ describe('Navigation & Breadcrumb Manifest (ARCH-01 Zero Drift)', () => {
     }
   });
 
-  it('marks exactly the eight server pages as requiring a server', () => {
+  it.each([
+    '/system',
+    '/economy',
+    '/economy/types',
+    '/economy/cfgspawnabletypes',
+    '/settings/discord',
+  ])('does not know the removed address %s, so no ?serverId is added to it', path => {
+    expect(isKnownRoute(path)).toBe(false);
+  });
+
+  it('lists exactly the core server, appliance and user menu items', () => {
+    const paths = (sections: typeof NAVIGATION_SECTIONS) =>
+      sections.flatMap(section => section.items).map(item => item.to);
+
+    expect(paths(SERVER_NAVIGATION_SECTIONS)).toEqual([
+      '/dashboard',
+      '/players',
+      '/mods',
+      '/maintenance',
+      '/logs/rpt',
+      '/settings/server',
+      '/settings/backups',
+      '/settings/modules',
+    ]);
+    expect(paths(APPLIANCE_NAVIGATION_SECTIONS)).toEqual([
+      '/settings/steam',
+      '/settings/app',
+      '/settings/operators',
+      '/audit',
+    ]);
+    expect(paths(USER_NAVIGATION_SECTIONS)).toEqual(['/profile']);
+  });
+
+  it.each(['en-US', 'uk-UA'])('has no strings for the removed pages (%s)', async language => {
+    await i18n.changeLanguage(language);
+    const removed = [
+      'shell.nav.system',
+      'shell.nav.economyTypes',
+      'shell.nav.economySpawnableTypes',
+      'shell.nav.settingsDiscord',
+      'shell.placeholder.pages.system',
+      'shell.placeholder.pages.economyTypes',
+      'shell.placeholder.pages.economySpawnableTypes',
+      'shell.placeholder.pages.settingsDiscord',
+    ];
+
+    expect(removed.filter(key => i18n.exists(key, { returnObjects: true }))).toEqual([]);
+    // Guards the check above against a wrong key format.
+    expect(i18n.exists('shell.nav.dashboard')).toBe(true);
+    await i18n.changeLanguage('en-US');
+  });
+
+  it('has no feature flag for a removed page', () => {
+    expect(Object.keys(DEFAULT_MODULE_FLAGS).sort()).toEqual([
+      'combatForensics',
+      'modsManager',
+      'multiServerFleet',
+    ]);
+  });
+
+  it('marks exactly the six server pages as requiring a server', () => {
     const required = SERVER_NAVIGATION_SECTIONS.flatMap(section => section.items)
       .filter(item => item.requiresServer)
       .map(item => item.to);
@@ -184,9 +245,7 @@ describe('Navigation & Breadcrumb Manifest (ARCH-01 Zero Drift)', () => {
       '/mods',
       '/maintenance',
       '/logs/rpt',
-      '/economy/types',
       '/settings/backups',
-      '/settings/discord',
       '/settings/modules',
     ]);
   });

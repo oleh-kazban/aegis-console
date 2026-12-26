@@ -157,13 +157,6 @@ const dashboardRoute = createRoute({
   component: Dashboard,
 });
 
-const systemRoute = createRoute({
-  getParentRoute: () => authedRoute,
-  path: '/system',
-  staticData: { breadcrumb: ROUTE_BREADCRUMBS['/system'] },
-  component: () => <PlannedPage page="system" />,
-});
-
 const playersRoute = createRoute({
   getParentRoute: () => authedRoute,
   path: '/players',
@@ -250,39 +243,6 @@ const logsCrashRoute = createRoute({
   component: () => <LogsView kind="crash" />,
 });
 
-// Economy Subsystem (Gated by economyWorkbench)
-const economyIndexRoute = createRoute({
-  getParentRoute: () => authedRoute,
-  path: '/economy',
-  beforeLoad: () => {
-    throw redirect({ to: '/economy/types' });
-  },
-});
-
-const economyTypesRoute = createRoute({
-  getParentRoute: () => authedRoute,
-  path: '/economy/types',
-  staticData: { breadcrumb: ROUTE_BREADCRUMBS['/economy/types'] },
-  beforeLoad: ({ context }) => {
-    if (!context?.features?.isEnabled?.('economyWorkbench')) {
-      throw redirect({ to: '/dashboard' });
-    }
-  },
-  component: () => <PlannedPage page="economyTypes" />,
-});
-
-const economySpawnsRoute = createRoute({
-  getParentRoute: () => authedRoute,
-  path: '/economy/cfgspawnabletypes',
-  staticData: { breadcrumb: ROUTE_BREADCRUMBS['/economy/cfgspawnabletypes'] },
-  beforeLoad: ({ context }) => {
-    if (!context?.features?.isEnabled?.('economyWorkbench')) {
-      throw redirect({ to: '/dashboard' });
-    }
-  },
-  component: () => <PlannedPage page="economySpawnableTypes" />,
-});
-
 // Profile & Personal Preferences
 const profileRoute = createRoute({
   getParentRoute: () => authedRoute,
@@ -319,18 +279,6 @@ const settingsAppRoute = createRoute({
   path: '/settings/app',
   staticData: { breadcrumb: ROUTE_BREADCRUMBS['/settings/app'], scope: 'appliance' },
   component: () => <PlannedPage page="settingsApp" />,
-});
-
-const settingsDiscordRoute = createRoute({
-  getParentRoute: () => authedRoute,
-  path: '/settings/discord',
-  staticData: { breadcrumb: ROUTE_BREADCRUMBS['/settings/discord'], scope: 'server' },
-  beforeLoad: ({ context }) => {
-    if (!context?.features?.isEnabled?.('discordNotifications')) {
-      throw redirect({ to: '/dashboard' });
-    }
-  },
-  component: () => <PlannedPage page="settingsDiscord" />,
 });
 
 const settingsOperatorsRoute = createRoute({
@@ -382,7 +330,6 @@ const routeTree = rootRoute.addChildren([
   setupRoute,
   authedRoute.addChildren([
     dashboardRoute,
-    systemRoute,
     playersRoute,
     modsRoute,
     maintenanceRoute,
@@ -392,15 +339,11 @@ const routeTree = rootRoute.addChildren([
     logsAdmRoute,
     logsScriptRoute,
     logsCrashRoute,
-    economyIndexRoute,
-    economyTypesRoute,
-    economySpawnsRoute,
     profileRoute,
     settingsIndexRoute,
     settingsServerRoute,
     settingsSteamRoute,
     settingsAppRoute,
-    settingsDiscordRoute,
     settingsOperatorsRoute,
     settingsAutomationRoute,
     settingsBackupsRoute,

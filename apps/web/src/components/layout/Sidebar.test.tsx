@@ -144,6 +144,10 @@ describe('Sidebar', () => {
   });
 
   describe('Server Scope Rendering', () => {
+    afterEach(async () => {
+      await i18n.changeLanguage('en-US');
+    });
+
     it('renders ServerSelector, server sections, and links with server search params', () => {
       renderSidebar();
 
@@ -172,13 +176,6 @@ describe('Sidebar', () => {
         JSON.stringify({ serverId: mockActiveServer.id }),
       );
 
-      const systemLink = screen.getByRole('link', { name: /system telemetry/i });
-      expect(systemLink).toHaveAttribute('href', '/system');
-      expect(systemLink).toHaveAttribute(
-        'data-search',
-        JSON.stringify({ serverId: mockActiveServer.id }),
-      );
-
       expect(screen.getByRole('link', { name: /players/i })).toHaveAttribute('href', '/players');
       expect(screen.getByRole('link', { name: /mods/i })).toHaveAttribute('href', '/mods');
       expect(screen.getByRole('link', { name: /maintenance/i })).toHaveAttribute(
@@ -189,19 +186,55 @@ describe('Sidebar', () => {
         'href',
         '/logs/rpt',
       );
-      expect(screen.getByRole('link', { name: /types workbench/i })).toHaveAttribute(
-        'href',
-        '/economy/types',
-      );
       expect(screen.getByRole('link', { name: /server settings/i })).toHaveAttribute(
         'href',
         '/settings/server',
       );
-      expect(screen.getByRole('link', { name: /discord webhooks/i })).toHaveAttribute(
-        'href',
-        '/settings/discord',
-      );
     });
+
+    it.each([
+      [
+        'en-US',
+        [
+          'Dashboard',
+          'Players',
+          'Mods',
+          'Maintenance',
+          'Server logs',
+          'Server settings',
+          'Backups',
+          'Modules',
+        ],
+      ],
+      [
+        'uk-UA',
+        [
+          'Панель керування',
+          'Гравці',
+          'Моди',
+          'Обслуговування',
+          'Журнали сервера',
+          'Налаштування',
+          'Резервні копії',
+          'Модулі',
+        ],
+      ],
+    ])(
+      'lists exactly the core server pages in the rail and the drawer (%s)',
+      async (language, names) => {
+        await i18n.changeLanguage(language);
+        const { container } = renderSidebar();
+        act(() => useLayoutStore.getState().openMobileSidebar());
+
+        for (const id of ['#app-sidebar', '#mobile-sidebar']) {
+          // Section by section, so the brand header and the account card stay out.
+          const items = within(container.querySelector(id) as HTMLElement)
+            .getAllByRole('navigation')
+            .flatMap(nav => within(nav).queryAllByRole('link'));
+          expect(items.map(item => item.textContent)).toEqual(names);
+        }
+      },
+    );
 
     it('shows server pages as disabled non-links with one shared reason when no server is registered', () => {
       mockUseActiveServer.mockReturnValue({
@@ -222,16 +255,10 @@ describe('Sidebar', () => {
       expect(screen.getByRole('link', { name: /server settings/i })).toBeInTheDocument();
     });
 
-    it('prunes mods, economy workbench, and discord webhooks when their respective flags are disabled', () => {
-      renderSidebar({
-        modsManager: false,
-        economyWorkbench: false,
-        discordNotifications: false,
-      });
+    it('prunes mods when its flag is disabled', () => {
+      renderSidebar({ modsManager: false });
 
       expect(screen.queryByRole('link', { name: /mods/i })).not.toBeInTheDocument();
-      expect(screen.queryByRole('link', { name: /types workbench/i })).not.toBeInTheDocument();
-      expect(screen.queryByRole('link', { name: /discord webhooks/i })).not.toBeInTheDocument();
       expect(screen.getByRole('link', { name: /server settings/i })).toBeInTheDocument();
     });
   });
@@ -239,16 +266,7 @@ describe('Sidebar', () => {
   describe('Server pages without an active server', () => {
     const NO_SERVER_REASON = 'Register a server to use these pages';
     const LOAD_FAILED_REASON = 'Servers could not be loaded, so these pages are unavailable';
-    const DISABLED_LABELS = [
-      'Players',
-      'Mods',
-      'Maintenance',
-      'Server logs',
-      'Types workbench',
-      'Backups',
-      'Discord webhooks',
-      'Modules',
-    ];
+    const DISABLED_LABELS = ['Players', 'Mods', 'Maintenance', 'Server logs', 'Backups', 'Modules'];
 
     function mockServerState(state: {
       activeServer?: typeof mockActiveServer | null;
@@ -275,7 +293,7 @@ describe('Sidebar', () => {
       expect(screen.queryByText(LOAD_FAILED_REASON)).not.toBeInTheDocument();
     }
 
-    it('disables all eight server pages and points them at one shared reason', () => {
+    it('disables all six server pages and points them at one shared reason', () => {
       mockServerState({});
       renderSidebar();
 
@@ -289,10 +307,10 @@ describe('Sidebar', () => {
         expect(item?.tagName).not.toBe('A');
       }
       expect(reasons[0].id).not.toBe('');
-      expect(document.querySelectorAll('[aria-disabled="true"]')).toHaveLength(8);
+      expect(document.querySelectorAll('[aria-disabled="true"]')).toHaveLength(6);
     });
 
-    it('keeps Server settings, Dashboard and System telemetry as links with no server', () => {
+    it('keeps Server settings and Dashboard as links with no server', () => {
       mockServerState({});
       renderSidebar();
 
@@ -303,10 +321,6 @@ describe('Sidebar', () => {
       expect(screen.getByRole('link', { name: /^dashboard$/i })).toHaveAttribute(
         'href',
         '/dashboard',
-      );
-      expect(screen.getByRole('link', { name: /system telemetry/i })).toHaveAttribute(
-        'href',
-        '/system',
       );
     });
 

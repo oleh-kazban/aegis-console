@@ -114,9 +114,7 @@ describe('useNavigationContext', () => {
         '/mods',
         '/maintenance',
         '/logs/rpt',
-        '/economy/types',
         '/settings/server',
-        '/settings/discord',
       ];
 
       for (const pathname of serverPaths) {
@@ -150,7 +148,6 @@ describe('useNavigationContext', () => {
       // Negative cases
       expect(isApplianceRoute('/dashboard')).toBe(false);
       expect(isApplianceRoute('/settings/server')).toBe(false);
-      expect(isApplianceRoute('/settings/discord')).toBe(false);
       expect(isApplianceRoute('/mods')).toBe(false);
     });
 

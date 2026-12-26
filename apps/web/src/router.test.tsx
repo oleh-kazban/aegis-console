@@ -43,14 +43,6 @@ describe('Router Topology & Navigation', () => {
     });
   });
 
-  it('renders dummy System Telemetry page on /system', async () => {
-    renderRoute('/system', mockAdminAuth);
-
-    await waitFor(() => {
-      expect(screen.getByRole('heading', { name: /system telemetry/i })).toBeInTheDocument();
-    });
-  });
-
   it.each(['/players', '/players?tab=bans'])('renders the Players page on %s', async path => {
     vi.spyOn(apiClient.servers, 'list').mockResolvedValue([]);
     renderRoute(path, mockAdminAuth);
@@ -106,18 +98,35 @@ describe('Router Topology & Navigation', () => {
     });
   });
 
-  it.each(['/world', '/world/map', '/world/loot'])(
-    'shows the not-found page at the old address %s',
-    async address => {
-      renderRoute('/no-such-page', mockAdminAuth);
-      const unknown = (await screen.findAllByRole('heading'))[0].textContent ?? '';
-      cleanup();
+  it.each([
+    '/world',
+    '/world/map',
+    '/world/loot',
+    '/system',
+    '/economy',
+    '/economy/types',
+    '/economy/cfgspawnabletypes',
+    '/settings/discord',
+  ])('shows the not-found page, without a redirect, at the old address %s', async address => {
+    renderRoute('/no-such-page', mockAdminAuth);
+    const unknown = (await screen.findAllByRole('heading'))[0].textContent ?? '';
+    cleanup();
 
-      renderRoute(address, mockAdminAuth);
+    const { history } = renderRoute(address, mockAdminAuth);
 
-      expect(await screen.findByRole('heading', { name: unknown })).toBeInTheDocument();
-    },
-  );
+    expect(await screen.findByRole('heading', { name: unknown })).toBeInTheDocument();
+    expect(history.location.pathname).toBe(address);
+  });
+
+  it.each([
+    ['/audit', 'Audit Event Stream'],
+    ['/settings/app', 'Aegis Appliance Settings'],
+    ['/settings/automation', 'Automation & Watchdog'],
+  ])('still opens the placeholder page at %s', async (path, title) => {
+    renderRoute(path, mockAdminAuth);
+
+    expect(await screen.findByRole('heading', { name: title })).toBeInTheDocument();
+  });
 
   it('renders /settings/operators and /settings/steam for authenticated operators', async () => {
     vi.spyOn(apiClient.steam, 'getSettings').mockResolvedValueOnce({
@@ -166,17 +175,6 @@ describe('Router Topology & Navigation', () => {
       expect(screen.getByRole('tab', { name: 'ADM', selected: true })).toBeInTheDocument();
       const breadcrumbNav = screen.getByRole('navigation', { name: 'Breadcrumb' });
       expect(breadcrumbNav).toHaveTextContent('Administration logs');
-    });
-  });
-
-  it('redirects /settings/discord and /economy/cfgspawnabletypes to /dashboard when their feature flags are disabled', async () => {
-    renderRoute('/settings/discord', mockAdminAuth, {
-      ...DEFAULT_MODULE_FLAGS,
-      discordNotifications: false,
-    });
-
-    await waitFor(() => {
-      expect(screen.getByRole('heading', { name: 'Dashboard' })).toBeInTheDocument();
     });
   });
 
