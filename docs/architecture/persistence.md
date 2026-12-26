@@ -25,7 +25,7 @@ Aegis stores its own state in one SQLite file. Game files stay on disk in their 
 
 ## 2. Migrations
 
-- Migrations are written by hand in `migrations.ts`, in an ordered array. Each has an id (`0001_initial_users` ... `0025_server_mod_keys`), a name and an `up` function. Drizzle's own migrator and `drizzle-kit` are not used.
+- Migrations are written by hand in `migrations.ts`, in an ordered array. Each has an id (`0001_initial_users` ... `0027_server_module_settings`), a name and an `up` function. Drizzle's own migrator and `drizzle-kit` are not used.
 - Applied ids are recorded in `_dsm_migrations` (`id`, `name`, `applied_at`).
 - `runMigrations` runs all pending migrations inside one `IMMEDIATE` transaction, so two processes that start together do not apply them twice.
 - The existing migrations are idempotent: they use `CREATE TABLE IF NOT EXISTS` and check `table_info` before `ALTER TABLE`. A new migration follows the same pattern, gets the next number, and updates `schema.ts` in the same change.
@@ -48,14 +48,16 @@ Application tables.
 | `server_config_revisions`  | Content and hash of each committed config write, with its source and author            |
 | `server_players`           | Seen players per server: BattlEye GUID, Steam64, last name and IP, first and last seen |
 | `server_rpt_cursors`       | How far each RPT log of a server has been read                                         |
+| `server_module_settings`   | Module On / Off override per server; no row means Auto                                 |
 
 ### Relations
 
 - `sessions.user_id` references `users` with `ON DELETE CASCADE`.
 - `sessions` also holds `refresh_jti` (the current refresh token id), `previous_refresh_jti` and `refresh_rotated_at` (ms, the time of the last rotation). Migration 0013 adds them and deletes sessions without a refresh token id. Rows whose `expires_at` has passed are deleted at start and on each sign-in.
 - `server_mod_keys.server_id` references `servers` and `server_mod_keys.mod_id` references `server_mods`, both with `ON DELETE CASCADE`.
-- `server_mods.server_id`, `server_restart_schedules.server_id`, `server_players.server_id`, `server_rpt_cursors.server_id` and both config tables reference `servers` with `ON DELETE CASCADE`.
+- `server_mods.server_id`, `server_restart_schedules.server_id`, `server_players.server_id`, `server_rpt_cursors.server_id`, `server_module_settings.server_id` and both config tables reference `servers` with `ON DELETE CASCADE`.
 - `config_edit_locks.user_id` cascades with the user. `server_config_revisions.user_id` is set to `NULL` when the user is deleted, so the history stays.
+- `server_module_settings` (migration `0027`) has the primary key `(server_id, module_id)`; `state` is `on` or `off`. An older build ignores the table.
 - `config_edit_locks` has the primary key `(server_id, file_kind)`. `server_config_revisions` has an index on `(server_id, file_kind, created_at DESC)`. `server_mods` has unique indexes on `(server_id, workshop_id)` and `(server_id, folder_name)`. `server_restart_schedules` has a unique index on `(server_id, time_of_day)`. `server_mod_keys` has a unique index on `(server_id, mod_id, key_file_name_lower)` and an index on `(server_id, key_file_name_lower)`.
 
 ### Notes on columns
@@ -87,16 +89,15 @@ Application tables.
 
 ## 6. Planned and undecided
 
-The earlier design described ten tables. Seven of them are not implemented, and none is decided:
+The earlier design described ten tables. The ones below are not implemented, and none is decided:
 
 | Old table           | Would hold                                  | Related open question                                         |
 | :------------------ | :------------------------------------------ | :------------------------------------------------------------ |
 | `tasks`             | Asynchronous job queue with progress        | Task orchestration ([vision](../product/vision-and-scope.md)) |
 | `audit_events`      | Immutable record of operator actions        | Audit trail and hash chaining                                 |
-| `telemetry_samples` | Downsampled CPU, RAM, FPS and player counts | Game-side telemetry mod                                       |
+| `telemetry_samples` | Downsampled CPU, RAM, FPS and player counts | Telemetry history (`DSM-00181`)                               |
 | `scheduled_tasks`   | Cron-style restarts, backups, mod updates   | Automation page                                               |
 | `backups`           | Registry of persistence and config backups  | Backup feature in the [backlog](../product/backlog.md)        |
-| `discord_webhooks`  | Notification endpoints                      | Notification items in the backlog                             |
 | `mod_keys`          | Links of mod public keys into the server    | Mod key handling                                              |
 
 The old design also named the server table `instances` and allowed three roles (`admin`, `moderator`, `viewer`), which no longer exist. A generic `system_settings` key-value table was part of it too; the code uses `steam_settings` instead.

@@ -2,7 +2,6 @@
 export const shellUkUA = {
   nav: {
     dashboard: 'Панель керування',
-    system: 'Телеметрія системи',
     players: 'Гравці',
     mods: 'Моди',
     maintenance: 'Обслуговування',
@@ -11,18 +10,14 @@ export const shellUkUA = {
     logsAdm: 'Журнали адміністрування',
     logsScript: 'Журнали скриптів',
     logsCrash: 'Журнали збоїв',
-    worldMap: 'Тактична мапа',
-    worldLoot: 'Теплова мапа луту',
-    economyTypes: 'Редактор types',
-    economySpawnableTypes: 'Spawnable-типи',
     profile: 'Профіль оператора',
     settingsServer: 'Налаштування',
     settingsSteam: 'SteamCMD і Workshop',
     settingsApp: 'Налаштування застосунку',
-    settingsDiscord: 'Вебхуки Discord',
     settingsOperators: 'Оператори консолі',
     settingsAutomation: 'Автоматизація і watchdog',
     settingsBackups: 'Резервні копії',
+    settingsModules: 'Модулі',
   },
   navSections: {
     overview: { title: 'Огляд', ariaLabel: 'Навігація: огляд' },
@@ -33,6 +28,7 @@ export const shellUkUA = {
     infrastructure: { title: 'Інфраструктура', ariaLabel: 'Навігація: інфраструктура' },
     appliance: { title: 'Застосунок', ariaLabel: 'Навігація: застосунок' },
     account: { title: 'Обліковий запис', ariaLabel: 'Навігація: обліковий запис' },
+    expansion: { title: 'Розширення', ariaLabel: 'Навігація: розширення' },
   },
   sidebar: {
     backToServerConsole: 'Назад до консолі сервера',
@@ -45,7 +41,7 @@ export const shellUkUA = {
     loadFailedReason: 'Не вдалося завантажити сервери, тому ці сторінки недоступні',
     mobileNavigation: 'Мобільна навігація',
     primaryNavigation: 'Основна навігація',
-    homeLink: 'Панель керування консолі Aegis',
+    homeLink: 'Панель керування консолі Aegis {{edition}}',
     logoSubtitle: 'КОНСОЛЬ',
     closeNavigation: 'Закрити навігацію',
   },
@@ -141,7 +137,7 @@ export const shellUkUA = {
     copyFailedStatus: 'Не вдалося скопіювати подробиці',
   },
   crash: {
-    documentTitle: 'Щось пішло не так · Aegis',
+    documentTitle: 'Щось пішло не так · Aegis {{edition}}',
     label: 'ПОМИЛКА',
     title: 'Щось пішло не так',
     descriptionRetry:
@@ -168,11 +164,6 @@ export const shellUkUA = {
   placeholder: {
     badge: 'Заплановано',
     pages: {
-      system: {
-        title: 'Телеметрія системи',
-        description:
-          'Загальні ресурси хоста, споживання процесу сервера DayZ і служби менеджера в часі.',
-      },
       audit: {
         title: 'Потік подій аудиту',
         description:
@@ -192,34 +183,10 @@ export const shellUkUA = {
         description:
           'Вивід скриптів Enforce у реальному часі, трасування виконання модів і необроблені винятки.',
       },
-      worldMap: {
-        title: 'Тактична ГІС-мапа світу',
-        description:
-          'Інтерактивна мапа світу високої роздільності з відстеженням об’єктів у реальному часі та навігацією за координатами.',
-      },
-      worldLoot: {
-        title: 'Теплова мапа луту Central Economy',
-        description: 'Щільність розподілу луту та кластери рівнів на мапі.',
-      },
-      economyTypes: {
-        title: 'Редактор types',
-        description:
-          'Швидкий віртуалізований редактор types.xml з перевіркою XML-схеми перед збереженням і відкатом змін.',
-      },
-      economySpawnableTypes: {
-        title: 'Редактор spawnable types',
-        description:
-          'Налаштування cfgspawnabletypes.xml: обвіси зброї, деталі транспорту й набори вантажу.',
-      },
       settingsApp: {
         title: 'Налаштування застосунку Aegis',
         description:
           'Порт вебсервера служби, довіра до зворотного проксі, керування WAL бази даних і перемикачі модулів.',
-      },
-      settingsDiscord: {
-        title: 'Сповіщення Discord',
-        description:
-          'Вихідні вебхуки для оголошень життєвого циклу, попереджень адміністраторам і стану, що оновлюється кожні 30 секунд.',
       },
       settingsOperators: {
         title: 'Оператори консолі',

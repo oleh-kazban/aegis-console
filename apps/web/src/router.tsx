@@ -22,12 +22,12 @@ import { Dashboard } from './features/dashboard';
 import { LogsView } from './features/logs';
 import { MaintenanceView } from './features/maintenance';
 import { ModsView } from './features/mods';
+import { ModulePage, ModulesView } from './features/modules';
 import { RootNotFound } from './features/not-found';
 import { PlayersView } from './features/players';
 import { ProfileView } from './features/profile';
 import { ServerSettingsView } from './features/server-settings';
 import { SteamSettingsView } from './features/steam';
-import { LootHeatmapView, TacticalMapView } from './features/world';
 import {
   DEFAULT_MODULE_FLAGS,
   type FeatureFlagsContextValue,
@@ -157,13 +157,6 @@ const dashboardRoute = createRoute({
   component: Dashboard,
 });
 
-const systemRoute = createRoute({
-  getParentRoute: () => authedRoute,
-  path: '/system',
-  staticData: { breadcrumb: ROUTE_BREADCRUMBS['/system'] },
-  component: () => <PlannedPage page="system" />,
-});
-
 const playersRoute = createRoute({
   getParentRoute: () => authedRoute,
   path: '/players',
@@ -250,72 +243,6 @@ const logsCrashRoute = createRoute({
   component: () => <LogsView kind="crash" />,
 });
 
-// World Subsystem (Gated by worldMap)
-const worldIndexRoute = createRoute({
-  getParentRoute: () => authedRoute,
-  path: '/world',
-  beforeLoad: () => {
-    throw redirect({ to: '/world/map' });
-  },
-});
-
-const worldMapRoute = createRoute({
-  getParentRoute: () => authedRoute,
-  path: '/world/map',
-  staticData: { breadcrumb: ROUTE_BREADCRUMBS['/world/map'] },
-  beforeLoad: ({ context }) => {
-    if (!context?.features?.isEnabled?.('worldMap')) {
-      throw redirect({ to: '/dashboard' });
-    }
-  },
-  component: TacticalMapView,
-});
-
-const worldLootRoute = createRoute({
-  getParentRoute: () => authedRoute,
-  path: '/world/loot',
-  staticData: { breadcrumb: ROUTE_BREADCRUMBS['/world/loot'] },
-  beforeLoad: ({ context }) => {
-    if (!context?.features?.isEnabled?.('worldMap')) {
-      throw redirect({ to: '/dashboard' });
-    }
-  },
-  component: LootHeatmapView,
-});
-
-// Economy Subsystem (Gated by economyWorkbench)
-const economyIndexRoute = createRoute({
-  getParentRoute: () => authedRoute,
-  path: '/economy',
-  beforeLoad: () => {
-    throw redirect({ to: '/economy/types' });
-  },
-});
-
-const economyTypesRoute = createRoute({
-  getParentRoute: () => authedRoute,
-  path: '/economy/types',
-  staticData: { breadcrumb: ROUTE_BREADCRUMBS['/economy/types'] },
-  beforeLoad: ({ context }) => {
-    if (!context?.features?.isEnabled?.('economyWorkbench')) {
-      throw redirect({ to: '/dashboard' });
-    }
-  },
-  component: () => <PlannedPage page="economyTypes" />,
-});
-
-const economySpawnsRoute = createRoute({
-  getParentRoute: () => authedRoute,
-  path: '/economy/cfgspawnabletypes',
-  staticData: { breadcrumb: ROUTE_BREADCRUMBS['/economy/cfgspawnabletypes'] },
-  beforeLoad: ({ context }) => {
-    if (!context?.features?.isEnabled?.('economyWorkbench')) {
-      throw redirect({ to: '/dashboard' });
-    }
-  },
-  component: () => <PlannedPage page="economySpawnableTypes" />,
-});
-
 // Profile & Personal Preferences
 const profileRoute = createRoute({
   getParentRoute: () => authedRoute,
@@ -354,18 +281,6 @@ const settingsAppRoute = createRoute({
   component: () => <PlannedPage page="settingsApp" />,
 });
 
-const settingsDiscordRoute = createRoute({
-  getParentRoute: () => authedRoute,
-  path: '/settings/discord',
-  staticData: { breadcrumb: ROUTE_BREADCRUMBS['/settings/discord'], scope: 'server' },
-  beforeLoad: ({ context }) => {
-    if (!context?.features?.isEnabled?.('discordNotifications')) {
-      throw redirect({ to: '/dashboard' });
-    }
-  },
-  component: () => <PlannedPage page="settingsDiscord" />,
-});
-
 const settingsOperatorsRoute = createRoute({
   getParentRoute: () => authedRoute,
   path: '/settings/operators',
@@ -387,6 +302,27 @@ const settingsBackupsRoute = createRoute({
   component: BackupsView,
 });
 
+const settingsModulesRoute = createRoute({
+  getParentRoute: () => authedRoute,
+  path: '/settings/modules',
+  staticData: { breadcrumb: ROUTE_BREADCRUMBS['/settings/modules'], scope: 'server' },
+  component: ModulesView,
+});
+
+// The breadcrumb is the page's own title, so there is no static one.
+const modulePageRoute = createRoute({
+  getParentRoute: () => authedRoute,
+  path: '/modules/$moduleId/$pageId',
+  component: ModulePage,
+});
+
+// A module has no page of its own: the bare address redirects.
+const moduleRoute = createRoute({
+  getParentRoute: () => authedRoute,
+  path: '/modules/$moduleId',
+  component: ModulePage,
+});
+
 // 6. Construct complete route tree
 const routeTree = rootRoute.addChildren([
   indexRoute,
@@ -394,7 +330,6 @@ const routeTree = rootRoute.addChildren([
   setupRoute,
   authedRoute.addChildren([
     dashboardRoute,
-    systemRoute,
     playersRoute,
     modsRoute,
     maintenanceRoute,
@@ -404,21 +339,17 @@ const routeTree = rootRoute.addChildren([
     logsAdmRoute,
     logsScriptRoute,
     logsCrashRoute,
-    worldIndexRoute,
-    worldMapRoute,
-    worldLootRoute,
-    economyIndexRoute,
-    economyTypesRoute,
-    economySpawnsRoute,
     profileRoute,
     settingsIndexRoute,
     settingsServerRoute,
     settingsSteamRoute,
     settingsAppRoute,
-    settingsDiscordRoute,
     settingsOperatorsRoute,
     settingsAutomationRoute,
     settingsBackupsRoute,
+    settingsModulesRoute,
+    moduleRoute,
+    modulePageRoute,
   ]),
 ]);
 

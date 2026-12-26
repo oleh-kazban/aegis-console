@@ -6,7 +6,9 @@
 
 Running a DayZ server usually means juggling batch scripts, editing large config files by hand, and hoping a missing bracket does not break the server. When a server crashes at 2 AM or a mod update quietly breaks compatibility, you dig through raw log files to find out why.
 
-**Aegis** is a self-hosted web console for administering DayZ Dedicated Servers, on Windows x64 and Linux x64. It runs on the same machine as the game server, supervises the process, edits its configuration safely, and manages Steam Workshop mods — with built-in support for **DayZ Expansion** and **Terje** mods. It is built on four pillars: security, consistency, comfort for the people who run servers, and a modern interface.
+**Aegis** is a self-hosted web console for administering DayZ Dedicated Servers, on Windows x64 and Linux x64. It runs on the same machine as the game server, supervises the process, edits its configuration safely, and manages Steam Workshop mods. It is built on four pillars: security, consistency, comfort for the people who run servers, and a modern interface.
+
+> **This repository is Aegis CE**, the community edition: the core console and the module mechanism, with no feature module. The running app shows the name.
 
 > **Status: early development.** Aegis is not ready for production use. Part of the console is built, part is a placeholder page, and part is planned. This README says which is which.
 
@@ -16,7 +18,8 @@ Running a DayZ server usually means juggling batch scripts, editing large config
 - [Themes](#themes)
 - [Responsive layout](#responsive-layout)
 - [What is not built yet](#what-is-not-built-yet)
-- [Companion tools](#companion-tools)
+- [Modules](#modules)
+- [Aegis Pro](#aegis-pro)
 - [Documentation](#documentation)
 - [How it works](#how-it-works)
 - [Technical Stack](#technical-stack)
@@ -68,18 +71,6 @@ Read the RPT, ADM, script and crash logs in the browser. Search a whole file, wi
 Old logs are packed into daily `.zip` archives and excess crash dumps are removed, on demand or automatically after a server stop and once a day. A dry run shows what will happen before anything is deleted. Archives can be downloaded, restored into `profiles/` or deleted. Automatic cleanup is off until you enable it.
 
 ![The log rotation card with storage totals, the retention policy, a dry-run preview and the list of archives](docs/screenshots/log-rotation.jpg)
-
-### Tactical map
-
-Player positions, combat and death events, and mission overlays such as world events and spawn points, on the terrain of your server's map. Positions come from the admin log, or live from the optional [Aegis Telemetry Mod](#companion-tools), which also reports vehicles. Maps are not bundled: import a map pack made with [Aegis Map Packer](#companion-tools).
-
-![The tactical map of Chernarus with player positions](docs/screenshots/tactical-map.jpg)
-
-### Loot heatmap
-
-See where the central economy can spawn loot. Pick an item to show only its spawn places, filter by category and usage, find items that never spawn, and show gas zones.
-
-![The loot heatmap filtered to the spawn places of the AKM](docs/screenshots/loot-heatmap.jpg)
 
 ### `serverDZ.cfg` editor
 
@@ -175,23 +166,44 @@ Below 1024 px the sidebar moves into a menu.
 These are planned. Some pages exist in the console as placeholders.
 
 - Download and update of the game server and of mods with SteamCMD, and `.bikey` key handling
-- The `types.xml` economy workbench
-- Telemetry history and charts (current CPU and memory are on the dashboard)
 - Operator accounts and the audit log
-- Backups and restore of the server, Discord notifications
+- Backups and restore of the server
 - Installer packages, services (Windows and systemd), and in-app updates
 - More languages (Polish, German, Italian and French)
 
 The full list, with status, is the [feature map](docs/product/feature-map.md). Finished work is listed in the [release history](history.md).
 
----
+## Modules
 
-## Companion tools
+A module adds menu items, pages and API routes at build time. An administrator can switch an installed module on or off for each server. See [modularity](docs/product/modularity.md).
+
+## Aegis Pro
+
+Aegis Pro is Aegis CE plus the modules below. Their code is not part of this repository.
+
+| Module       | What it adds                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| :----------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| World map    | **Tactical map:** player positions, combat and death events, and mission overlays such as world events and spawn points, on the terrain of your server's map. Positions come from the admin log, or live from the optional [Aegis Telemetry Mod](#companion-tools), which also reports vehicles.<br>**Loot heatmap:** where the central economy can spawn loot, filtered by item, category and usage, with items that never spawn and gas zones.<br>**Map packs:** import maps made with [Aegis Map Packer](#companion-tools). Maps are not bundled. |
+| Expansion AI | Tactical map layers for DayZ Expansion AI: patrols, dynamic gas zone AI and roaming areas. It needs the Expansion AI addon on the server.                                                                                                                                                                                                                                                                                                                                                                                                            |
+
+### Tactical map
+
+See where your players are and where they fought, on the terrain of your own server, with the mission's world events and player spawn points as overlays you can switch. Search for a player, measure a distance, or copy the coordinates under the cursor.
+
+![The tactical map of Chernarus with named player positions, a 1 km grid and the player list](docs/screenshots/tactical-map.jpg)
+
+### Loot heatmap
+
+Check your loot economy before your players do. Search for an item to see the buildings where it can spawn, narrow the map by category and usage, list the items that never spawn, and lay the gas zones on top.
+
+![The loot heatmap of Chernarus showing the spawn places of the AKM, with the item finder and filters](docs/screenshots/loot-heatmap.jpg)
+
+### Companion tools
 
 Optional standalone repositories that extend Aegis Console without bundling copyrighted game assets or requiring players to download extra mods:
 
-- **[Aegis Map Packer](https://github.com/oleh-kazban/aegis-map-packer)** — Standalone CLI tool (and single-file `.exe` builder) that generates Aegis-compatible DayZ Map Pack (`.zip`) archives with WebP tile pyramids and landmarks directly from your local DayZ + DayZ Tools installation (official or modded PBOs) or custom square map images.
-- **[Aegis Telemetry Mod (`@AegisTelemetry`)](https://github.com/oleh-kazban/aegis-telemetry-mod)** — Lightweight, 100% server-side DayZ mod (`-serverMod=@AegisTelemetry`) that exports live player positions, headings, vitals, optional Terje Medicine/Radiation stats, and active vehicle locations for Aegis's Tactical Map — players never need to subscribe to or download it.
+- **[Aegis Map Packer](https://github.com/oleh-kazban/aegis-map-packer)** — Standalone CLI tool (and single-file `.exe` builder) that generates DayZ Map Pack (`.zip`) archives with WebP tile pyramids and landmarks directly from your local DayZ + DayZ Tools installation (official or modded PBOs) or custom square map images.
+- **[Aegis Telemetry Mod (`@AegisTelemetry`)](https://github.com/oleh-kazban/aegis-telemetry-mod)** — Lightweight, 100% server-side DayZ mod (`-serverMod=@AegisTelemetry`) that exports live player positions, headings, vitals, optional Terje Medicine/Radiation stats, and active vehicle locations for live maps — players never need to subscribe to or download it.
 
 ---
 
@@ -265,11 +277,10 @@ Aegis is a standalone, self-hosted application that runs on the same machine (or
    pnpm install
    ```
 
-3. **Start the development servers** (in two terminals):
+3. **Start the development servers:**
 
    ```bash
-   pnpm start:web      # web console on http://localhost:4200
-   pnpm start:server   # backend on http://localhost:5000
+   pnpm start   # web console on http://localhost:4200, backend on http://localhost:5000
    ```
 
    Open [http://localhost:4200](http://localhost:4200) in your browser.
@@ -282,22 +293,27 @@ Settings, environment variables and Windows notes are in [getting started](docs/
 
 ## Workspace Commands
 
-| Command                | Purpose                                                                 |
-| :--------------------- | :---------------------------------------------------------------------- |
-| `pnpm start:web`       | Starts the web console development server (`http://localhost:4200`)     |
-| `pnpm start:server`    | Starts the Fastify backend dev server (`http://localhost:5000`)         |
-| `pnpm docs:sync`       | Regenerates the release history and copies it and the FAQs into the app |
-| `pnpm build`           | Compiles production builds for all applications and packages            |
-| `pnpm typecheck`       | Runs project-wide TypeScript verification (`tsc --noEmit`)              |
-| `pnpm lint`            | Runs ESLint Flat Config with module boundary and import order checks    |
-| `pnpm lint:fix`        | Automatically fixes linting and import sorting violations               |
-| `pnpm format:check`    | Checks code formatting against Prettier rules                           |
-| `pnpm format`          | Auto-formats all source files with Prettier                             |
-| `pnpm check:cycles`    | Detects circular dependencies across apps and libraries (`madge`)       |
-| `pnpm test`            | Runs the Vitest suites of every project                                 |
-| `pnpm test:coverage`   | Runs every test suite with coverage reporting                           |
-| `pnpm storybook`       | Starts Storybook for `@aegis/ui` (`http://localhost:6006`)              |
-| `pnpm build-storybook` | Builds a static Storybook for the `@aegis/ui` component kit             |
+| Command                | Purpose                                                                       |
+| :--------------------- | :---------------------------------------------------------------------------- |
+| `pnpm start`           | Cleans, then starts the web console and the backend with the core modules     |
+| `pnpm start:full`      | The same, plus the modules listed in `modules-external/build-lists/full.json` |
+| `pnpm start:web`       | Starts the web console development server (`http://localhost:4200`)           |
+| `pnpm start:server`    | Starts the Fastify backend dev server (`http://localhost:5000`)               |
+| `pnpm clean:modules`   | Removes the generated module files and `dist/`                                |
+| `pnpm docs:sync`       | Regenerates the release history and copies it and the FAQs into the app       |
+| `pnpm build`           | Cleans, then compiles production builds for all applications and packages     |
+| `pnpm typecheck`       | Runs project-wide TypeScript verification (`tsc --noEmit`)                    |
+| `pnpm lint`            | Runs ESLint Flat Config with module boundary and import order checks          |
+| `pnpm lint:fix`        | Automatically fixes linting and import sorting violations                     |
+| `pnpm format:check`    | Checks code formatting against Prettier rules                                 |
+| `pnpm format`          | Auto-formats all source files with Prettier                                   |
+| `pnpm check:cycles`    | Detects circular dependencies across apps and libraries (`madge`)             |
+| `pnpm test`            | Runs the Vitest suites of every project                                       |
+| `pnpm test:coverage`   | Runs every test suite with coverage reporting                                 |
+| `pnpm storybook`       | Starts Storybook for `@aegis/ui` (`http://localhost:6006`)                    |
+| `pnpm build-storybook` | Builds a static Storybook for the `@aegis/ui` component kit                   |
+
+`pnpm start:full` stops with an error if `modules-external/` is missing. `start`, `start:full` and `build` delete all of `dist/`, so keep no server data there.
 
 ---
 
@@ -316,6 +332,8 @@ dayz-server-manager/
 │   ├── dayz-config/  # serverDZ.cfg parser and rules, launch command compiler
 │   ├── platform/     # Process managers for Windows and Linux
 │   └── rcon/         # BattlEye RCON client over UDP
+├── modules/          # Core module list and the module test fixture
+├── scripts/          # Module generator, cleanup and start scripts
 ├── docs/             # Project documentation
 ├── faq.md            # Operator cheatsheet
 ├── faq.uk-UA.md      # Operator cheatsheet in Ukrainian

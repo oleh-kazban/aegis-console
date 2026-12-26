@@ -22,6 +22,7 @@ import { dataPaths } from '../config/data-dir';
 import { type EnvConfig } from '../config/env';
 import { listenWarning } from '../config/network';
 import { resolveSessionSecret } from '../config/session-secret';
+import { modules as builtModules } from '../modules.generated';
 import { registerAuthRoutes } from '../routes/auth';
 import { registerHealthRoutes } from '../routes/health';
 import { registerLaunchCommandRoutes } from '../routes/launch-command';
@@ -33,6 +34,7 @@ import { registerServerLifecycleRoutes } from '../routes/server-lifecycle';
 import { registerServerLogRetentionRoutes } from '../routes/server-log-retention';
 import { registerServerLogRoutes } from '../routes/server-logs';
 import { registerServerModsRoutes } from '../routes/server-mods';
+import { registerServerModulesRoutes } from '../routes/server-modules';
 import { registerServerPlayersRoutes } from '../routes/server-players';
 import { registerServerQueryRoutes } from '../routes/server-query';
 import { registerServerRestartSchedulesRoutes } from '../routes/server-restart-schedules';
@@ -44,13 +46,13 @@ import { registerSetupRoutes } from '../routes/setup';
 import { registerSteamRoutes } from '../routes/steam';
 import { registerTaskRoutes } from '../routes/tasks';
 import { registerWorkshopRoutes } from '../routes/workshop';
-import { registerMapsRoutes, registerServerWorldRoutes } from '../routes/world';
 import { ServerBackupService } from '../services/backups/server-backup.service';
 import { LoginAttemptGuard } from '../services/identity/attempt-guard';
 import { findLiveSession, touchSession } from '../services/identity/sessions';
 import { clientAddress } from '../services/identity/sign-in';
 import { ServerLogCleanupService } from '../services/logs/server-log-cleanup';
 import { ServerLogCleanupScheduler } from '../services/logs/server-log-cleanup-scheduler';
+import { ModuleStateService } from '../services/modules/module-state.service';
 import type { PlayerRconFactory } from '../services/players/player-list.service';
 import { queryA2sInfo } from '../services/query/a2s-info.client';
 import { type A2sQueryFn, ServerQueryService } from '../services/query/server-query.service';
@@ -73,13 +75,11 @@ import { SteamSettingsService } from '../services/steam/steam-settings.service';
 import { steamWorkshopService } from '../services/steam/steam-workshop.service';
 import { BackgroundTaskRegistry } from '../services/tasks/task-registry.service';
 import { ServerTelemetryService } from '../services/telemetry/server-telemetry.service';
-import { MapPackService } from '../services/world/map-pack.service';
-import { WorldLootService } from '../services/world/world-loot.service';
-import { WorldTacticalService } from '../services/world/world-tactical.service';
 import { sendApiError } from '../utils/api-error';
 import { serializeRequest } from '../utils/log-redaction';
 
 import { registerLogMonitor } from './log-monitor';
+import { registerModuleRoutes } from './module-routes';
 import { registerPlayerServices } from './player-services';
 import { registerRestartScheduling } from './restart-scheduling';
 import { enforceRoleGate } from './role-guards';
@@ -105,6 +105,8 @@ export interface BuildAppOptions {
   loginGuard?: LoginAttemptGuard;
   /** Log destination (tests assert on log output); defaults to stdout. */
   logStream?: { write: (line: string) => void };
+  /** Modules served by this app; tests add a fake one. Defaults to the build list. */
+  modules?: typeof builtModules;
 }
 
 export function buildApp(options: BuildAppOptions): FastifyInstance {
@@ -118,6 +120,9 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
     trustProxy: options.config.TRUST_PROXY,
     ...options.serverOptions,
   });
+
+  const modules = options.modules ?? builtModules;
+  app.log.debug({ modules: modules.map(m => m.manifest.id) }, 'Modules in this build');
 
   const paths = dataPaths(options.config.DSM_DATA_DIR);
   configureVaultKeyDir(paths.dataDir);
@@ -177,6 +182,7 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
       'config/server-dz/lock',
       'config/server-dz/lock/heartbeat',
       'config/server-dz/lock/release',
+      'modules/:moduleId',
     ].map(route => `/api/v1/servers/:id/${route}`),
   );
   app.addHook('preHandler', async (request, reply) => {
@@ -230,10 +236,11 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
       steamCmdDir: paths.steamCmd,
     }),
   );
-  const mapPacks = new MapPackService(paths.maps);
-  app.decorate('mapPacks', mapPacks);
-  app.decorate('worldTactical', new WorldTacticalService(dbInstance.db, mapPacks));
-  app.decorate('worldLoot', new WorldLootService(dbInstance.db, mapPacks));
+  const moduleState = new ModuleStateService(
+    dbInstance.db,
+    modules.map(m => m.manifest),
+  );
+  app.decorate('moduleState', moduleState);
   app.decorate('serverQuery', new ServerQueryService({ query: options.a2sQuery }));
   app.decorate(
     'modService',
@@ -508,6 +515,7 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
   });
   app.register(registerServersRoutes, { prefix: '/api/v1/servers' });
   app.register(registerServerModsRoutes, { prefix: '/api/v1/servers' });
+  app.register(registerServerModulesRoutes, { prefix: '/api/v1/servers' });
   app.register(registerServerConfigRoutes, { prefix: '/api/v1/servers' });
   app.register(registerLaunchCommandRoutes, { prefix: '/api/v1/servers' });
   app.register(registerServerQueryRoutes, { prefix: '/api/v1/servers' });
@@ -519,12 +527,11 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
   app.register(registerServerUpdateRoutes, { prefix: '/api/v1/servers' });
   app.register(registerServerLogRoutes, { prefix: '/api/v1/servers' });
   app.register(registerServerBackupRoutes, { prefix: '/api/v1/servers' });
-  app.register(registerServerWorldRoutes, { prefix: '/api/v1/servers' });
-  app.register(registerMapsRoutes, { prefix: '/api/v1/maps' });
   app.register(registerRealtimeRoutes, { prefix: '/api/v1/realtime' });
   app.register(registerSteamRoutes, { prefix: '/api/v1/settings/steam' });
   app.register(registerTaskRoutes, { prefix: '/api/v1/tasks' });
   app.register(registerWorkshopRoutes, { prefix: '/api/v1/workshop' });
+  registerModuleRoutes(app, modules);
 
   return app;
 }

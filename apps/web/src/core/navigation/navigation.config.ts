@@ -1,15 +1,11 @@
 import {
-  Activity,
-  Bell,
   Box,
   CloudDownload,
   Cpu,
   DatabaseBackup,
-  FileCode2,
-  Flame,
   LayoutDashboard,
   type LucideIcon,
-  MapIcon,
+  Puzzle,
   ShieldCheck,
   Sliders,
   Terminal,
@@ -24,7 +20,6 @@ import type { TranslationCatalog } from '../i18n/locales/en-US';
 
 export type AppRoutePath =
   | '/dashboard'
-  | '/system'
   | '/players'
   | '/mods'
   | '/maintenance'
@@ -33,18 +28,14 @@ export type AppRoutePath =
   | '/logs/adm'
   | '/logs/script'
   | '/logs/crash'
-  | '/world/map'
-  | '/world/loot'
-  | '/economy/types'
-  | '/economy/cfgspawnabletypes'
   | '/profile'
   | '/settings/server'
   | '/settings/app'
   | '/settings/steam'
-  | '/settings/discord'
   | '/settings/operators'
   | '/settings/automation'
-  | '/settings/backups';
+  | '/settings/backups'
+  | '/settings/modules';
 
 export type NavigationScope = 'server' | 'appliance' | 'user';
 
@@ -70,7 +61,8 @@ export function isUserRoute(pathname: string): boolean {
 /** True when the path is one of the app's routes (a trailing slash is ignored). */
 export function isKnownRoute(pathname: string): boolean {
   const path = pathname.length > 1 && pathname.endsWith('/') ? pathname.slice(0, -1) : pathname;
-  return Object.hasOwn(ROUTE_BREADCRUMBS, path);
+  // Module pages: the ids come from the build, so they are matched by shape.
+  return Object.hasOwn(ROUTE_BREADCRUMBS, path) || /^\/modules\/[^/]+(\/[^/]+)?$/.test(path);
 }
 
 export function isServerRoute(pathname: string): boolean {
@@ -91,7 +83,6 @@ export interface RouteBreadcrumbMeta {
 /** Dictionary key of each route's label; translated where it is shown (R-STR-1). */
 export const ROUTE_BREADCRUMBS = {
   '/dashboard': 'shell.nav.dashboard',
-  '/system': 'shell.nav.system',
   '/players': 'shell.nav.players',
   '/mods': 'shell.nav.mods',
   '/maintenance': 'shell.nav.maintenance',
@@ -100,18 +91,14 @@ export const ROUTE_BREADCRUMBS = {
   '/logs/adm': 'shell.nav.logsAdm',
   '/logs/script': 'shell.nav.logsScript',
   '/logs/crash': 'shell.nav.logsCrash',
-  '/world/map': 'shell.nav.worldMap',
-  '/world/loot': 'shell.nav.worldLoot',
-  '/economy/types': 'shell.nav.economyTypes',
-  '/economy/cfgspawnabletypes': 'shell.nav.economySpawnableTypes',
   '/profile': 'shell.nav.profile',
   '/settings/server': 'shell.nav.settingsServer',
   '/settings/steam': 'shell.nav.settingsSteam',
   '/settings/app': 'shell.nav.settingsApp',
-  '/settings/discord': 'shell.nav.settingsDiscord',
   '/settings/operators': 'shell.nav.settingsOperators',
   '/settings/automation': 'shell.nav.settingsAutomation',
   '/settings/backups': 'shell.nav.settingsBackups',
+  '/settings/modules': 'shell.nav.settingsModules',
 } as const satisfies Record<AppRoutePath, `shell.nav.${string}`>;
 
 export type RouteLabelKey = (typeof ROUTE_BREADCRUMBS)[AppRoutePath];
@@ -143,11 +130,6 @@ export const SERVER_NAVIGATION_SECTIONS: NavigationSectionConfig[] = [
         to: '/dashboard',
         label: ROUTE_BREADCRUMBS['/dashboard'],
         icon: LayoutDashboard,
-      },
-      {
-        to: '/system',
-        label: ROUTE_BREADCRUMBS['/system'],
-        icon: Activity,
       },
     ],
   },
@@ -187,33 +169,13 @@ export const SERVER_NAVIGATION_SECTIONS: NavigationSectionConfig[] = [
     ],
   },
   {
+    // Filled by module pages only.
     id: 'world',
-    featureFlag: 'worldMap',
-    items: [
-      {
-        to: '/world/map',
-        label: ROUTE_BREADCRUMBS['/world/map'],
-        icon: MapIcon,
-        requiresServer: true,
-      },
-      {
-        to: '/world/loot',
-        label: ROUTE_BREADCRUMBS['/world/loot'],
-        icon: Flame,
-        requiresServer: true,
-      },
-    ],
+    items: [],
   },
   {
     id: 'configuration',
     items: [
-      {
-        to: '/economy/types',
-        label: ROUTE_BREADCRUMBS['/economy/types'],
-        icon: FileCode2,
-        featureFlag: 'economyWorkbench',
-        requiresServer: true,
-      },
       {
         to: '/settings/server',
         label: ROUTE_BREADCRUMBS['/settings/server'],
@@ -226,10 +188,9 @@ export const SERVER_NAVIGATION_SECTIONS: NavigationSectionConfig[] = [
         requiresServer: true,
       },
       {
-        to: '/settings/discord',
-        label: ROUTE_BREADCRUMBS['/settings/discord'],
-        icon: Bell,
-        featureFlag: 'discordNotifications',
+        to: '/settings/modules',
+        label: ROUTE_BREADCRUMBS['/settings/modules'],
+        icon: Puzzle,
         requiresServer: true,
       },
     ],

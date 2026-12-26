@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
 import { createAppRouter } from '../../router';
+import { DEFAULT_MODULE_FLAGS } from '../features/feature-flags.types';
+import { i18n } from '../i18n';
 
 import {
   APPLIANCE_NAVIGATION_SECTIONS,
@@ -36,6 +38,8 @@ function getAuthedChildRoutes(): InspectableRouteNode[] {
   return authedNode?.children ?? [];
 }
 
+const isModulePath = (path?: string) => Boolean(path?.startsWith('/modules/'));
+
 describe('Navigation & Breadcrumb Manifest (ARCH-01 Zero Drift)', () => {
   it('ensures every item in NAVIGATION_SECTIONS references a valid ROUTE_BREADCRUMBS key with matching label', () => {
     const seenSectionIds = new Set<string>();
@@ -44,7 +48,8 @@ describe('Navigation & Breadcrumb Manifest (ARCH-01 Zero Drift)', () => {
     for (const section of NAVIGATION_SECTIONS) {
       expect(seenSectionIds.has(section.id)).toBe(false);
       seenSectionIds.add(section.id);
-      expect(section.items.length).toBeGreaterThan(0);
+      // The World section holds module items only.
+      expect(section.items.length > 0 || section.id === 'world').toBe(true);
 
       for (const item of section.items) {
         expect(seenPaths.has(item.to)).toBe(false);
@@ -57,7 +62,10 @@ describe('Navigation & Breadcrumb Manifest (ARCH-01 Zero Drift)', () => {
 
   it('ensures every non-redirect leaf route under authedRoute carries staticData.breadcrumb matching ROUTE_BREADCRUMBS', () => {
     const authedChildren = getAuthedChildRoutes();
-    const leafRoutes = authedChildren.filter(route => Boolean(route.options?.component));
+    // A module page takes its breadcrumb from the module, so it has no static one.
+    const leafRoutes = authedChildren.filter(
+      route => Boolean(route.options?.component) && !isModulePath(route.options?.path),
+    );
 
     expect(leafRoutes.length).toBeGreaterThan(0);
 
@@ -74,6 +82,7 @@ describe('Navigation & Breadcrumb Manifest (ARCH-01 Zero Drift)', () => {
     const leafRoutePaths = new Set(
       authedChildren
         .filter(route => Boolean(route.options?.component))
+        .filter(route => !isModulePath(route.options?.path))
         .map(route => route.options?.path),
     );
 
@@ -96,7 +105,6 @@ describe('Navigation & Breadcrumb Manifest (ARCH-01 Zero Drift)', () => {
 
     expect(isApplianceRoute('/dashboard')).toBe(false);
     expect(isApplianceRoute('/settings/server')).toBe(false);
-    expect(isApplianceRoute('/settings/discord')).toBe(false);
     expect(isApplianceRoute('/players')).toBe(false);
     expect(isApplianceRoute('/profile')).toBe(false);
 
@@ -114,6 +122,13 @@ describe('Navigation & Breadcrumb Manifest (ARCH-01 Zero Drift)', () => {
     expect(isKnownRoute('/mods/')).toBe(true);
     expect(isKnownRoute('/no-such-page')).toBe(false);
     expect(isKnownRoute('/mods/unknown')).toBe(false);
+    // Any module id keeps ?serverId; the page decides what to do with it.
+    expect(isKnownRoute('/modules/some-id')).toBe(true);
+    expect(isKnownRoute('/modules/some-id/')).toBe(true);
+    expect(isKnownRoute('/modules')).toBe(false);
+    expect(isKnownRoute('/modules/some-id/page')).toBe(true);
+    expect(isKnownRoute('/modules/some-id/page/')).toBe(true);
+    expect(isKnownRoute('/modules/some-id/page/deeper')).toBe(false);
 
     expect(getNavigationScope('/settings/steam')).toBe('appliance');
     expect(getNavigationScope('/profile')).toBe('user');
@@ -160,7 +175,67 @@ describe('Navigation & Breadcrumb Manifest (ARCH-01 Zero Drift)', () => {
     }
   });
 
-  it('marks exactly the nine server pages as requiring a server', () => {
+  it.each([
+    '/system',
+    '/economy',
+    '/economy/types',
+    '/economy/cfgspawnabletypes',
+    '/settings/discord',
+  ])('does not know the removed address %s, so no ?serverId is added to it', path => {
+    expect(isKnownRoute(path)).toBe(false);
+  });
+
+  it('lists exactly the core server, appliance and user menu items', () => {
+    const paths = (sections: typeof NAVIGATION_SECTIONS) =>
+      sections.flatMap(section => section.items).map(item => item.to);
+
+    expect(paths(SERVER_NAVIGATION_SECTIONS)).toEqual([
+      '/dashboard',
+      '/players',
+      '/mods',
+      '/maintenance',
+      '/logs/rpt',
+      '/settings/server',
+      '/settings/backups',
+      '/settings/modules',
+    ]);
+    expect(paths(APPLIANCE_NAVIGATION_SECTIONS)).toEqual([
+      '/settings/steam',
+      '/settings/app',
+      '/settings/operators',
+      '/audit',
+    ]);
+    expect(paths(USER_NAVIGATION_SECTIONS)).toEqual(['/profile']);
+  });
+
+  it.each(['en-US', 'uk-UA'])('has no strings for the removed pages (%s)', async language => {
+    await i18n.changeLanguage(language);
+    const removed = [
+      'shell.nav.system',
+      'shell.nav.economyTypes',
+      'shell.nav.economySpawnableTypes',
+      'shell.nav.settingsDiscord',
+      'shell.placeholder.pages.system',
+      'shell.placeholder.pages.economyTypes',
+      'shell.placeholder.pages.economySpawnableTypes',
+      'shell.placeholder.pages.settingsDiscord',
+    ];
+
+    expect(removed.filter(key => i18n.exists(key, { returnObjects: true }))).toEqual([]);
+    // Guards the check above against a wrong key format.
+    expect(i18n.exists('shell.nav.dashboard')).toBe(true);
+    await i18n.changeLanguage('en-US');
+  });
+
+  it('has no feature flag for a removed page', () => {
+    expect(Object.keys(DEFAULT_MODULE_FLAGS).sort()).toEqual([
+      'combatForensics',
+      'modsManager',
+      'multiServerFleet',
+    ]);
+  });
+
+  it('marks exactly the six server pages as requiring a server', () => {
     const required = SERVER_NAVIGATION_SECTIONS.flatMap(section => section.items)
       .filter(item => item.requiresServer)
       .map(item => item.to);
@@ -170,11 +245,8 @@ describe('Navigation & Breadcrumb Manifest (ARCH-01 Zero Drift)', () => {
       '/mods',
       '/maintenance',
       '/logs/rpt',
-      '/world/map',
-      '/world/loot',
-      '/economy/types',
       '/settings/backups',
-      '/settings/discord',
+      '/settings/modules',
     ]);
   });
 });

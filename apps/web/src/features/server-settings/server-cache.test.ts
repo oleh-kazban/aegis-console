@@ -3,6 +3,8 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { serverQueryKeys } from '@aegis/web/core';
 
+import { moduleQueryKey } from '../../core/modules/module-query-key';
+
 import { serverConfigQueryKeys } from './components/server-config/server-config.queries';
 import { invalidateServerChanged, removeServerQueries } from './server-cache';
 
@@ -15,6 +17,10 @@ function seededClient() {
     list: serverQueryKeys.list(),
     detail: serverQueryKeys.detail(ID),
     launch: serverQueryKeys.launchCommand(ID),
+    modules: serverQueryKeys.modules(ID),
+    otherModules: serverQueryKeys.modules(OTHER),
+    tactical: moduleQueryKey(ID, 'world', 'tactical'),
+    otherTactical: moduleQueryKey(OTHER, 'world', 'tactical'),
     cfg: serverConfigQueryKeys.serverDz(ID),
     revisions: serverConfigQueryKeys.revisions(ID),
     otherDetail: serverQueryKeys.detail(OTHER),
@@ -37,6 +43,17 @@ describe('invalidateServerChanged', () => {
     expect(queryClient.getQueryState(keys.detail)?.isInvalidated).toBe(true);
     expect(queryClient.getQueryState(keys.cfg)?.isInvalidated).toBe(true);
     expect(queryClient.getQueryState(keys.revisions)?.isInvalidated).toBe(true);
+  });
+
+  it('marks the module list and the tactical map of that server only stale', async () => {
+    const { queryClient, keys } = seededClient();
+
+    await invalidateServerChanged(queryClient, ID);
+
+    expect(queryClient.getQueryState(keys.modules)?.isInvalidated).toBe(true);
+    expect(queryClient.getQueryState(keys.tactical)?.isInvalidated).toBe(true);
+    expect(queryClient.getQueryState(keys.otherModules)?.isInvalidated).toBe(false);
+    expect(queryClient.getQueryState(keys.otherTactical)?.isInvalidated).toBe(false);
   });
 
   it('leaves other servers and the launch command alone', async () => {
@@ -74,6 +91,7 @@ describe('removeServerQueries', () => {
 
     expect(queryClient.getQueryState(keys.detail)).toBeUndefined();
     expect(queryClient.getQueryState(keys.launch)).toBeUndefined();
+    expect(queryClient.getQueryState(keys.modules)).toBeUndefined();
     expect(queryClient.getQueryState(keys.cfg)).toBeUndefined();
     expect(queryClient.getQueryState(keys.revisions)).toBeUndefined();
   });
@@ -87,6 +105,7 @@ describe('removeServerQueries', () => {
     expect(queryClient.getQueryState(keys.otherDetail)).toBeDefined();
     expect(queryClient.getQueryState(keys.otherLaunch)).toBeDefined();
     expect(queryClient.getQueryState(keys.otherCfg)).toBeDefined();
+    expect(queryClient.getQueryState(keys.otherModules)).toBeDefined();
   });
 
   it('does not refetch anything for the deleted server', async () => {

@@ -8,6 +8,12 @@ import * as apiClient from '@aegis/api-client';
 
 import { loadEnv } from '../config/env';
 
+import {
+  type EndpointFactory,
+  normalise,
+  recordClientCalls,
+  unregisteredCalls,
+} from './__fixtures__/client-routes';
 import { buildApp } from './app';
 
 // R-GRD-6, TD-11 (docs/product/guardrails.md): every method and path the API client calls must be
@@ -15,70 +21,6 @@ import { buildApp } from './app';
 // create*Endpoint factory against a fake HttpClient; the server side is recorded by an onRoute
 // hook while the real app (with its real prefixes) starts. Path params on both sides become
 // `:param`, and the query string is dropped.
-
-type EndpointFactory = (client: never) => Record<string, unknown>;
-
-const PARAM = 'P4R4M';
-const HTTP_METHODS = ['get', 'post', 'put', 'patch', 'delete'] as const;
-
-function normalise(method: string, url: string): string {
-  const pathOnly = url
-    .split('?')[0]
-    .split(PARAM)
-    .join(':param')
-    .replace(/:[^/]+/g, ':param');
-  const trimmed = pathOnly.length > 1 ? pathOnly.replace(/\/$/, '') : pathOnly;
-  return `${method.toUpperCase()} ${trimmed}`;
-}
-
-/** Calls every function of every factory with placeholder arguments and records the requests. */
-function recordClientCalls(factories: Record<string, EndpointFactory>): {
-  calls: Map<string, string[]>;
-} {
-  const calls = new Map<string, string[]>();
-  for (const [factoryName, factory] of Object.entries(factories)) {
-    let current: string[] = [];
-    const fakeClient = {
-      ...Object.fromEntries(
-        HTTP_METHODS.map(method => [
-          method,
-          (url: string) => {
-            current.push(normalise(method, url));
-            return Promise.resolve(undefined);
-          },
-        ]),
-      ),
-      // Downloads and the SSE stream URL are plain GET requests.
-      getBlob: (url: string) => {
-        current.push(normalise('get', url));
-        return Promise.resolve({ blob: new Blob(), contentDisposition: null });
-      },
-      postBinary: (url: string) => {
-        current.push(normalise('post', url));
-        return Promise.resolve(undefined);
-      },
-      buildUrl: (url: string) => {
-        current.push(normalise('get', url));
-        return url;
-      },
-    };
-    const endpoint = factory(fakeClient as never);
-    for (const [name, fn] of Object.entries(endpoint)) {
-      if (typeof fn !== 'function') continue;
-      current = [];
-      void (fn as (...args: string[]) => unknown)(PARAM, PARAM, PARAM, PARAM);
-      calls.set(`${factoryName}.${name}`, current);
-    }
-  }
-  return { calls };
-}
-
-/** `name: call` for every client call the server does not register. */
-function unregisteredCalls(calls: Map<string, string[]>, routes: Set<string>): string[] {
-  return [...calls].flatMap(([name, list]) =>
-    list.filter(call => !routes.has(call)).map(call => `${name}: ${call}`),
-  );
-}
 
 const endpointFactories = Object.fromEntries(
   Object.entries(apiClient).filter(

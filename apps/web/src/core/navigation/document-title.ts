@@ -1,4 +1,4 @@
-const PRODUCT_NAME = 'Aegis';
+import { PRODUCT_NAME } from '../edition';
 
 export interface DocumentTitleParts {
   page?: string;

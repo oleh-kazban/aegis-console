@@ -83,9 +83,6 @@ export const apiErrorCodeSchema = z.enum([
   'SERVER_LOG_NOT_FOUND',
   'SERVER_LOG_SEARCH_REGEX_INVALID',
   'SERVER_LOG_STREAM_LIMIT',
-  'MAP_PACK_NOT_FOUND',
-  'MAP_PACK_INVALID',
-  'MAP_TILE_NOT_FOUND',
   'SERVER_LOG_CLEANUP_IN_PROGRESS',
   'SERVER_LOG_ARCHIVE_INVALID',
   'SERVER_LOG_ARCHIVE_NOT_FOUND',
@@ -100,6 +97,7 @@ export const apiErrorCodeSchema = z.enum([
   'SERVER_BACKUP_FILES_CHANGED',
   'SERVER_BACKUP_VERIFY_FAILED',
   'SERVER_BACKUP_DELETE_FAILED',
+  'MODULE_UNAVAILABLE',
 ]);
 export type ApiErrorCode = z.infer<typeof apiErrorCodeSchema>;
 

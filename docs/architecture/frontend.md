@@ -51,6 +51,7 @@ The dashboard header pictures are static files in `public/assets/images/hero/`: 
 | `core/i18n`          | i18next setup and the message catalog                                                                        |
 | `core/navigation`    | Route paths, scopes, breadcrumbs and the sidebar configuration                                               |
 | `core/features`      | Module feature flags                                                                                         |
+| `core/modules`       | The registry of the modules in the build and the type of a module's web part                                 |
 | `core/table-columns` | Saved column choice of a table (order and visibility) and the pinned action column on phones                 |
 | `core/storage`       | Typed `localStorage` and `sessionStorage` drivers, validated with Zod                                        |
 | `core/layout`        | The layout store (mobile sidebar)                                                                            |
@@ -65,23 +66,22 @@ Routing is code-based with TanStack Router (`router.tsx`). The router context ca
 - `/` redirects to `/dashboard`. `/sign-in` redirects signed-in users to `/dashboard` (setup users to `/setup`) and accepts a `redirect` parameter.
 - `/setup` is the one-purpose screen of the setup account, outside the shell. It sends signed-out users to `/sign-in` and other users to `/dashboard`. The layout route sends a `setup` user to `/setup`.
 - Every other route sits under a layout route whose `beforeLoad` sends signed-out users to `/sign-in?redirect=<current URL>`.
-- Index routes redirect to the first child: `/logs` to `/logs/rpt`, `/world` to `/world/map`, `/economy` to `/economy/types`, `/settings` to `/settings/steam`.
+- Index routes redirect to the first child: `/logs` to `/logs/rpt`, `/settings` to `/settings/steam`.
 - Some routes check a feature flag in `beforeLoad` and redirect to `/dashboard` when it is off.
 
-| Route                                                                               | State       | Flag                   |
-| :---------------------------------------------------------------------------------- | :---------- | :--------------------- |
-| `/dashboard`, `/maintenance`, `/profile`, `/settings/server`, `/settings/steam`     | Implemented |                        |
-| `/mods`                                                                             | Implemented | `modsManager`          |
-| `/players`                                                                          | Implemented |                        |
-| `/system`, `/audit`, `/logs/rpt`, `/logs/adm`, `/logs/script`                       | Placeholder |                        |
-| `/world/map`, `/world/loot`                                                         | Placeholder | `worldMap`             |
-| `/economy/types`, `/economy/cfgspawnabletypes`                                      | Placeholder | `economyWorkbench`     |
-| `/settings/discord`                                                                 | Placeholder | `discordNotifications` |
-| `/settings/app`, `/settings/operators`, `/settings/automation`, `/settings/backups` | Placeholder |                        |
+| Route                                                                               | State       | Flag          |
+| :---------------------------------------------------------------------------------- | :---------- | :------------ |
+| `/dashboard`, `/maintenance`, `/profile`, `/settings/server`, `/settings/steam`     | Implemented |               |
+| `/mods`                                                                             | Implemented | `modsManager` |
+| `/players`                                                                          | Implemented |               |
+| `/audit`, `/logs/rpt`, `/logs/adm`, `/logs/script`                                  | Placeholder |               |
+| `/settings/app`, `/settings/operators`, `/settings/automation`, `/settings/backups` | Placeholder |               |
+| `/settings/modules`                                                                 | Implemented |               |
+| `/modules/<id>/<page>`                                                              | Implemented | active module |
 
 A placeholder route renders `PlaceholderView`. The [feature map](../product/feature-map.md) lists what each page will do.
 
-**Feature flags** (`ModuleFlags`) are constants today: `worldMap`, `economyWorkbench`, `modsManager`, `discordNotifications` and `multiServerFleet` are on, `combatForensics` is off. `FeatureFlagsProvider` accepts overrides but nothing sets them at runtime.
+**Feature flags** (`ModuleFlags`) are constants today: `modsManager` and `multiServerFleet` are on, `combatForensics` is off. `FeatureFlagsProvider` accepts overrides but nothing sets them at runtime.
 
 ## 5. Active server and navigation scopes
 

@@ -238,6 +238,7 @@ describe('ModsView real folder replace', () => {
     );
   });
 
+  // 201 rows: close to 6 s under coverage load.
   it('sends at most 200 real folders from the banner and tells how many remain', async () => {
     const many = Array.from({ length: 201 }, (_, i) =>
       mod(i + 10, {
@@ -272,7 +273,7 @@ describe('ModsView real folder replace', () => {
         '1 more real folders remain.',
       ),
     );
-  });
+  }, 20_000);
 
   it('shows the Real folder tag on the rows', async () => {
     renderView();

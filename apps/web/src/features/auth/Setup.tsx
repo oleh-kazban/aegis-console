@@ -1,11 +1,13 @@
 import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { EDITION } from '../../core/edition';
+
 import { SetupForm, SignInHero } from './components';
 
 export function Setup() {
   const { t } = useTranslation();
-  const title = t('auth.setup.documentTitle');
+  const title = t('auth.setup.documentTitle', { edition: EDITION });
   useEffect(() => {
     const previous = document.title;
     document.title = title;

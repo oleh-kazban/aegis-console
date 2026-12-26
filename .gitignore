@@ -81,3 +81,13 @@ notes.md
 
 # Local VS Code workspace file
 *.code-workspace
+
+# ==============================================================================
+# Modules
+# ==============================================================================
+# Modules kept outside this repository, and the files generated from the module build list
+modules-external/
+apps/server/src/modules.generated.ts
+apps/web/src/modules.generated.ts
+apps/web/src/styles/modules.generated.css
+modules/tsconfig.generated.json

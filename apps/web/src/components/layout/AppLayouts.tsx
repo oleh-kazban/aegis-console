@@ -5,6 +5,8 @@ import { Outlet, useLocation, useMatches } from '@tanstack/react-router';
 
 import { isServerRoute, RealtimeProvider, UnsavedChangesProvider } from '@aegis/web/core';
 
+// Direct paths: keep the mocks of the core barrel working.
+import { modulePageName } from '../../core/modules/module-registry';
 import { useDocumentTitle } from '../../core/navigation/useDocumentTitle';
 // Direct path: the features/steam barrel would create an import cycle (pnpm check:cycles).
 import { SteamGuardProvider } from '../../features/steam/hooks/SteamGuardProvider';
@@ -21,11 +23,12 @@ export function RootLayout() {
 }
 
 function RouteDocumentTitle() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const pageKey = [...useMatches()].reverse().find(match => match.staticData?.breadcrumb)
     ?.staticData?.breadcrumb;
   const { pathname } = useLocation();
-  useDocumentTitle(pageKey ? t(pageKey) : undefined, isServerRoute(pathname));
+  const title = pageKey ? t(pageKey) : modulePageName(pathname, i18n.language);
+  useDocumentTitle(title, isServerRoute(pathname));
   return null;
 }
 

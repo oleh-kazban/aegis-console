@@ -2,7 +2,6 @@
 export const shellEnUS = {
   nav: {
     dashboard: 'Dashboard',
-    system: 'System telemetry',
     players: 'Players',
     mods: 'Mods',
     maintenance: 'Maintenance',
@@ -11,18 +10,14 @@ export const shellEnUS = {
     logsAdm: 'Administration logs',
     logsScript: 'Script logs',
     logsCrash: 'Crash logs',
-    worldMap: 'Tactical map',
-    worldLoot: 'Loot heatmap',
-    economyTypes: 'Types workbench',
-    economySpawnableTypes: 'Spawnable types',
     profile: 'Operator profile',
     settingsServer: 'Server settings',
     settingsSteam: 'Steam CMD & Workshop',
     settingsApp: 'Appliance settings',
-    settingsDiscord: 'Discord webhooks',
     settingsOperators: 'Console operators',
     settingsAutomation: 'Automation & watchdog',
     settingsBackups: 'Backups',
+    settingsModules: 'Modules',
   },
   navSections: {
     overview: { title: 'Overview', ariaLabel: 'Overview Navigation' },
@@ -33,6 +28,7 @@ export const shellEnUS = {
     infrastructure: { title: 'Infrastructure', ariaLabel: 'Infrastructure Navigation' },
     appliance: { title: 'Appliance', ariaLabel: 'Appliance Navigation' },
     account: { title: 'Account', ariaLabel: 'Account Navigation' },
+    expansion: { title: 'Expansion', ariaLabel: 'Expansion Navigation' },
   },
   sidebar: {
     backToServerConsole: 'Back to server console',
@@ -45,7 +41,7 @@ export const shellEnUS = {
     loadFailedReason: 'Servers could not be loaded, so these pages are unavailable',
     mobileNavigation: 'Mobile Navigation',
     primaryNavigation: 'Primary Navigation',
-    homeLink: 'Aegis Console Dashboard',
+    homeLink: 'Aegis {{edition}} Console Dashboard',
     logoSubtitle: 'CONSOLE',
     closeNavigation: 'Close navigation',
   },
@@ -140,7 +136,7 @@ export const shellEnUS = {
     copyFailedStatus: 'Could not copy the details',
   },
   crash: {
-    documentTitle: 'Something went wrong · Aegis',
+    documentTitle: 'Something went wrong · Aegis {{edition}}',
     label: 'ERROR',
     title: 'Something went wrong',
     descriptionRetry: 'The console hit an unexpected problem. Try again, or reload the console.',
@@ -165,11 +161,6 @@ export const shellEnUS = {
   placeholder: {
     badge: 'Planned Feature',
     pages: {
-      system: {
-        title: 'System Telemetry',
-        description:
-          'Host aggregate resources, DayZ server process footprint, and manager service utilization over time.',
-      },
       audit: {
         title: 'Audit Event Stream',
         description:
@@ -190,35 +181,10 @@ export const shellEnUS = {
         description:
           'Live streaming Enforce script output, mod execution traces, and unhandled exceptions.',
       },
-      worldMap: {
-        title: 'Tactical GIS World Map',
-        description:
-          'High-resolution interactive world map with real-time entity tracking and coordinate navigation.',
-      },
-      worldLoot: {
-        title: 'Central Economy Loot Heatmap',
-        description:
-          'Spatial loot distribution density and tier cluster visualization across the map.',
-      },
-      economyTypes: {
-        title: 'Types Workbench',
-        description:
-          'High-performance virtualized types.xml editor with pre-commit XML schema validation and diff rollback.',
-      },
-      economySpawnableTypes: {
-        title: 'Spawnable Types Editor',
-        description:
-          'cfgspawnabletypes.xml weapon attachments, vehicle parts, and cargo preset configuration.',
-      },
       settingsApp: {
         title: 'Aegis Appliance Settings',
         description:
           'Daemon web server port, reverse proxy trust, database WAL management, and module toggles.',
-      },
-      settingsDiscord: {
-        title: 'Discord Notifications',
-        description:
-          'Outbound webhook channels for lifecycle announcements, admin alerts, and 30-second live status presence.',
       },
       settingsOperators: {
         title: 'Console Operators',

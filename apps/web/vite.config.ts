@@ -4,8 +4,12 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import { defineConfig } from 'vite';
 
+import { readEdition } from '../../scripts/modules.ts';
+
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const workspaceRoot = path.resolve(__dirname, '../..');
+// Fills `index.html` and `core/edition.ts`. Set here so the name comes only from a module list.
+process.env.VITE_AEGIS_EDITION = readEdition(workspaceRoot);
 
 export default defineConfig({
   root: __dirname,
@@ -16,6 +20,12 @@ export default defineConfig({
   },
   resolve: {
     alias: {
+      // The longer key first: an alias also matches the paths under it.
+      '@aegis/module-api/web/testing': path.resolve(
+        __dirname,
+        'src/module-api/__fixtures__/testing',
+      ),
+      '@aegis/module-api/web': path.resolve(__dirname, 'src/module-api'),
       '@aegis/api-contracts': path.resolve(workspaceRoot, 'libs/api-contracts/src'),
       '@aegis/api-client': path.resolve(workspaceRoot, 'libs/api-client/src'),
       '@aegis/dayz-config': path.resolve(workspaceRoot, 'libs/dayz-config/src'),

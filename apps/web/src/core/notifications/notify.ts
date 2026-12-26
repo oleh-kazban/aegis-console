@@ -1,5 +1,6 @@
 import { isConnectionProblem } from '@aegis/api-client';
 import type { ApiErrorParams } from '@aegis/api-contracts';
+import type { ModuleNotificationCode } from '@aegis/module-api';
 import { showToast } from '@aegis/ui';
 
 import {
@@ -13,7 +14,7 @@ import { markConnectionToastShown } from './connection-outage';
 import { type AddNotificationInput, useNotificationStore } from './notification.store';
 
 export function notifySuccess(
-  code: NotificationCode,
+  code: NotificationCode | ModuleNotificationCode,
   params?: ApiErrorParams,
   duration?: number,
 ): string {
@@ -22,7 +23,7 @@ export function notifySuccess(
 }
 
 export function notifyWarning(
-  code: NotificationCode,
+  code: NotificationCode | ModuleNotificationCode,
   params?: ApiErrorParams,
   duration?: number,
 ): string {

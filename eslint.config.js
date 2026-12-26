@@ -12,6 +12,8 @@ import storybook from 'eslint-plugin-storybook';
 import globals from 'globals';
 import tseslint from 'typescript-eslint';
 
+import { listedExternalIds, moduleBoundaries } from './scripts/eslint/module-boundaries.js';
+
 const reactPlugin = fixupPluginRules(react);
 
 // R-GRD-1: a Tailwind class whose value is arbitrary (`text-[11px]`, `[mask-type:alpha]`) must
@@ -82,7 +84,19 @@ const noArbitraryValue = {
   },
 };
 
-const aegisPlugin = { rules: { 'no-arbitrary-value': noArbitraryValue } };
+const aegisPlugin = {
+  rules: { 'no-arbitrary-value': noArbitraryValue, 'module-boundaries': moduleBoundaries },
+};
+
+// The generated files are the one place where core names a module. External modules are read
+// only when the build list names them.
+export const moduleIgnores = [
+  '**/modules.generated.ts',
+  'modules-external/*',
+  ...listedExternalIds(import.meta.dirname).map(id => `!modules-external/${id}`),
+];
+
+const MODULE_WEB = '{modules,modules-external}/*/web/**';
 
 // R-GRD-3: `className` is the only class prop.
 const NO_CUSTOM_CLASS_NAME = [
@@ -125,6 +139,7 @@ export default tseslint.config(
       '.github/**',
     ],
   },
+  { ignores: moduleIgnores },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   sonarjs.configs.recommended,
@@ -170,6 +185,11 @@ export default tseslint.config(
         },
       ],
     },
+  },
+  {
+    // `aegis/module-boundaries` is an allowlist and stricter; Nx would refuse the entries in apps.
+    files: ['{modules,modules-external}/**/*.{ts,tsx}'],
+    rules: { '@nx/enforce-module-boundaries': 'off' },
   },
   {
     files: ['**/*.{js,ts,tsx}'],
@@ -238,7 +258,7 @@ export default tseslint.config(
     },
   },
   {
-    files: ['apps/web/**/*.{js,ts,tsx}', 'libs/ui/**/*.{js,ts,tsx}'],
+    files: ['apps/web/**/*.{js,ts,tsx}', 'libs/ui/**/*.{js,ts,tsx}', `${MODULE_WEB}/*.{js,ts,tsx}`],
     plugins: {
       react: reactPlugin,
       'react-hooks': reactHooks,
@@ -257,12 +277,17 @@ export default tseslint.config(
     },
   },
   {
-    files: ['apps/web/**/*.{ts,tsx}', 'libs/ui/**/*.{ts,tsx}'],
+    files: ['apps/web/**/*.{ts,tsx}', 'libs/ui/**/*.{ts,tsx}', `${MODULE_WEB}/*.{ts,tsx}`],
     plugins: { aegis: aegisPlugin },
     rules: {
       'aegis/no-arbitrary-value': 'error',
       'no-restricted-syntax': ['error', ...NO_CUSTOM_CLASS_NAME],
     },
+  },
+  {
+    files: ['**/*.{js,ts,tsx}'],
+    plugins: { aegis: aegisPlugin },
+    rules: { 'aegis/module-boundaries': 'error' },
   },
   {
     files: ['libs/ui/**/*.{ts,tsx}'],
@@ -293,7 +318,8 @@ export default tseslint.config(
   {
     // Test tooling, not part of the project graph: each project's config extends the shared
     // workspace-root base (vitest.shared.ts) through a relative import.
-    files: ['**/vitest.config.ts'],
+    // `vite.config.ts` of the web app reads the module lists through `scripts/modules.ts`.
+    files: ['**/vitest.config.ts', 'apps/web/vite.config.ts'],
     rules: {
       '@nx/enforce-module-boundaries': 'off',
     },

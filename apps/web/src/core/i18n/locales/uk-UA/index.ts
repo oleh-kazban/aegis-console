@@ -10,6 +10,7 @@ import { logsUkUA } from './logs';
 import { maintenanceUkUA } from './maintenance';
 import { messagesUkUA } from './messages';
 import { modsUkUA } from './mods';
+import { modulesUkUA } from './modules';
 import { playersUkUA } from './players';
 import { profileUkUA } from './profile';
 import { serverSettingsUkUA } from './serverSettings';
@@ -17,7 +18,6 @@ import { shellUkUA } from './shell';
 import { steamUkUA } from './steam';
 import { themeUkUA } from './theme';
 import { uiUkUA } from './ui';
-import { worldUkUA } from './world';
 
 type DeepPartial<T> = T extends string ? T : { [K in keyof T]?: DeepPartial<T[K]> };
 
@@ -35,11 +35,11 @@ export const ukUATranslations: DeepPartial<TranslationCatalog> = {
   logs: logsUkUA,
   theme: themeUkUA,
   mods: modsUkUA,
+  modules: modulesUkUA,
   players: playersUkUA,
   steam: steamUkUA,
   serverSettings: serverSettingsUkUA,
   maintenance: maintenanceUkUA,
   profile: profileUkUA,
   ui: uiUkUA,
-  world: worldUkUA,
 };

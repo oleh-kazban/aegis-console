@@ -1,4 +1,5 @@
 import type { ApiErrorCode, ApiErrorParams, ApiFieldErrorsMap } from '@aegis/api-contracts';
+import type { ModuleErrorCode } from '@aegis/module-api';
 
 /** A business-rule failure a service raises; the route maps it with `sendServiceFailure`. */
 export class ServiceError extends Error {
@@ -7,7 +8,7 @@ export class ServiceError extends Error {
 
   constructor(
     readonly statusCode: number,
-    readonly errorCode: ApiErrorCode,
+    readonly errorCode: ApiErrorCode | ModuleErrorCode,
     message: string,
     details?: { params?: ApiErrorParams; fieldErrors?: ApiFieldErrorsMap },
   ) {

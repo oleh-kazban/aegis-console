@@ -8,25 +8,75 @@
       "!{projectRoot}/eslint.config.js",
       "!{projectRoot}/.prettierrc.json",
       "!{projectRoot}/**/*.spec.{ts,tsx}"
+    ],
+    "moduleSet": [
+      {
+        "runtime": "node scripts/modules.ts --hash"
+      },
+      {
+        "env": "AEGIS_MODULES_FILE"
+      },
+      "{workspaceRoot}/scripts/modules.ts",
+      "{workspaceRoot}/scripts/eslint/**/*"
     ]
   },
   "targetDefaults": {
     "build": {
       "cache": true,
-      "dependsOn": ["^build"],
-      "inputs": ["production", "^production"]
+      "dependsOn": [
+        "^build",
+        {
+          "projects": "modules",
+          "target": "generate"
+        }
+      ],
+      "inputs": ["production", "^production", "moduleSet"]
     },
     "lint": {
       "cache": true,
-      "inputs": ["default", "^production"]
+      "inputs": ["default", "^production", "moduleSet"],
+      "dependsOn": [
+        {
+          "projects": "modules",
+          "target": "generate"
+        }
+      ]
     },
     "typecheck": {
       "cache": true,
-      "inputs": ["default", "^production"]
+      "inputs": ["default", "^production", "moduleSet"],
+      "dependsOn": [
+        {
+          "projects": "modules",
+          "target": "generate"
+        }
+      ]
     },
     "test": {
       "cache": true,
-      "inputs": ["default", "^production"]
+      "inputs": ["default", "^production", "moduleSet"],
+      "dependsOn": [
+        {
+          "projects": "modules",
+          "target": "generate"
+        }
+      ]
+    },
+    "serve": {
+      "dependsOn": [
+        {
+          "projects": "modules",
+          "target": "generate"
+        }
+      ]
+    },
+    "test:coverage": {
+      "dependsOn": [
+        {
+          "projects": "modules",
+          "target": "generate"
+        }
+      ]
     }
   },
   "analytics": false

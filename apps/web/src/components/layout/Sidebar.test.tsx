@@ -2,11 +2,12 @@ import type { ReactNode } from 'react';
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
   APPLIANCE_NAVIGATION_SECTIONS,
   FeatureFlagsProvider,
+  i18n,
   SERVER_NAVIGATION_SECTIONS,
   useLayoutStore,
   USER_NAVIGATION_SECTIONS,
@@ -17,6 +18,18 @@ import type { AuthUser } from '@aegis/web/features/auth/auth.types';
 
 import { Sidebar } from './Sidebar';
 
+const edition = vi.hoisted(() => ({ name: 'CE' }));
+
+// A getter, so that one test can show what a build with another name renders.
+vi.mock('../../core/edition', () => ({
+  get EDITION() {
+    return edition.name;
+  },
+  get PRODUCT_NAME() {
+    return `Aegis ${edition.name}`;
+  },
+}));
+
 const mockLocation = { pathname: '/dashboard' };
 
 const mockActiveServer = {
@@ -26,6 +39,11 @@ const mockActiveServer = {
 
 const mockUseActiveServer = vi.fn();
 const mockUseNavigationContext = vi.fn();
+
+// Never the real build list: these specs use the fixture modules.
+vi.mock('../../modules.generated', async () => ({
+  modules: (await import('../../core/modules/__fixtures__/fake-modules')).fakeModules,
+}));
 
 vi.mock('./ServerSelector', () => ({
   ServerSelector: () => <div>dayz (local)</div>,
@@ -126,6 +144,10 @@ describe('Sidebar', () => {
   });
 
   describe('Server Scope Rendering', () => {
+    afterEach(async () => {
+      await i18n.changeLanguage('en-US');
+    });
+
     it('renders ServerSelector, server sections, and links with server search params', () => {
       renderSidebar();
 
@@ -138,7 +160,8 @@ describe('Sidebar', () => {
       expect(screen.getByText('Overview')).toBeInTheDocument();
       expect(screen.getByText('Operations')).toBeInTheDocument();
       expect(screen.getByText('Observability')).toBeInTheDocument();
-      expect(screen.getByText('World')).toBeInTheDocument();
+      // The World section holds module items only, and none are loaded here.
+      expect(screen.queryByText('World')).not.toBeInTheDocument();
       expect(screen.getByText('Configuration')).toBeInTheDocument();
 
       // Appliance Sections should NOT be in server scope
@@ -153,13 +176,6 @@ describe('Sidebar', () => {
         JSON.stringify({ serverId: mockActiveServer.id }),
       );
 
-      const systemLink = screen.getByRole('link', { name: /system telemetry/i });
-      expect(systemLink).toHaveAttribute('href', '/system');
-      expect(systemLink).toHaveAttribute(
-        'data-search',
-        JSON.stringify({ serverId: mockActiveServer.id }),
-      );
-
       expect(screen.getByRole('link', { name: /players/i })).toHaveAttribute('href', '/players');
       expect(screen.getByRole('link', { name: /mods/i })).toHaveAttribute('href', '/mods');
       expect(screen.getByRole('link', { name: /maintenance/i })).toHaveAttribute(
@@ -170,27 +186,55 @@ describe('Sidebar', () => {
         'href',
         '/logs/rpt',
       );
-      expect(screen.getByRole('link', { name: /tactical map/i })).toHaveAttribute(
-        'href',
-        '/world/map',
-      );
-      expect(screen.getByRole('link', { name: /loot heatmap/i })).toHaveAttribute(
-        'href',
-        '/world/loot',
-      );
-      expect(screen.getByRole('link', { name: /types workbench/i })).toHaveAttribute(
-        'href',
-        '/economy/types',
-      );
       expect(screen.getByRole('link', { name: /server settings/i })).toHaveAttribute(
         'href',
         '/settings/server',
       );
-      expect(screen.getByRole('link', { name: /discord webhooks/i })).toHaveAttribute(
-        'href',
-        '/settings/discord',
-      );
     });
+
+    it.each([
+      [
+        'en-US',
+        [
+          'Dashboard',
+          'Players',
+          'Mods',
+          'Maintenance',
+          'Server logs',
+          'Server settings',
+          'Backups',
+          'Modules',
+        ],
+      ],
+      [
+        'uk-UA',
+        [
+          'Панель керування',
+          'Гравці',
+          'Моди',
+          'Обслуговування',
+          'Журнали сервера',
+          'Налаштування',
+          'Резервні копії',
+          'Модулі',
+        ],
+      ],
+    ])(
+      'lists exactly the core server pages in the rail and the drawer (%s)',
+      async (language, names) => {
+        await i18n.changeLanguage(language);
+        const { container } = renderSidebar();
+        act(() => useLayoutStore.getState().openMobileSidebar());
+
+        for (const id of ['#app-sidebar', '#mobile-sidebar']) {
+          // Section by section, so the brand header and the account card stay out.
+          const items = within(container.querySelector(id) as HTMLElement)
+            .getAllByRole('navigation')
+            .flatMap(nav => within(nav).queryAllByRole('link'));
+          expect(items.map(item => item.textContent)).toEqual(names);
+        }
+      },
+    );
 
     it('shows server pages as disabled non-links with one shared reason when no server is registered', () => {
       mockUseActiveServer.mockReturnValue({
@@ -211,24 +255,10 @@ describe('Sidebar', () => {
       expect(screen.getByRole('link', { name: /server settings/i })).toBeInTheDocument();
     });
 
-    it('prunes world navigation links when worldMap feature flag is disabled', () => {
-      renderSidebar({ worldMap: false });
-
-      expect(screen.queryByText('World')).not.toBeInTheDocument();
-      expect(screen.queryByRole('link', { name: /tactical map/i })).not.toBeInTheDocument();
-      expect(screen.queryByRole('link', { name: /loot heatmap/i })).not.toBeInTheDocument();
-    });
-
-    it('prunes mods, economy workbench, and discord webhooks when their respective flags are disabled', () => {
-      renderSidebar({
-        modsManager: false,
-        economyWorkbench: false,
-        discordNotifications: false,
-      });
+    it('prunes mods when its flag is disabled', () => {
+      renderSidebar({ modsManager: false });
 
       expect(screen.queryByRole('link', { name: /mods/i })).not.toBeInTheDocument();
-      expect(screen.queryByRole('link', { name: /types workbench/i })).not.toBeInTheDocument();
-      expect(screen.queryByRole('link', { name: /discord webhooks/i })).not.toBeInTheDocument();
       expect(screen.getByRole('link', { name: /server settings/i })).toBeInTheDocument();
     });
   });
@@ -236,17 +266,7 @@ describe('Sidebar', () => {
   describe('Server pages without an active server', () => {
     const NO_SERVER_REASON = 'Register a server to use these pages';
     const LOAD_FAILED_REASON = 'Servers could not be loaded, so these pages are unavailable';
-    const DISABLED_LABELS = [
-      'Players',
-      'Mods',
-      'Maintenance',
-      'Server logs',
-      'Tactical map',
-      'Loot heatmap',
-      'Types workbench',
-      'Backups',
-      'Discord webhooks',
-    ];
+    const DISABLED_LABELS = ['Players', 'Mods', 'Maintenance', 'Server logs', 'Backups', 'Modules'];
 
     function mockServerState(state: {
       activeServer?: typeof mockActiveServer | null;
@@ -273,7 +293,7 @@ describe('Sidebar', () => {
       expect(screen.queryByText(LOAD_FAILED_REASON)).not.toBeInTheDocument();
     }
 
-    it('disables all nine server pages and points them at one shared reason', () => {
+    it('disables all six server pages and points them at one shared reason', () => {
       mockServerState({});
       renderSidebar();
 
@@ -287,10 +307,10 @@ describe('Sidebar', () => {
         expect(item?.tagName).not.toBe('A');
       }
       expect(reasons[0].id).not.toBe('');
-      expect(document.querySelectorAll('[aria-disabled="true"]')).toHaveLength(9);
+      expect(document.querySelectorAll('[aria-disabled="true"]')).toHaveLength(6);
     });
 
-    it('keeps Server settings, Dashboard and System telemetry as links with no server', () => {
+    it('keeps Server settings and Dashboard as links with no server', () => {
       mockServerState({});
       renderSidebar();
 
@@ -301,10 +321,6 @@ describe('Sidebar', () => {
       expect(screen.getByRole('link', { name: /^dashboard$/i })).toHaveAttribute(
         'href',
         '/dashboard',
-      );
-      expect(screen.getByRole('link', { name: /system telemetry/i })).toHaveAttribute(
-        'href',
-        '/system',
       );
     });
 
@@ -635,7 +651,7 @@ describe('Sidebar', () => {
       expect(mobileDrawer).toBeInTheDocument();
 
       const brandLink = within(mobileDrawer as HTMLElement).getByRole('link', {
-        name: 'Aegis Console Dashboard',
+        name: 'Aegis CE Console Dashboard',
       });
       expect(brandLink).toBeInTheDocument();
       expect(brandLink).toHaveAttribute('href', '/dashboard');
@@ -658,7 +674,7 @@ describe('Sidebar', () => {
     expect(desktopSidebar).toBeInTheDocument();
 
     const brandLink = within(desktopSidebar as HTMLElement).getByRole('link', {
-      name: 'Aegis Console Dashboard',
+      name: 'Aegis CE Console Dashboard',
     });
     expect(brandLink).toBeInTheDocument();
     expect(brandLink).toHaveAttribute('href', '/dashboard');
@@ -668,5 +684,38 @@ describe('Sidebar', () => {
     expect(logoSvg).toBeInTheDocument();
     expect(logoSvg).toHaveClass('animate-on-hover');
     expect(logoSvg).not.toHaveClass('is-loading');
+  });
+
+  describe('edition name in the logo', () => {
+    afterEach(async () => {
+      edition.name = 'CE';
+      await i18n.changeLanguage('en-US');
+    });
+
+    it.each([
+      ['en-US', 'CE', 'Aegis CE Console Dashboard', 'CONSOLE'],
+      ['uk-UA', 'CE', 'Панель керування консолі Aegis CE', 'КОНСОЛЬ'],
+      ['en-US', 'Lab', 'Aegis Lab Console Dashboard', 'CONSOLE'],
+      ['uk-UA', 'Lab', 'Панель керування консолі Aegis Lab', 'КОНСОЛЬ'],
+    ])(
+      'shows it beside AEGIS in the rail and the drawer (%s, %s)',
+      async (language, name, linkName, subtitle) => {
+        edition.name = name;
+        await i18n.changeLanguage(language);
+
+        const { container } = renderSidebar();
+        act(() => useLayoutStore.getState().openMobileSidebar());
+
+        for (const id of ['#app-sidebar', '#mobile-sidebar']) {
+          const link = within(container.querySelector(id) as HTMLElement).getByRole('link', {
+            name: linkName,
+          });
+          const nameLine = within(link).getByText('AEGIS').parentElement;
+          expect(within(link).getByText(name).parentElement).toBe(nameLine);
+          expect(nameLine).toHaveClass('whitespace-nowrap');
+          expect(within(link).getByText(subtitle)).toBeInTheDocument();
+        }
+      },
+    );
   });
 });

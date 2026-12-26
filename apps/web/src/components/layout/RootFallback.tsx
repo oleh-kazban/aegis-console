@@ -7,6 +7,8 @@ import { RefreshCw, RotateCcw, TriangleAlert } from 'lucide-react';
 import { Loader } from '@aegis/ui';
 import { i18n } from '@aegis/web/core';
 
+import { EDITION } from '../../core/edition';
+
 import { ErrorPage } from './ErrorPage';
 import { PageContainer } from './PageContainer';
 
@@ -42,7 +44,7 @@ function describeError(error: unknown): string {
 
 export function RootErrorFallback({ error, reset, variant = 'screen' }: RootErrorFallbackProps) {
   const { t } = useTranslation();
-  const documentTitle = t('shell.crash.documentTitle');
+  const documentTitle = t('shell.crash.documentTitle', { edition: EDITION });
   useEffect(() => {
     const previous = document.title;
     document.title = documentTitle;
