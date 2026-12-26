@@ -293,6 +293,176 @@ Per-server retention schema & contracts, flat root `profiles/` scanner & dry-run
 
 ---
 
+## [DSM-00380] Server Updates & File Integrity card on `/maintenance` and Verify action in `/mods`
+
+- **Type**: `Story`
+- **Priority**: `P2 (Medium)`
+- **Status**: `DONE`
+- **Dependencies**: `DSM-00377, DSM-00378, DSM-00379, DSM-00346`
+
+### Summary
+
+Add a **Server Updates & Integrity** card on `/maintenance` showing the installed vs. latest Steam `buildid`, _"Check for updates"_, _"Update server"_, and _"Verify server files"_ buttons (disabled with an explanation when the server is running or SteamCMD is unavailable via `DSM-00346`, and warning that `validate` may reset modified vanilla depot files). Add a _"Verify files"_ action to `/mods` row menus and toolbar with live progress feedback.
+
+### Delivered Capabilities
+
+`/maintenance` card, `/mods` verify triggers, live task progress binding, en-US / uk-UA strings, component tests.
+
+---
+
+## [DSM-00379] Verify and repair Workshop mod files, links, and `.bikey` signatures
+
+- **Type**: `Story`
+- **Priority**: `P2 (Medium)`
+- **Status**: `DONE`
+- **Dependencies**: `DSM-00335, DSM-00371, DSM-00337`
+
+### Summary
+
+Provide `POST /api/v1/servers/:id/mods/verify` (scoped to one `modId` or all enabled Workshop mods on a stopped server) that runs SteamCMD `+workshop_download_item 221100 <workshopId> validate` in a single session, then re-verifies and repairs each mod's `@<folderName>` junction/symlink (`DSM-00371`), Linux lowercase filenames, and server `keys/*.bikey` files (`DSM-00337`), returning a per-mod verification summary.
+
+### Delivered Capabilities
+
+Endpoint, SteamCMD `validate` flag support, post-validate link + `.bikey` reconciliation, per-mod report, tests.
+
+---
+
+## [DSM-00378] Update and verify DayZ server files via SteamCMD (`+app_update ... validate`)
+
+- **Type**: `Story`
+- **Priority**: `P1 (High)`
+- **Status**: `DONE`
+- **Dependencies**: `DSM-00334, DSM-00345, DSM-00377`
+
+### Summary
+
+Provide `POST /api/v1/servers/:id/update` with `{ mode: 'update' | 'verify' }` that refuses to run while the server is active (`SERVER_RUNNING_CONFIG_LOCKED`), queues a background task (`DSM-00334`), and runs SteamCMD `+force_install_dir <installPath> +app_update <appId> [validate]` while streaming live `task.progress` events. Leaves `profiles/` and `serverDZ.cfg` untouched and reports the updated local `buildid` on completion.
+
+### Delivered Capabilities
+
+Endpoint, SteamCMD `app_update` / `validate` runner, running-server lock guard, error codes, tests with a fake SteamCMD.
+
+---
+
+## [DSM-00377] Check for DayZ Dedicated Server updates against installed Steam build ID
+
+- **Type**: `Story`
+- **Priority**: `P1 (High)`
+- **Status**: `DONE`
+- **Dependencies**: `DSM-00345`
+
+### Summary
+
+Provide `GET /api/v1/servers/:id/update-status` (and manual refresh) that reads the locally installed `buildid` and `LastUpdated` timestamp from `<installPath>/steamapps/appmanifest_<appId>.acf` (supporting both Stable `223350` and Experimental `1042420`) and compares it against the latest public Steam branch `buildid`, returning `up_to_date`, `update_available`, or `unknown` with version metadata.
+
+### Delivered Capabilities
+
+`.acf` manifest parser, Steam branch build lookup, API contract & endpoint, unit tests with fixture manifests.
+
+---
+
+## [DSM-00376] DayZ Server Updates and Server/Mod File Integrity Verification
+
+- **Type**: `Epic`
+- **Priority**: `P1 (High)`
+- **Status**: `DONE`
+- **Dependencies**: `DSM-00377–DSM-00380`
+
+### Summary
+
+Enable operators to check whether a newer DayZ Dedicated Server build is available on Steam (Stable `223350` or Experimental `1042420`), apply server patches safely when stopped, and run full file-integrity verification and repair for both the DayZ server installation and its installed Workshop mods (files, `@ModFolder` links, and `.bikey` keys) with live SSE task progress.
+
+### Delivered Capabilities
+
+Steam build ID comparison, SteamCMD `+app_update <appId>` / `validate` runner, Workshop mod `validate` + link/key repair, `/maintenance` and `/mods` UI controls.
+
+---
+
+## [DSM-00375] Batch download missing and outdated Workshop mods in one SteamCMD session
+
+- **Type**: `Story`
+- **Priority**: `P2 (Medium)`
+- **Status**: `DONE`
+- **Dependencies**: `DSM-00335, DSM-00371, DSM-00373`
+
+### Summary
+
+Operators can trigger _"Download missing / Update all"_ from the `/mods` toolbar (or right after importing a preset/collection). Aegis executes all requested `+workshop_download_item 221100 <id>` commands inside a single SteamCMD login session to avoid repeated Steam Guard challenges and rate limits, streaming per-mod progress and linking folders + `.bikey`s as each item completes.
+
+### Delivered Capabilities
+
+Batch endpoint, single-session multi-item SteamCMD runner, `/mods` toolbar action, per-item failure reporting, tests.
+
+---
+
+## [DSM-00374] Add and download a Workshop mod in one step from AddModModal
+
+- **Type**: `Story`
+- **Priority**: `P2 (Medium)`
+- **Status**: `DONE`
+- **Dependencies**: `DSM-00335, DSM-00371, DSM-00336`
+
+### Summary
+
+The Workshop URL and Workshop Search tabs in `AddModModal` include an _"Install via SteamCMD after adding"_ option (defaulting ON when SteamCMD is healthy, and disabled with an explanation when unavailable per `DSM-00346`). Submitting catalogues the mod and immediately queues SteamCMD download, `@<folderName>` linking (`DSM-00371`), and `.bikey` copy (`DSM-00337`) in a single end-to-end flow.
+
+### Delivered Capabilities
+
+Modal toggle, chained add + download dispatch, SteamCMD availability gating, en-US/uk-UA strings, tests.
+
+---
+
+## [DSM-00373] Report on-disk install status for catalogued mods
+
+- **Type**: `Story`
+- **Priority**: `P1 (High)`
+- **Status**: `DONE`
+- **Dependencies**: `DSM-00119, DSM-00361`
+
+### Summary
+
+`GET /api/v1/servers/:id/mods` reports each mod's real on-disk installation state (`installed`, `missing`, `broken_link`, `update_available`) by checking `<server.installPath>/@<folderName>` and `meta.cpp` against the server's catalog. `/mods` displays this status badge per row with a direct **Download / Update** action so operators can distinguish DB-only catalog entries from ready-to-boot mods at a glance.
+
+### Delivered Capabilities
+
+Contract field, server disk-state probe, `/mods` status pill & row action, en-US/uk-UA strings, tests.
+
+---
+
+## [DSM-00372] Remove server mod link and guard shared Workshop cache on uninstall
+
+- **Type**: `Story`
+- **Priority**: `P2 (Medium)`
+- **Status**: `DONE`
+- **Dependencies**: `DSM-00371, DSM-00338`
+
+### Summary
+
+When an operator deletes a Workshop mod from a server, Aegis removes only the `@<folderName>` junction/symlink inside `server.installPath` (alongside its `.bikey` via `DSM-00338`) and leaves the shared SteamCMD Workshop cache intact whenever another configured server references the same `workshopId`. Aegis refuses to delete a real (non-link) local mod directory unless explicitly confirmed.
+
+### Delivered Capabilities
+
+Safe unlink logic, multi-server reference check for shared Workshop cache, non-link directory guard, tests.
+
+---
+
+## [DSM-00371] Link downloaded Workshop mod into server install directory (cross-platform)
+
+- **Type**: `Story`
+- **Priority**: `P1 (High)`
+- **Status**: `DONE`
+- **Dependencies**: `DSM-00335, DSM-00361`
+
+### Summary
+
+After SteamCMD downloads a Workshop item to `<steamWorkshopPath>/steamapps/workshop/content/221100/<workshopId>`, Aegis mounts it into `<server.installPath>/@<folderName>` using a directory junction on Windows or symlink on Linux so `DayZServer` and `mod-folders.ts` can boot it immediately without manual file copying. On Linux, normalize mod folder contents (`addons/*.pbo`, `meta.cpp`, keys directory) to lowercase as required by the Linux DayZ server binary, and enforce path containment plus `meta.cpp` `publishedid` verification before creating or replacing a link.
+
+### Delivered Capabilities
+
+Cross-platform link/junction creator, Linux lowercase normalizer, path-containment & collision guards, unit tests on fake directories.
+
+---
+
 ## [DSM-00368] Players page: one table of online, offline, banned and whitelisted players
 
 - **Type**: `Story`
@@ -582,6 +752,91 @@ EventSource cannot send an `Authorization` header, so the web app passes the acc
 
 ---
 
+## [DSM-00347] Startup health notification and dashboard banner
+
+- **Type**: `Story`
+- **Priority**: `P2 (Medium)`
+- **Status**: `DONE`
+- **Dependencies**: `DSM-00344, DSM-00184`
+
+### Summary
+
+A failed startup check adds one notification-centre entry and a dismissible dashboard banner; background reads never toast.
+
+### Delivered Capabilities
+
+Notification, banner, tests.
+
+---
+
+## [DSM-00345] Preflight SteamCMD check before every SteamCMD operation
+
+- **Type**: `Story`
+- **Priority**: `P1 (High)`
+- **Status**: `DONE`
+- **Dependencies**: `DSM-00340`
+
+### Summary
+
+Every SteamCMD operation first verifies the path and fails with `INVALID_STEAMCMD_PATH` when it is missing.
+
+### Delivered Capabilities
+
+Shared preflight, tests.
+
+---
+
+## [DSM-00344] Check SteamCMD at startup and expose dependency health
+
+- **Type**: `Story`
+- **Priority**: `P1 (High)`
+- **Status**: `DONE`
+- **Dependencies**: `DSM-00340`
+
+### Summary
+
+At startup and after save / detect / install, DSM checks the SteamCMD path exists and is executable (no `steamcmd +quit`) and exposes the result to the client.
+
+### Delivered Capabilities
+
+Health record, endpoint, tests.
+
+---
+
+## [DSM-00343] Install SteamCMD for me
+
+- **Type**: `Story`
+- **Priority**: `P1 (High)`
+- **Status**: `DONE`
+- **Dependencies**: `DSM-00340`
+
+### Summary
+
+With explicit consent, DSM downloads Valve's official SteamCMD archive into `manager-data/steamcmd/`, extracts it atomically, verifies it, and saves the path, with toasts per the feedback contract.
+
+### Delivered Capabilities
+
+Download, atomic extract, verification, tests.
+
+---
+
+## [DSM-00342] Auto-detect SteamCMD installations
+
+- **Type**: `Story`
+- **Priority**: `P1 (High)`
+- **Status**: `DONE`
+- **Dependencies**: `DSM-00340`
+
+### Summary
+
+A Detect action calls `POST /api/v1/settings/steam/detect`, which probes `PATH`, `C:\steamcmd`, Steam libraries listed in `libraryfolders.vdf` and `/usr/games/steamcmd`, and returns ranked candidates for the admin to pick.
+
+### Delivered Capabilities
+
+Probe, endpoint, picker, tests.
+
+---
+
 ## [DSM-00340] Allow the SteamCMD path to be 'not configured'
 
 - **Type**: `Task`
@@ -596,6 +851,108 @@ A migration and `steamSettingsSchema` make `steamCmdPath`, `steamWorkshopPath` a
 ### Delivered Capabilities
 
 Migration, contract change (backward compatible), tests.
+
+---
+
+## [DSM-00339] Running-tasks indicator in the header
+
+- **Type**: `Story`
+- **Priority**: `P3 (Low)`
+- **Status**: `DONE`
+- **Dependencies**: `DSM-00334, DSM-00173`
+
+### Summary
+
+The header shows running background tasks with progress.
+
+### Delivered Capabilities
+
+Indicator, tests.
+
+---
+
+## [DSM-00338] Remove a mod's key when it is disabled or removed
+
+- **Type**: `Story`
+- **Priority**: `P2 (Medium)`
+- **Status**: `DONE`
+- **Dependencies**: `DSM-00337`
+
+### Summary
+
+Disabling or removing a mod deletes only the keys DSM added for it, and only when no other enabled mod needs them.
+
+### Delivered Capabilities
+
+Removal with guards, tests.
+
+---
+
+## [DSM-00337] Copy a mod's .bikey into the server keys folder on enable
+
+- **Type**: `Story`
+- **Priority**: `P2 (Medium)`
+- **Status**: `DONE`
+- **Dependencies**: `DSM-00119`
+
+### Summary
+
+Enabling a downloaded mod copies its `.bikey` files into the server's `keys/` folder and records which keys DSM added.
+
+### Delivered Capabilities
+
+Key copy, tracking, tests.
+
+---
+
+## [DSM-00336] Show mod download progress in the mods list
+
+- **Type**: `Story`
+- **Priority**: `P2 (Medium)`
+- **Status**: `DONE`
+- **Dependencies**: `DSM-00335, DSM-00173`
+
+### Summary
+
+Rows in `/mods` show live download progress and the final result.
+
+### Delivered Capabilities
+
+Row progress, toasts, tests.
+
+---
+
+## [DSM-00335] Download one Workshop mod via SteamCMD
+
+- **Type**: `Story`
+- **Priority**: `P2 (Medium)`
+- **Status**: `DONE`
+- **Dependencies**: `DSM-00334, DSM-00345`
+
+### Summary
+
+Operators download or update a catalogued mod; DSM runs `+workshop_download_item` as a background task and reports success or a typed failure.
+
+### Delivered Capabilities
+
+Endpoint, runner, error codes, tests with a fake SteamCMD.
+
+---
+
+## [DSM-00334] Background task registry with progress events
+
+- **Type**: `Story`
+- **Priority**: `P1 (High)`
+- **Status**: `DONE`
+- **Dependencies**: `None`
+
+### Summary
+
+Long operations run as background tasks with id, kind, server, state (queued, running, succeeded, failed, cancelled) and progress, listed by `GET /api/v1/tasks` and broadcast as `task.progress` SSE events; at most one SteamCMD task runs per host. Tasks live in memory only.
+
+### Delivered Capabilities
+
+Registry, endpoint, event contract, tests.
 
 ---
 
@@ -1509,6 +1866,25 @@ Resolve systemic Tailwind v4 `@theme` `:root` scoping leaks, hardcoded `text-whi
 - Semantic `*-fg` foreground tokens across `Button`, `Tag`, `StatusTag`, `NotificationMenu`, `Pagination`, `TagSelect`, `DatePicker`, and `RootFallback`, plus opaque base backing on `CustomToast`.
 - Cleanup of undefined tokens, raw Tailwind palette leaks, and chrome emojis across `apps/web` and `libs/ui`.
 - 1-frame `.theme-switching` transition freeze in `ThemeProvider` and replacement of all 17 `transition-all` declarations with explicit compositor/color transitions.
+
+---
+
+## [DSM-00133] SteamCMD Workshop Mod Downloading, Progress Streaming, and `.bikey` Distribution (Phase 2)
+
+- **Type**: `Epic`
+- **Priority**: `P2 (Medium)`
+- **Status**: `DONE`
+- **Dependencies**: `DSM-00334–DSM-00339, DSM-00371–DSM-00375`
+
+### Summary
+
+Extend `/mods` from catalog & load-order management into automated SteamCMD Workshop binary downloading, async task queue execution with live SSE `task.progress` streaming, and automated `.bikey` public key extraction/symlinking into the active DayZ server `keys/` directory with orphan key cleanup.
+
+### Delivered Capabilities
+
+- Headless SteamCMD `+workshop_download_item` runner and async background task queue integration.
+- Real-time SSE progress streaming into `/mods` rows and global task indicator.
+- Automated `.bikey` signature distribution and orphan key cleanup on mod disable/uninstall.
 
 ---
 

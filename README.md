@@ -10,7 +10,7 @@ Running a DayZ server usually means juggling batch scripts, editing large config
 
 > **This repository is Aegis CE**, the community edition: the core console and the module mechanism, with no feature module. The running app shows the name.
 
-> **Status: early development.** Aegis is not ready for production use. Part of the console is built, part is a placeholder page, and part is planned. This README says which is which.
+> **Status: early development.** Aegis is not ready for production use. Most of the console is built. A few pages are still placeholders, and some features are planned. This README says which is which.
 
 ## Table of Contents
 
@@ -165,9 +165,8 @@ Below 1024 px the sidebar moves into a menu.
 
 These are planned. Some pages exist in the console as placeholders.
 
-- Download and update of the game server and of mods with SteamCMD, and `.bikey` key handling
 - Operator accounts and the audit log
-- Backups and restore of the server
+- Restore of a server from a backup, backup download and server wipe
 - Installer packages, services (Windows and systemd), and in-app updates
 - More languages (Polish, German, Italian and French)
 
