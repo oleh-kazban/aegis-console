@@ -45,7 +45,7 @@ export const shellUkUA = {
     loadFailedReason: 'Не вдалося завантажити сервери, тому ці сторінки недоступні',
     mobileNavigation: 'Мобільна навігація',
     primaryNavigation: 'Основна навігація',
-    homeLink: 'Панель керування консолі Aegis',
+    homeLink: 'Панель керування консолі Aegis {{edition}}',
     logoSubtitle: 'КОНСОЛЬ',
     closeNavigation: 'Закрити навігацію',
   },
@@ -141,7 +141,7 @@ export const shellUkUA = {
     copyFailedStatus: 'Не вдалося скопіювати подробиці',
   },
   crash: {
-    documentTitle: 'Щось пішло не так · Aegis',
+    documentTitle: 'Щось пішло не так · Aegis {{edition}}',
     label: 'ПОМИЛКА',
     title: 'Щось пішло не так',
     descriptionRetry:

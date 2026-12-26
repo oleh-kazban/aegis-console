@@ -26,7 +26,7 @@ export const authEnUS = {
       'First start of Aegis? Sign in with the setup credentials from the file setup-credentials.txt. The server console shows where it is saved.',
   },
   setup: {
-    documentTitle: 'Create root account - Aegis',
+    documentTitle: 'Create root account - Aegis {{edition}}',
     eyebrow: 'FIRST-TIME SETUP',
     title: 'Create the root account',
     subtitle: 'This account owns this Aegis installation. You can add other administrators later.',

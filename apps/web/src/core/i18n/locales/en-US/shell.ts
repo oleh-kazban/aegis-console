@@ -45,7 +45,7 @@ export const shellEnUS = {
     loadFailedReason: 'Servers could not be loaded, so these pages are unavailable',
     mobileNavigation: 'Mobile Navigation',
     primaryNavigation: 'Primary Navigation',
-    homeLink: 'Aegis Console Dashboard',
+    homeLink: 'Aegis {{edition}} Console Dashboard',
     logoSubtitle: 'CONSOLE',
     closeNavigation: 'Close navigation',
   },
@@ -140,7 +140,7 @@ export const shellEnUS = {
     copyFailedStatus: 'Could not copy the details',
   },
   crash: {
-    documentTitle: 'Something went wrong · Aegis',
+    documentTitle: 'Something went wrong · Aegis {{edition}}',
     label: 'ERROR',
     title: 'Something went wrong',
     descriptionRetry: 'The console hit an unexpected problem. Try again, or reload the console.',

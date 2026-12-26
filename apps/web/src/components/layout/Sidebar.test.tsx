@@ -2,11 +2,12 @@ import type { ReactNode } from 'react';
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
   APPLIANCE_NAVIGATION_SECTIONS,
   FeatureFlagsProvider,
+  i18n,
   SERVER_NAVIGATION_SECTIONS,
   useLayoutStore,
   USER_NAVIGATION_SECTIONS,
@@ -16,6 +17,18 @@ import { authStorage } from '@aegis/web/features/auth/auth.storage';
 import type { AuthUser } from '@aegis/web/features/auth/auth.types';
 
 import { Sidebar } from './Sidebar';
+
+const edition = vi.hoisted(() => ({ name: 'CE' }));
+
+// A getter, so that one test can show what a build with another name renders.
+vi.mock('../../core/edition', () => ({
+  get EDITION() {
+    return edition.name;
+  },
+  get PRODUCT_NAME() {
+    return `Aegis ${edition.name}`;
+  },
+}));
 
 const mockLocation = { pathname: '/dashboard' };
 
@@ -624,7 +637,7 @@ describe('Sidebar', () => {
       expect(mobileDrawer).toBeInTheDocument();
 
       const brandLink = within(mobileDrawer as HTMLElement).getByRole('link', {
-        name: 'Aegis Console Dashboard',
+        name: 'Aegis CE Console Dashboard',
       });
       expect(brandLink).toBeInTheDocument();
       expect(brandLink).toHaveAttribute('href', '/dashboard');
@@ -647,7 +660,7 @@ describe('Sidebar', () => {
     expect(desktopSidebar).toBeInTheDocument();
 
     const brandLink = within(desktopSidebar as HTMLElement).getByRole('link', {
-      name: 'Aegis Console Dashboard',
+      name: 'Aegis CE Console Dashboard',
     });
     expect(brandLink).toBeInTheDocument();
     expect(brandLink).toHaveAttribute('href', '/dashboard');
@@ -657,5 +670,38 @@ describe('Sidebar', () => {
     expect(logoSvg).toBeInTheDocument();
     expect(logoSvg).toHaveClass('animate-on-hover');
     expect(logoSvg).not.toHaveClass('is-loading');
+  });
+
+  describe('edition name in the logo', () => {
+    afterEach(async () => {
+      edition.name = 'CE';
+      await i18n.changeLanguage('en-US');
+    });
+
+    it.each([
+      ['en-US', 'CE', 'Aegis CE Console Dashboard', 'CONSOLE'],
+      ['uk-UA', 'CE', 'Панель керування консолі Aegis CE', 'КОНСОЛЬ'],
+      ['en-US', 'Lab', 'Aegis Lab Console Dashboard', 'CONSOLE'],
+      ['uk-UA', 'Lab', 'Панель керування консолі Aegis Lab', 'КОНСОЛЬ'],
+    ])(
+      'shows it beside AEGIS in the rail and the drawer (%s, %s)',
+      async (language, name, linkName, subtitle) => {
+        edition.name = name;
+        await i18n.changeLanguage(language);
+
+        const { container } = renderSidebar();
+        act(() => useLayoutStore.getState().openMobileSidebar());
+
+        for (const id of ['#app-sidebar', '#mobile-sidebar']) {
+          const link = within(container.querySelector(id) as HTMLElement).getByRole('link', {
+            name: linkName,
+          });
+          const nameLine = within(link).getByText('AEGIS').parentElement;
+          expect(within(link).getByText(name).parentElement).toBe(nameLine);
+          expect(nameLine).toHaveClass('whitespace-nowrap');
+          expect(within(link).getByText(subtitle)).toBeInTheDocument();
+        }
+      },
+    );
   });
 });

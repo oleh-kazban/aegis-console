@@ -4,8 +4,12 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import { defineConfig } from 'vite';
 
+import { readEdition } from '../../scripts/modules.ts';
+
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const workspaceRoot = path.resolve(__dirname, '../..');
+// Fills `index.html` and `core/edition.ts`. Set here so the name comes only from a module list.
+process.env.VITE_AEGIS_EDITION = readEdition(workspaceRoot);
 
 export default defineConfig({
   root: __dirname,

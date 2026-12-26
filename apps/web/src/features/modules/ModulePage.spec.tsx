@@ -84,7 +84,7 @@ describe('an active module page', () => {
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
     expect(screen.getByText(`Patrol routes body for ${A}, mounted for ${A}`)).toBeInTheDocument();
     expect(breadcrumb()).toHaveTextContent('Patrol routes');
-    await waitFor(() => expect(document.title).toBe('Patrol routes · Alpha server · Aegis'));
+    await waitFor(() => expect(document.title).toBe('Patrol routes · Alpha server · Aegis CE'));
     expect(history.location.search).toContain(A);
     expect(history.location.pathname).toBe('/modules/fake-patrol/routes');
   });
@@ -113,7 +113,7 @@ describe('an active module page', () => {
     expect(await screen.findByRole('navigation', { name: /навігаційн|шлях/i })).toHaveTextContent(
       'Маршрути',
     );
-    await waitFor(() => expect(document.title).toBe('Маршрути · Alpha server · Aegis'));
+    await waitFor(() => expect(document.title).toBe('Маршрути · Alpha server · Aegis CE'));
   });
 
   it('does not leave on a stale cached inactive state while it refetches', async () => {
@@ -218,7 +218,7 @@ describe('switching between pages of a module', () => {
     expect(await heading('Patrol setup')).toBeInTheDocument();
     expect(screen.getByRole('textbox', { name: 'Patrol setup note' })).toHaveValue('');
     expect(breadcrumb()).toHaveTextContent('Patrol setup');
-    await waitFor(() => expect(document.title).toBe('Patrol setup · Alpha server · Aegis'));
+    await waitFor(() => expect(document.title).toBe('Patrol setup · Alpha server · Aegis CE'));
   });
 });
 

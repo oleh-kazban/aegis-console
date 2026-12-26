@@ -1,11 +1,27 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { i18n } from '@aegis/web/core';
+
 import { RootErrorFallback, RootLoader, RouteErrorFallback } from './RootFallback';
 
+const edition = vi.hoisted(() => ({ name: 'CE' }));
+
+// A getter, so that one test can show what a build with another name renders.
+vi.mock('../../core/edition', () => ({
+  get EDITION() {
+    return edition.name;
+  },
+  get PRODUCT_NAME() {
+    return `Aegis ${edition.name}`;
+  },
+}));
+
 describe('RootFallback Components', () => {
-  afterEach(() => {
+  afterEach(async () => {
     document.title = '';
+    edition.name = 'CE';
+    await i18n.changeLanguage('en-US');
   });
 
   it('renders RootLoader with accessible testid and animation', () => {
@@ -98,8 +114,22 @@ describe('RootFallback Components', () => {
   it('sets the tab title and restores it on unmount', () => {
     document.title = 'Before';
     const { unmount } = render(<RootErrorFallback error={new Error('x')} />);
-    expect(document.title).toBe('Something went wrong · Aegis');
+    expect(document.title).toBe('Something went wrong · Aegis CE');
     unmount();
     expect(document.title).toBe('Before');
+  });
+
+  it.each([
+    ['en-US', 'CE', 'Something went wrong · Aegis CE'],
+    ['uk-UA', 'CE', 'Щось пішло не так · Aegis CE'],
+    ['en-US', 'Lab', 'Something went wrong · Aegis Lab'],
+    ['uk-UA', 'Lab', 'Щось пішло не так · Aegis Lab'],
+  ])('ends the %s tab title in the edition name %s', async (language, name, title) => {
+    edition.name = name;
+    await i18n.changeLanguage(language);
+
+    render(<RootErrorFallback error={new Error('x')} />);
+
+    expect(document.title).toBe(title);
   });
 });

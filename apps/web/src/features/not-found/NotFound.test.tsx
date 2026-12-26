@@ -120,9 +120,9 @@ describe('NotFound', () => {
     expect(shellUkUA.notFound.pathLabel).toBe('Шлях');
   });
 
-  it('sets the tab title to "Page not found · Aegis"', () => {
+  it('sets the tab title to "Page not found · Aegis CE"', () => {
     renderNotFound(true);
-    expect(document.title).toBe('Page not found · Aegis');
+    expect(document.title).toBe('Page not found · Aegis CE');
   });
 
   it('sends a signed-out user to /sign-in', () => {

@@ -30,6 +30,10 @@ describe('Pre-Bootstrap Animated Splash Screen (DSM-00101 & DSM-00102)', () => {
   });
 
   describe('Static Structure Contract & Synchronous Head Script', () => {
+    it('has a title before load that the build fills with the edition name', () => {
+      expect(parsedDoc.title).toBe('Aegis %VITE_AEGIS_EDITION%');
+    });
+
     it('contains an inline <script> block immediately before <style> in <head>', () => {
       expect(scriptElement).not.toBeNull();
       expect(styleElement).not.toBeNull();

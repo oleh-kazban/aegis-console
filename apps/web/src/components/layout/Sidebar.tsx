@@ -16,6 +16,7 @@ import {
 } from '@aegis/web/core';
 
 // Direct path: keeps the mocks of the core barrel working.
+import { EDITION } from '../../core/edition';
 import { hasModules, moduleMenuItems } from '../../core/modules/module-registry';
 
 import { Logo } from './Logo';
@@ -274,13 +275,18 @@ export function Sidebar() {
               <Link
                 to="/dashboard"
                 onClick={closeMobileSidebar}
-                aria-label={t('shell.sidebar.homeLink')}
+                aria-label={t('shell.sidebar.homeLink', { edition: EDITION })}
                 className="flex items-center gap-2.5 cursor-pointer select-none"
               >
                 <Logo className="w-7.5 h-7.75 shrink-0" animateOnHover />
                 <div className="flex flex-col leading-none">
-                  <span className="font-semibold text-logo tracking-tight text-[var(--color-text-main)]">
-                    AEGIS
+                  <span className="flex items-baseline gap-x-1 whitespace-nowrap">
+                    <span className="font-semibold text-logo tracking-tight text-[var(--color-text-main)]">
+                      AEGIS
+                    </span>
+                    <span className="text-micro font-semibold tracking-tight uppercase text-[var(--color-text-main)]">
+                      {EDITION}
+                    </span>
                   </span>
                   {/* eslint-disable-next-line aegis/no-arbitrary-value -- logo subtitle letter spacing, no token */}
                   <span className="text-logo-sub font-semibold tracking-[0.25em] text-[var(--color-text-muted)] mt-0.5">
@@ -320,13 +326,18 @@ export function Sidebar() {
       >
         <Link
           to="/dashboard"
-          aria-label={t('shell.sidebar.homeLink')}
+          aria-label={t('shell.sidebar.homeLink', { edition: EDITION })}
           className="flex items-center gap-2.5 px-1 py-1 mb-5 cursor-pointer select-none"
         >
           <Logo className="w-7.5 h-7.75 shrink-0" animateOnHover />
           <div className="flex flex-col leading-none">
-            <span className="font-semibold text-logo tracking-tight text-[var(--color-text-main)]">
-              AEGIS
+            <span className="flex items-baseline gap-x-1 whitespace-nowrap">
+              <span className="font-semibold text-logo tracking-tight text-[var(--color-text-main)]">
+                AEGIS
+              </span>
+              <span className="text-micro font-semibold tracking-tight uppercase text-[var(--color-text-main)]">
+                {EDITION}
+              </span>
             </span>
             {/* eslint-disable-next-line aegis/no-arbitrary-value -- logo subtitle letter spacing, no token */}
             <span className="text-logo-sub font-semibold tracking-[0.25em] text-[var(--color-text-muted)] mt-0.5">

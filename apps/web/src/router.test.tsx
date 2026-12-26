@@ -223,8 +223,8 @@ describe('Router Topology & Navigation', () => {
         // ROUTE_BREADCRUMBS holds dictionary keys; the title shows the English text.
         const text = i18n.t(label);
         const expected = isServerRoute(path)
-          ? `${text} · ${server.name} · Aegis`
-          : `${text} · Aegis`;
+          ? `${text} · ${server.name} · Aegis CE`
+          : `${text} · Aegis CE`;
         await waitFor(() => {
           expect(document.title).toBe(expected);
         });
@@ -236,15 +236,15 @@ describe('Router Topology & Navigation', () => {
       renderRoute('/dashboard', mockAdminAuth);
 
       await waitFor(() => {
-        expect(document.title).toBe('Dashboard · Aegis');
+        expect(document.title).toBe('Dashboard · Aegis CE');
       });
     });
 
-    it('titles the sign-in page "Sign in · Aegis"', async () => {
+    it('titles the sign-in page "Sign in · Aegis CE"', async () => {
       renderRoute('/sign-in', mockGuestAuth);
 
       await waitFor(() => {
-        expect(document.title).toBe('Sign in · Aegis');
+        expect(document.title).toBe('Sign in · Aegis CE');
       });
     });
 
@@ -263,12 +263,12 @@ describe('Router Topology & Navigation', () => {
       expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
       expect(screen.getByRole('navigation', { name: 'Breadcrumb' })).toBeInTheDocument();
       await waitFor(() => {
-        expect(document.title).toBe('Page not found · Aegis');
+        expect(document.title).toBe('Page not found · Aegis CE');
       });
       // The server list arrives after the first render: neither the title nor the URL may change.
       await waitFor(() => expect(apiClient.servers.list).toHaveBeenCalled());
       await new Promise(resolve => setTimeout(resolve, 100));
-      expect(document.title).toBe('Page not found · Aegis');
+      expect(document.title).toBe('Page not found · Aegis CE');
       expect(history.location.pathname).toBe('/no-such-page');
       expect(history.location.search).toBe('');
     });

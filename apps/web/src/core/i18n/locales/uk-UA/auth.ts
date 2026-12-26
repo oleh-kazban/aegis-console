@@ -26,7 +26,7 @@ export const authUkUA = {
       'Перший запуск Aegis? Увійдіть з обліковими даними налаштування з файлу setup-credentials.txt. Консоль сервера показує, де його збережено.',
   },
   setup: {
-    documentTitle: 'Створення облікового запису root – Aegis',
+    documentTitle: 'Створення облікового запису root – Aegis {{edition}}',
     eyebrow: 'ПЕРШЕ НАЛАШТУВАННЯ',
     title: 'Створіть обліковий запис root',
     subtitle:
