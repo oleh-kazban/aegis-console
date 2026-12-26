@@ -6,7 +6,7 @@
 
 Running a DayZ server usually means juggling batch scripts, editing large config files by hand, and hoping a missing bracket does not break the server. When a server crashes at 2 AM or a mod update quietly breaks compatibility, you dig through raw log files to find out why.
 
-**Aegis** is a self-hosted web console for administering DayZ Dedicated Servers, on Windows x64 and Linux x64. It runs on the same machine as the game server, supervises the process, edits its configuration safely, and manages Steam Workshop mods — with built-in support for **DayZ Expansion** and **Terje** mods. It is built on four pillars: security, consistency, comfort for the people who run servers, and a modern interface.
+**Aegis** is a self-hosted web console for administering DayZ Dedicated Servers, on Windows x64 and Linux x64. It runs on the same machine as the game server, supervises the process, edits its configuration safely, and manages Steam Workshop mods. It is built on four pillars: security, consistency, comfort for the people who run servers, and a modern interface.
 
 > **This repository is Aegis CE**, the community edition: the core console and the module mechanism, with no feature module. The running app shows the name.
 
@@ -19,7 +19,7 @@ Running a DayZ server usually means juggling batch scripts, editing large config
 - [Responsive layout](#responsive-layout)
 - [What is not built yet](#what-is-not-built-yet)
 - [Modules](#modules)
-- [Companion tools](#companion-tools)
+- [Aegis Pro](#aegis-pro)
 - [Documentation](#documentation)
 - [How it works](#how-it-works)
 - [Technical Stack](#technical-stack)
@@ -166,10 +166,8 @@ Below 1024 px the sidebar moves into a menu.
 These are planned. Some pages exist in the console as placeholders.
 
 - Download and update of the game server and of mods with SteamCMD, and `.bikey` key handling
-- The `types.xml` economy workbench
-- Telemetry history and charts (current CPU and memory are on the dashboard)
 - Operator accounts and the audit log
-- Backups and restore of the server, Discord notifications
+- Backups and restore of the server
 - Installer packages, services (Windows and systemd), and in-app updates
 - More languages (Polish, German, Italian and French)
 
@@ -188,9 +186,19 @@ Aegis Pro is Aegis CE plus the modules below. Their code is not part of this rep
 | World map    | **Tactical map:** player positions, combat and death events, and mission overlays such as world events and spawn points, on the terrain of your server's map. Positions come from the admin log, or live from the optional [Aegis Telemetry Mod](#companion-tools), which also reports vehicles.<br>**Loot heatmap:** where the central economy can spawn loot, filtered by item, category and usage, with items that never spawn and gas zones.<br>**Map packs:** import maps made with [Aegis Map Packer](#companion-tools). Maps are not bundled. |
 | Expansion AI | Tactical map layers for DayZ Expansion AI: patrols, dynamic gas zone AI and roaming areas. It needs the Expansion AI addon on the server.                                                                                                                                                                                                                                                                                                                                                                                                            |
 
----
+### Tactical map
 
-## Companion tools
+See where your players are and where they fought, on the terrain of your own server, with the mission's world events and player spawn points as overlays you can switch. Search for a player, measure a distance, or copy the coordinates under the cursor.
+
+![The tactical map of Chernarus with named player positions, a 1 km grid and the player list](docs/screenshots/tactical-map.jpg)
+
+### Loot heatmap
+
+Check your loot economy before your players do. Search for an item to see the buildings where it can spawn, narrow the map by category and usage, list the items that never spawn, and lay the gas zones on top.
+
+![The loot heatmap of Chernarus showing the spawn places of the AKM, with the item finder and filters](docs/screenshots/loot-heatmap.jpg)
+
+### Companion tools
 
 Optional standalone repositories that extend Aegis Console without bundling copyrighted game assets or requiring players to download extra mods:
 

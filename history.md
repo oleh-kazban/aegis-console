@@ -4,6 +4,23 @@ This document records all completed product backlog items and operational featur
 
 ---
 
+## [DSM-00400] Community edition cleanup
+
+- **Type**: `Task`
+- **Priority**: `P1 (High)`
+- **Status**: `DONE`
+- **Dependencies**: `DSM-00399`
+
+### Summary
+
+This repository contains the core and the module mechanism only. Requirements and design: the community edition document in docs/product, AC-1 to AC-3.
+
+### Delivered Capabilities
+
+Empty build list, removal of the placeholder pages and flags of leaving features, fixture-based mechanism tests, README and documents.
+
+---
+
 ## [DSM-00399] Move the world and expansion-ai modules to the private module repository
 
 - **Type**: `Task`

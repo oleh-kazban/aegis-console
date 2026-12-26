@@ -2,7 +2,7 @@
 
 |              |                                                                  |
 | :----------- | :--------------------------------------------------------------- |
-| **Status**   | Accepted by the owner. Delivery steps 1 to 3 are built           |
+| **Status**   | Accepted by the owner. Delivery steps 1 to 4 are built           |
 | **Verified** | Against the code and a local Expansion Bundle server, 2026-12-24 |
 | **Audience** | Maintainers and AI agents                                        |
 
@@ -41,8 +41,8 @@ D6 is the one exception to D2. Without it an operator cannot turn a module back 
 
 - The module mechanism: manifest, build list, detection, per-server state, server and web gates.
 - The settings page (D6).
-- The module `expansion-ai`. It owns the existing AI map layers: AI Patrols, Dynamic Gas AI and AI Roaming.
-- The module `world`, added by [community edition](community-edition.md) step 2. It owns the tactical map, loot heatmap and map packs, requires no addon, and keeps the packs in `<dataDir>/maps`.
+- The module `expansion-ai`. It owns the existing AI map layers: AI Patrols, Dynamic Gas AI and AI Roaming. Its code is in the private module repository.
+- The module `world`, added by [community edition](community-edition.md) step 2. It owns the tactical map, loot heatmap and map packs, requires no addon, and keeps the packs in `<dataDir>/maps`. Its code is in the private module repository.
 
 **Not in the first version**
 

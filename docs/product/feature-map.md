@@ -72,7 +72,7 @@ This map answers one question: what works today, and what does not. Statuses com
 | Shared SSE subscription               | `DSM-00115` (1 of 3 done)  | Partial     | Event replay after reconnect is planned                                                                                                                                                                                                             |
 | Server logs: RPT, ADM, script, crash  | `DSM-00117`                | Built       | `/logs/rpt`, `/logs/adm`, `/logs/script`, `/logs/crash`: live tail, whole-file search, severity filters, issues summary, structured ADM events, downloads                                                                                           |
 | Log rotation, archiving and retention | `DSM-00381` to `DSM-00389` | Built       | Card on `/maintenance`: policy, dry run, manual and automatic cleanup, download, restore and delete of archives                                                                                                                                     |
-| Host and process telemetry, history   | `DSM-00122`, `DSM-00139`   | Partial     | Process and host CPU and memory are sampled and pushed live, the host also while the server is stopped (`DSM-00177` to `DSM-00179`). History, a selectable interval and the `/system` charts are not built                                          |
+| Host and process telemetry, history   | `DSM-00122`                | Partial     | Process and host CPU and memory are sampled and pushed live, the host also while the server is stopped (`DSM-00177` to `DSM-00179`). History and a selectable interval are not built                                                                |
 | Audit trail                           | -                          | Placeholder | `/audit`. No backlog epic found; see the open questions                                                                                                                                                                                             |
 
 ## Operations
@@ -85,28 +85,17 @@ This map answers one question: what works today, and what does not. Statuses com
 | Scheduled in-game broadcasts               | `DSM-00149` | Planned     |                                                                                                                                                                              |
 | Automation page                            | -           | Placeholder | `/settings/automation`                                                                                                                                                       |
 
-## Economy and world
-
-| Capability                 | PBI         | Status      | Notes                                                                                                                                                                  |
-| :------------------------- | :---------- | :---------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `types.xml` workbench      | `DSM-00120` | Placeholder | `/economy/types`, behind the `economyWorkbench` flag                                                                                                                   |
-| `cfgspawnabletypes` editor | `DSM-00120` | Placeholder | `/economy/cfgspawnabletypes`                                                                                                                                           |
-| World map (tactical map)   | `DSM-00141` | Built       | `/modules/world/map` (module `world`, not in this repository): imported map packs, player positions from the ADM log or the telemetry mod, mission overlays, measuring |
-| Loot heatmap               | `DSM-00142` | Built       | `/modules/world/loot` (module `world`, not in this repository): spawn density, item finder, category and usage filters, zero-spawn items, gas zones                    |
-
 ## Integrations and appliance
 
-| Capability                                | PBI         | Status      | Notes                                                       |
-| :---------------------------------------- | :---------- | :---------- | :---------------------------------------------------------- |
-| Discord webhooks                          | `DSM-00143` | Placeholder | `/settings/discord`, behind the `discordNotifications` flag |
-| Discord bot                               | `DSM-00148` | Planned     |                                                             |
-| Packaging, services (WinSW, systemd), CLI | `DSM-00144` | Planned     |                                                             |
-| In-app self-update                        | `DSM-00145` | Planned     |                                                             |
-| Application settings page                 | -           | Placeholder | `/settings/app`                                             |
+| Capability                                | PBI         | Status      | Notes           |
+| :---------------------------------------- | :---------- | :---------- | :-------------- |
+| Packaging, services (WinSW, systemd), CLI | `DSM-00144` | Planned     |                 |
+| In-app self-update                        | `DSM-00145` | Planned     |                 |
+| Application settings page                 | -           | Placeholder | `/settings/app` |
 
 ## Totals
 
-The backlog holds 267 items: 93 `DONE`, 4 `TODO`, 1 `CANCELLED`, and 169 `BACKLOG`. Several epics and stories that are built, such as the log pages and the world pages, are still marked `BACKLOG` there.
+The backlog holds 227 items: 109 `DONE`, 4 `TODO`, 1 `CANCELLED`, and 113 `BACKLOG`. Several epics and stories that are built, such as the log pages, are still marked `BACKLOG` there.
 
 ## Open questions
 

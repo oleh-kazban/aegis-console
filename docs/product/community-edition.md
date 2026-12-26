@@ -2,8 +2,8 @@
 
 |              |                                              |
 | :----------- | :------------------------------------------- |
-| **Status**   | Accepted by the owner. Steps 1 to 3 built    |
-| **Verified** | Current state checked in the code 2026-12-25 |
+| **Status**   | Accepted by the owner. Steps 1 to 4 built    |
+| **Verified** | Current state checked in the code 2026-12-26 |
 | **Audience** | Maintainers and AI agents                    |
 
 Builds on [modularity](modularity.md).
@@ -22,15 +22,15 @@ This repository is the community edition (CE). It contains the core and the modu
 | Maintenance, backups, server and Steam settings | Discord notifications                                   |
 | Module mechanism and the Modules page           | `types.xml` and `cfgspawnabletypes` workbenches         |
 
-Current state of what leaves:
+What happened to each leaving feature:
 
-| Feature               | In the code today                                                                     | Action            |
-| :-------------------- | :------------------------------------------------------------------------------------ | :---------------- |
-| Map and loot heatmap  | Built. About 5,600 lines of server and web code, plus contracts, client and strings   | Move to a module  |
-| Expansion map layers  | Parsers inside the map server code; `expansion-ai` owns three layer ids in a manifest | Move with the map |
-| Telemetry page        | Placeholder page                                                                      | Delete            |
-| Discord notifications | Placeholder page and the `discordNotifications` flag                                  | Delete            |
-| Workbenches           | Two placeholder pages and the `economyWorkbench` flag                                 | Delete            |
+| Feature               | Before the split                                     | Now                                             |
+| :-------------------- | :--------------------------------------------------- | :---------------------------------------------- |
+| Map and loot heatmap  | Built in core                                        | Moved to the `world` module, private repository |
+| Expansion map layers  | Parsers in the map code, three layer ids in a module | Moved with the map and `expansion-ai`           |
+| Telemetry page        | Placeholder page                                     | Deleted                                         |
+| Discord notifications | Placeholder page and a feature flag                  | Deleted                                         |
+| Workbenches           | Two placeholder pages and a feature flag             | Deleted                                         |
 
 A deleted placeholder becomes a module when its feature is built. There is nothing to move for it now.
 
@@ -46,7 +46,7 @@ Code already published on `master` stays in the public history. The split applie
 
 ## 3. Acceptance criteria
 
-- AC-1: A CE build has no tactical map, loot heatmap, map pack, Expansion, Telemetry, Discord or workbench menu item, page, API route, string or bundled code.
+- AC-1: A CE build has no tactical map, loot heatmap, map pack, Expansion, Telemetry, Discord or workbench menu item, page, API route, string or bundled code. One exception: the module mechanism keeps the menu section titles "World" and "Expansion". A section with no item is hidden.
 - AC-2: A CE build has every core feature working as before, the dashboard cards included.
 - AC-3: A CE build passes type check, lint, tests and coverage with no private repository present.
 - AC-4: A build that lists the `world` module has the tactical map, loot heatmap and map pack import with the same behaviour as today.

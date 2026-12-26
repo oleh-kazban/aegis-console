@@ -1,7 +1,7 @@
 # Product Backlog: DayZ Server Manager (`DSM`)
 
 > **Project Acronym:** `DSM`
-> **Last Updated:** `2026-12-25`
+> **Last Updated:** `2026-12-26`
 > **Next Available ID:** `DSM-00401`
 
 ---
@@ -29,7 +29,6 @@
 | `DSM-00117` | Real-Time Streaming Logs and Combat Forensics Console (Epic)                             | `Epic`  | `P1 (High)`     | `BACKLOG`   | `DSM-00206`–`DSM-00213`                                         |
 | `DSM-00118` | Scoped Server Backups, Snapshots, and Controlled Wipe Engine (Epic)                      | `Epic`  | `P1 (High)`     | `BACKLOG`   | `DSM-00214`–`DSM-00221`                                         |
 | `DSM-00119` | Steam Workshop Mod Management, Load Order, and Key Distribution (Phase 1)                | `Story` | `P1 (High)`     | `DONE`      | `DSM-00105`, `DSM-00126`                                        |
-| `DSM-00120` | Central Economy XML Workbench and Schema Validator (Epic)                                | `Epic`  | `P1 (High)`     | `BACKLOG`   | `DSM-00222`–`DSM-00231`                                         |
 | `DSM-00121` | Static Documentation Pipeline, FAQ Modal, and Release History Integration                | `Story` | `P1 (High)`     | `DONE`      | `DSM-00104`, `DSM-00105`                                        |
 | `DSM-00122` | OS-Agnostic Hardware Resource Telemetry and Adaptive Sampling Windows (Epic)             | `Epic`  | `P1 (High)`     | `BACKLOG`   | `DSM-00176`–`DSM-00183`                                         |
 | `DSM-00123` | Server Filesystem Inspector and Mission Discovery Service                                | `Story` | `P1 (High)`     | `DONE`      | `DSM-00104`                                                     |
@@ -48,19 +47,14 @@
 | `DSM-00136` | Shared CodeMirror 6 `CodeEditor` with Inline Diagnostics and Read-Only Ranges            | `Story` | `P1 (High)`     | `DONE`      | `DSM-00105`                                                     |
 | `DSM-00137` | Form UX Conventions: Change-Aware Save, Submit-Time Validation, Result Toasts            | `Story` | `P1 (High)`     | `DONE`      | `DSM-00105`, `DSM-00108`                                        |
 | `DSM-00138` | Unsaved-Changes Navigation Guard for Create/Update Forms                                 | `Story` | `P2 (Medium)`   | `DONE`      | `DSM-00137`                                                     |
-| `DSM-00139` | Interactive System Telemetry Workbench and Historical Performance Analytics (Epic)       | `Epic`  | `P1 (High)`     | `BACKLOG`   | `DSM-00232`–`DSM-00238`                                         |
 | `DSM-00140` | Server Maintenance Operations, Automated Restart Scheduler, and Join Locks (Epic)        | `Epic`  | `P1 (High)`     | `BACKLOG`   | `DSM-00239`–`DSM-00246`                                         |
-| `DSM-00141` | Tactical GIS Interactive World Map and Real-Time Entity Tracking (Epic)                  | `Epic`  | `P2 (Medium)`   | `BACKLOG`   | `DSM-00247`–`DSM-00255`                                         |
-| `DSM-00142` | Central Economy Spatial Loot Distribution and Zone Heatmap (Epic)                        | `Epic`  | `P2 (Medium)`   | `BACKLOG`   | `DSM-00256`–`DSM-00261`                                         |
-| `DSM-00143` | Multi-Channel Discord Webhooks and Event Dispatcher (Epic)                               | `Epic`  | `P1 (High)`     | `BACKLOG`   | `DSM-00262`–`DSM-00270`                                         |
 | `DSM-00144` | Cross-Platform Appliance Packaging, Daemon Services (WinSW/systemd), CLI (Epic)          | `Epic`  | `P0 (Critical)` | `BACKLOG`   | `DSM-00271`–`DSM-00276`                                         |
 | `DSM-00145` | Staged Blue-Green In-App Self-Updater with Heartbeat Reconnection Protocol (Epic)        | `Epic`  | `P1 (High)`     | `BACKLOG`   | `DSM-00277`–`DSM-00284`                                         |
 | `DSM-00146` | Automated DayZ Server Clean Installation Wizard & Path Scaffolding (Epic)                | `Epic`  | `P1 (High)`     | `BACKLOG`   | `DSM-00285`–`DSM-00287`                                         |
 | `DSM-00147` | Host Port Allocation, Socket Availability Probe, and NAT Reachability Checker (Epic)     | `Epic`  | `P2 (Medium)`   | `BACKLOG`   | `DSM-00288`–`DSM-00290`                                         |
-| `DSM-00148` | Bidirectional Discord Bot with Role-Guarded Slash Command Execution (Epic)               | `Epic`  | `P2 (Medium)`   | `BACKLOG`   | `DSM-00291`–`DSM-00297`                                         |
 | `DSM-00149` | Scheduled RCON In-Game Chat Broadcast and Periodic Message Announcer (Epic)              | `Epic`  | `P2 (Medium)`   | `BACKLOG`   | `DSM-00298`–`DSM-00300`                                         |
 | `DSM-00150` | Tebex / Custom Storefront Integration and Automated VIP Priority Queue Billing (Epic)    | `Epic`  | `P2 (Medium)`   | `BACKLOG`   | `DSM-00301`–`DSM-00306`                                         |
-| `DSM-00152` | AI-Powered Crash Diagnostics, Error Forensics, and Natural Language Economy (Epic)       | `Epic`  | `P2 (Medium)`   | `BACKLOG`   | `DSM-00311`–`DSM-00315`                                         |
+| `DSM-00152` | AI-Powered Crash Diagnostics, Error Forensics, and Natural Language Economy (Epic)       | `Epic`  | `P2 (Medium)`   | `BACKLOG`   | `DSM-00311`–`DSM-00313`, `DSM-00315`                            |
 | `DSM-00159` | SteamCMD Dependency Health: Auto-Detect, Guided Install, and Graceful Degradation (Epic) | `Epic`  | `P1 (High)`     | `BACKLOG`   | `DSM-00340`–`DSM-00347`                                         |
 | `DSM-00160` | ProcessManager Platform Adapter (Windows Process Tree / Linux Process Groups)            | `Story` | `P1 (High)`     | `DONE`      | `DSM-00104`                                                     |
 | `DSM-00161` | BattlEye RCON packet codec and login handshake                                           | `Story` | `P1 (High)`     | `DONE`      | `DSM-00104`                                                     |
@@ -124,23 +118,6 @@
 | `DSM-00219` | Restore a persistence backup                                                             | `Story` | `P1 (High)`     | `BACKLOG`   | `DSM-00215`                                                     |
 | `DSM-00220` | Keep only the last N backups per server                                                  | `Story` | `P3 (Low)`      | `BACKLOG`   | `DSM-00217`                                                     |
 | `DSM-00221` | Wipe server persistence with keyword confirmation                                        | `Story` | `P1 (High)`     | `BACKLOG`   | `DSM-00214`                                                     |
-| `DSM-00222` | Spike: parse and edit a large types.xml in a Web Worker without losing formatting        | `Spike` | `P1 (High)`     | `BACKLOG`   | `None`                                                          |
-| `DSM-00223` | View types.xml in a read-only editor                                                     | `Story` | `P1 (High)`     | `BACKLOG`   | `DSM-00123`, `DSM-00136`                                        |
-| `DSM-00224` | Edit and save types.xml in the raw editor                                                | `Story` | `P1 (High)`     | `BACKLOG`   | `DSM-00223`, `DSM-00391`                                        |
-| `DSM-00225` | Virtualised rows for the Table component                                                 | `Task`  | `P1 (High)`     | `BACKLOG`   | `None`                                                          |
-| `DSM-00226` | Browse types.xml as a virtualised table                                                  | `Story` | `P1 (High)`     | `BACKLOG`   | `DSM-00222`, `DSM-00223`, `DSM-00225`                           |
-| `DSM-00227` | Filter types by name, category, usage and tier                                           | `Story` | `P2 (Medium)`   | `BACKLOG`   | `DSM-00226`                                                     |
-| `DSM-00228` | Edit one type's values from the table                                                    | `Story` | `P2 (Medium)`   | `BACKLOG`   | `DSM-00226`, `DSM-00224`                                        |
-| `DSM-00229` | Batch-edit nominal, min and lifetime for selected types                                  | `Story` | `P2 (Medium)`   | `BACKLOG`   | `DSM-00228`                                                     |
-| `DSM-00230` | Validate types.xml values and references                                                 | `Story` | `P2 (Medium)`   | `BACKLOG`   | `DSM-00224`                                                     |
-| `DSM-00231` | View and edit cfgspawnabletypes.xml in the raw editor                                    | `Story` | `P2 (Medium)`   | `BACKLOG`   | `DSM-00224`, `DSM-00391`                                        |
-| `DSM-00232` | TimeSeriesChart component in @aegis/ui                                                   | `Task`  | `P1 (High)`     | `BACKLOG`   | `None`                                                          |
-| `DSM-00233` | Live CPU and memory charts at /system                                                    | `Story` | `P1 (High)`     | `BACKLOG`   | `DSM-00178`, `DSM-00179`, `DSM-00173`, `DSM-00232`              |
-| `DSM-00234` | Historical time-range selector (15m, 1h, 6h, 24h)                                        | `Story` | `P2 (Medium)`   | `BACKLOG`   | `DSM-00233`, `DSM-00181`                                        |
-| `DSM-00235` | Disk I/O and network charts                                                              | `Story` | `P3 (Low)`      | `BACKLOG`   | `DSM-00233`, `DSM-00182`                                        |
-| `DSM-00236` | Per-core host CPU chart                                                                  | `Story` | `P3 (Low)`      | `BACKLOG`   | `DSM-00233`                                                     |
-| `DSM-00237` | Server process tree inspector                                                            | `Story` | `P3 (Low)`      | `BACKLOG`   | `DSM-00233`                                                     |
-| `DSM-00238` | Memory-growth warning for the server process                                             | `Story` | `P3 (Low)`      | `BACKLOG`   | `DSM-00234`                                                     |
 | `DSM-00239` | Add restart schedule table (migration)                                                   | `Task`  | `P1 (High)`     | `DONE`      | `None`                                                          |
 | `DSM-00240` | Create daily restart times and see the next run                                          | `Story` | `P1 (High)`     | `DONE`      | `DSM-00239`                                                     |
 | `DSM-00241` | Run scheduled restarts                                                                   | `Story` | `P1 (High)`     | `DONE`      | `DSM-00240`, `DSM-00168`                                        |
@@ -149,30 +126,6 @@
 | `DSM-00244` | Back up persistence before each scheduled restart                                        | `Story` | `P2 (Medium)`   | `BACKLOG`   | `DSM-00241`, `DSM-00214`                                        |
 | `DSM-00245` | Lock the server to new joins during maintenance                                          | `Story` | `P2 (Medium)`   | `BACKLOG`   | `DSM-00165`                                                     |
 | `DSM-00246` | Emergency kill that preserves diagnostics                                                | `Story` | `P3 (Low)`      | `BACKLOG`   | `DSM-00170`                                                     |
-| `DSM-00247` | Spike: map tile source and licensing                                                     | `Spike` | `P2 (Medium)`   | `BACKLOG`   | `None`                                                          |
-| `DSM-00248` | MapCanvas component with DayZ coordinate system                                          | `Task`  | `P2 (Medium)`   | `BACKLOG`   | `DSM-00247`                                                     |
-| `DSM-00249` | Show the Chernarus map at /world/map                                                     | `Story` | `P2 (Medium)`   | `BACKLOG`   | `DSM-00247`, `DSM-00248`                                        |
-| `DSM-00250` | Cursor coordinate readout and click-to-copy                                              | `Story` | `P2 (Medium)`   | `BACKLOG`   | `DSM-00249`                                                     |
-| `DSM-00251` | Switch between Livonia, Sakhal and Namalsk                                               | `Story` | `P3 (Low)`      | `BACKLOG`   | `DSM-00249`                                                     |
-| `DSM-00252` | Toggle topographic and satellite layers                                                  | `Story` | `P3 (Low)`      | `BACKLOG`   | `DSM-00249`                                                     |
-| `DSM-00253` | Measure distance on the map                                                              | `Story` | `P3 (Low)`      | `BACKLOG`   | `DSM-00249`                                                     |
-| `DSM-00254` | Spike: source of player positions without mods                                           | `Spike` | `P2 (Medium)`   | `BACKLOG`   | `DSM-00212`                                                     |
-| `DSM-00255` | Plot last known player positions on the map                                              | `Story` | `P2 (Medium)`   | `BACKLOG`   | `DSM-00249`, `DSM-00254`, `DSM-00212`                           |
-| `DSM-00256` | Spike: derive loot spawn points from mission files                                       | `Spike` | `P3 (Low)`      | `BACKLOG`   | `DSM-00249`                                                     |
-| `DSM-00257` | Loot spawn-point density heatmap overlay                                                 | `Story` | `P3 (Low)`      | `BACKLOG`   | `DSM-00256`, `DSM-00249`                                        |
-| `DSM-00258` | Filter the loot heatmap by category                                                      | `Story` | `P3 (Low)`      | `BACKLOG`   | `DSM-00257`                                                     |
-| `DSM-00259` | Show spawn clusters for one item classname                                               | `Story` | `P3 (Low)`      | `BACKLOG`   | `DSM-00257`                                                     |
-| `DSM-00260` | Overlay economy tier zones                                                               | `Story` | `P3 (Low)`      | `BACKLOG`   | `DSM-00256`, `DSM-00249`                                        |
-| `DSM-00261` | Per-tier loot summary panel                                                              | `Story` | `P3 (Low)`      | `BACKLOG`   | `DSM-00260`                                                     |
-| `DSM-00262` | Store Discord webhook settings with encrypted URLs (migration)                           | `Task`  | `P1 (High)`     | `BACKLOG`   | `None`                                                          |
-| `DSM-00263` | Configure the staff webhook and send a test message                                      | `Story` | `P1 (High)`     | `BACKLOG`   | `DSM-00262`                                                     |
-| `DSM-00264` | Post server crash alerts to the staff webhook                                            | `Story` | `P1 (High)`     | `BACKLOG`   | `DSM-00263`, `DSM-00162`                                        |
-| `DSM-00265` | Post server online / offline to a community webhook                                      | `Story` | `P1 (High)`     | `BACKLOG`   | `DSM-00263`                                                     |
-| `DSM-00266` | Choose which events each webhook receives                                                | `Story` | `P2 (Medium)`   | `BACKLOG`   | `DSM-00265`, `DSM-00264`                                        |
-| `DSM-00267` | Retry and rate-limit outbound webhook posts                                              | `Story` | `P2 (Medium)`   | `BACKLOG`   | `DSM-00263`                                                     |
-| `DSM-00268` | Post scheduled restart warnings to the community webhook                                 | `Story` | `P2 (Medium)`   | `BACKLOG`   | `DSM-00265`, `DSM-00242`                                        |
-| `DSM-00269` | Post backup results to the staff webhook                                                 | `Story` | `P3 (Low)`      | `BACKLOG`   | `DSM-00263`, `DSM-00214`                                        |
-| `DSM-00270` | Post kick and ban events to the staff webhook                                            | `Story` | `P3 (Low)`      | `BACKLOG`   | `DSM-00263`, `DSM-00197`, `DSM-00198`                           |
 | `DSM-00271` | Build a self-contained Windows appliance                                                 | `Story` | `P0 (Critical)` | `BACKLOG`   | `None`                                                          |
 | `DSM-00272` | Build a self-contained Linux appliance                                                   | `Story` | `P1 (High)`     | `BACKLOG`   | `DSM-00271`                                                     |
 | `DSM-00273` | Install and remove DSM as a Windows service                                              | `Story` | `P0 (Critical)` | `BACKLOG`   | `DSM-00271`                                                     |
@@ -193,13 +146,6 @@
 | `DSM-00288` | Refuse overlapping ports between registered servers                                      | `Story` | `P2 (Medium)`   | `DONE`      | `None`                                                          |
 | `DSM-00289` | Check ports are free on the host before start                                            | `Story` | `P2 (Medium)`   | `BACKLOG`   | `DSM-00162`                                                     |
 | `DSM-00290` | Spike: public reachability check for server ports                                        | `Spike` | `P3 (Low)`      | `BACKLOG`   | `None`                                                          |
-| `DSM-00291` | Connect a Discord bot and show its connection status                                     | `Story` | `P2 (Medium)`   | `BACKLOG`   | `DSM-00262`                                                     |
-| `DSM-00292` | /status slash command                                                                    | `Story` | `P2 (Medium)`   | `BACKLOG`   | `DSM-00291`                                                     |
-| `DSM-00293` | Restrict bot commands to mapped Discord roles                                            | `Story` | `P2 (Medium)`   | `BACKLOG`   | `DSM-00291`                                                     |
-| `DSM-00294` | /restart slash command                                                                   | `Story` | `P2 (Medium)`   | `BACKLOG`   | `DSM-00293`, `DSM-00168`                                        |
-| `DSM-00295` | /players slash command                                                                   | `Story` | `P3 (Low)`      | `BACKLOG`   | `DSM-00293`, `DSM-00194`                                        |
-| `DSM-00296` | /say slash command                                                                       | `Story` | `P3 (Low)`      | `BACKLOG`   | `DSM-00293`, `DSM-00165`                                        |
-| `DSM-00297` | /kick and /ban slash commands                                                            | `Story` | `P3 (Low)`      | `BACKLOG`   | `DSM-00293`, `DSM-00197`, `DSM-00198`                           |
 | `DSM-00298` | Store announcement messages (migration)                                                  | `Task`  | `P2 (Medium)`   | `BACKLOG`   | `None`                                                          |
 | `DSM-00299` | Manage rotating announcement messages                                                    | `Story` | `P2 (Medium)`   | `BACKLOG`   | `DSM-00298`                                                     |
 | `DSM-00300` | Broadcast announcements in rotation while the server runs                                | `Story` | `P2 (Medium)`   | `BACKLOG`   | `DSM-00299`, `DSM-00165`                                        |
@@ -212,7 +158,6 @@
 | `DSM-00311` | Configure a BYOK AI provider and test the connection                                     | `Story` | `P2 (Medium)`   | `BACKLOG`   | `None`                                                          |
 | `DSM-00312` | Explain an RPT crash with the likely faulting mod                                        | `Story` | `P2 (Medium)`   | `BACKLOG`   | `DSM-00311`, `DSM-00206`                                        |
 | `DSM-00313` | Support additional AI providers including local Ollama                                   | `Story` | `P3 (Low)`      | `BACKLOG`   | `DSM-00311`                                                     |
-| `DSM-00314` | Natural-language economy tuning as a reviewable types.xml diff                           | `Story` | `P3 (Low)`      | `BACKLOG`   | `DSM-00311`, `DSM-00228`                                        |
 | `DSM-00315` | Ask natural-language questions about ADM combat logs                                     | `Story` | `P3 (Low)`      | `BACKLOG`   | `DSM-00311`, `DSM-00212`                                        |
 | `DSM-00322` | Move shell, navigation and breadcrumb strings into the en-US dictionary                  | `Task`  | `P2 (Medium)`   | `DONE`      | `None`                                                          |
 | `DSM-00323` | Ukrainian translation for shell, navigation and common actions                           | `Story` | `P2 (Medium)`   | `DONE`      | `DSM-00322`                                                     |
@@ -284,15 +229,14 @@
 | `DSM-00389` | Restore a historical log archive into the profiles folder                                | `Story` | `P2 (Medium)`   | `DONE`      | `DSM-00385`                                                     |
 | `DSM-00390` | Show when Workshop mod versions were fetched and installed, and refresh before sync      | `Bug`   | `P1 (High)`     | `DONE`      | `DSM-00119`, `DSM-00375`                                        |
 | `DSM-00391` | Edit init.c and cfggameplay.json in a Mission files editor                               | `Story` | `P1 (High)`     | `BACKLOG`   | `DSM-00124`, `DSM-00136`                                        |
-| `DSM-00392` | Modularity: core and modules (Epic)                                                      | `Epic`  | `P1 (High)`     | `BACKLOG`   | `DSM-00393`–`DSM-00400`                                         |
+| `DSM-00392` | Modularity: core and modules (Epic)                                                      | `Epic`  | `P1 (High)`     | `BACKLOG`   | `DSM-00393`–`DSM-00395`, `DSM-00397`–`DSM-00400`                |
 | `DSM-00393` | Module build list and module folders                                                     | `Task`  | `P1 (High)`     | `DONE`      | `None`                                                          |
 | `DSM-00394` | Detect and switch modules per server                                                     | `Story` | `P1 (High)`     | `DONE`      | `DSM-00393`                                                     |
 | `DSM-00395` | Modules settings page and Expansion menu section                                         | `Story` | `P1 (High)`     | `DONE`      | `DSM-00394`                                                     |
-| `DSM-00396` | Expansion AI patrol editor                                                               | `Story` | `P2 (Medium)`   | `BACKLOG`   | `DSM-00395`                                                     |
 | `DSM-00397` | Module entry points, shared routes, several pages and dictionaries                       | `Task`  | `P1 (High)`     | `DONE`      | `DSM-00395`                                                     |
 | `DSM-00398` | Move the tactical map and loot heatmap into a world module                               | `Task`  | `P1 (High)`     | `DONE`      | `DSM-00397`                                                     |
 | `DSM-00399` | Move the world and expansion-ai modules to the private module repository                 | `Task`  | `P1 (High)`     | `DONE`      | `DSM-00398`                                                     |
-| `DSM-00400` | Community edition cleanup                                                                | `Task`  | `P1 (High)`     | `BACKLOG`   | `DSM-00399`                                                     |
+| `DSM-00400` | Community edition cleanup                                                                | `Task`  | `P1 (High)`     | `DONE`      | `DSM-00399`                                                     |
 
 ---
 
@@ -621,22 +565,6 @@
     - SteamCMD Workshop binary downloading, async task progress streaming, and automated `.bikey` public key distribution (`DSM-00133`).
     - Custom client-side mod pack repackaging.
 - **Implementation Notes**: Backend routes in `apps/server/src/routes/{server-mods.ts,workshop.ts}` and `apps/server/src/services/steam/steam-workshop.service.ts`; contracts/client in `libs/api-contracts/src/lib/mod.contract.ts` and `libs/api-client/src/lib/endpoints/mods.ts`; UI in `apps/web/src/features/mods/`.
-
----
-
-### [DSM-00120] Central Economy XML Workbench and Schema Validator
-
-- **Priority**: `P1 (High)`
-- **Type**: `Epic`
-- **Status**: `BACKLOG`
-- **Depends On**: `DSM-00222`–`DSM-00231`
-- **Child Items**: `DSM-00222` (Spike: parse and edit a large types.xml in a Web Worker without losing formatting), `DSM-00223` (View types.xml in a read-only editor), `DSM-00224` (Edit and save types.xml in the raw editor), `DSM-00225` (Virtualised rows for the Table component), `DSM-00226` (Browse types.xml as a virtualised table), `DSM-00227` (Filter types by name, category, usage and tier), `DSM-00228` (Edit one type's values from the table), `DSM-00229` (Batch-edit nominal, min and lifetime for selected types), `DSM-00230` (Validate types.xml values and references), `DSM-00231` (View and edit cfgspawnabletypes.xml in the raw editor).
-- **High-Level Requirements**:
-  Deliver a high-throughput XML editing workbench at `/economy/types` for managing DayZ Central Economy (`types.xml`) and spawnable types (`cfgspawnabletypes.xml`). Offload XML parsing and schema validation to a dedicated Web Worker to maintain 60 FPS UI responsiveness across 20,000+ items. Provide virtualized table windowing, category and tier filters, batch nominal/min/lifetime editing, CodeMirror raw editor toggle (`DSM-00136`), and atomic file write with pre-commit backups (`.bak_{timestamp}`).
-- **Scope Boundaries**:
-  - **Included**: Web Worker XML parser/validator; virtualized data table for large item inventories; batch editing controls; CodeMirror raw XML editor view mode; atomic temporary write with rollback; `economyWorkbench` feature flag gate.
-  - **Excluded / Deferred**: Spatial loot heatmap projection on GIS Leaflet maps (`/world/loot`, `DSM-00142`).
-- **Refinement Note (2026-11-16)**: Split on 2026-11-16 under the backlog-planning size budget (one behaviour or contract change per PBI, ≤ 5 AC, ~≤ 400 changed lines, migrations / refactors / new dependencies separate, risky operations isolated). The epic is `DONE` when all children are `DONE`; dependents reference the child they need.
 
 ---
 
@@ -983,28 +911,6 @@
 
 ---
 
-### [DSM-00139] Interactive System Telemetry Workbench and Historical Performance Analytics
-
-- **Priority**: `P1 (High)`
-- **Type**: `Epic`
-- **Status**: `BACKLOG`
-- **Depends On**: `DSM-00232`–`DSM-00238`
-- **Child Items**: `DSM-00232` (TimeSeriesChart component in @aegis/ui), `DSM-00233` (Live CPU and memory charts at /system), `DSM-00234` (Historical time-range selector (15m, 1h, 6h, 24h)), `DSM-00235` (Disk I/O and network charts), `DSM-00236` (Per-core host CPU chart), `DSM-00237` (Server process tree inspector), `DSM-00238` (Memory-growth warning for the server process).
-- **High-Level Requirements**:
-  Deliver the dedicated system telemetry analysis workbench at `/system` in `apps/web`. Render multi-metric time-series visualizations for the active DayZ server and host operating system (per-core and aggregate CPU load, RSS memory working set vs private commit bytes, disk I/O throughput in MB/s, and UDP network traffic / packets per second). Provide dynamic time-range controls (15m, 1h, 6h, 24h), an active process tree inspector (server child processes, SteamCMD, Watchdog), and automated health indicators flagging memory leaks, tick desync, or resource starvation.
-- **Scope Boundaries**:
-  - **Included**:
-    - Dedicated `/system` route workbench consuming telemetry streaming from `DSM-00122`.
-    - Multi-metric time-series visualizations (CPU core-by-core & host %, RSS memory working set vs private bytes, disk I/O read/write MB/s, network throughput / PPS) styled with semantic Aegis design tokens.
-    - Time-range selector (15m, 1h, 6h, 24h) with resolution downsampling.
-    - Host vs DayZ process footprint comparison and active child process inspector.
-    - Health indicators and threshold warnings (memory growth rate / leak alert, tick rate degradation).
-  - **Excluded / Deferred**:
-    - In-game player coordinate telemetry (`IngameReportDTO`), custom game engine Enforce script hooks.
-- **Refinement Note (2026-11-16)**: Split on 2026-11-16 under the backlog-planning size budget (one behaviour or contract change per PBI, ≤ 5 AC, ~≤ 400 changed lines, migrations / refactors / new dependencies separate, risky operations isolated). The epic is `DONE` when all children are `DONE`; dependents reference the child they need. Tick-desync health indicators wait for an FPS data source (see `DSM-00112`).
-
----
-
 ### [DSM-00140] Server Maintenance Operations, Automated Restart Scheduler, and Join Locks
 
 - **Priority**: `P1 (High)`
@@ -1025,74 +931,6 @@
   - **Excluded / Deferred**:
     - Automated cloud backup offsite replication, OS bare-metal reboot.
 - **Refinement Note (2026-11-16)**: Split on 2026-11-16 under the backlog-planning size budget (one behaviour or contract change per PBI, ≤ 5 AC, ~≤ 400 changed lines, migrations / refactors / new dependencies separate, risky operations isolated). The epic is `DONE` when all children are `DONE`; dependents reference the child they need. Cron expressions are deferred: fixed daily times first. A custom join-rejection message is not offered by BattlEye `#lock` (to confirm in `DSM-00245`).
-
----
-
-### [DSM-00141] Tactical GIS Interactive World Map and Real-Time Entity Tracking
-
-- **Priority**: `P2 (Medium)`
-- **Type**: `Epic`
-- **Status**: `BACKLOG`
-- **Depends On**: `DSM-00247`–`DSM-00255`
-- **Child Items**: `DSM-00247` (Spike: map tile source and licensing), `DSM-00248` (MapCanvas component with DayZ coordinate system), `DSM-00249` (Show the Chernarus map at /world/map), `DSM-00250` (Cursor coordinate readout and click-to-copy), `DSM-00251` (Switch between Livonia, Sakhal and Namalsk), `DSM-00252` (Toggle topographic and satellite layers), `DSM-00253` (Measure distance on the map), `DSM-00254` (Spike: source of player positions without mods), `DSM-00255` (Plot last known player positions on the map).
-- **High-Level Requirements**:
-  Deliver the tactical GIS interactive world map at `/world/map` in `apps/web`. Implement the Leaflet-based DayZ coordinate reference system (`DayZCRS` 1:1 projection mapping Cartesian game coordinates `[X, Z]` with South-West `(0, 0)` origin to inverted GIS tiles) supporting Chernarus, Livonia, Sakhal (Frostline), and Namalsk. Display multi-layer map views (topographic terrain and satellite imagery), real-time player tracking pins plotted from ADM combat coordinates and RCON telemetry with heading indicators, player identity tooltips, distance measurement ruler, coordinate navigator, and role-based operator visibility guards.
-- **Scope Boundaries**:
-  - **Included**:
-    - Dedicated `/world/map` route workbench gated by `worldMap` feature flag.
-    - Leaflet GIS map canvas with custom `DayZCRS.Simple` coordinate transformation and map boundary configs for Chernarus (15360m), Livonia (12800m), Sakhal, and Namalsk.
-    - Multi-map selector and tile layer toggles (topographic vs satellite).
-    - Live player pin tracking layer with directional heading icons, player name, health, and BattlEye GUID tooltip.
-    - Interactive map utilities: distance measurement ruler, South-West Cartesian coordinate readout, coordinate search / click-to-copy.
-    - Admin-only role visibility guards for player positions.
-  - **Excluded / Deferred**:
-    - Central Economy loot density heatmap overlays (`DSM-00142`), custom client-side 3D elevation rendering.
-- **Refinement Note (2026-11-16)**: Split on 2026-11-16 under the backlog-planning size budget (one behaviour or contract change per PBI, ≤ 5 AC, ~≤ 400 changed lines, migrations / refactors / new dependencies separate, risky operations isolated). The epic is `DONE` when all children are `DONE`; dependents reference the child they need. Player positions are only as fresh as the ADM log provides; real-time tracking needs a mod and is out of scope.
-
----
-
-### [DSM-00142] Central Economy Spatial Loot Distribution and Zone Heatmap
-
-- **Priority**: `P2 (Medium)`
-- **Type**: `Epic`
-- **Status**: `BACKLOG`
-- **Depends On**: `DSM-00256`–`DSM-00261`
-- **Child Items**: `DSM-00256` (Spike: derive loot spawn points from mission files), `DSM-00257` (Loot spawn-point density heatmap overlay), `DSM-00258` (Filter the loot heatmap by category), `DSM-00259` (Show spawn clusters for one item classname), `DSM-00260` (Overlay economy tier zones), `DSM-00261` (Per-tier loot summary panel).
-- **High-Level Requirements**:
-  Deliver the Central Economy spatial loot analysis console at `/world/loot`. Overlay interactive loot density heatmaps and economy tier zones (Tier 1 Coast to Tier 4 Extreme Military, contaminated / toxic zones) directly onto the GIS world map. Enable operators to filter heatmap density by item category (weapons, ammunition, medical, gear, food, vehicles), search for specific item classnames (e.g. `M4A1`, `NVGoggles`) to inspect their spatial spawn clusters, and cross-reference configured `types.xml` nominal/min values against terrain spawn capacity.
-- **Scope Boundaries**:
-  - **Included**:
-    - Dedicated `/world/loot` route workbench gated by `worldMap` feature flag.
-    - Leaflet heatmap overlay layer rendering loot point density clusters across the terrain.
-    - Economy Tier zone polygon overlays (Tier 1 Coast through Tier 4 Military) and dynamic contaminated area markers.
-    - Item classname search with auto-complete and category filters (military, civilian, industrial, medical, food).
-    - Spatial loot summary panel displaying item counts and density metrics per tier zone.
-  - **Excluded / Deferred**:
-    - Real-time item entity tracking inside active player inventories.
-- **Refinement Note (2026-11-16)**: Split on 2026-11-16 under the backlog-planning size budget (one behaviour or contract change per PBI, ≤ 5 AC, ~≤ 400 changed lines, migrations / refactors / new dependencies separate, risky operations isolated). The epic is `DONE` when all children are `DONE`; dependents reference the child they need.
-
----
-
-### [DSM-00143] Multi-Channel Discord Webhooks and Event Dispatcher
-
-- **Priority**: `P1 (High)`
-- **Type**: `Epic`
-- **Status**: `BACKLOG`
-- **Depends On**: `DSM-00262`–`DSM-00270`
-- **Child Items**: `DSM-00262` (Store Discord webhook settings with encrypted URLs (migration)), `DSM-00263` (Configure the staff webhook and send a test message), `DSM-00264` (Post server crash alerts to the staff webhook), `DSM-00265` (Post server online / offline to a community webhook), `DSM-00266` (Choose which events each webhook receives), `DSM-00267` (Retry and rate-limit outbound webhook posts), `DSM-00268` (Post scheduled restart warnings to the community webhook), `DSM-00269` (Post backup results to the staff webhook), `DSM-00270` (Post kick and ban events to the staff webhook).
-- **High-Level Requirements**:
-  Deliver the multi-channel Discord webhook notification subsystem and configuration workbench at `/settings/discord`. Support separate webhook destinations for Public/Community channels (server online/offline status, player population milestones, scheduled restart warnings) and Private/Staff channels (server crash alerts, unhandled script exceptions, BattlEye ban/kick events, mod update alerts, backup completions and failures). Provide granular event subscription toggles, rich embed templates rendered with semantic Aegis color branding, an interactive test ping dispatch button, and resilient outbound retry queues with rate-limiting and secret vault masking.
-- **Scope Boundaries**:
-  - **Included**:
-    - Dedicated `/settings/discord` route workbench with grouped channel cards (Public Community vs Private Staff).
-    - Zod contracts, API client, and SQLite persistence for webhook URLs and event subscription toggles.
-    - Backend outbound webhook dispatcher with exponential backoff, rate-limiting, and payload formatting.
-    - Discord rich embed message formatters with Aegis theme colors, timestamps, server name, and incident details.
-    - Interactive "Test Webhook" action button with immediate toast feedback.
-    - Secret vault encryption for sensitive webhook URLs.
-  - **Excluded / Deferred**:
-    - Inbound Discord bot slash commands (`/status`, `/restart`).
-- **Refinement Note (2026-11-16)**: Split on 2026-11-16 under the backlog-planning size budget (one behaviour or contract change per PBI, ≤ 5 AC, ~≤ 400 changed lines, migrations / refactors / new dependencies separate, risky operations isolated). The epic is `DONE` when all children are `DONE`; dependents reference the child they need. Population milestones, script exception alerts and mod update alerts are deferred until their event sources exist.
 
 ---
 
@@ -1162,22 +1000,6 @@
 
 ---
 
-### [DSM-00148] Bidirectional Discord Bot with Role-Guarded Slash Command Execution
-
-- **Priority**: `P2 (Medium)`
-- **Type**: `Epic`
-- **Status**: `BACKLOG`
-- **Depends On**: `DSM-00291`–`DSM-00297`
-- **Child Items**: `DSM-00291` (Connect a Discord bot and show its connection status), `DSM-00292` (/status slash command), `DSM-00293` (Restrict bot commands to mapped Discord roles), `DSM-00294` (/restart slash command), `DSM-00295` (/players slash command), `DSM-00296` (/say slash command), `DSM-00297` (/kick and /ban slash commands).
-- **High-Level Requirements**:
-  Deliver an optional embedded Discord bot listening for slash commands (`/status`, `/restart`, `/players`, `/say`, `/kick`, `/ban`) directly within operator Discord channels. Enforce role-based Discord permissions mapped to Aegis console operators and stream real-time command execution outputs back to Discord.
-- **Scope Boundaries**:
-  - **Included**: Discord gateway bot client, slash command registration, role-guarded command dispatcher, RCON bridge.
-  - **Excluded / Deferred**: Voice channel telemetry or player ticketing systems.
-- **Refinement Note (2026-11-16)**: Split on 2026-11-16 under the backlog-planning size budget (one behaviour or contract change per PBI, ≤ 5 AC, ~≤ 400 changed lines, migrations / refactors / new dependencies separate, risky operations isolated). The epic is `DONE` when all children are `DONE`; dependents reference the child they need.
-
----
-
 ### [DSM-00149] Scheduled RCON In-Game Chat Broadcast and Periodic Message Announcer
 
 - **Priority**: `P2 (Medium)`
@@ -1215,8 +1037,8 @@
 - **Priority**: `P2 (Medium)`
 - **Type**: `Epic`
 - **Status**: `BACKLOG`
-- **Depends On**: `DSM-00311`–`DSM-00315`
-- **Child Items**: `DSM-00311` (Configure a BYOK AI provider and test the connection), `DSM-00312` (Explain an RPT crash with the likely faulting mod), `DSM-00313` (Support additional AI providers including local Ollama), `DSM-00314` (Natural-language economy tuning as a reviewable types.xml diff), `DSM-00315` (Ask natural-language questions about ADM combat logs).
+- **Depends On**: `DSM-00311`–`DSM-00313`, `DSM-00315`
+- **Child Items**: `DSM-00311` (Configure a BYOK AI provider and test the connection), `DSM-00312` (Explain an RPT crash with the likely faulting mod), `DSM-00313` (Support additional AI providers including local Ollama), `DSM-00315` (Ask natural-language questions about ADM combat logs).
 - **High-Level Requirements**:
   Deliver an opt-in, Bring-Your-Own-Key (BYOK) AI assistant for DayZ server operators supporting OpenAI, Anthropic, Gemini, or local Ollama. Analyze cryptic server crash dumps (`.mdmp`) and RPT unhandled exceptions to pinpoint faulting mods with actionable remediation steps; enable natural language economy tuning that translates plain English balancing prompts into verified `types.xml` diffs; and provide conversational combat log forensics.
 - **Scope Boundaries**:
@@ -2214,261 +2036,6 @@
 
 ---
 
-### [DSM-00222] Spike: parse and edit a large types.xml in a Web Worker without losing formatting
-
-- **Priority**: `P1 (High)`
-- **Type**: `Spike`
-- **Status**: `BACKLOG`
-- **Parent**: `DSM-00120`
-- **Depends On**: `None`
-- **High-Level Requirements**:
-  Decide how to parse 20,000+ `<type>` entries off the main thread, edit individual values, and serialise back with comments and formatting preserved; measure parse time and memory. Output: ADR with prototype numbers.
-- **Scope Boundaries**:
-  - **Included**: Prototype, measurements, ADR.
-  - **Excluded / Deferred**: Production code.
-
----
-
-### [DSM-00223] View types.xml in a read-only editor
-
-- **Priority**: `P1 (High)`
-- **Type**: `Story`
-- **Status**: `BACKLOG`
-- **Parent**: `DSM-00120`
-- **Depends On**: `DSM-00123`, `DSM-00136`
-- **High-Level Requirements**:
-  `/economy/types` (behind the `economyWorkbench` flag) loads the active mission's `db/types.xml` through a new read endpoint and shows it read-only in the CodeMirror editor.
-- **Scope Boundaries**:
-  - **Included**: Path-safe read endpoint, view, states, tests.
-  - **Excluded / Deferred**: Editing (`DSM-00224`).
-
----
-
-### [DSM-00224] Edit and save types.xml in the raw editor
-
-- **Priority**: `P1 (High)`
-- **Type**: `Story`
-- **Status**: `BACKLOG`
-- **Parent**: `DSM-00120`
-- **Depends On**: `DSM-00223`, `DSM-00391`
-- **High-Level Requirements**:
-  Operators edit the raw XML and save; malformed XML is refused with inline diagnostics, otherwise the file is written atomically after a timestamped `.bak` copy.
-- **Scope Boundaries**:
-  - **Included**: Write endpoint, well-formedness check, atomic write, form conventions (`DSM-00137`), tests.
-  - **Excluded / Deferred**: Semantic rules (`DSM-00230`).
-
----
-
-### [DSM-00225] Virtualised rows for the Table component
-
-- **Priority**: `P1 (High)`
-- **Type**: `Task`
-- **Status**: `BACKLOG`
-- **Parent**: `DSM-00120`
-- **Depends On**: `None`
-- **High-Level Requirements**:
-  The `@aegis/ui` Table gains an opt-in virtualised mode that scrolls smoothly through 20,000+ rows with sticky headers and keyboard navigation, without changing the existing non-virtual behaviour.
-- **Scope Boundaries**:
-  - **Included**: Table extension (new dependency only if needed, ADR), stories, tests.
-  - **Excluded / Deferred**: Feature data wiring.
-
----
-
-### [DSM-00226] Browse types.xml as a virtualised table
-
-- **Priority**: `P1 (High)`
-- **Type**: `Story`
-- **Status**: `BACKLOG`
-- **Parent**: `DSM-00120`
-- **Depends On**: `DSM-00222`, `DSM-00223`, `DSM-00225`
-- **High-Level Requirements**:
-  A read-only table lists every type with name, nominal, min, lifetime, restock, category, usages and tiers, parsed in a Web Worker and shown with the virtualised Table.
-- **Scope Boundaries**:
-  - **Included**: Worker parser, table wiring, tests.
-  - **Excluded / Deferred**: Filters (`DSM-00227`); editing (`DSM-00228`).
-
----
-
-### [DSM-00227] Filter types by name, category, usage and tier
-
-- **Priority**: `P2 (Medium)`
-- **Type**: `Story`
-- **Status**: `BACKLOG`
-- **Parent**: `DSM-00120`
-- **Depends On**: `DSM-00226`
-- **High-Level Requirements**:
-  Operators narrow the table by name search, category, usage and tier.
-- **Scope Boundaries**:
-  - **Included**: Filters, tests.
-  - **Excluded / Deferred**: Saved filter presets.
-
----
-
-### [DSM-00228] Edit one type's values from the table
-
-- **Priority**: `P2 (Medium)`
-- **Type**: `Story`
-- **Status**: `BACKLOG`
-- **Parent**: `DSM-00120`
-- **Depends On**: `DSM-00226`, `DSM-00224`
-- **High-Level Requirements**:
-  Operators change one type's numeric values in the table and save through the same atomic save path.
-- **Scope Boundaries**:
-  - **Included**: Row editor, save, tests.
-  - **Excluded / Deferred**: Batch editing (`DSM-00229`).
-
----
-
-### [DSM-00229] Batch-edit nominal, min and lifetime for selected types
-
-- **Priority**: `P2 (Medium)`
-- **Type**: `Story`
-- **Status**: `BACKLOG`
-- **Parent**: `DSM-00120`
-- **Depends On**: `DSM-00228`
-- **High-Level Requirements**:
-  Operators select several rows and set or scale (%) nominal, min or lifetime, see how many types change, then save.
-- **Scope Boundaries**:
-  - **Included**: Batch dialog, preview count, tests.
-  - **Excluded / Deferred**: Undo history.
-
----
-
-### [DSM-00230] Validate types.xml values and references
-
-- **Priority**: `P2 (Medium)`
-- **Type**: `Story`
-- **Status**: `BACKLOG`
-- **Parent**: `DSM-00120`
-- **Depends On**: `DSM-00224`
-- **High-Level Requirements**:
-  Diagnostics flag min > nominal, negative values, and categories / usages / tags not defined in `cfglimitsdefinition.xml`; such warnings do not block saving, malformed XML does.
-- **Scope Boundaries**:
-  - **Included**: Rule checks, diagnostics, tests.
-  - **Excluded / Deferred**: Auto-fix.
-
----
-
-### [DSM-00231] View and edit cfgspawnabletypes.xml in the raw editor
-
-- **Priority**: `P2 (Medium)`
-- **Type**: `Story`
-- **Status**: `BACKLOG`
-- **Parent**: `DSM-00120`
-- **Depends On**: `DSM-00224`, `DSM-00391`
-- **High-Level Requirements**:
-  `/economy/cfgspawnabletypes` offers the same raw view / save flow for `cfgspawnabletypes.xml`.
-- **Scope Boundaries**:
-  - **Included**: View, save, tests.
-  - **Excluded / Deferred**: Table view.
-
----
-
-### [DSM-00232] TimeSeriesChart component in @aegis/ui
-
-- **Priority**: `P1 (High)`
-- **Type**: `Task`
-- **Status**: `BACKLOG`
-- **Parent**: `DSM-00139`
-- **Depends On**: `None`
-- **High-Level Requirements**:
-  A reusable time-series chart renders one or more series with Aegis theme tokens in all palettes, tooltips, units and an accessible data summary, and appends points without full re-render. Introduces the charting dependency (ADR).
-- **Scope Boundaries**:
-  - **Included**: Component, ADR, stories, tests.
-  - **Excluded / Deferred**: Feature data wiring.
-
----
-
-### [DSM-00233] Live CPU and memory charts at /system
-
-- **Priority**: `P1 (High)`
-- **Type**: `Story`
-- **Status**: `BACKLOG`
-- **Parent**: `DSM-00139`
-- **Depends On**: `DSM-00178`, `DSM-00179`, `DSM-00173`, `DSM-00232`
-- **High-Level Requirements**:
-  `/system` charts the server process and host CPU and memory over the live buffer window with TimeSeriesChart, updating as samples arrive.
-- **Scope Boundaries**:
-  - **Included**: Route view, data wiring, states, tests.
-  - **Excluded / Deferred**: History (`DSM-00234`).
-
----
-
-### [DSM-00234] Historical time-range selector (15m, 1h, 6h, 24h)
-
-- **Priority**: `P2 (Medium)`
-- **Type**: `Story`
-- **Status**: `BACKLOG`
-- **Parent**: `DSM-00139`
-- **Depends On**: `DSM-00233`, `DSM-00181`
-- **High-Level Requirements**:
-  Operators switch charts between live and 15 m / 1 h / 6 h / 24 h history read from persisted rollups, downsampled to fit.
-- **Scope Boundaries**:
-  - **Included**: Range selector, downsampling, tests.
-  - **Excluded / Deferred**: Custom ranges.
-
----
-
-### [DSM-00235] Disk I/O and network charts
-
-- **Priority**: `P3 (Low)`
-- **Type**: `Story`
-- **Status**: `BACKLOG`
-- **Parent**: `DSM-00139`
-- **Depends On**: `DSM-00233`, `DSM-00182`
-- **High-Level Requirements**:
-  `/system` adds disk read/write and network throughput charts for the metrics available.
-- **Scope Boundaries**:
-  - **Included**: Charts, tests.
-  - **Excluded / Deferred**: Per-connection detail.
-
----
-
-### [DSM-00236] Per-core host CPU chart
-
-- **Priority**: `P3 (Low)`
-- **Type**: `Story`
-- **Status**: `BACKLOG`
-- **Parent**: `DSM-00139`
-- **Depends On**: `DSM-00233`
-- **High-Level Requirements**:
-  Host CPU can be shown per core.
-- **Scope Boundaries**:
-  - **Included**: Per-core sampling, chart, tests.
-  - **Excluded / Deferred**: Per-thread process CPU.
-
----
-
-### [DSM-00237] Server process tree inspector
-
-- **Priority**: `P3 (Low)`
-- **Type**: `Story`
-- **Status**: `BACKLOG`
-- **Parent**: `DSM-00139`
-- **Depends On**: `DSM-00233`
-- **High-Level Requirements**:
-  `/system` lists the DayZ server's child processes and DSM-owned SteamCMD processes with PID, CPU and memory.
-- **Scope Boundaries**:
-  - **Included**: Process tree read, table, tests.
-  - **Excluded / Deferred**: Killing processes from this view.
-
----
-
-### [DSM-00238] Memory-growth warning for the server process
-
-- **Priority**: `P3 (Low)`
-- **Type**: `Story`
-- **Status**: `BACKLOG`
-- **Parent**: `DSM-00139`
-- **Depends On**: `DSM-00234`
-- **High-Level Requirements**:
-  A warning appears when the server process memory grows faster than a configurable rate over the selected window.
-- **Scope Boundaries**:
-  - **Included**: Growth calculation, warning, tests.
-  - **Excluded / Deferred**: Automatic restarts.
-
----
-
 ### [DSM-00239] Add restart schedule table (migration)
 
 - **Priority**: `P1 (High)`
@@ -2590,366 +2157,6 @@
 - **Scope Boundaries**:
   - **Included**: Copy step, link, tests.
   - **Excluded / Deferred**: Memory dump capture.
-
----
-
-### [DSM-00247] Spike: map tile source and licensing
-
-- **Priority**: `P2 (Medium)`
-- **Type**: `Spike`
-- **Status**: `BACKLOG`
-- **Parent**: `DSM-00141`
-- **Depends On**: `None`
-- **High-Level Requirements**:
-  Find a tile source for Chernarus, Livonia, Sakhal and Namalsk that DSM may legally bundle or fetch, plus map sizes and coordinate origins; confirm Leaflet as the map library. Output: ADR.
-- **Scope Boundaries**:
-  - **Included**: Research, ADR.
-  - **Excluded / Deferred**: Production code.
-
----
-
-### [DSM-00248] MapCanvas component with DayZ coordinate system
-
-- **Priority**: `P2 (Medium)`
-- **Type**: `Task`
-- **Status**: `BACKLOG`
-- **Parent**: `DSM-00141`
-- **Depends On**: `DSM-00247`
-- **High-Level Requirements**:
-  A reusable map canvas wraps the map library chosen in the spike, renders a tile set with a DayZ coordinate system (south-west (0, 0) origin) and accepts overlay layers, themed with Aegis tokens.
-- **Scope Boundaries**:
-  - **Included**: Map library adoption, component, DayZ CRS, stories, tests.
-  - **Excluded / Deferred**: Route and map data.
-
----
-
-### [DSM-00249] Show the Chernarus map at /world/map
-
-- **Priority**: `P2 (Medium)`
-- **Type**: `Story`
-- **Status**: `BACKLOG`
-- **Parent**: `DSM-00141`
-- **Depends On**: `DSM-00247`, `DSM-00248`
-- **High-Level Requirements**:
-  `/world/map` (behind the `worldMap` flag) shows a pannable, zoomable Chernarus map using MapCanvas.
-- **Scope Boundaries**:
-  - **Included**: Route view, Chernarus tile config, tests.
-  - **Excluded / Deferred**: Other maps (`DSM-00251`).
-
----
-
-### [DSM-00250] Cursor coordinate readout and click-to-copy
-
-- **Priority**: `P2 (Medium)`
-- **Type**: `Story`
-- **Status**: `BACKLOG`
-- **Parent**: `DSM-00141`
-- **Depends On**: `DSM-00249`
-- **High-Level Requirements**:
-  The map shows the DayZ coordinates under the cursor and copies them on click.
-- **Scope Boundaries**:
-  - **Included**: Readout, copy, tests.
-  - **Excluded / Deferred**: Coordinate search.
-
----
-
-### [DSM-00251] Switch between Livonia, Sakhal and Namalsk
-
-- **Priority**: `P3 (Low)`
-- **Type**: `Story`
-- **Status**: `BACKLOG`
-- **Parent**: `DSM-00141`
-- **Depends On**: `DSM-00249`
-- **High-Level Requirements**:
-  A selector switches the map, defaulting to the active server's mission map.
-- **Scope Boundaries**:
-  - **Included**: Map configs, selector, tests.
-  - **Excluded / Deferred**: Community maps.
-
----
-
-### [DSM-00252] Toggle topographic and satellite layers
-
-- **Priority**: `P3 (Low)`
-- **Type**: `Story`
-- **Status**: `BACKLOG`
-- **Parent**: `DSM-00141`
-- **Depends On**: `DSM-00249`
-- **High-Level Requirements**:
-  Operators toggle between the available tile layers.
-- **Scope Boundaries**:
-  - **Included**: Layer control, tests.
-  - **Excluded / Deferred**: Custom layers.
-
----
-
-### [DSM-00253] Measure distance on the map
-
-- **Priority**: `P3 (Low)`
-- **Type**: `Story`
-- **Status**: `BACKLOG`
-- **Parent**: `DSM-00141`
-- **Depends On**: `DSM-00249`
-- **High-Level Requirements**:
-  Operators measure the distance in metres between points.
-- **Scope Boundaries**:
-  - **Included**: Ruler tool, tests.
-  - **Excluded / Deferred**: Area measurement.
-
----
-
-### [DSM-00254] Spike: source of player positions without mods
-
-- **Priority**: `P2 (Medium)`
-- **Type**: `Spike`
-- **Status**: `BACKLOG`
-- **Parent**: `DSM-00141`
-- **Depends On**: `DSM-00212`
-- **High-Level Requirements**:
-  Determine whether player positions are available without mods (ADM periodic player list, hit/kill lines), how often, and how accurate. Output: ADR.
-- **Scope Boundaries**:
-  - **Included**: Research with real ADM samples, ADR.
-  - **Excluded / Deferred**: Production code.
-
----
-
-### [DSM-00255] Plot last known player positions on the map
-
-- **Priority**: `P2 (Medium)`
-- **Type**: `Story`
-- **Status**: `BACKLOG`
-- **Parent**: `DSM-00141`
-- **Depends On**: `DSM-00249`, `DSM-00254`, `DSM-00212`
-- **High-Level Requirements**:
-  Player markers show the last known position with name and timestamp tooltip, visible to signed-in operators only.
-- **Scope Boundaries**:
-  - **Included**: Position extraction per spike, marker layer, tests.
-  - **Excluded / Deferred**: Heading indicators; health.
-
----
-
-### [DSM-00256] Spike: derive loot spawn points from mission files
-
-- **Priority**: `P3 (Low)`
-- **Type**: `Spike`
-- **Status**: `BACKLOG`
-- **Parent**: `DSM-00142`
-- **Depends On**: `DSM-00249`
-- **High-Level Requirements**:
-  Determine how to compute per-item spawn positions from `mapgrouppos.xml`, `mapgroupproto.xml` and `types.xml` usages / tiers, and the cost of doing so. Output: ADR.
-- **Scope Boundaries**:
-  - **Included**: Prototype, ADR.
-  - **Excluded / Deferred**: Production code.
-
----
-
-### [DSM-00257] Loot spawn-point density heatmap overlay
-
-- **Priority**: `P3 (Low)`
-- **Type**: `Story`
-- **Status**: `BACKLOG`
-- **Parent**: `DSM-00142`
-- **Depends On**: `DSM-00256`, `DSM-00249`
-- **High-Level Requirements**:
-  `/world/loot` overlays a density heatmap of loot spawn points on the world map.
-- **Scope Boundaries**:
-  - **Included**: Data endpoint, heatmap layer, tests.
-  - **Excluded / Deferred**: Filters.
-
----
-
-### [DSM-00258] Filter the loot heatmap by category
-
-- **Priority**: `P3 (Low)`
-- **Type**: `Story`
-- **Status**: `BACKLOG`
-- **Parent**: `DSM-00142`
-- **Depends On**: `DSM-00257`
-- **High-Level Requirements**:
-  Operators restrict the heatmap to item categories (weapons, food, medical, tools, clothing).
-- **Scope Boundaries**:
-  - **Included**: Filter, tests.
-  - **Excluded / Deferred**: Item search.
-
----
-
-### [DSM-00259] Show spawn clusters for one item classname
-
-- **Priority**: `P3 (Low)`
-- **Type**: `Story`
-- **Status**: `BACKLOG`
-- **Parent**: `DSM-00142`
-- **Depends On**: `DSM-00257`
-- **High-Level Requirements**:
-  Operators search a classname with autocomplete and see only that item's spawn points.
-- **Scope Boundaries**:
-  - **Included**: Search, layer, tests.
-  - **Excluded / Deferred**: Multiple items at once.
-
----
-
-### [DSM-00260] Overlay economy tier zones
-
-- **Priority**: `P3 (Low)`
-- **Type**: `Story`
-- **Status**: `BACKLOG`
-- **Parent**: `DSM-00142`
-- **Depends On**: `DSM-00256`, `DSM-00249`
-- **High-Level Requirements**:
-  Tier 1–4 zones and contaminated areas are drawn as polygons on the map.
-- **Scope Boundaries**:
-  - **Included**: Zone extraction, layer, tests.
-  - **Excluded / Deferred**: Editing zones.
-
----
-
-### [DSM-00261] Per-tier loot summary panel
-
-- **Priority**: `P3 (Low)`
-- **Type**: `Story`
-- **Status**: `BACKLOG`
-- **Parent**: `DSM-00142`
-- **Depends On**: `DSM-00260`
-- **High-Level Requirements**:
-  A panel shows spawn-point counts per tier for the current filter.
-- **Scope Boundaries**:
-  - **Included**: Panel, tests.
-  - **Excluded / Deferred**: Comparison with nominal values.
-
----
-
-### [DSM-00262] Store Discord webhook settings with encrypted URLs (migration)
-
-- **Priority**: `P1 (High)`
-- **Type**: `Task`
-- **Status**: `BACKLOG`
-- **Parent**: `DSM-00143`
-- **Depends On**: `None`
-- **High-Level Requirements**:
-  A migration adds storage for webhook destinations (community, staff) with URLs encrypted at rest using the existing crypto helper. No behaviour change.
-- **Scope Boundaries**:
-  - **Included**: Migration and migration test.
-  - **Excluded / Deferred**: API and UI (`DSM-00263`).
-
----
-
-### [DSM-00263] Configure the staff webhook and send a test message
-
-- **Priority**: `P1 (High)`
-- **Type**: `Story`
-- **Status**: `BACKLOG`
-- **Parent**: `DSM-00143`
-- **Depends On**: `DSM-00262`
-- **High-Level Requirements**:
-  `/settings/discord` lets operators save a staff webhook URL (masked after save) and send a test embed; results toast per the feedback contract.
-- **Scope Boundaries**:
-  - **Included**: API, card, test action, minimal embed formatter, tests.
-  - **Excluded / Deferred**: Community channel (`DSM-00265`).
-
----
-
-### [DSM-00264] Post server crash alerts to the staff webhook
-
-- **Priority**: `P1 (High)`
-- **Type**: `Story`
-- **Status**: `BACKLOG`
-- **Parent**: `DSM-00143`
-- **Depends On**: `DSM-00263`, `DSM-00162`
-- **High-Level Requirements**:
-  When a server exits unexpectedly (`failed`), an embed with server name, time and exit code is posted to the staff webhook; delivery failures are logged and never block the lifecycle.
-- **Scope Boundaries**:
-  - **Included**: Event hook, embed, tests with a fake HTTP server.
-  - **Excluded / Deferred**: Retries (`DSM-00267`).
-
----
-
-### [DSM-00265] Post server online / offline to a community webhook
-
-- **Priority**: `P1 (High)`
-- **Type**: `Story`
-- **Status**: `BACKLOG`
-- **Parent**: `DSM-00143`
-- **Depends On**: `DSM-00263`
-- **High-Level Requirements**:
-  Operators configure a community webhook; server online and offline transitions are posted to it.
-- **Scope Boundaries**:
-  - **Included**: Second destination, event hook, tests.
-  - **Excluded / Deferred**: Player milestones.
-
----
-
-### [DSM-00266] Choose which events each webhook receives
-
-- **Priority**: `P2 (Medium)`
-- **Type**: `Story`
-- **Status**: `BACKLOG`
-- **Parent**: `DSM-00143`
-- **Depends On**: `DSM-00265`, `DSM-00264`
-- **High-Level Requirements**:
-  Each destination has per-event toggles; disabled events are not posted.
-- **Scope Boundaries**:
-  - **Included**: Toggles, persistence, tests.
-  - **Excluded / Deferred**: Custom templates.
-
----
-
-### [DSM-00267] Retry and rate-limit outbound webhook posts
-
-- **Priority**: `P2 (Medium)`
-- **Type**: `Story`
-- **Status**: `BACKLOG`
-- **Parent**: `DSM-00143`
-- **Depends On**: `DSM-00263`
-- **High-Level Requirements**:
-  Outbound posts honour Discord `429 Retry-After`, retry transient failures with bounded backoff, and give up after N attempts with a log entry.
-- **Scope Boundaries**:
-  - **Included**: Retry queue, tests.
-  - **Excluded / Deferred**: Durable queue across restarts.
-
----
-
-### [DSM-00268] Post scheduled restart warnings to the community webhook
-
-- **Priority**: `P2 (Medium)`
-- **Type**: `Story`
-- **Status**: `BACKLOG`
-- **Parent**: `DSM-00143`
-- **Depends On**: `DSM-00265`, `DSM-00242`
-- **High-Level Requirements**:
-  Scheduled restart countdown warnings are also posted to the community webhook.
-- **Scope Boundaries**:
-  - **Included**: Hook, tests.
-  - **Excluded / Deferred**: Manual restart notices.
-
----
-
-### [DSM-00269] Post backup results to the staff webhook
-
-- **Priority**: `P3 (Low)`
-- **Type**: `Story`
-- **Status**: `BACKLOG`
-- **Parent**: `DSM-00143`
-- **Depends On**: `DSM-00263`, `DSM-00214`
-- **High-Level Requirements**:
-  Backup completion and failure are posted to the staff webhook.
-- **Scope Boundaries**:
-  - **Included**: Hook, tests.
-  - **Excluded / Deferred**: Restore notices.
-
----
-
-### [DSM-00270] Post kick and ban events to the staff webhook
-
-- **Priority**: `P3 (Low)`
-- **Type**: `Story`
-- **Status**: `BACKLOG`
-- **Parent**: `DSM-00143`
-- **Depends On**: `DSM-00263`, `DSM-00197`, `DSM-00198`
-- **High-Level Requirements**:
-  Kicks and bans done through DSM are posted to the staff webhook with operator, player and reason.
-- **Scope Boundaries**:
-  - **Included**: Hook, tests.
-  - **Excluded / Deferred**: BattlEye-originated kicks.
 
 ---
 
@@ -3254,111 +2461,6 @@
 
 ---
 
-### [DSM-00291] Connect a Discord bot and show its connection status
-
-- **Priority**: `P2 (Medium)`
-- **Type**: `Story`
-- **Status**: `BACKLOG`
-- **Parent**: `DSM-00148`
-- **Depends On**: `DSM-00262`
-- **High-Level Requirements**:
-  Operators save a bot token (encrypted, masked) in `/settings/discord`; DSM connects to the Discord gateway and shows connected, disconnected or invalid token. Introduces the Discord client library (ADR).
-- **Scope Boundaries**:
-  - **Included**: Token storage, gateway client, status card, tests.
-  - **Excluded / Deferred**: Commands.
-
----
-
-### [DSM-00292] /status slash command
-
-- **Priority**: `P2 (Medium)`
-- **Type**: `Story`
-- **Status**: `BACKLOG`
-- **Parent**: `DSM-00148`
-- **Depends On**: `DSM-00291`
-- **High-Level Requirements**:
-  `/status` replies with each server's lifecycle status and uptime.
-- **Scope Boundaries**:
-  - **Included**: Command registration, reply, tests.
-  - **Excluded / Deferred**: Player list.
-
----
-
-### [DSM-00293] Restrict bot commands to mapped Discord roles
-
-- **Priority**: `P2 (Medium)`
-- **Type**: `Story`
-- **Status**: `BACKLOG`
-- **Parent**: `DSM-00148`
-- **Depends On**: `DSM-00291`
-- **High-Level Requirements**:
-  Operators map Discord role IDs to allowed commands; members without a mapped role are refused (ephemeral reply) and the attempt is logged. By default no role may run mutating commands.
-- **Scope Boundaries**:
-  - **Included**: Mapping UI, guard, tests.
-  - **Excluded / Deferred**: Per-user mappings.
-
----
-
-### [DSM-00294] /restart slash command
-
-- **Priority**: `P2 (Medium)`
-- **Type**: `Story`
-- **Status**: `BACKLOG`
-- **Parent**: `DSM-00148`
-- **Depends On**: `DSM-00293`, `DSM-00168`
-- **High-Level Requirements**:
-  Authorised members restart a server from Discord and get the result.
-- **Scope Boundaries**:
-  - **Included**: Command, tests.
-  - **Excluded / Deferred**: Scheduling.
-
----
-
-### [DSM-00295] /players slash command
-
-- **Priority**: `P3 (Low)`
-- **Type**: `Story`
-- **Status**: `BACKLOG`
-- **Parent**: `DSM-00148`
-- **Depends On**: `DSM-00293`, `DSM-00194`
-- **High-Level Requirements**:
-  Authorised members list connected players.
-- **Scope Boundaries**:
-  - **Included**: Command, tests.
-  - **Excluded / Deferred**: Paging.
-
----
-
-### [DSM-00296] /say slash command
-
-- **Priority**: `P3 (Low)`
-- **Type**: `Story`
-- **Status**: `BACKLOG`
-- **Parent**: `DSM-00148`
-- **Depends On**: `DSM-00293`, `DSM-00165`
-- **High-Level Requirements**:
-  Authorised members broadcast an in-game message.
-- **Scope Boundaries**:
-  - **Included**: Command, tests.
-  - **Excluded / Deferred**: Direct messages.
-
----
-
-### [DSM-00297] /kick and /ban slash commands
-
-- **Priority**: `P3 (Low)`
-- **Type**: `Story`
-- **Status**: `BACKLOG`
-- **Parent**: `DSM-00148`
-- **Depends On**: `DSM-00293`, `DSM-00197`, `DSM-00198`
-- **High-Level Requirements**:
-  Authorised members kick or ban a connected player with a reason.
-- **Scope Boundaries**:
-  - **Included**: Commands, tests.
-  - **Excluded / Deferred**: Unban.
-
----
-
 ### [DSM-00298] Store announcement messages (migration)
 
 - **Priority**: `P2 (Medium)`
@@ -3536,21 +2638,6 @@
 - **Scope Boundaries**:
   - **Included**: Adapters, tests.
   - **Excluded / Deferred**: Fine-tuning.
-
----
-
-### [DSM-00314] Natural-language economy tuning as a reviewable types.xml diff
-
-- **Priority**: `P3 (Low)`
-- **Type**: `Story`
-- **Status**: `BACKLOG`
-- **Parent**: `DSM-00152`
-- **Depends On**: `DSM-00311`, `DSM-00228`
-- **High-Level Requirements**:
-  Operators describe a balancing change in plain language and get a diff of `types.xml` to review; nothing is written until they accept and save.
-- **Scope Boundaries**:
-  - **Included**: Prompting, diff view, save via existing path, tests.
-  - **Excluded / Deferred**: Unreviewed writes.
 
 ---
 
@@ -4095,6 +3182,8 @@
   - **Excluded / Deferred**: Server-side export archive bundling or cloud upload.
 - **Implementation Notes**: The server endpoint is the single source of truth for the exported preset; the modal preview is computed from the cached mod list, but the downloaded file is exactly what the server returns.
 
+---
+
 ### [DSM-00357] Measure `.ts` Files in Web App Coverage
 
 - **Resolution (2026-11-18)**: **Not a defect — closed without a change.** Vite's `mergeConfig` concatenates arrays, so the web `include: ['src/**/*.tsx']` is added to the shared `['src/**/*.ts']`; `coverage/apps/web/lcov.info` already lists 51 `.ts` and 61 `.tsx` files (96.8% lines). The premise below came from reading the config without the merge semantics, after a local run with an overridden reporter had wiped the web lcov. Found by the sdlc small-change lane, which checked the premise before editing.
@@ -4113,6 +3202,8 @@
   - **Included**: the web coverage `include` setting, a fresh coverage run, the `.claude/CLAUDE.md` note.
   - **Excluded / Deferred**: closing the three partial `.ts` gaps below (not required by the thresholds; a follow-up if wanted).
 - **Implementation Notes**: Measured 2026-11-18 with both globs (870 tests, 87 files, all passing): web lines **96.82%** (statements 96.12%, branches 92.37%); the 51 measured `.ts` files alone are at **98.3%** lines. Only three are below 100%: `features/server-settings/components/server-config/useConfigEditSession.ts` (92.4%, 14 lines, branches 75.4%), `features/steam/hooks/useSteamAuthChallenge.ts` (92%, 4 lines, branches 71.4%) and `core/forms/unsaved-changes.ts` (97.6%, 1 line). The fix is the one-line `include` change; it fits the sdlc small-change lane. Don't override the coverage reporter when measuring locally (e.g. `--coverage.reporter=text`): Vitest cleans `coverage/apps/web` first and then writes no `lcov.info`.
+
+---
 
 ### [DSM-00358] Show the Steam Guard code request on every page
 
@@ -4700,23 +3791,6 @@
 
 ---
 
-### [DSM-00396] Expansion AI patrol editor
-
-- **Priority**: `P2 (Medium)`
-- **Type**: `Story`
-- **Status**: `BACKLOG`
-- **Parent**: `DSM-00392`
-- **Depends On**: `DSM-00395`
-- **High-Level Requirements**:
-  Operators create and edit Expansion AI patrols on a map, on a page of the `expansion-ai` module, separate from the tactical map. Requirements and design: [modularity](modularity.md).
-- **Acceptance Criteria**:
-  Not written yet.
-- **Scope Boundaries**:
-  - **Included**: To be decided in the requirements.
-  - **Excluded / Deferred**: To be decided in the requirements.
-
----
-
 ### [DSM-00397] Module entry points, shared routes, several pages and dictionaries
 
 - **Priority**: `P1 (High)`
@@ -4766,7 +3840,7 @@
 
 - **Priority**: `P1 (High)`
 - **Type**: `Task`
-- **Status**: `BACKLOG`
+- **Status**: `DONE`
 - **Parent**: `DSM-00392`
 - **Depends On**: `DSM-00399`
 - **High-Level Requirements**:

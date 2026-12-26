@@ -89,16 +89,15 @@ Application tables.
 
 ## 6. Planned and undecided
 
-The earlier design described ten tables. Seven of them are not implemented, and none is decided:
+The earlier design described ten tables. The ones below are not implemented, and none is decided:
 
 | Old table           | Would hold                                  | Related open question                                         |
 | :------------------ | :------------------------------------------ | :------------------------------------------------------------ |
 | `tasks`             | Asynchronous job queue with progress        | Task orchestration ([vision](../product/vision-and-scope.md)) |
 | `audit_events`      | Immutable record of operator actions        | Audit trail and hash chaining                                 |
-| `telemetry_samples` | Downsampled CPU, RAM, FPS and player counts | Game-side telemetry mod                                       |
+| `telemetry_samples` | Downsampled CPU, RAM, FPS and player counts | Telemetry history (`DSM-00181`)                               |
 | `scheduled_tasks`   | Cron-style restarts, backups, mod updates   | Automation page                                               |
 | `backups`           | Registry of persistence and config backups  | Backup feature in the [backlog](../product/backlog.md)        |
-| `discord_webhooks`  | Notification endpoints                      | Notification items in the backlog                             |
 | `mod_keys`          | Links of mod public keys into the server    | Mod key handling                                              |
 
 The old design also named the server table `instances` and allowed three roles (`admin`, `moderator`, `viewer`), which no longer exist. A generic `system_settings` key-value table was part of it too; the code uses `steam_settings` instead.

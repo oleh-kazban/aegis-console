@@ -66,24 +66,22 @@ Routing is code-based with TanStack Router (`router.tsx`). The router context ca
 - `/` redirects to `/dashboard`. `/sign-in` redirects signed-in users to `/dashboard` (setup users to `/setup`) and accepts a `redirect` parameter.
 - `/setup` is the one-purpose screen of the setup account, outside the shell. It sends signed-out users to `/sign-in` and other users to `/dashboard`. The layout route sends a `setup` user to `/setup`.
 - Every other route sits under a layout route whose `beforeLoad` sends signed-out users to `/sign-in?redirect=<current URL>`.
-- Index routes redirect to the first child: `/logs` to `/logs/rpt`, `/economy` to `/economy/types`, `/settings` to `/settings/steam`.
+- Index routes redirect to the first child: `/logs` to `/logs/rpt`, `/settings` to `/settings/steam`.
 - Some routes check a feature flag in `beforeLoad` and redirect to `/dashboard` when it is off.
 
-| Route                                                                               | State       | Flag                   |
-| :---------------------------------------------------------------------------------- | :---------- | :--------------------- |
-| `/dashboard`, `/maintenance`, `/profile`, `/settings/server`, `/settings/steam`     | Implemented |                        |
-| `/mods`                                                                             | Implemented | `modsManager`          |
-| `/players`                                                                          | Implemented |                        |
-| `/system`, `/audit`, `/logs/rpt`, `/logs/adm`, `/logs/script`                       | Placeholder |                        |
-| `/economy/types`, `/economy/cfgspawnabletypes`                                      | Placeholder | `economyWorkbench`     |
-| `/settings/discord`                                                                 | Placeholder | `discordNotifications` |
-| `/settings/app`, `/settings/operators`, `/settings/automation`, `/settings/backups` | Placeholder |                        |
-| `/settings/modules`                                                                 | Implemented |                        |
-| `/modules/<id>/<page>`                                                              | Implemented | active module          |
+| Route                                                                               | State       | Flag          |
+| :---------------------------------------------------------------------------------- | :---------- | :------------ |
+| `/dashboard`, `/maintenance`, `/profile`, `/settings/server`, `/settings/steam`     | Implemented |               |
+| `/mods`                                                                             | Implemented | `modsManager` |
+| `/players`                                                                          | Implemented |               |
+| `/audit`, `/logs/rpt`, `/logs/adm`, `/logs/script`                                  | Placeholder |               |
+| `/settings/app`, `/settings/operators`, `/settings/automation`, `/settings/backups` | Placeholder |               |
+| `/settings/modules`                                                                 | Implemented |               |
+| `/modules/<id>/<page>`                                                              | Implemented | active module |
 
 A placeholder route renders `PlaceholderView`. The [feature map](../product/feature-map.md) lists what each page will do.
 
-**Feature flags** (`ModuleFlags`) are constants today: `economyWorkbench`, `modsManager`, `discordNotifications` and `multiServerFleet` are on, `combatForensics` is off. `FeatureFlagsProvider` accepts overrides but nothing sets them at runtime.
+**Feature flags** (`ModuleFlags`) are constants today: `modsManager` and `multiServerFleet` are on, `combatForensics` is off. `FeatureFlagsProvider` accepts overrides but nothing sets them at runtime.
 
 ## 5. Active server and navigation scopes
 
