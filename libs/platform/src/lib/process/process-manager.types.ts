@@ -3,7 +3,7 @@ export interface SpawnSpec {
   executable: string;
   args: readonly string[];
   cwd: string;
-  /** Defaults to the DSM process environment. */
+  /** Defaults to the DSM environment without its secrets. */
   env?: NodeJS.ProcessEnv;
 }
 

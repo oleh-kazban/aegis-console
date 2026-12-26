@@ -1,5 +1,6 @@
 import type { ChildProcess } from 'node:child_process';
 
+import { childProcessEnv } from './child-env';
 import {
   type KillResult,
   type KillTreeOptions,
@@ -36,7 +37,7 @@ export abstract class BaseProcessManager implements ProcessManager {
     try {
       child = this.system.spawn(spec.executable, spec.args, {
         cwd: spec.cwd,
-        env: spec.env ?? process.env,
+        env: spec.env ?? childProcessEnv(),
         shell: false,
         // The operator watches the game server in its own window (ignored outside Windows).
         windowsHide: false,
