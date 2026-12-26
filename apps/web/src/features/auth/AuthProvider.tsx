@@ -9,6 +9,7 @@ import {
   clearNotifications,
 } from '../../core/notifications/notification.storage';
 import { useNotificationStore } from '../../core/notifications/notification.store';
+import { queryClient } from '../../core/query/query-client';
 
 import { AuthContext } from './auth.context';
 import { authStorage } from './auth.storage';
@@ -39,6 +40,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (userId) clearNotifications(userId);
     apiClient.client.setToken(null);
     authStorage.clear();
+    // The next account on this browser must not see this one's cached data.
+    queryClient.clear();
     setUser(null);
   };
 

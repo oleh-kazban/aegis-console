@@ -32,7 +32,7 @@ The web dev server proxies `/api` to the daemon.
 
 `pnpm start`, `pnpm start:full` and `pnpm build` first remove the generated module files and `dist/` (`pnpm clean:modules` does only that). A running instance that serves from `dist/` breaks. The cleanup removes all of `dist/`, so keep no daemon data there (`DSM_DATA_DIR` is relative to the working folder).
 
-> **Windows:** `pnpm start` and `pnpm start:full` handle the drive letter themselves. For `start:web` and `start:server`, start both servers from the path with an uppercase drive letter (`D:\Projects\...`). A lowercase `d:\` path makes Vite load some modules twice, which duplicates `AuthContext` and breaks sign-in.
+> **Windows:** `pnpm start` and `pnpm start:full` handle the drive letter themselves. They also correct an inherited `NX_WORKSPACE_ROOT_PATH` with a lowercase drive, which some IDE terminals set. `start:web` and `start:server` do not. For `start:web` and `start:server`, start both servers from the path with an uppercase drive letter (`D:\Projects\...`). A lowercase `d:\` path makes Vite load some modules twice, which duplicates `AuthContext` and breaks sign-in.
 
 On first start the daemon creates the database with no account. It then creates a temporary setup account and writes its username and password to `manager-data/setup-credentials.txt`. The log prints the path of the file and the time it expires, never the credentials. The setup account and the file are valid for 60 minutes. Restart the daemon to get new ones. Creating the root account deletes the setup account and the file. No variable presets a password.
 

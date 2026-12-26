@@ -231,6 +231,7 @@ export function TagInput({
 
       <div
         ref={triggerRef}
+        role="presentation"
         onMouseDown={e => {
           if (e.target === e.currentTarget) {
             e.preventDefault();

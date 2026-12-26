@@ -74,7 +74,7 @@ export const errorsUkUA = {
   },
   VALIDATION_FAILED: {
     title: 'Помилка перевірки',
-    description: 'Перегляньте виділені поля й виправте неправильні значення.',
+    description: 'Перевірте введені значення й спробуйте ще раз.',
   },
   SERVER_NOT_FOUND: {
     title: 'Сервер не знайдено',

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
   createFakeSystem,
@@ -7,6 +7,7 @@ import {
   osError,
 } from './__fixtures__/fake-process-system';
 import { BaseProcessManager } from './base-process-manager';
+import { childProcessEnv } from './child-env';
 import { type ProcessIdentity, ProcessSpawnError } from './process-manager.types';
 
 class TestManager extends BaseProcessManager {
@@ -37,11 +38,15 @@ function setup(handlers: Parameters<typeof createFakeSystem>[0] = {}) {
 }
 
 describe('BaseProcessManager.spawn', () => {
+  afterEach(() => vi.unstubAllEnvs());
+
   it('spawns detached with an argument array, no shell, ignored stdio, and unrefs the child', async () => {
+    vi.stubEnv('SESSION_SECRET', 'must-not-reach-dayz');
     const { system, manager } = setup();
     const pending = manager.spawn(SPEC);
     system.child.emit('spawn');
     const managed = await pending;
+    expect(system.spawnCalls[0].options.env).not.toHaveProperty('SESSION_SECRET');
 
     expect(system.spawnCalls).toEqual([
       {
@@ -49,7 +54,7 @@ describe('BaseProcessManager.spawn', () => {
         args: SPEC.args,
         options: {
           cwd: SPEC.cwd,
-          env: process.env,
+          env: childProcessEnv(),
           shell: false,
           // The DayZ server gets its own visible window on Windows.
           windowsHide: false,

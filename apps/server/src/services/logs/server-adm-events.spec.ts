@@ -161,3 +161,12 @@ describe('readAdmEvents (Tier 2)', () => {
     expect(withLimit.events[0]?.lineNumber).toBe(5);
   });
 });
+
+describe('parseAdmLine global chat (TD-SRV-029)', () => {
+  it('reads the channel-prefixed chat form', () => {
+    expect(parseAdmLine('10:00:00 | [Chat - Global]("A"(id=a=)): hello', 1)).toMatchObject({
+      type: 'chat',
+      player: { name: 'A', uid: 'a=' },
+    });
+  });
+});

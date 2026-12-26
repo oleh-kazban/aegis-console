@@ -6,6 +6,7 @@ import {
   type SteamChallengeType,
   type SteamSignInFailureCode,
 } from '@aegis/api-contracts';
+import { childProcessEnv } from '@aegis/platform';
 
 import { spawnInConsole } from './steamcmd-console';
 import { startSteamCmdLogTail } from './steamcmd-log-tail';
@@ -38,13 +39,6 @@ const UNKNOWN_REASON = 'SteamCMD reported a sign-in error';
 const DEFAULT_LOGIN_TIMEOUT_MS = 90_000;
 const CHALLENGE_TIMEOUT_MS = STEAM_GUARD_TIMEOUT_SECONDS * 1000;
 const DEFAULT_STALL_TIMEOUT_MS = 5 * 60_000;
-
-const AEGIS_SECRET_ENV_KEYS: ReadonlySet<string> = new Set([
-  'STEAM_VAULT_KEY',
-  'DSM_VAULT_KEY',
-  'SESSION_SECRET',
-  'DSM_ADMIN_PASSWORD',
-]);
 
 export interface SteamCmdSessionOptions {
   binaryPath: string;
@@ -89,10 +83,7 @@ function redact(text: string, secrets: readonly string[]): string {
 }
 
 function steamCmdEnv(binaryPath: string): NodeJS.ProcessEnv {
-  const env = { ...process.env };
-  for (const key of Object.keys(env)) {
-    if (AEGIS_SECRET_ENV_KEYS.has(key.toUpperCase())) delete env[key];
-  }
+  const env = childProcessEnv();
   if (process.platform === 'linux') env.HOME = path.dirname(binaryPath);
   return env;
 }

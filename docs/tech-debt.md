@@ -259,7 +259,7 @@ The cross-cutting scan covered every component for deprecated React APIs, hardco
 - **Recommendation:** remove the redundant attributes and keep the tests on the native state.
 - **Decision:** no.
 
-- **Resolved (UI controls, part A).** Both components drop `aria-checked`. `Checkbox` uses the native `autoFocus`. Tests check the native state.
+- **Resolved (UI controls, part A).** Both components drop `aria-checked`. `Checkbox` used the native `autoFocus`; `TD-UI-076` later removed the prop. Tests check the native state.
 
 #### TD-UI-027 · `Toggle` color variants (resolved) · Low
 
@@ -703,6 +703,16 @@ The cross-cutting scan covered every component for deprecated React APIs, hardco
 - **Decision:** no.
 - **Resolved (UI data display, part C).** Keyboard moves in the column list announce "Moved NAME to position P of T" in a polite status. Move up and down in the menu exists. Drag-and-drop moves are not announced (the hook does not report which column moved).
 
+#### TD-UI-076 · Sonar: four accessibility issues in the kit (resolved) · Low
+
+- **Code (Sonar, open 2026-12-26, rated Medium for reliability), in `libs/ui/src`:**
+  - `typescript:S9379`: `checkbox/Checkbox.tsx` line 83 passes `autoFocus` through. No product screen uses it on a `Checkbox`; only a kit test does.
+  - `typescript:S6845`: `table/Table.tsx` line 100, `tabIndex={0}` on the horizontal scroll region.
+  - `typescript:S6848`: `code-editor/CodeEditorSearchPanel.tsx` line 97 and `tag-input/TagInput.tsx` line 232, key or mouse handlers on a wrapper `div`.
+- **Recommendation:** remove the `autoFocus` prop. Keep the table tab stop and accept the issue in Sonar. For the two wrappers, add `role="group"` with a label, or accept them.
+- **Decision:** no.
+- **Resolved (2026-12-26):** the `autoFocus` prop is removed, the wrappers have `role="presentation"`, and the table keeps its tab stop with a `NOSONAR` reason. To be confirmed by the Sonar scan.
+
 ## 2. Other known items (not yet audited)
 
 These came up while writing the documentation. Each was verified against the code, but the areas have not had a full audit.
@@ -904,11 +914,12 @@ The audit read the daemon's source (36 files, about 10,300 lines), ran its tests
 - **Decision:** allow-list.
 - **Resolved.** The reason of an `ERROR (...)` or `FAILED (...)` line is one of a fixed list of SteamCMD reasons; any other text becomes `SteamCMD reported a sign-in error`. The driver redacts the password and every Steam Guard code written to standard input from the logs and the result output. Only `Rate Limit Exceeded`, `Account Disabled` and `No cached credentials and @NoPromptForPassword is set` are observed or covered by specs; the other six list names are not verified against real SteamCMD output. A real reason missing from the list shows the generic text (no leak, less detail), and the list grows from live runs.
 
-#### TD-SRV-025 · The DayZ process inherits every environment variable of Aegis · Medium
+#### TD-SRV-025 · The DayZ process inherits every environment variable of Aegis (resolved) · Medium
 
 - **Code:** `spawn` in `libs/platform/src/lib/process/base-process-manager.ts` passes `process.env` to the DayZ server. When `SESSION_SECRET`, `STEAM_VAULT_KEY`, `DSM_VAULT_KEY` or `DSM_ADMIN_PASSWORD` are set as variables, the server and every mod it loads can read them. SteamCMD already gets a stripped copy.
 - **Recommendation:** strip the Aegis secrets before the DayZ start, the same way as for SteamCMD.
 - **Decision:** no.
+- **Resolved (2026-12-26):** the DayZ start uses the same stripped environment as SteamCMD (`childProcessEnv` in `libs/platform`).
 
 #### TD-SRV-026 · RCON settings saved while the server runs break Stop and Restart · Medium
 
@@ -916,17 +927,18 @@ The audit read the daemon's source (36 files, about 10,300 lines), ran its tests
 - **Recommendation:** keep the values used at start for the running server, or block the change while it runs.
 - **Decision:** no.
 
-#### TD-SRV-029 · The ADM parser does not read the global chat format · Low
+#### TD-SRV-029 · The ADM parser does not read the global chat format (resolved) · Low
 
 - **Verified:** a real ADM log writes `[Chat - Global]("name"(id=…)): text`; `CHAT_LINE` in `services/logs/server-adm-line-parser.ts` expects `Chat("name"(id=…)): text`. The format may come from a mod.
 - **Impact:** such chat lines are probably missing from the ADM events view.
 - **Recommendation:** accept both forms and add a test.
+- **Resolved (2026-12-26):** the parser reads `[Chat - <channel>]` lines.
 
 #### TD-SRV-030 · Suspected: a quote in a player name can fake ADM events · Low
 
 - **Suspected:** the ADM parser ends a player name at the first `"`. It is not known whether DayZ allows a quote in a name. Confirm on a real server.
 - **Impact:** if it does, a crafted name could draw a false map pin or death event for another player. Display only.
-- **Recommendation:** if confirmed, anchor the name on the last `"(id=` of the line.
+- **Recommendation:** if confirmed, anchor the name on the last `"(id=` of the line, but not on chat lines: the player writes the text after the id and could forge the uid there.
 
 #### TD-SRV-031 · SteamCMD mod and update features are only partly verified on a real host · Medium
 
@@ -942,13 +954,14 @@ The audit read the daemon's source (36 files, about 10,300 lines), ran its tests
 - **Impact:** the new code was only partly protected against regressions, and the gate did not pass for these files.
 - **Resolved.** The specs now cover 100% of the 1380 changed lines of the branch, and overall coverage is 99.6%. A few unreachable defensive guards are marked `v8 ignore`. The Linux-only `chmod` block in `steam-install.service.ts` is excluded from coverage because it cannot run on a Windows host.
 
-#### TD-SRV-033 · `pnpm lint:types` runs out of memory on whole-repository runs on the dev host · Low
+#### TD-SRV-033 · `pnpm lint:types` runs out of memory on whole-repository runs on the dev host (resolved) · Low
 
 - **Verified:** a whole-repository `pnpm lint:types` run ends with an out-of-memory error on the dev host.
 - **Impact:** the type-aware lint rules do not run across the repository in one pass, so a violation in an unchecked project can stay hidden.
 - **Workaround, verified:** `NODE_OPTIONS=--max-old-space-size=12288 pnpm lint:types` completes on the dev host in about two minutes. The command is in [testing](engineering/testing.md).
 - **Recommendation:** set the larger heap in the `lint:types` script or in CI.
 - **Decision:** no.
+- **Resolved (2026-12-26):** `lint:types` runs ESLint with a 12 GB heap.
 
 #### TD-SRV-034 · Known limits of the SteamCMD features · Low
 
@@ -957,6 +970,30 @@ The audit read the daemon's source (36 files, about 10,300 lines), ran its tests
 - **English-only reasons.** Several strings built on the server reach the user untranslated: the update-status reason `SteamCMD is busy; the latest build is not known yet.`, the task messages and several service errors. Error codes are translated, these reasons are not.
 - **Recommendation:** for the first, accept the exposure and document it for operators, or run the update from a one-off script file. For the second, add the note to the runner failure. For the third, send a code with `params` and translate it in the web app.
 - **Decision:** no.
+
+#### TD-SRV-035 · Sonar: `NaN` instead of `Number.NaN` in the SteamCMD parser (resolved) · Low
+
+- **Code (Sonar `typescript:S7773`, open 2026-12-26):** `parseAppManifestAcf` in `apps/server/src/services/steam/steamcmd-output-parser.ts` (line 117) uses the global `NaN`. No effect on behavior.
+- **Recommendation:** use `Number.NaN`.
+- **Decision:** no.
+- **Resolved (2026-12-26):** uses `Number.NaN`.
+
+#### TD-SRV-036 · `pnpm start` shows a blank page from an IDE terminal on Windows (resolved) · Medium
+
+- **Verified (2026-12-26, both builds reached through `scripts/start.ts`):** with `NX_WORKSPACE_ROOT_PATH` set to a lowercase drive letter (`d:\...`), Vite runs from `d:\`, loads React twice and serves a blank page with `Invalid hook call`. The root error fallback fails the same way. Font requests use a raw `D:/...` path and get HTML. Setting the variable to the uppercase path fixes the page.
+- **Cause:** `scripts/start.ts` uppercases the drive letter of its own folder, but the Nx process takes the workspace root from the inherited variable. `TD-UI-001` is the same cause in Storybook.
+- **Recommendation:** in `start`, apply `upperDrive` to `NX_WORKSPACE_ROOT_PATH` (or delete it) and add a test.
+- **Decision:** no.
+- **Resolved (2026-12-26):** `start` uppercases an inherited `NX_WORKSPACE_ROOT_PATH`. Checked live from an IDE terminal. `start:web` and `start:server` call Nx directly and are not covered.
+
+#### TD-SRV-037 · Workshop downloads land in a nested `steamapps/workshop` folder (resolved) · Low
+
+- **Verified (2026-12-26, one real Windows host):** with the Workshop Staging Path `...\Steam\steamapps\workshop`, the mod links point into `...\steamapps\workshop\steamapps\workshop\content\221100`. `mod-sync.service.ts` passes the path to SteamCMD as `+force_install_dir`, and SteamCMD adds `steamapps/workshop` itself.
+- **Impact:** the mods work. The Steam client's own downloads are not reused, so disk space is used twice, and the field hint does not say so.
+- **To verify:** whether the default or detected path has this shape, or the operator typed it.
+- **Recommendation:** pass the parent of a path that already ends in `steamapps/workshop`, with a migration of existing links, or state the resulting folder in the field hint.
+- **Decision:** no.
+- **Resolved (2026-12-26):** the logic is unchanged, so existing links keep working. The field hint and example now say that SteamCMD downloads into `steamapps/workshop` inside the folder.
 
 ## 4. Web app (`apps/web`)
 
@@ -1148,6 +1185,30 @@ The audit ran the 87 test files (874 tests, 96.12% statement coverage), read the
 #### TD-WEB-025 · Only the SteamCMD path shows a live status · Low
 
 `SteamStoragePathsCard` shows the health status of the SteamCMD path, without its version. `DSM-00341` asks for a status next to every configured path.
+
+#### TD-WEB-026 · Sonar: five accessibility issues in the web app (resolved) · Low
+
+- **Code (Sonar, open 2026-12-26, rated Medium for reliability):**
+  - `typescript:S6845`, `tabIndex={0}` on a `span` that shows a tooltip: `features/mods/mods.table-columns.tsx` lines 53 and 353. The tab stop makes the tooltip reachable by keyboard.
+  - `typescript:S6845`, `tabIndex={0}` on a scrollable area: `components/layout/ErrorPage.tsx` line 68 (`pre`) and `features/mods/components/ReplaceRealFoldersDialog.tsx` line 35 (`ul`). Without it a keyboard user cannot scroll.
+  - `typescript:S6848`, a key handler on a wrapper `div`: `components/layout/RunningTasksIndicator.tsx` line 61 (closes the popup on Escape).
+- **Recommendation:** tooltips: use an element that is focusable by nature, such as a `button`. Scrollable areas: keep the tab stop and mark the issue as accepted in Sonar with this reason. Wrapper: give it `role="group"` and a label, or accept it.
+- **Decision:** no.
+- **Resolved (2026-12-26):** the tooltips are on buttons, the wrappers have `role="presentation"`, and the two scrollable areas keep their tab stop with a `NOSONAR` reason. To be confirmed by the Sonar scan.
+
+#### TD-WEB-027 · Arrow keys on the log tabs drop keyboard focus (resolved) · Medium
+
+- **Verified (2026-12-26):** on `/logs/rpt`, focus the selected tab and press the right arrow. The app opens `/logs/adm` and focus goes to the page body, so a second arrow press does nothing. The tabs in the Add Mod dialog keep focus.
+- **Recommendation:** keep the tab list mounted across the log routes, or focus the selected tab after navigation.
+- **Decision:** no.
+- **Resolved (2026-12-26):** the log view focuses the selected tab again after the route change.
+
+#### TD-WEB-028 · Log toolbar and Steam header are wider than a phone screen (resolved) · Low
+
+- **Verified (2026-12-26, 390 px):** the four log pages scroll sideways (6 px in English, 56 px in Ukrainian): the toolbar with `Export incident` leaves its card and the search field is squeezed. `/settings/steam` scrolls 19 px in Ukrainian because the session tag does not wrap.
+- **Recommendation:** let the toolbar buttons and the header tag wrap.
+- **Decision:** no.
+- **Resolved (2026-12-26):** the log toolbar and the Steam header wrap. Not yet checked in a browser at 390 px.
 
 ## 5. Libraries (`libs/*` except `ui`)
 

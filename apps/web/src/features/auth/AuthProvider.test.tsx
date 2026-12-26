@@ -9,6 +9,7 @@ import {
   saveNotifications,
 } from '../../core/notifications/notification.storage';
 import { useNotificationStore } from '../../core/notifications/notification.store';
+import { queryClient } from '../../core/query/query-client';
 
 import { AUTH_STORAGE_KEY, useAuth } from './auth.context';
 import { authStorage } from './auth.storage';
@@ -168,6 +169,8 @@ describe('AuthProvider & useAuth', () => {
     expect(authStorage.getToken()).toBe('test-access-token');
     expect(apiClient.client.getToken()).toBe('test-access-token');
 
+    queryClient.setQueryData(['cached'], 'data of this account');
+
     // Perform Logout
     await act(async () => {
       screen.getByRole('button', { name: 'Log Out' }).click();
@@ -178,6 +181,7 @@ describe('AuthProvider & useAuth', () => {
     expect(authStorage.get()).toBeNull();
     expect(authStorage.getToken()).toBeNull();
     expect(apiClient.client.getToken()).toBeNull();
+    expect(queryClient.getQueryData(['cached'])).toBeUndefined();
   });
 
   describe('token refresh callback lifecycle', () => {

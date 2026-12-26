@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { Compass } from 'lucide-react';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -142,5 +142,26 @@ describe('ErrorPage', () => {
       });
       expect(screen.getByRole('button', { name: 'Could not copy' })).toBeInTheDocument();
     });
+  });
+});
+
+describe('copy button reset', () => {
+  it('returns from "Copied" to "Copy" after two seconds', async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal('navigator', { clipboard: { writeText: vi.fn().mockResolvedValue(undefined) } });
+    render(<ErrorPage {...base} details="boom" />);
+
+    fireEvent.click(screen.getByText('Technical details'));
+    fireEvent.click(screen.getByRole('button', { name: /copy/i }));
+    await act(async () => {});
+    expect(screen.getByRole('button', { name: /copied/i })).toBeInTheDocument();
+
+    act(() => {
+      vi.advanceTimersByTime(2000);
+    });
+    expect(screen.queryByRole('button', { name: /copied/i })).not.toBeInTheDocument();
+
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
   });
 });

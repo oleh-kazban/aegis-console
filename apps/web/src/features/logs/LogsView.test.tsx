@@ -126,6 +126,36 @@ describe('LogsView (DSM-00117)', () => {
     vi.restoreAllMocks();
   });
 
+  it('keeps keyboard focus on the tabs when a tab change remounts the view', () => {
+    const first = renderLogs('rpt');
+    const rpt = screen.getByRole('tab', { selected: true });
+    rpt.focus();
+    fireEvent.keyDown(rpt, { key: 'ArrowRight' });
+    first.unmount();
+
+    renderLogs('adm');
+
+    expect(screen.getByRole('tab', { selected: true })).toHaveFocus();
+  });
+
+  it('does not take focus later after the selected tab is clicked again', () => {
+    const first = renderLogs('rpt');
+    const rpt = screen.getByRole('tab', { selected: true });
+    rpt.focus();
+    fireEvent.click(rpt);
+    first.unmount();
+
+    renderLogs('adm');
+
+    expect(document.body).toHaveFocus();
+  });
+
+  it('does not take focus when the view opens without a tab change from the keyboard', () => {
+    renderLogs('adm');
+
+    expect(document.body).toHaveFocus();
+  });
+
   const storage = (hot: number, archives: number) => {
     const empty = { fileCount: 0, totalBytes: 0 };
     return {

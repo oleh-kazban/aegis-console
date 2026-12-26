@@ -65,8 +65,9 @@ export const steamUkUA = {
     steamCmdPlaceholder: 'напр. C:\\steamcmd\\steamcmd.exe або /usr/games/steamcmd',
     steamCmdHint: 'Абсолютний шлях до виконуваного файлу або його батьківської теки.',
     workshopLabel: 'Тека завантажень Workshop',
-    workshopPlaceholder: 'напр. D:\\DayZServer\\steamapps\\workshop',
-    workshopHint: 'Тека, куди завантажуються моди DayZ. Потрібно 50–200+ ГБ вільного місця.',
+    workshopPlaceholder: 'напр. D:\\DayZWorkshop',
+    workshopHint:
+      'SteamCMD завантажує моди в steamapps/workshop усередині цієї теки. Потрібно 50–200+ ГБ вільного місця.',
     metaLabel: 'Робоча тека SteamCMD',
     metaPlaceholder: 'напр. C:\\DayZServer\\steamapps',
     metaHint:

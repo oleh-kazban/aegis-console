@@ -20,7 +20,7 @@ Scope: package R12 of the [fix roadmap](../engineering/fix-roadmap.md), which is
 - R-CTL-1 (`TD-UI-016`): `PasswordInputProps` derives from `InputProps`. `showToggle` is removed.
 - R-CTL-2 (`TD-UI-024`): the keyboard and option helpers of `Select` move to `select.utils.ts`. `renderOption` and `renderValue` get a test and a story. No component file passes 400 lines.
 - R-CTL-3 (`TD-UI-025`): `Select` sets `aria-controls` only while the listbox is mounted. `T` is restricted to `string | number`. The popup uses the shadow and radius tokens (already provided by `PopupSurface`; verify).
-- R-CTL-4 (`TD-UI-026`): `Checkbox` and `Toggle` drop the redundant `aria-checked`. `Checkbox` uses the native `autoFocus`. Tests check the native state.
+- R-CTL-4 (`TD-UI-026`): `Checkbox` and `Toggle` drop the redundant `aria-checked`. `Checkbox` has no `autoFocus` prop (`TD-UI-076`). Tests check the native state.
 - R-CTL-5 (`TD-UI-027`): confirm `Toggle` has `primary` and `danger` only, with a hover token and a knob token.
 
 ### Part B: composite controls and `FileUploader`

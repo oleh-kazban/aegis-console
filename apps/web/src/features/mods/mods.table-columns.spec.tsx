@@ -342,7 +342,7 @@ describe('date and last checked cells (AC-5)', () => {
 
   it('shows "Last checked" with the exact date as the workshop status tooltip', () => {
     const { container } = renderCol('syncStatus', { ...workshopMod, remoteCheckedAt: CHECKED });
-    focus(container.querySelector<HTMLElement>('[tabindex="0"]') as HTMLElement);
+    focus(container.querySelector('button') as HTMLButtonElement);
     expect(screen.getByRole('tooltip')).toHaveTextContent(
       `Last checked: ${formatModTimestamp(CHECKED)}`,
     );
@@ -350,13 +350,13 @@ describe('date and last checked cells (AC-5)', () => {
 
   it('shows "Last checked: never" when a workshop mod was never checked', () => {
     const { container } = renderCol('syncStatus', { ...workshopMod, remoteCheckedAt: null });
-    focus(container.querySelector<HTMLElement>('[tabindex="0"]') as HTMLElement);
+    focus(container.querySelector('button') as HTMLButtonElement);
     expect(screen.getByRole('tooltip')).toHaveTextContent('Last checked: never');
   });
 
   it('gives a local mod status no last checked tooltip', () => {
     const { container } = renderCol('syncStatus', localMod);
-    expect(container.querySelector('[tabindex="0"]')).toBeNull();
+    expect(container.querySelector('button')).toBeNull();
     expect(screen.queryByRole('tooltip')).toBeNull();
   });
 

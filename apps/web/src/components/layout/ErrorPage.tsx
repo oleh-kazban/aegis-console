@@ -46,6 +46,11 @@ function TechnicalDetails({ text }: { text: string }) {
   const { t } = useTranslation();
   const [copy, setCopy] = useState<keyof typeof COPY_BUTTON_KEY>('idle');
   const statusKey = COPY_STATUS_KEY[copy];
+  useEffect(() => {
+    if (copy !== 'done') return;
+    const timer = setTimeout(() => setCopy('idle'), 2000);
+    return () => clearTimeout(timer);
+  }, [copy]);
   const onCopy = () => {
     // navigator.clipboard is missing outside a secure context (plain HTTP on a LAN address).
     const write = navigator.clipboard?.writeText(text) ?? Promise.reject(new Error('no clipboard'));
@@ -65,7 +70,7 @@ function TechnicalDetails({ text }: { text: string }) {
       </summary>
       <div className="mt-2 space-y-2">
         <pre
-          tabIndex={0}
+          tabIndex={0} // NOSONAR: a scrollable area must be reachable by keyboard
           aria-label={t('shell.errorPage.technicalDetailsText')}
           className="max-h-48 overflow-auto whitespace-pre-wrap break-words rounded-[var(--radius-card)] border border-[var(--color-border)] bg-[var(--color-surface-subtle)] p-3 font-mono text-xs leading-relaxed text-[var(--color-text-secondary)] select-text"
         >

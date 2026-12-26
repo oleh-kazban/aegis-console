@@ -37,7 +37,7 @@ export function SteamSettingsHeader({
   return (
     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-[var(--color-border)]">
       <div>
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
           <h1 className="text-2xl font-bold tracking-tight text-[var(--color-text-main)]">
             {t('steam.page.title')}
           </h1>
