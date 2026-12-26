@@ -56,13 +56,14 @@ This map answers one question: what works today, and what does not. Statuses com
 
 ## Steam and mods
 
-| Capability                                            | PBI                        | Status  | Notes                                                                                                                |
-| :---------------------------------------------------- | :------------------------- | :------ | :------------------------------------------------------------------------------------------------------------------- |
-| Steam settings, interactive sign-in, credential vault | `DSM-00126`                | Built   | `/settings/steam`, Steam Guard challenge                                                                             |
-| Mod list and load order (phase 1)                     | `DSM-00119`                | Built   | `/mods`. The backlog title says "key distribution", but copying `.bikey` files is planned (`DSM-00337`, `DSM-00338`) |
-| Mod preset import and export                          | `DSM-00354` to `DSM-00356` | Built   |                                                                                                                      |
-| Workshop download with progress, `.bikey` handling    | `DSM-00133`                | Planned |                                                                                                                      |
-| SteamCMD health check and guided install              | `DSM-00159`                | Planned |                                                                                                                      |
+| Capability                                            | PBI                        | Status  | Notes                                                                                                                                                                                                     |
+| :---------------------------------------------------- | :------------------------- | :------ | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Steam settings, interactive sign-in, credential vault | `DSM-00126`                | Built   | `/settings/steam`, Steam Guard challenge                                                                                                                                                                  |
+| Mod list and load order (phase 1)                     | `DSM-00119`                | Built   | `/mods`. The backlog title says "key distribution", but `.bikey` files are copied and removed with the mod (`DSM-00337`, `DSM-00338`)                                                                     |
+| Mod preset import and export                          | `DSM-00354` to `DSM-00356` | Built   |                                                                                                                                                                                                           |
+| Workshop download with progress, `.bikey` handling    | `DSM-00133`                | Built   | `/mods`: single and batch download, verify, row progress                                                                                                                                                  |
+| SteamCMD health check and guided install              | `DSM-00159`                | Partial | `/settings/steam`: detect, install, startup check, dashboard banner. No live status for the other two paths (`DSM-00341`), and blocked controls do not explain themselves to keyboard users (`DSM-00346`) |
+| Server update and file verification                   | `DSM-00376`                | Built   | `/maintenance`: installed and latest build, update, verify                                                                                                                                                |
 
 ## Monitoring
 

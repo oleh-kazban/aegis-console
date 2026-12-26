@@ -41,7 +41,7 @@
 | `DSM-00130` | Multi-Line Release History Sync and Static Content Parser Hardening                      | `Bug`   | `P1 (High)`     | `DONE`      | `DSM-00121`                                                     |
 | `DSM-00131` | Multi-Agent SKILL.md Presets, UI/UX Design, and Security Audit Workflows                 | `Task`  | `P2 (Medium)`   | `DONE`      | `DSM-00104`                                                     |
 | `DSM-00132` | Animated Unread Notification Bell, Notification Store, and Popup Positioning             | `Story` | `P1 (High)`     | `DONE`      | `DSM-00105`, `DSM-00108`, `DSM-00121`                           |
-| `DSM-00133` | SteamCMD Workshop Mod Downloading, Progress Streaming, and `.bikey` Keys (P2) (Epic)     | `Epic`  | `P2 (Medium)`   | `BACKLOG`   | `DSM-00334`–`DSM-00339`, `DSM-00371`–`DSM-00375`                |
+| `DSM-00133` | SteamCMD Workshop Mod Downloading, Progress Streaming, and `.bikey` Keys (P2) (Epic)     | `Epic`  | `P2 (Medium)`   | `DONE`      | `DSM-00334`–`DSM-00339`, `DSM-00371`–`DSM-00375`                |
 | `DSM-00134` | Aegis Theme Token Resolution (`@theme inline`), Contrast, and Motion Freeze              | `Bug`   | `P1 (High)`     | `DONE`      | `DSM-00105`, `DSM-00106`, `DSM-00110`                           |
 | `DSM-00135` | DayZ 6-Pair Theme Palette System (Cold, Neutral, Warm) and 3x2 Selector Grid             | `Story` | `P2 (Medium)`   | `DONE`      | `DSM-00110`, `DSM-00134`                                        |
 | `DSM-00136` | Shared CodeMirror 6 `CodeEditor` with Inline Diagnostics and Read-Only Ranges            | `Story` | `P1 (High)`     | `DONE`      | `DSM-00105`                                                     |
@@ -171,20 +171,20 @@
 | `DSM-00331` | Host directory picker dialog                                                             | `Story` | `P2 (Medium)`   | `BACKLOG`   | `DSM-00328`, `DSM-00330`                                        |
 | `DSM-00332` | Browse for Steam settings paths                                                          | `Story` | `P2 (Medium)`   | `BACKLOG`   | `DSM-00331`                                                     |
 | `DSM-00333` | Browse for server settings paths                                                         | `Story` | `P2 (Medium)`   | `BACKLOG`   | `DSM-00331`                                                     |
-| `DSM-00334` | Background task registry with progress events                                            | `Story` | `P1 (High)`     | `BACKLOG`   | `None`                                                          |
-| `DSM-00335` | Download one Workshop mod via SteamCMD                                                   | `Story` | `P2 (Medium)`   | `BACKLOG`   | `DSM-00334`, `DSM-00345`                                        |
-| `DSM-00336` | Show mod download progress in the mods list                                              | `Story` | `P2 (Medium)`   | `BACKLOG`   | `DSM-00335`, `DSM-00173`                                        |
-| `DSM-00337` | Copy a mod's .bikey into the server keys folder on enable                                | `Story` | `P2 (Medium)`   | `BACKLOG`   | `DSM-00119`                                                     |
-| `DSM-00338` | Remove a mod's key when it is disabled or removed                                        | `Story` | `P2 (Medium)`   | `BACKLOG`   | `DSM-00337`                                                     |
-| `DSM-00339` | Running-tasks indicator in the header                                                    | `Story` | `P3 (Low)`      | `BACKLOG`   | `DSM-00334`, `DSM-00173`                                        |
+| `DSM-00334` | Background task registry with progress events                                            | `Story` | `P1 (High)`     | `DONE`      | `None`                                                          |
+| `DSM-00335` | Download one Workshop mod via SteamCMD                                                   | `Story` | `P2 (Medium)`   | `DONE`      | `DSM-00334`, `DSM-00345`                                        |
+| `DSM-00336` | Show mod download progress in the mods list                                              | `Story` | `P2 (Medium)`   | `DONE`      | `DSM-00335`, `DSM-00173`                                        |
+| `DSM-00337` | Copy a mod's .bikey into the server keys folder on enable                                | `Story` | `P2 (Medium)`   | `DONE`      | `DSM-00119`                                                     |
+| `DSM-00338` | Remove a mod's key when it is disabled or removed                                        | `Story` | `P2 (Medium)`   | `DONE`      | `DSM-00337`                                                     |
+| `DSM-00339` | Running-tasks indicator in the header                                                    | `Story` | `P3 (Low)`      | `DONE`      | `DSM-00334`, `DSM-00173`                                        |
 | `DSM-00340` | Allow the SteamCMD path to be 'not configured'                                           | `Task`  | `P1 (High)`     | `DONE`      | `None`                                                          |
 | `DSM-00341` | Show 'Not configured' and live path status in Steam settings                             | `Story` | `P1 (High)`     | `BACKLOG`   | `DSM-00340`                                                     |
-| `DSM-00342` | Auto-detect SteamCMD installations                                                       | `Story` | `P1 (High)`     | `BACKLOG`   | `DSM-00340`                                                     |
-| `DSM-00343` | Install SteamCMD for me                                                                  | `Story` | `P1 (High)`     | `BACKLOG`   | `DSM-00340`                                                     |
-| `DSM-00344` | Check SteamCMD at startup and expose dependency health                                   | `Story` | `P1 (High)`     | `BACKLOG`   | `DSM-00340`                                                     |
-| `DSM-00345` | Preflight SteamCMD check before every SteamCMD operation                                 | `Story` | `P1 (High)`     | `BACKLOG`   | `DSM-00340`                                                     |
+| `DSM-00342` | Auto-detect SteamCMD installations                                                       | `Story` | `P1 (High)`     | `DONE`      | `DSM-00340`                                                     |
+| `DSM-00343` | Install SteamCMD for me                                                                  | `Story` | `P1 (High)`     | `DONE`      | `DSM-00340`                                                     |
+| `DSM-00344` | Check SteamCMD at startup and expose dependency health                                   | `Story` | `P1 (High)`     | `DONE`      | `DSM-00340`                                                     |
+| `DSM-00345` | Preflight SteamCMD check before every SteamCMD operation                                 | `Story` | `P1 (High)`     | `DONE`      | `DSM-00340`                                                     |
 | `DSM-00346` | Disable SteamCMD features with an explanation                                            | `Story` | `P2 (Medium)`   | `BACKLOG`   | `DSM-00344`                                                     |
-| `DSM-00347` | Startup health notification and dashboard banner                                         | `Story` | `P2 (Medium)`   | `BACKLOG`   | `DSM-00344`, `DSM-00184`                                        |
+| `DSM-00347` | Startup health notification and dashboard banner                                         | `Story` | `P2 (Medium)`   | `DONE`      | `DSM-00344`, `DSM-00184`                                        |
 | `DSM-00348` | Keep access tokens out of SSE URLs and request logs                                      | `Story` | `P1 (High)`     | `DONE`      | `DSM-00173`                                                     |
 | `DSM-00349` | Confirmation dialogs open with focus on Cancel, not the close button                     | `Bug`   | `P2 (Medium)`   | `DONE`      | `DSM-00105`                                                     |
 | `DSM-00350` | Show how a stopped server last ended on the Maintenance page                             | `Story` | `P3 (Low)`      | `DONE`      | `DSM-00164`                                                     |
@@ -208,16 +208,16 @@
 | `DSM-00368` | Players page: one table of online, offline, banned and whitelisted players               | `Story` | `P1 (High)`     | `DONE`      | `DSM-00195`                                                     |
 | `DSM-00369` | Refresh the Players page over SSE instead of polling                                     | `Story` | `P3 (Low)`      | `BACKLOG`   | `DSM-00368`, `DSM-00173`                                        |
 | `DSM-00370` | Push the dashboard server query over SSE instead of polling                              | `Story` | `P3 (Low)`      | `BACKLOG`   | `DSM-00190`, `DSM-00173`                                        |
-| `DSM-00371` | Link downloaded Workshop mod into server install directory (cross-platform)              | `Story` | `P1 (High)`     | `BACKLOG`   | `DSM-00335`, `DSM-00361`                                        |
-| `DSM-00372` | Remove server mod link and guard shared Workshop cache on uninstall                      | `Story` | `P2 (Medium)`   | `BACKLOG`   | `DSM-00371`, `DSM-00338`                                        |
-| `DSM-00373` | Report on-disk install status for catalogued mods                                        | `Story` | `P1 (High)`     | `BACKLOG`   | `DSM-00119`, `DSM-00361`                                        |
-| `DSM-00374` | Add and download a Workshop mod in one step from AddModModal                             | `Story` | `P2 (Medium)`   | `BACKLOG`   | `DSM-00335`, `DSM-00371`, `DSM-00336`                           |
-| `DSM-00375` | Batch download missing and outdated Workshop mods in one SteamCMD session                | `Story` | `P2 (Medium)`   | `BACKLOG`   | `DSM-00335`, `DSM-00371`, `DSM-00373`                           |
-| `DSM-00376` | DayZ Server Updates and Server/Mod File Integrity Verification (Epic)                    | `Epic`  | `P1 (High)`     | `BACKLOG`   | `DSM-00377`–`DSM-00380`                                         |
-| `DSM-00377` | Check for DayZ Dedicated Server updates against installed Steam build ID                 | `Story` | `P1 (High)`     | `BACKLOG`   | `DSM-00345`                                                     |
-| `DSM-00378` | Update and verify DayZ server files via SteamCMD (`+app_update ... validate`)            | `Story` | `P1 (High)`     | `BACKLOG`   | `DSM-00334`, `DSM-00345`, `DSM-00377`                           |
-| `DSM-00379` | Verify and repair Workshop mod files, links, and `.bikey` signatures                     | `Story` | `P2 (Medium)`   | `BACKLOG`   | `DSM-00335`, `DSM-00371`, `DSM-00337`                           |
-| `DSM-00380` | Server Updates & File Integrity card on `/maintenance` and Verify action in `/mods`      | `Story` | `P2 (Medium)`   | `BACKLOG`   | `DSM-00377`, `DSM-00378`, `DSM-00379`, `DSM-00346`              |
+| `DSM-00371` | Link downloaded Workshop mod into server install directory (cross-platform)              | `Story` | `P1 (High)`     | `DONE`      | `DSM-00335`, `DSM-00361`                                        |
+| `DSM-00372` | Remove server mod link and guard shared Workshop cache on uninstall                      | `Story` | `P2 (Medium)`   | `DONE`      | `DSM-00371`, `DSM-00338`                                        |
+| `DSM-00373` | Report on-disk install status for catalogued mods                                        | `Story` | `P1 (High)`     | `DONE`      | `DSM-00119`, `DSM-00361`                                        |
+| `DSM-00374` | Add and download a Workshop mod in one step from AddModModal                             | `Story` | `P2 (Medium)`   | `DONE`      | `DSM-00335`, `DSM-00371`, `DSM-00336`                           |
+| `DSM-00375` | Batch download missing and outdated Workshop mods in one SteamCMD session                | `Story` | `P2 (Medium)`   | `DONE`      | `DSM-00335`, `DSM-00371`, `DSM-00373`                           |
+| `DSM-00376` | DayZ Server Updates and Server/Mod File Integrity Verification (Epic)                    | `Epic`  | `P1 (High)`     | `DONE`      | `DSM-00377`–`DSM-00380`                                         |
+| `DSM-00377` | Check for DayZ Dedicated Server updates against installed Steam build ID                 | `Story` | `P1 (High)`     | `DONE`      | `DSM-00345`                                                     |
+| `DSM-00378` | Update and verify DayZ server files via SteamCMD (`+app_update ... validate`)            | `Story` | `P1 (High)`     | `DONE`      | `DSM-00334`, `DSM-00345`, `DSM-00377`                           |
+| `DSM-00379` | Verify and repair Workshop mod files, links, and `.bikey` signatures                     | `Story` | `P2 (Medium)`   | `DONE`      | `DSM-00335`, `DSM-00371`, `DSM-00337`                           |
+| `DSM-00380` | Server Updates & File Integrity card on `/maintenance` and Verify action in `/mods`      | `Story` | `P2 (Medium)`   | `DONE`      | `DSM-00377`, `DSM-00378`, `DSM-00379`, `DSM-00346`              |
 | `DSM-00381` | Cross-Platform DayZ Log Rotation, Archiving, and Retention (Epic)                        | `Epic`  | `P1 (High)`     | `DONE`      | `DSM-00382`–`DSM-00389`                                         |
 | `DSM-00382` | Add log retention policy table and API contracts (migration)                             | `Task`  | `P1 (High)`     | `DONE`      | `None`                                                          |
 | `DSM-00383` | Discover and inventory DayZ server logs with cross-platform safety guards                | `Story` | `P1 (High)`     | `DONE`      | `DSM-00382`                                                     |
@@ -800,7 +800,7 @@
 
 - **Priority**: `P2 (Medium)`
 - **Type**: `Epic`
-- **Status**: `BACKLOG`
+- **Status**: `DONE`
 - **Depends On**: `DSM-00334`–`DSM-00339`, `DSM-00371`–`DSM-00375`
 - **Child Items**: `DSM-00334` (Background task registry with progress events), `DSM-00335` (Download one Workshop mod via SteamCMD), `DSM-00336` (Show mod download progress in the mods list), `DSM-00337` (Copy a mod's .bikey into the server keys folder on enable), `DSM-00338` (Remove a mod's key when it is disabled or removed), `DSM-00339` (Running-tasks indicator in the header), `DSM-00371` (Link downloaded Workshop mod into server install directory), `DSM-00372` (Remove server mod link and guard shared Workshop cache on uninstall), `DSM-00373` (Report on-disk install status for catalogued mods), `DSM-00374` (Add and download a Workshop mod in one step from AddModModal), `DSM-00375` (Batch download missing and outdated Workshop mods in one SteamCMD session).
 - **High-Level Requirements**:
@@ -2842,7 +2842,7 @@
 
 - **Priority**: `P1 (High)`
 - **Type**: `Story`
-- **Status**: `BACKLOG`
+- **Status**: `DONE`
 - **Parent**: `DSM-00133`
 - **Depends On**: `None`
 - **High-Level Requirements**:
@@ -2857,7 +2857,7 @@
 
 - **Priority**: `P2 (Medium)`
 - **Type**: `Story`
-- **Status**: `BACKLOG`
+- **Status**: `DONE`
 - **Parent**: `DSM-00133`
 - **Depends On**: `DSM-00334`, `DSM-00345`
 - **High-Level Requirements**:
@@ -2872,7 +2872,7 @@
 
 - **Priority**: `P2 (Medium)`
 - **Type**: `Story`
-- **Status**: `BACKLOG`
+- **Status**: `DONE`
 - **Parent**: `DSM-00133`
 - **Depends On**: `DSM-00335`, `DSM-00173`
 - **High-Level Requirements**:
@@ -2887,7 +2887,7 @@
 
 - **Priority**: `P2 (Medium)`
 - **Type**: `Story`
-- **Status**: `BACKLOG`
+- **Status**: `DONE`
 - **Parent**: `DSM-00133`
 - **Depends On**: `DSM-00119`
 - **High-Level Requirements**:
@@ -2902,7 +2902,7 @@
 
 - **Priority**: `P2 (Medium)`
 - **Type**: `Story`
-- **Status**: `BACKLOG`
+- **Status**: `DONE`
 - **Parent**: `DSM-00133`
 - **Depends On**: `DSM-00337`
 - **High-Level Requirements**:
@@ -2917,7 +2917,7 @@
 
 - **Priority**: `P3 (Low)`
 - **Type**: `Story`
-- **Status**: `BACKLOG`
+- **Status**: `DONE`
 - **Parent**: `DSM-00133`
 - **Depends On**: `DSM-00334`, `DSM-00173`
 - **High-Level Requirements**:
@@ -2962,7 +2962,7 @@
 
 - **Priority**: `P1 (High)`
 - **Type**: `Story`
-- **Status**: `BACKLOG`
+- **Status**: `DONE`
 - **Parent**: `DSM-00159`
 - **Depends On**: `DSM-00340`
 - **High-Level Requirements**:
@@ -2977,7 +2977,7 @@
 
 - **Priority**: `P1 (High)`
 - **Type**: `Story`
-- **Status**: `BACKLOG`
+- **Status**: `DONE`
 - **Parent**: `DSM-00159`
 - **Depends On**: `DSM-00340`
 - **High-Level Requirements**:
@@ -2992,7 +2992,7 @@
 
 - **Priority**: `P1 (High)`
 - **Type**: `Story`
-- **Status**: `BACKLOG`
+- **Status**: `DONE`
 - **Parent**: `DSM-00159`
 - **Depends On**: `DSM-00340`
 - **High-Level Requirements**:
@@ -3007,7 +3007,7 @@
 
 - **Priority**: `P1 (High)`
 - **Type**: `Story`
-- **Status**: `BACKLOG`
+- **Status**: `DONE`
 - **Parent**: `DSM-00159`
 - **Depends On**: `DSM-00340`
 - **High-Level Requirements**:
@@ -3037,7 +3037,7 @@
 
 - **Priority**: `P2 (Medium)`
 - **Type**: `Story`
-- **Status**: `BACKLOG`
+- **Status**: `DONE`
 - **Parent**: `DSM-00159`
 - **Depends On**: `DSM-00344`, `DSM-00184`
 - **High-Level Requirements**:
@@ -3412,7 +3412,7 @@
 
 - **Priority**: `P1 (High)`
 - **Type**: `Story`
-- **Status**: `BACKLOG`
+- **Status**: `DONE`
 - **Parent**: `DSM-00133`
 - **Depends On**: `DSM-00335`, `DSM-00361`
 - **High-Level Requirements**:
@@ -3427,7 +3427,7 @@
 
 - **Priority**: `P2 (Medium)`
 - **Type**: `Story`
-- **Status**: `BACKLOG`
+- **Status**: `DONE`
 - **Parent**: `DSM-00133`
 - **Depends On**: `DSM-00371`, `DSM-00338`
 - **High-Level Requirements**:
@@ -3442,7 +3442,7 @@
 
 - **Priority**: `P1 (High)`
 - **Type**: `Story`
-- **Status**: `BACKLOG`
+- **Status**: `DONE`
 - **Parent**: `DSM-00133`
 - **Depends On**: `DSM-00119`, `DSM-00361`
 - **High-Level Requirements**:
@@ -3457,7 +3457,7 @@
 
 - **Priority**: `P2 (Medium)`
 - **Type**: `Story`
-- **Status**: `BACKLOG`
+- **Status**: `DONE`
 - **Parent**: `DSM-00133`
 - **Depends On**: `DSM-00335`, `DSM-00371`, `DSM-00336`
 - **High-Level Requirements**:
@@ -3472,7 +3472,7 @@
 
 - **Priority**: `P2 (Medium)`
 - **Type**: `Story`
-- **Status**: `BACKLOG`
+- **Status**: `DONE`
 - **Parent**: `DSM-00133`
 - **Depends On**: `DSM-00335`, `DSM-00371`, `DSM-00373`
 - **High-Level Requirements**:
@@ -3487,7 +3487,7 @@
 
 - **Priority**: `P1 (High)`
 - **Type**: `Epic`
-- **Status**: `BACKLOG`
+- **Status**: `DONE`
 - **Depends On**: `DSM-00377`–`DSM-00380`
 - **Child Items**: `DSM-00377` (Check for DayZ Dedicated Server updates against installed Steam build ID), `DSM-00378` (Update and verify DayZ server files via SteamCMD), `DSM-00379` (Verify and repair Workshop mod files, links, and `.bikey` signatures), `DSM-00380` (Server Updates & File Integrity card on `/maintenance` and Verify action in `/mods`).
 - **High-Level Requirements**:
@@ -3502,7 +3502,7 @@
 
 - **Priority**: `P1 (High)`
 - **Type**: `Story`
-- **Status**: `BACKLOG`
+- **Status**: `DONE`
 - **Parent**: `DSM-00376`
 - **Depends On**: `DSM-00345`
 - **High-Level Requirements**:
@@ -3517,7 +3517,7 @@
 
 - **Priority**: `P1 (High)`
 - **Type**: `Story`
-- **Status**: `BACKLOG`
+- **Status**: `DONE`
 - **Parent**: `DSM-00376`
 - **Depends On**: `DSM-00334`, `DSM-00345`, `DSM-00377`
 - **High-Level Requirements**:
@@ -3532,7 +3532,7 @@
 
 - **Priority**: `P2 (Medium)`
 - **Type**: `Story`
-- **Status**: `BACKLOG`
+- **Status**: `DONE`
 - **Parent**: `DSM-00376`
 - **Depends On**: `DSM-00335`, `DSM-00371`, `DSM-00337`
 - **High-Level Requirements**:
@@ -3547,7 +3547,7 @@
 
 - **Priority**: `P2 (Medium)`
 - **Type**: `Story`
-- **Status**: `BACKLOG`
+- **Status**: `DONE`
 - **Parent**: `DSM-00376`
 - **Depends On**: `DSM-00377`, `DSM-00378`, `DSM-00379`, `DSM-00346`
 - **High-Level Requirements**:

@@ -1141,6 +1141,14 @@ The audit ran the 87 test files (874 tests, 96.12% statement coverage), read the
 - **Recommendation:** move the shared hooks to `core/` if a third feature needs them.
 - **Decision (product owner, 2026-12-11):** accepted. The header buttons must behave exactly like the Maintenance tiles, so they share the hooks. The exception is recorded in `frontend.md`.
 
+#### TD-WEB-024 · Controls blocked by SteamCMD leave the tab order · Medium
+
+`ServerUpdatesCard` and `ModsHeader` use native `disabled` with a `title`. `DSM-00346` asks for focusable `aria-disabled` controls with a tooltip that links to Steam settings.
+
+#### TD-WEB-025 · Only the SteamCMD path shows a live status · Low
+
+`SteamStoragePathsCard` shows the health status of the SteamCMD path, without its version. `DSM-00341` asks for a status next to every configured path.
+
 ## 5. Libraries (`libs/*` except `ui`)
 
 The audit ran every library's tests with coverage, counted the usual smells, read the riskiest code (the process managers, the RCON packet decoder, the HTTP client) and fuzzed the `serverDZ.cfg` parser with 4,000 random inputs and seven adversarial ones.
