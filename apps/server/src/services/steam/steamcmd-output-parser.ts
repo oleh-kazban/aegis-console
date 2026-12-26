@@ -114,7 +114,7 @@ export function parseSteamCmdProgressLine(line: string): SteamCmdProgressEvent |
 export function parseAppManifestAcf(content: string): LocalAppManifest {
   const buildMatch = /"buildid"\s+"(\d+)"/i.exec(content);
   const updatedMatch = /"LastUpdated"\s+"(\d+)"/i.exec(content);
-  const updatedSec = updatedMatch?.[1] ? Number.parseInt(updatedMatch[1], 10) : NaN;
+  const updatedSec = updatedMatch?.[1] ? Number.parseInt(updatedMatch[1], 10) : Number.NaN;
   return {
     buildId: buildMatch?.[1] ?? null,
     lastUpdated: Number.isFinite(updatedSec) && updatedSec > 0 ? new Date(updatedSec * 1000) : null,

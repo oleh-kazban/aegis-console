@@ -50,9 +50,9 @@ function renderRelativeDate(value: string | null): ReactNode {
   if (value === null) return <span className={className}>—</span>;
   return (
     <Tooltip content={formatModTimestamp(value)}>
-      <span tabIndex={0} className={className}>
+      <button type="button" className={`cursor-default ${className}`}>
         {formatTimestamp(value)}
-      </span>
+      </button>
     </Tooltip>
   );
 }
@@ -350,9 +350,9 @@ export const MOD_COLUMN_REGISTRY: Record<ModColumnId, ModColumnDefinition> = {
                   : i18n.t('mods.syncStatus.neverChecked'),
               })}
             >
-              <span tabIndex={0}>
+              <button type="button" className="cursor-default">
                 <StatusTag status={badge.status} label={badge.label} />
-              </span>
+              </button>
             </Tooltip>
           ) : (
             <StatusTag status={badge.status} label={badge.label} />
