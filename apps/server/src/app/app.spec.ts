@@ -231,3 +231,26 @@ describe('Fastify App', () => {
     }
   });
 });
+
+describe('request body errors (PBI-2)', () => {
+  it.each([
+    [413, 'application/json', JSON.stringify({ text: 'x'.repeat(2_000_000) })],
+    [415, 'application/xml', '<a/>'],
+  ])('answers %i with the standard error body', async (status, contentType, payload) => {
+    const app = buildApp({ config: loadEnv({ NODE_ENV: 'test' }) });
+    app.post('/api/v1/echo', async () => ({}));
+
+    const response = await app.inject({
+      method: 'POST',
+      url: '/api/v1/echo',
+      headers: { 'content-type': contentType },
+      payload,
+    });
+
+    expect(response.statusCode).toBe(status);
+    expect(response.json()).toMatchObject({ errorCode: 'VALIDATION_FAILED' });
+
+    await app.close();
+    app.closeDb();
+  });
+});

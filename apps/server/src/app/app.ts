@@ -417,8 +417,8 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
         );
         return sendApiError(reply, 429, 'AUTH_RATE_LIMIT_EXCEEDED', error.message);
       }
-      if (statusCode === 400) {
-        return sendApiError(reply, 400, 'VALIDATION_FAILED', error.message);
+      if (statusCode === 400 || statusCode === 413 || statusCode === 415) {
+        return sendApiError(reply, statusCode, 'VALIDATION_FAILED', error.message);
       }
       app.log.error(error);
       return sendApiError(

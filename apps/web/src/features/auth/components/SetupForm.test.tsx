@@ -362,7 +362,7 @@ describe('SetupForm', () => {
       });
       expect(showToast.error).not.toHaveBeenCalled();
       expect(
-        screen.queryByText('Please review the highlighted fields and correct any invalid values.'),
+        screen.queryByText('Check the values you entered and try again.'),
       ).not.toBeInTheDocument();
     });
 

@@ -231,7 +231,7 @@ export const enUSTranslations: TranslationCatalog = {
     },
     VALIDATION_FAILED: {
       title: 'Validation Error',
-      description: 'Please review the highlighted fields and correct any invalid values.',
+      description: 'Check the values you entered and try again.',
     },
     SERVER_NOT_FOUND: {
       title: 'Server Not Found',
