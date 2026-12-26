@@ -889,12 +889,19 @@ export class ServerLifecycleService {
 
   /** Tracks a process that survived a DSM restart and resumes its pending stop (DSM-00167). */
   private readopt(server: Server, identity: ProcessIdentity): void {
-    // A server that was still starting when DSM went down keeps waiting for its first answer.
+    // A server that was still starting when DSM went down keeps waiting until it is ready, and
+    // one that was stopping keeps stopping (DSM-00352).
     const stillStarting = server.status === SERVER_STATUS.STARTING;
-    if (!stillStarting) {
+    const stillStopping = server.status === SERVER_STATUS.STOPPING;
+    if (!stillStarting && !stillStopping) {
       this.transition(server.id, [server.status], { status: SERVER_STATUS.RUNNING });
     }
     this.watch(server.id, identity, { awaitReady: stillStarting });
+    if (stillStopping) {
+      this.armStopWatchdog(server.id, identity);
+      // DSM may have gone down before #shutdown was sent; DayZ must get its chance to save.
+      void this.resendShutdown(server, identity);
+    }
     this.options.logger?.info(
       { serverId: server.id, processPid: identity.pid },
       'Re-adopted DayZ server',
@@ -906,6 +913,27 @@ export class ServerLifecycleService {
       this.options.logger?.info(
         { serverId: server.id, executeAt: server.pendingStopAt.toISOString() },
         'Resumed pending stop',
+      );
+    }
+  }
+
+  /** Best effort and never awaited: the re-armed watchdog ends the stop either way. */
+  private async resendShutdown(server: Server, identity: ProcessIdentity): Promise<void> {
+    try {
+      await this.withRcon(server, async session => {
+        // The process may have exited, and a new one started, during the login.
+        if (!this.isWatching(server.id, identity)) {
+          return;
+        }
+        const shutdown = await session.command(RCON_SHUTDOWN_COMMAND);
+        if (!shutdown.ok) {
+          throw new Error(shutdown.message);
+        }
+      });
+    } catch (error) {
+      this.options.logger?.warn(
+        { serverId: server.id, reason: error instanceof Error ? error.message : String(error) },
+        'RCON #shutdown could not be re-sent; waiting for the watchdog',
       );
     }
   }
