@@ -209,7 +209,15 @@ describe('listed external ids', () => {
     await writeFile(path.join(root, 'other.json'), '["unlisted"]');
     vi.stubEnv('AEGIS_MODULES_FILE', 'other.json');
 
-    expect(listedExternalIds(root)).toEqual(['unlisted']);
+    expect(listedExternalIds(root)).toEqual(['beta', 'unlisted']);
+  });
+
+  it('reads lists in object form, mixed with plain arrays', async () => {
+    await writeFile(path.join(root, 'modules/build-list.json'), '{"modules":["beta"]}');
+    await writeFile(path.join(root, 'other.json'), '["unlisted"]');
+    vi.stubEnv('AEGIS_MODULES_FILE', 'other.json');
+
+    expect(listedExternalIds(root)).toEqual(['beta', 'unlisted']);
   });
 
   it.each(['{', '{"a":1}'])('returns none for the bad list %j', async content => {

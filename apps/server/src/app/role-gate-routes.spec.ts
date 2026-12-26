@@ -6,7 +6,6 @@ import { type DatabaseInstance, initDatabase } from '@aegis/database';
 
 import { signSession } from '../__fixtures__/session-token';
 import { loadEnv } from '../config/env';
-import { modules as builtModules } from '../modules.generated';
 import { FakeProcessManager } from '../services/server/__fixtures__/fake-process-manager';
 
 import { createFakeModule } from './__fixtures__/fake-module';
@@ -20,20 +19,14 @@ const PUBLIC_ROUTES = [
 ];
 const ADMIN_GUARDED_ROUTES = [
   'DELETE /api/v1/servers/:id',
-  'DELETE /api/v1/modules/world/maps/:mapId',
   'DELETE /api/v1/servers/:id/bans/:target',
   'DELETE /api/v1/servers/:id/mods/:modId',
   'DELETE /api/v1/servers/:id/restart-schedules/:scheduleId',
   'DELETE /api/v1/servers/:id/whitelist/:playerId',
-  'GET /api/v1/modules/world/maps',
-  'GET /api/v1/modules/world/maps/:mapId/landmarks',
-  'GET /api/v1/modules/world/maps/:mapId/tiles/:layer/:z/:xy',
   'GET /api/v1/servers/:id/config/server-dz',
   'GET /api/v1/servers/:id/config/server-dz/revisions',
   'GET /api/v1/servers/:id/config/server-dz/revisions/:revisionId',
   'GET /api/v1/servers/:id/launch-command',
-  'GET /api/v1/servers/:id/modules/world/loot',
-  'GET /api/v1/servers/:id/modules/world/tactical',
   'GET /api/v1/servers/:id/players',
   'GET /api/v1/servers/:id/query',
   'GET /api/v1/servers/:id/telemetry',
@@ -43,7 +36,6 @@ const ADMIN_GUARDED_ROUTES = [
   'PATCH /api/v1/servers/:id/mods/:modId',
   'PATCH /api/v1/servers/:id/restart-schedules/:scheduleId',
   'PATCH /api/v1/settings/steam',
-  'POST /api/v1/modules/world/maps/import',
   'POST /api/v1/servers',
   'POST /api/v1/servers/:id/bans',
   'POST /api/v1/servers/:id/config/battleye/sync',
@@ -89,8 +81,8 @@ const ADMIN_GUARDED_ROUTES = [
 ];
 const ADMIN_GUARDED_ROUTE_COUNT = ADMIN_GUARDED_ROUTES.length;
 const DUMMY_PARAM = '00000000-0000-4000-8000-000000000000';
-// A fake module, so the gate is proven although no built module has routes yet.
-const MODULES = [...builtModules, createFakeModule().entry];
+// A fake module, so the gate is proven whatever the build list holds.
+const MODULES = [createFakeModule().entry];
 // Module routes get their auth hook from the wrapper scope, which `route.onRequest` does not list.
 const isModuleRoute = (url: string) =>
   MODULES.some(

@@ -22,9 +22,13 @@ import { FakeProcessManager } from '../services/server/__fixtures__/fake-process
 const SERVER_ID = '11111111-1111-4111-a111-111111111111';
 const UNKNOWN_ID = '99999999-9999-4999-a999-999999999999';
 const LIST = `/api/v1/servers/${SERVER_ID}/modules`;
-const ONE = `${LIST}/expansion-ai`;
-// The default build's second module: it requires no addon, so it is always detected.
-const WORLD = { id: 'world', state: 'auto', detected: true, active: true };
+const ONE = `${LIST}/fake-ai`;
+const fake = (id: string, addons: string[]) => ({
+  manifest: { id, name: { 'en-US': id, 'uk-UA': id }, requires: { addons }, mapLayerIds: [] },
+});
+const FAKES = [fake('fake-ai', ['ai_scripts.pbo']), fake('fake-plain', [])];
+// The second module requires no addon, so it is always detected.
+const PLAIN = { id: 'fake-plain', state: 'auto', detected: true, active: true };
 
 /** Every entry under a folder with its content and modification time. */
 function snapshot(dir: string): string[] {
@@ -43,7 +47,7 @@ describe('server module routes (DSM-00394)', () => {
   let db: DatabaseInstance;
   let app: FastifyInstance;
 
-  const start = async (modules?: BuildAppOptions['modules']) => {
+  const start = async (modules: BuildAppOptions['modules'] = FAKES) => {
     app = buildApp({
       config: loadEnv({
         SESSION_SECRET: 'test-session-secret-at-least-32-chars-long!',
@@ -88,7 +92,7 @@ describe('server module routes (DSM-00394)', () => {
 
     expect(res.statusCode).toBe(200);
     expect(serverModulesResponseSchema.parse(res.json())).toEqual({
-      modules: [{ id: 'expansion-ai', state: 'auto', detected: true, active: true }, WORLD],
+      modules: [{ id: 'fake-ai', state: 'auto', detected: true, active: true }, PLAIN],
     });
   });
 
@@ -97,7 +101,7 @@ describe('server module routes (DSM-00394)', () => {
     ['on', true],
     ['auto', true],
   ] as const)('answers a PUT of %s with the new item, and a GET agrees', async (state, active) => {
-    const expected = { id: 'expansion-ai', state, detected: true, active };
+    const expected = { id: 'fake-ai', state, detected: true, active };
 
     const first = await put({ state });
     const again = await put({ state });
@@ -105,7 +109,7 @@ describe('server module routes (DSM-00394)', () => {
     expect([first.statusCode, again.statusCode]).toEqual([200, 200]);
     expect(serverModuleSchema.parse(first.json())).toEqual(expected);
     expect(again.json()).toEqual(expected);
-    expect((await get()).json()).toEqual({ modules: [expected, WORLD] });
+    expect((await get()).json()).toEqual({ modules: [expected, PLAIN] });
   });
 
   it('returns to the stored-nothing behaviour on auto', async () => {
@@ -141,7 +145,7 @@ describe('server module routes (DSM-00394)', () => {
     expect(rows()).toMatchObject([{ state: 'on' }]);
   });
 
-  it.each(['unknown', 'Expansion-AI', '%2E%2E%2Fexpansion-ai', 'expansion-ai%00'])(
+  it.each(['unknown', 'Fake-AI', '%2E%2E%2Ffake-ai', 'fake-ai%00'])(
     'answers 404 MODULE_UNAVAILABLE to a PUT for module %s and stores nothing',
     async moduleId => {
       const res = await put({ state: 'on' }, `${LIST}/${moduleId}`);
@@ -154,7 +158,7 @@ describe('server module routes (DSM-00394)', () => {
 
   it.each([
     ['GET', ''],
-    ['PUT', '/expansion-ai'],
+    ['PUT', '/fake-ai'],
   ] as const)('answers %s for an unknown server with SERVER_NOT_FOUND', async (method, tail) => {
     const res = await app.inject({
       method,

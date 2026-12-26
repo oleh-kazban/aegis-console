@@ -3,7 +3,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 
-import { listPath, MODULE_ID } from '../modules.ts';
+import { listPaths, MODULE_ID } from '../modules.ts';
 
 const MODULE_FILE = /^(?:modules|modules-external)\/([^/]+)\/(.+)$/;
 // A module folder, or a glob pattern that can match one.
@@ -19,10 +19,13 @@ const CONTRACT_ALIASES = new Set(['@aegis/module-api', '@aegis/api-contracts']);
 const TEST_FILE = /\.(?:spec|test)\.[tj]sx?$/;
 const FIXTURE_FILE = /(?:^|\/)__fixtures__\//;
 
-/** Ids of the build list that have a folder in `modules-external/`. A bad list yields none. */
+/** Listed ids that have a folder in `modules-external/`. A bad list yields none. */
 export function listedExternalIds(root) {
   try {
-    const ids = JSON.parse(readFileSync(listPath(root), 'utf8'));
+    const ids = listPaths(root).flatMap(file => {
+      const list = JSON.parse(readFileSync(file, 'utf8'));
+      return Array.isArray(list) ? list : list.modules;
+    });
     return ids.filter(
       id =>
         typeof id === 'string' &&

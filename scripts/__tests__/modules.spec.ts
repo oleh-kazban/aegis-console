@@ -5,7 +5,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { generate, hashModules, resolveModules } from '../modules';
+import { generate, GENERATED_FILES, hashModules, readEdition, resolveModules } from '../modules';
 
 const workspace = fileURLToPath(new URL('../..', import.meta.url));
 const script = path.join(workspace, 'scripts/modules.ts');
@@ -73,17 +73,8 @@ describe('an empty list', () => {
 });
 
 describe('the default build list', () => {
-  it('names expansion-ai and world', async () => {
-    await expect(resolveModules(workspace)).resolves.toEqual([
-      {
-        id: 'expansion-ai',
-        dir: 'modules/expansion-ai',
-        external: false,
-        server: false,
-        web: false,
-      },
-      { id: 'world', dir: 'modules/world', external: false, server: true, web: true },
-    ]);
+  it('names no module', async () => {
+    await expect(resolveModules(workspace)).resolves.toEqual([]);
   });
 });
 
@@ -186,7 +177,9 @@ describe('rejected lists', () => {
 
   it.each([
     ['text that is not JSON', '["a",'],
-    ['an object', '{"modules":[]}'],
+    ['an object without modules', '{"ids":[]}'],
+    ['an object with an unknown key', '{"modules":[],"other":1}'],
+    ['an object with no array of modules', '{"modules":"alpha"}'],
     ['an array with a number', '[1]'],
   ])('rejects %s', async (_name, content) => {
     await put('modules/build-list.json', content);
@@ -265,12 +258,40 @@ describe('AEGIS_MODULES_FILE', () => {
   it.each([
     ['relative to the root', () => 'lists/other.json'],
     ['absolute', () => path.join(root, 'lists/other.json')],
-  ])('replaces the default list when the path is %s', async (_name, value) => {
+  ])('adds to the core list when the path is %s', async (_name, value) => {
     vi.stubEnv('AEGIS_MODULES_FILE', value());
 
     const entries = await resolveModules(root);
 
-    expect(entries.map(entry => entry.id)).toEqual(['beta']);
+    expect(entries.map(entry => entry.id)).toEqual(['alpha', 'beta']);
+  });
+
+  it('keeps the core modules when the extra list is empty', async () => {
+    await put('lists/other.json', '[]');
+    vi.stubEnv('AEGIS_MODULES_FILE', 'lists/other.json');
+
+    const entries = await resolveModules(root);
+
+    expect(entries.map(entry => entry.id)).toEqual(['alpha']);
+  });
+
+  it.each([
+    ['already in the core list', '["alpha"]', 'already in the core list', '"alpha"'],
+    ['repeated', '["beta","beta"]', 'repeated', '"beta"'],
+    ['with no module folder', '["ghost"]', 'manifest.ts', '"ghost"'],
+    ['malformed', '["../beta"]', 'invalid module id', '"../beta"'],
+  ])('names its own file for a module that is %s', async (_name, content, problem, value) => {
+    await put('lists/other.json', content);
+    vi.stubEnv('AEGIS_MODULES_FILE', 'lists/other.json');
+
+    await expectFailure(path.join(root, 'lists/other.json'), problem, value);
+  });
+
+  it('names the core list for a bad core entry', async () => {
+    await list('ghost');
+    vi.stubEnv('AEGIS_MODULES_FILE', 'lists/other.json');
+
+    await expectFailure(path.join(root, 'modules/build-list.json'), '"ghost"');
   });
 
   it.each(['lists/nope.json', ''])(
@@ -281,6 +302,119 @@ describe('AEGIS_MODULES_FILE', () => {
       await expectFailure(path.resolve(root, value));
     },
   );
+});
+
+describe('a list in object form', () => {
+  it('names its modules, with or without an edition name', async () => {
+    await manifest('modules/alpha', 'alpha');
+    await manifest('modules-external/beta', 'beta');
+    await put('modules/build-list.json', '{"modules":["alpha"]}');
+    await put('lists/extra.json', '{"edition":"Lab","modules":["beta"]}');
+    vi.stubEnv('AEGIS_MODULES_FILE', 'lists/extra.json');
+
+    const entries = await resolveModules(root);
+
+    expect(entries.map(entry => entry.id)).toEqual(['alpha', 'beta']);
+  });
+
+  it('writes exactly the files GENERATED_FILES names', async () => {
+    await list();
+
+    await generate(root);
+
+    expect([...GENERATED_FILES].sort()).toEqual([...OUTPUTS].sort());
+  });
+});
+
+describe('the edition name', () => {
+  const extra = async (content: string) => {
+    await put('lists/extra.json', content);
+    vi.stubEnv('AEGIS_MODULES_FILE', 'lists/extra.json');
+  };
+
+  it.each([
+    ['a plain array', '[]'],
+    ['an object without one', '{"modules":[]}'],
+  ])('is CE when the only list is %s', async (_name, content) => {
+    await put('modules/build-list.json', content);
+
+    expect(readEdition(root)).toBe('CE');
+  });
+
+  it('is CE for this repository without an extra list', () => {
+    expect(readEdition(workspace)).toBe('CE');
+  });
+
+  it.each(['A', 'Lab', 'Lab 2', 'a B c', 'WWWWWWWW'])(
+    'is %j when the extra list says so',
+    async name => {
+      await list();
+      await extra(JSON.stringify({ edition: name, modules: [] }));
+
+      expect(readEdition(root)).toBe(name);
+      await expect(resolveModules(root)).resolves.toEqual([]);
+    },
+  );
+
+  it('comes from the last list that gives one', async () => {
+    await put('modules/build-list.json', '{"edition":"Core","modules":[]}');
+    await extra('[]');
+    expect(readEdition(root)).toBe('Core');
+
+    await extra('{"edition":"Lab","modules":[]}');
+    expect(readEdition(root)).toBe('Lab');
+  });
+
+  it.each([
+    ['empty', ''],
+    ['9 characters', 'ABCDEFGHI'],
+    ['markup', '<b>'],
+    ['a placeholder', '%A%'],
+    ['a quote', 'a"b'],
+    ['a symbol', 'Lab!'],
+    ['a hyphen', 'a-b'],
+    ['not Latin', 'Лаб'],
+    ['a leading space', ' Lab'],
+    ['a trailing space', 'Lab '],
+    ['a double space', 'a  b'],
+    ['a trailing line break', 'Lab\n'],
+    ['a number', 5],
+    ['null', null],
+  ])('is rejected when it is %s, and the file is named', async (_name, edition) => {
+    await list();
+    await extra(JSON.stringify({ edition, modules: [] }));
+    const file = path.join(root, 'lists/extra.json');
+
+    await expectFailure(file, 'not a module list');
+    expect(() => readEdition(root)).toThrow(`Module build list ${file}`);
+  });
+
+  it('cannot be read from a missing list, and the file is named', async () => {
+    await list();
+    vi.stubEnv('AEGIS_MODULES_FILE', 'lists/nope.json');
+
+    expect(() => readEdition(root)).toThrow(path.join(root, 'lists/nope.json'));
+  });
+
+  it('changes the module set hash when it changes', async () => {
+    await list();
+    await extra('{"edition":"Lab","modules":[]}');
+    const before = hashModules(root);
+
+    await extra('{"edition":"Lab 2","modules":[]}');
+
+    expect(hashModules(root)).not.toBe(before);
+  });
+
+  it('keeps the module files in the hash of a list in object form', async () => {
+    await manifest('modules/alpha', 'alpha');
+    await put('modules/build-list.json', '{"modules":["alpha"]}');
+    const before = hashModules(root);
+
+    await manifest('modules/alpha', 'changed');
+
+    expect(hashModules(root)).not.toBe(before);
+  });
 });
 
 describe('command line', () => {
@@ -304,6 +438,20 @@ describe('command line', () => {
     expect(result.status).not.toBe(0);
     expect(result.stderr).toContain('build-list.json');
     expect(result.stderr).toContain('"ghost"');
+    expect(OUTPUTS.filter(file => existsSync(path.join(root, file)))).toEqual([]);
+  });
+
+  it('exits non-zero when the extra list repeats a core module', async () => {
+    await manifest('modules/alpha', 'alpha');
+    await list('alpha');
+    await put('lists/other.json', '["alpha"]');
+    vi.stubEnv('AEGIS_MODULES_FILE', 'lists/other.json');
+
+    const result = run();
+
+    expect(result.status).not.toBe(0);
+    expect(result.stderr).toContain('other.json');
+    expect(result.stderr).toContain('already in the core list "alpha"');
     expect(OUTPUTS.filter(file => existsSync(path.join(root, file)))).toEqual([]);
   });
 
@@ -365,10 +513,28 @@ describe('module set hash', () => {
   });
 
   it('changes when AEGIS_MODULES_FILE points to another list with the same content', async () => {
+    await put('lists/one.json', '["beta"]');
+    await put('lists/same.json', '["beta"]');
+    vi.stubEnv('AEGIS_MODULES_FILE', 'lists/one.json');
     const before = hashModules(root);
-    await put('lists/same.json', '["alpha","beta"]');
 
     vi.stubEnv('AEGIS_MODULES_FILE', 'lists/same.json');
+
+    expect(hashModules(root)).not.toBe(before);
+  });
+
+  it.each([
+    ['the core list changes', () => put('modules/build-list.json', '[ "alpha" ]')],
+    ['the extra list changes', () => put('lists/extra.json', '[ "beta" ]')],
+    ['a core module file changes', () => manifest('modules/alpha', 'changed')],
+    ['an extra module file changes', () => put('modules-external/beta/web/index.ts', 'v2')],
+  ])('covers both lists: changes when %s', async (_name, change) => {
+    await list('alpha');
+    await put('lists/extra.json', '["beta"]');
+    vi.stubEnv('AEGIS_MODULES_FILE', 'lists/extra.json');
+    const before = hashModules(root);
+
+    await change();
 
     expect(hashModules(root)).not.toBe(before);
   });
