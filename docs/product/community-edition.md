@@ -73,15 +73,15 @@ The map drops the layers of inactive modules by layer id, as today. `expansion-a
 
 The mechanism today cannot hold `world`. It needs:
 
-| Addition         | Today                         | Change                                                                            |
-| :--------------- | :---------------------------- | :-------------------------------------------------------------------------------- |
-| Server entry     | None                          | `@aegis/module-api/server`: see below                                             |
-| Web entry        | None                          | `@aegis/module-api/web`: see below                                                |
-| Appliance routes | Per-server routes only        | A module may export `appRoutes`, mounted at `/api/v1/modules/<id>`, authenticated |
-| Pages            | One page and one menu item    | A list of pages at `/modules/<id>/<page>`, each with an optional menu item        |
-| Menu section     | Always `Expansion`            | The menu item names its section: `world`, `configuration` or `expansion`          |
-| Strings          | Only the module and menu name | The web part exports its `en-US` and `uk-UA` dictionaries; core registers them    |
-| Errors           | Codes and texts live in core  | A module owns its error codes, their texts and their contracts                    |
+| Addition         | Today                         | Change                                                                               |
+| :--------------- | :---------------------------- | :----------------------------------------------------------------------------------- |
+| Server entry     | None                          | `@aegis/module-api/server`: see below                                                |
+| Web entry        | None                          | `@aegis/module-api/web`: see below                                                   |
+| Appliance routes | Per-server routes only        | A module may export `appRoutes`, mounted at `/api/v1/modules/<id>`, authenticated    |
+| Pages            | One page and one menu item    | A list of pages at `/modules/<id>/<page>`, each with an optional menu item           |
+| Menu section     | Always `Expansion`            | The menu item names its section: `overview`, `world`, `configuration` or `expansion` |
+| Strings          | Only the module and menu name | The web part exports its `en-US` and `uk-UA` dictionaries; core registers them       |
+| Errors           | Codes and texts live in core  | A module owns its error codes, their texts and their contracts                       |
 
 The server entry exposes what `world` uses, and no more:
 
