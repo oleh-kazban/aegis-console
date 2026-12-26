@@ -189,7 +189,7 @@
 | `DSM-00349` | Confirmation dialogs open with focus on Cancel, not the close button                     | `Bug`   | `P2 (Medium)`   | `DONE`      | `DSM-00105`                                                     |
 | `DSM-00350` | Show how a stopped server last ended on the Maintenance page                             | `Story` | `P3 (Low)`      | `DONE`      | `DSM-00164`                                                     |
 | `DSM-00351` | Import the shared Vitest config with a file extension                                    | `Task`  | `P3 (Low)`      | `DONE`      | `None`                                                          |
-| `DSM-00352` | Keep a stopping server stopping when it is re-adopted after a DSM restart                | `Bug`   | `P3 (Low)`      | `BACKLOG`   | `DSM-00168`                                                     |
+| `DSM-00352` | Keep a stopping server stopping when it is re-adopted after a DSM restart                | `Bug`   | `P3 (Low)`      | `DONE`      | `DSM-00168`                                                     |
 | `DSM-00353` | FileUploader UI Kit Component with Drop Zone and Drag-and-Drop                           | `Story` | `P1 (High)`     | `DONE`      | `DSM-00105`                                                     |
 | `DSM-00354` | Mod Preset Contracts, Batched Hydration, and Atomic Server Import API                    | `Story` | `P1 (High)`     | `DONE`      | `DSM-00119`                                                     |
 | `DSM-00355` | Import Mods Modal with Dual-Input, Strategy Selector, and Diff Preview                   | `Story` | `P1 (High)`     | `DONE`      | `DSM-00353`, `DSM-00354`                                        |
@@ -202,7 +202,7 @@
 | `DSM-00362` | Reject a query port that the game already uses                                           | `Bug`   | `P2 (Medium)`   | `TODO`      | `None`                                                          |
 | `DSM-00363` | Load the BattlEye RCON config on servers started by Aegis                                | `Bug`   | `P0 (Critical)` | `DONE`      | `DSM-00125`                                                     |
 | `DSM-00364` | Warn players with a countdown before a stop or restart                                   | `Story` | `P1 (High)`     | `DONE`      | `DSM-00167`, `DSM-00168`                                        |
-| `DSM-00365` | Show that a server is still loading until the mission is ready                           | `Bug`   | `P2 (Medium)`   | `TODO`      | `DSM-00191`                                                     |
+| `DSM-00365` | Show that a server is still loading until the mission is ready                           | `Bug`   | `P2 (Medium)`   | `DONE`      | `DSM-00191`                                                     |
 | `DSM-00366` | Fix the open Dependabot alerts (minimatch, glob)                                         | `Chore` | `P2 (Medium)`   | `DONE`      | `None`                                                          |
 | `DSM-00367` | Set the player warning times per server                                                  | `Story` | `P2 (Medium)`   | `DONE`      | `DSM-00364`                                                     |
 | `DSM-00368` | Players page: one table of online, offline, banned and whitelisted players               | `Story` | `P1 (High)`     | `DONE`      | `DSM-00195`                                                     |
@@ -3113,14 +3113,14 @@
 
 - **Priority**: `P3 (Low)`
 - **Type**: `Bug`
-- **Status**: `BACKLOG`
+- **Status**: `DONE`
 - **Depends On**: `DSM-00168`
 - **High-Level Requirements**:
   `reconcile` (`DSM-00162`) re-adopts every live tracked process as `running`, including one that was `stopping` (RCON `#shutdown` already sent, DayZ saving). When that process then exits, the exit is recorded as a crash (`failed` / `crashed`) instead of a graceful stop, and a requested restart (`restart_requested`, `DSM-00168`) is dropped, so the server stays down. The stop watchdog is also not re-armed, so a DayZ that never finishes shutting down is not force-killed. Happens only if DSM restarts during the shutdown window (up to `DSM_SERVER_STOP_TIMEOUT_MS`, 60 s by default).
 - **Scope Boundaries**:
   - **Included**: Re-adopt a live `stopping` process as `stopping`; re-arm the stop watchdog for the remaining time (or the full timeout when unknown); its exit is recorded as `stopped` (or `shutdown_timeout` after the watchdog) and a requested restart starts the server; tests in the lifecycle restart / reconcile specs.
   - **Excluded / Deferred**: Persisting the exact watchdog deadline.
-- **Implementation Notes**: Known limitation recorded in the `DSM-00168` requirements and QA report (2026-11-17).
+- **Implementation Notes**: Known limitation recorded in the `DSM-00168` requirements and QA report (2026-11-17). Built 2026-12-26: the watchdog gets the full timeout, and `#shutdown` is sent again, best effort, because Aegis may have stopped before the first one went out.
 
 ---
 
@@ -3320,7 +3320,7 @@
 
 - **Priority**: `P2 (Medium)`
 - **Type**: `Bug`
-- **Status**: `TODO`
+- **Status**: `DONE`
 - **Parent**: `None`
 - **Depends On**: `DSM-00191`
 - **High-Level Requirements**:
@@ -3328,7 +3328,7 @@
 - **Scope Boundaries**:
   - **Included**: A loading signal read from the server log after the query answers, the badge and actions for that state, tests.
   - **Excluded / Deferred**: A progress percentage.
-- **Implementation Notes**: The query answers right after Steam init, about 2.5 minutes before the mission is ready on a live server with mods. The server log then writes `[CE][Hive] :: Init sequence finished.`, seen on one server only. Decide what a missing line means (other missions, a changed log format).
+- **Implementation Notes**: The query answers right after Steam init, about 2.5 minutes before the mission is ready on a live server with mods. The server log then writes `[CE][Hive] :: Init sequence finished.`, seen on one server only. Decide what a missing line means (other missions, a changed log format). Decided and built 2026-12-26: the server stays `starting`, with no deadline, until this run's RPT has the line. The line is required only when the mission's `init.c` calls `CreateHive`; otherwise, or when `init.c` cannot be read, the query answer alone counts. The state is the existing `starting`, so the badge and actions are unchanged.
 
 ---
 

@@ -41,6 +41,7 @@ import {
 } from '@aegis/platform';
 import { BattlEyeRconClient, type RconCommandResult, type RconLoginResult } from '@aegis/rcon';
 
+import { createInitSequenceCheck } from '../logs/server-readiness';
 import { queryA2sInfo } from '../query/a2s-info.client';
 
 import { battlEyeConfigService } from './battleye-config.service';
@@ -246,6 +247,8 @@ function sameIdentity(a: ProcessIdentity, b: ProcessIdentity): boolean {
 interface WatchEntry {
   identity: ProcessIdentity;
   readyTimer: ReturnType<typeof setTimeout> | null;
+  /** Whether this run's mission has finished loading (DSM-00365); made at the first answer. */
+  initFinished?: () => Promise<boolean>;
   /** Graceful-stop watchdog (DSM-00163). */
   stopTimer: ReturnType<typeof setTimeout> | null;
 }
@@ -1042,8 +1045,9 @@ export class ServerLifecycleService {
   }
 
   /**
-   * DSM-00191: `starting` → `running` at the server's first answer on its query port. There is
-   * no deadline: a slow start stays `starting`, and an exit is caught by the liveness poll.
+   * DSM-00191/00365: `starting` → `running` once the server answers on its query port and its
+   * mission has finished loading. There is no deadline: a slow start stays `starting`, and an
+   * exit is caught by the liveness poll.
    */
   private scheduleReadinessCheck(serverId: string, identity: ProcessIdentity): void {
     const entry = this.watched.get(serverId);
@@ -1063,10 +1067,24 @@ export class ServerLifecycleService {
     if (!server || server.status !== SERVER_STATUS.STARTING) {
       return;
     }
-    const ready = await this.readinessProbe(server.queryPort).catch(() => false);
+    let ready = await this.readinessProbe(server.queryPort).catch(() => false);
+    const entry = this.watched.get(serverId);
     // The probe took time: a stop, an exit or a new start may have replaced this process.
-    if (!this.isWatching(serverId, identity)) {
+    if (!entry || !sameIdentity(entry.identity, identity)) {
       return;
+    }
+    if (ready) {
+      entry.initFinished ??= createInitSequenceCheck(server, error =>
+        this.options.logger?.warn(
+          { serverId, error: error instanceof Error ? error.message : String(error) },
+          'Server log could not be read; the server stays starting',
+        ),
+      );
+      ready = await entry.initFinished();
+      // So did the log read.
+      if (!this.isWatching(serverId, identity)) {
+        return;
+      }
     }
     if (ready) {
       // An answer on the port is not proof that it is still our process (a reused PID).

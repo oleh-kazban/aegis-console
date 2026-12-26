@@ -14,7 +14,7 @@ export const maintenanceEnUS = {
   start: {
     title: 'Start server',
     description:
-      'Launch the DayZ server with its compiled launch command. It counts as running once the game server answers its query.',
+      'Launch the DayZ server with its compiled launch command. It counts as running once the game server answers its query and the mission has finished loading.',
     button: 'Start server',
     errorTitle: 'Start Failed',
   },

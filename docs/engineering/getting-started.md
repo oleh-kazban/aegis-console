@@ -54,7 +54,7 @@ Copy `.env.example` to `.env.local`. The daemon validates its environment with Z
 | `SESSION_SECRET`                   | none                                          | Optional, at least 32 characters. Empty: Aegis keeps a key in `manager-data/.session.key`  |
 | `DSM_DATA_DIR`                     | `manager-data`                                | Folder for the database, keys, setup file and config backups. The log prints it at start   |
 | `TRUST_PROXY`                      | off                                           | Reverse proxy to trust: an address or CIDR list, or `true`. See "Behind a reverse proxy"   |
-| `DSM_SERVER_READY_POLL_MS`         | `2000`                                        | Pause between checks of a starting server for its first query answer                       |
+| `DSM_SERVER_READY_POLL_MS`         | `2000`                                        | Pause between readiness checks of a starting server                                        |
 | `DSM_SERVER_POLL_INTERVAL_MS`      | `5000`                                        | Liveness poll for supervised processes                                                     |
 | `DSM_SERVER_STOP_TIMEOUT_MS`       | `60000`                                       | Time to wait for a graceful stop before force-killing                                      |
 | `STEAM_VAULT_KEY`, `DSM_VAULT_KEY` | none                                          | Key for encrypted secrets. Without one, a key file is created in `manager-data/.vault.key` |
