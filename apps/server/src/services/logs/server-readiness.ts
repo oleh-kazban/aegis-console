@@ -1,4 +1,4 @@
-import { constants, readFileSync, realpathSync, statSync } from 'node:fs';
+import { closeSync, constants, fstatSync, openSync, readFileSync, realpathSync } from 'node:fs';
 import { open } from 'node:fs/promises';
 import path from 'node:path';
 
@@ -35,12 +35,18 @@ function missionStartsHive(server: Pick<Server, 'installPath' | 'missionPath'>):
     if (!isPathContainedWithin(script, install, process.platform)) {
       return false;
     }
-    const info = statSync(script);
-    if (!info.isFile() || info.size > MAX_INIT_SCRIPT_BYTES) {
-      return false;
+    // Checked and read through one descriptor, so the file cannot be swapped in between.
+    const fd = openSync(script, OPEN_FLAGS);
+    try {
+      const info = fstatSync(fd);
+      if (!info.isFile() || info.size > MAX_INIT_SCRIPT_BYTES) {
+        return false;
+      }
+      const code = readFileSync(fd, 'utf8').replace(/\/\*[\s\S]*?(?:\*\/|$)|\/\/.*/g, '');
+      return /\bCreateHive\s*\(/.test(code);
+    } finally {
+      closeSync(fd);
     }
-    const code = readFileSync(script, 'utf8').replace(/\/\*[\s\S]*?(?:\*\/|$)|\/\/.*/g, '');
-    return /\bCreateHive\s*\(/.test(code);
   } catch {
     // An unreadable mission falls back to the query answer alone.
     return false;
