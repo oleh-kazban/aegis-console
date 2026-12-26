@@ -514,6 +514,23 @@ Storybook patch upgrade, a pnpm override for `minimatch`, the lockfile.
 
 ---
 
+## [DSM-00365] Show that a server is still loading until the mission is ready
+
+- **Type**: `Bug`
+- **Priority**: `P2 (Medium)`
+- **Status**: `DONE`
+- **Dependencies**: `DSM-00191`
+
+### Summary
+
+A server does not show `Running` while it still loads the mission and players cannot join.
+
+### Delivered Capabilities
+
+A loading signal read from the server log after the query answers, the badge and actions for that state, tests.
+
+---
+
 ## [DSM-00364] Warn players with a countdown before a stop or restart
 
 - **Type**: `Story`
@@ -681,6 +698,23 @@ Provide an accessible, theme-styled `FileUploader` component in `libs/ui` featur
 ### Delivered Capabilities
 
 `libs/ui/src/file-uploader/FileUploader.tsx`, styles/variants, clear/remove action, keyboard trigger, invalid file/size error callbacks, Storybook story, and Vitest suite.
+
+---
+
+## [DSM-00352] Keep a stopping server stopping when it is re-adopted after a DSM restart
+
+- **Type**: `Bug`
+- **Priority**: `P3 (Low)`
+- **Status**: `DONE`
+- **Dependencies**: `DSM-00168`
+
+### Summary
+
+`reconcile` (`DSM-00162`) re-adopts every live tracked process as `running`, including one that was `stopping` (RCON `#shutdown` already sent, DayZ saving). When that process then exits, the exit is recorded as a crash (`failed` / `crashed`) instead of a graceful stop, and a requested restart (`restart_requested`, `DSM-00168`) is dropped, so the server stays down. The stop watchdog is also not re-armed, so a DayZ that never finishes shutting down is not force-killed. Happens only if DSM restarts during the shutdown window (up to `DSM_SERVER_STOP_TIMEOUT_MS`, 60 s by default).
+
+### Delivered Capabilities
+
+Re-adopt a live `stopping` process as `stopping`; re-arm the stop watchdog for the remaining time (or the full timeout when unknown); its exit is recorded as `stopped` (or `shutdown_timeout` after the watchdog) and a requested restart starts the server; tests in the lifecycle restart / reconcile specs.
 
 ---
 

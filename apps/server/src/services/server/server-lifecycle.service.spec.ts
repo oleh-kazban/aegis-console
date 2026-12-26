@@ -470,7 +470,8 @@ describe('ServerLifecycleService', () => {
       }
     };
 
-    it.each<ServerStatus>(['running', 'stopping', 'stopped'])(
+    // A live `stopping` process stays stopping (DSM-00352): see server-lifecycle.restart.spec.ts.
+    it.each<ServerStatus>(['running', 'stopped'])(
       're-adopts a live %s process as running',
       async status => {
         seedProcess(status, true);

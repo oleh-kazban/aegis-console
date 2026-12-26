@@ -921,11 +921,11 @@ The audit read the daemon's source (36 files, about 10,300 lines), ran its tests
 - **Decision:** no.
 - **Resolved (2026-12-26):** the DayZ start uses the same stripped environment as SteamCMD (`childProcessEnv` in `libs/platform`).
 
-#### TD-SRV-026 · RCON settings saved while the server runs break Stop and Restart · Medium
+#### TD-SRV-026 · RCON settings saved while the server runs break Stop and Restart (resolved) · Medium
 
 - **Code:** BattlEye reads its config only at start. After a port or password change saved during a run, `shutdownNow` in `apps/server/src/services/server/server-lifecycle.service.ts` signs in with values the server has not loaded, so a graceful Stop or Restart fails until the next start.
 - **Recommendation:** keep the values used at start for the running server, or block the change while it runs.
-- **Decision:** no.
+- **Resolved (2026-12-26):** checked, no code change. Saving RCON settings is refused with `SERVER_RUNNING_CONFIG_LOCKED` while the server is not stopped. Hand edits of the BattlEye cfg outside Aegis were not tested.
 
 #### TD-SRV-029 · The ADM parser does not read the global chat format (resolved) · Low
 
