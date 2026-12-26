@@ -32,7 +32,7 @@ export function ReplaceRealFoldersDialog({
           <p>{t('mods.replace.description')}</p>
           <ul
             role="list"
-            tabIndex={0}
+            tabIndex={0} // NOSONAR: a scrollable area must be reachable by keyboard
             aria-label={t('mods.replace.listLabel')}
             className="max-h-48 space-y-1 overflow-y-auto rounded-lg border border-[var(--color-border)] p-2 text-xs"
           >

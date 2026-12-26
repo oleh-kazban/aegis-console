@@ -59,6 +59,7 @@ function RunningTasksIndicatorInner() {
 
   return (
     <div
+      role="presentation"
       className="relative"
       onKeyDown={event => {
         if (event.key === 'Escape' && open) {

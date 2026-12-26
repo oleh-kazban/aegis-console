@@ -1,3 +1,4 @@
+export * from './child-env';
 export * from './create-process-manager';
 export * from './posix-process-manager';
 export * from './process-manager.types';

@@ -97,7 +97,7 @@ export function Table({
         <div
           role="region"
           aria-label={ariaLabel ?? messages.table.scrollable}
-          tabIndex={0}
+          tabIndex={0} // NOSONAR: a scrollable area must be reachable by keyboard
           className="relative w-full overflow-x-auto focus-visible:focus-inset-ring"
         >
           <table

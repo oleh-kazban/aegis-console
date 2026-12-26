@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { useQuery } from '@tanstack/react-query';
@@ -28,7 +28,16 @@ const KIND_ROUTES: Record<
   crash: '/logs/crash',
 };
 
+// Each log tab is its own route, so the view remounts and the focused tab has to be focused again.
+let restoreTabFocus = false;
+
 export function LogsView({ kind }: LogsViewProps) {
+  const tabsRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!restoreTabFocus) return;
+    restoreTabFocus = false;
+    tabsRef.current?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')?.focus();
+  }, []);
   const { t } = useTranslation();
   const navigate = useNavigate();
   const search = useSearch({ strict: false }) as { serverId?: string; file?: string };
@@ -45,6 +54,8 @@ export function LogsView({ kind }: LogsViewProps) {
 
   const handleTabChange = (nextKind: string) => {
     const targetKind = nextKind as ServerLogKind;
+    restoreTabFocus =
+      targetKind !== kind && (tabsRef.current?.contains(document.activeElement) ?? false);
     void navigate({
       to: KIND_ROUTES[targetKind],
       search: search.serverId ? { serverId: search.serverId } : {},
@@ -111,7 +122,13 @@ export function LogsView({ kind }: LogsViewProps) {
     <PageContainer>
       <div className="flex flex-col gap-4">
         {header}
-        <Tabs variant="underline" value={kind} onChange={handleTabChange} items={tabItems} />
+        <Tabs
+          ref={tabsRef}
+          variant="underline"
+          value={kind}
+          onChange={handleTabChange}
+          items={tabItems}
+        />
         {activeServer && (
           <LogsPanel
             key={`${activeServer.id}:${kind}:${search.file ?? 'latest'}`}

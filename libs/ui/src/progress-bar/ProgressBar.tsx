@@ -28,7 +28,7 @@ function ProgressShimmer({ percentage }: { percentage: number }) {
       style={{ width: percentage > 0 ? `${percentage}%` : '100%' }}
       className="pointer-events-none absolute inset-y-0 left-0 overflow-hidden rounded-full"
     >
-      <div className="absolute inset-y-0 w-1/2 animate-progress-shimmer bg-gradient-to-r from-transparent via-[var(--color-text-inverse)]/30 to-transparent" />
+      <div className="absolute inset-y-0 w-1/2 animate-progress-shimmer motion-reduce:animate-none bg-gradient-to-r from-transparent via-[var(--color-text-inverse)]/30 to-transparent" />
     </div>
   );
 }
@@ -59,7 +59,9 @@ function ProgressFill({
 }) {
   if (indeterminate) {
     return (
-      <div className={`h-full w-2/5 rounded-full animate-progress-indeterminate ${className}`} />
+      <div
+        className={`h-full w-2/5 rounded-full animate-progress-indeterminate motion-reduce:animate-none ${className}`}
+      />
     );
   }
   return (

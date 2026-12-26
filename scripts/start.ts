@@ -14,6 +14,9 @@ export async function start(root: string, list?: string): Promise<number> {
   // Only the argument names extra modules, never a value left in the shell.
   delete process.env.AEGIS_MODULES_FILE;
   if (list !== undefined) process.env.AEGIS_MODULES_FILE = list;
+  // IDE terminals set this with a lowercase drive, and Nx prefers it over `cwd`.
+  const nxRoot = process.env.NX_WORKSPACE_ROOT_PATH;
+  if (nxRoot !== undefined) process.env.NX_WORKSPACE_ROOT_PATH = upperDrive(nxRoot);
   await clean(root);
   const nx = path.join(root, 'node_modules/nx/dist/bin/nx.js');
   const result = spawnSync(

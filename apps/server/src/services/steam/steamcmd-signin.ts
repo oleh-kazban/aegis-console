@@ -6,6 +6,7 @@ import {
   type SteamChallengeType,
   type SteamSignInFailureCode,
 } from '@aegis/api-contracts';
+import { childProcessEnv } from '@aegis/platform';
 
 import { spawnInConsole } from './steamcmd-console';
 import { startSteamCmdLogTail } from './steamcmd-log-tail';
@@ -82,21 +83,8 @@ function detectChallenge(text: string): SteamChallengeType | null {
   return null;
 }
 
-/** Aegis secrets that SteamCMD, a third-party binary, has no use for and must not inherit. */
-const AEGIS_SECRET_ENV_KEYS: ReadonlySet<string> = new Set([
-  'STEAM_VAULT_KEY',
-  'DSM_VAULT_KEY',
-  'SESSION_SECRET',
-  'DSM_ADMIN_PASSWORD',
-]);
-
 function steamCmdEnv(binaryPath: string): NodeJS.ProcessEnv {
-  const env = { ...process.env };
-  // Windows names ignore case, so `steam_vault_key` is the same secret; the copy keeps its casing.
-  for (const key of Object.keys(env)) {
-    if (AEGIS_SECRET_ENV_KEYS.has(key.toUpperCase())) delete env[key];
-  }
-  // On Linux SteamCMD keeps its session in $HOME/Steam; its own HOME keeps the user's ~/Steam untouched.
+  const env = childProcessEnv();
   if (process.platform === 'linux') env.HOME = path.dirname(binaryPath);
   return env;
 }

@@ -6,7 +6,7 @@ import type {
 } from '@aegis/api-contracts';
 
 const CLOCK_PREFIX = /^\s*(\d{1,2}:\d{2}:\d{2}(?:\.\d+)?)\s*\|\s*/;
-const CHAT_LINE = /^Chat\("([^"]+)"\(id=([^)]+)\)\):\s?(.*)$/;
+const CHAT_LINE = /^(?:\[Chat - [^\]]+\]|Chat)\("([^"]+)"\(id=([^)]+)\)\):\s?(.*)$/;
 const PLAYER_PREFIX = /^Player\s+"([^"]+)"\s*/;
 const CONNECT_REST = /^is connected\s+\(id=([^)]+)\)/;
 const PLAYER_META_PREFIX = /^(?:\(DEAD\)\s*)?\(id=([^)\s]+)(?:\s+pos=<([^>]+)>)?\)\s*/;

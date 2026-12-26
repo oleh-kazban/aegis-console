@@ -94,7 +94,11 @@ function SearchPanelView({
 
   return (
     // The wrapper only catches key events bubbling from the controls inside it.
-    <div onKeyDown={handleKeyDown} className="flex flex-col gap-2 p-2 font-sans">
+    <div
+      role="presentation"
+      onKeyDown={handleKeyDown}
+      className="flex flex-col gap-2 p-2 font-sans"
+    >
       <div className="flex flex-wrap items-center gap-2">
         <Input
           ref={findRef}
