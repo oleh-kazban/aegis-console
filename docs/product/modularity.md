@@ -78,18 +78,18 @@ D6 is the one exception to D2. Without it an operator cannot turn a module back 
 
 ```text
 modules/                  modules in this repository
-  expansion-ai/
+  <id>/
     manifest.ts           pure data: id, names, requirement, owned map layers
     contracts/            Zod schemas
     server/               Fastify plugin
     web/                  page and menu name
 modules-external/         ignored by git; same shape per module
-modules/build-list.json   ids in the build
+modules/build-list.json   core list: ids in every build
 ```
 
 `server/`, `web/` and `contracts/` appear only when the module needs them. `expansion-ai` starts with a manifest alone.
 
-The build list is a JSON array of ids (lowercase letters, digits and hyphens).
+A build list is a JSON array of ids (lowercase letters, digits and hyphens), or an object with `modules` and an optional `edition` name. The app shows that name, else `CE`. A build takes the core list plus the list that `AEGIS_MODULES_FILE` names. `world` and `expansion-ai` live in the private module repository, which is cloned into `modules-external/`.
 
 ### Entry points
 
@@ -116,7 +116,7 @@ export const manifest: ModuleManifest = {
 
 ### Build
 
-A script reads the build list and writes git-ignored files that import the listed modules: one for the server, one for the web, and one CSS file with an `@source` line per module. Tailwind skips git-ignored folders, so external modules get no styles without it. The script runs before `serve`, `build`, `typecheck` and `test`. A different list can be passed with the `AEGIS_MODULES_FILE` environment variable.
+A script reads the build lists and writes git-ignored files that import the listed modules: one for the server, one for the web, and one CSS file with an `@source` line per module. Tailwind skips git-ignored folders, so external modules get no styles without it. The script runs before `serve`, `build`, `typecheck` and `test`. A list of extra modules is passed with the `AEGIS_MODULES_FILE` environment variable. It adds to the core list and must not repeat an id of it.
 
 ### Detection and state
 
@@ -143,7 +143,7 @@ Core registers each module plugin under its own prefix and adds, in this order, 
 
 The data folder is `<dataDir>/modules/<id>`, or the top-level folder the manifest names in `dataFolder`. Core refuses `database`, `backups`, `archives`, `steamcmd`, `modules`, a name outside `a-z0-9-` and a name two modules share. The module creates the folder on its first write.
 
-For map layers, the tactical state response drops the `mapLayerIds` of inactive modules. The parsers are in `modules/world`.
+For map layers, the tactical state response drops the `mapLayerIds` of inactive modules. The parsers are in the `world` module.
 
 ### Web
 
@@ -162,7 +162,7 @@ A module keeps its own Zod schemas and API calls in its folder instead of `libs/
 
 ### Fixture module
 
-`modules/fixture/` proves the entry points. The default build list does not name it. Run it with `AEGIS_MODULES_FILE=modules/fixture/build-list.json`.
+`modules/fixture/` proves the entry points. The core list does not name it. Run it with `AEGIS_MODULES_FILE=modules/fixture/build-list.json`.
 
 ## 7. Delivery order
 

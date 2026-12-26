@@ -291,7 +291,7 @@
 | `DSM-00396` | Expansion AI patrol editor                                                               | `Story` | `P2 (Medium)`   | `BACKLOG`   | `DSM-00395`                                                     |
 | `DSM-00397` | Module entry points, shared routes, several pages and dictionaries                       | `Task`  | `P1 (High)`     | `DONE`      | `DSM-00395`                                                     |
 | `DSM-00398` | Move the tactical map and loot heatmap into a world module                               | `Task`  | `P1 (High)`     | `DONE`      | `DSM-00397`                                                     |
-| `DSM-00399` | Move the world and expansion-ai modules to the private module repository                 | `Task`  | `P1 (High)`     | `BACKLOG`   | `DSM-00398`                                                     |
+| `DSM-00399` | Move the world and expansion-ai modules to the private module repository                 | `Task`  | `P1 (High)`     | `DONE`      | `DSM-00398`                                                     |
 | `DSM-00400` | Community edition cleanup                                                                | `Task`  | `P1 (High)`     | `BACKLOG`   | `DSM-00399`                                                     |
 
 ---
@@ -4751,13 +4751,13 @@
 
 - **Priority**: `P1 (High)`
 - **Type**: `Task`
-- **Status**: `BACKLOG`
+- **Status**: `DONE`
 - **Parent**: `DSM-00392`
 - **Depends On**: `DSM-00398`
 - **High-Level Requirements**:
   Both modules are built from the private module repository. Requirements and design: the community edition document in docs/product, step 3, AC-4 to AC-9.
 - **Scope Boundaries**:
-  - **Included**: The private repository, its build list and its checks against a named commit of this repository.
+  - **Included**: The private repository, its build list and its checks against a named commit of this repository. A module cleanup before build and start, `pnpm start` and `pnpm start:full`, and an edition name in the running app.
   - **Excluded / Deferred**: New features in either module.
 
 ---

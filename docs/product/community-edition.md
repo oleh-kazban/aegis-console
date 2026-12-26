@@ -2,7 +2,7 @@
 
 |              |                                              |
 | :----------- | :------------------------------------------- |
-| **Status**   | Accepted by the owner. Steps 1 and 2 built   |
+| **Status**   | Accepted by the owner. Steps 1 to 3 built    |
 | **Verified** | Current state checked in the code 2026-12-25 |
 | **Audience** | Maintainers and AI agents                    |
 
@@ -114,7 +114,9 @@ modules-external/          a clone of the private repository
   build-lists/full.json    passed with AEGIS_MODULES_FILE
 ```
 
-A full build is: clone CE, clone the private repository into `modules-external/`, set `AEGIS_MODULES_FILE`, build. The private repository's CI does the same with a pinned CE commit.
+A build takes `modules/build-list.json` plus the modules of the list that `AEGIS_MODULES_FILE` names. An id in both lists is an error. A list may be an object with `modules` and an optional `edition` name (1 to 8 Latin letters, digits and single spaces). The app shows that name, else `CE`.
+
+A full build is one command in a checkout of the private repository, `node build.mjs full`: it clones that repository into `modules-external/` of this one when needed, then builds with the list. `pnpm install` runs first, by hand. The private repository's CI checks both modules against a pinned commit of this repository.
 
 Module npm dependencies stay in the CE `package.json` (today: `leaflet`). A separate package file would change the lock file in every full build. An unused package does not reach a CE bundle.
 
@@ -130,7 +132,7 @@ Module npm dependencies stay in the CE `package.json` (today: `leaflet`). A sepa
 
 1. The mechanism additions, proven with a fixture module.
 2. Move the map into `modules/world/` in this repository, still listed. Behaviour does not change, so the existing tests prove the move.
-3. Create the private repository. Move `world` and `expansion-ai` there and check AC-4 to AC-9.
+3. Create the private repository. Move `world` and `expansion-ai` there and check AC-4 to AC-9. This step also empties the core list, removes the two folders here and moves the specs that used them to fake modules. The placeholder pages and flags, the README, the screenshots and the wider documents are step 4.
 4. CE cleanup (AC-1 to AC-3).
 5. Merge `feature/modularity` into `master`.
 
@@ -138,5 +140,5 @@ Steps 1 and 2 are the large ones.
 
 ## 6. Open questions
 
-1. Not verified: Vite, Tailwind and TypeScript resolve `leaflet` and its CSS from a module in `modules-external/`. Check in step 1.
+1. Answered: Vite, Tailwind and TypeScript resolve `leaflet` and its CSS from a module in `modules-external/`.
 2. The patrol editor draws on the map that `world` owns, and modules do not import each other. Decide with its requirements. Recommended: a declared dependency in the manifest, limited to one public entry of `world`.

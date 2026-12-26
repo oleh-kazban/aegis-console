@@ -21,7 +21,7 @@ Vitest, React Testing Library, `@testing-library/user-event`, `@vitest/coverage-
 
 Run tests through Nx: `pnpm nx run <project>:test` and `pnpm test:coverage`.
 
-The `modules` project checks every module in `modules/`, the listed modules in `modules-external/` and the module tooling in `scripts/`. A web test in a module sets `// @vitest-environment jsdom`. Module tests use the kits `@aegis/module-api/server/testing` and `@aegis/module-api/web/testing`, not core imports. The fixture module in `modules/fixture/` is not in the default build list; build or run it with `AEGIS_MODULES_FILE=modules/fixture/build-list.json`.
+The `modules` project checks every module in `modules/`, the listed modules in `modules-external/` and the module tooling in `scripts/`. A web test in a module sets `// @vitest-environment jsdom`. Module tests use the kits `@aegis/module-api/server/testing` and `@aegis/module-api/web/testing`, not core imports. The fixture module in `modules/fixture/` is not in the core list; build or run it with `AEGIS_MODULES_FILE=modules/fixture/build-list.json`.
 
 ## 3. Coverage policy
 
