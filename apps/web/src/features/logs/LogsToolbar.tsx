@@ -97,7 +97,7 @@ export function LogsToolbar({
             disabled={files.length === 0}
           />
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Button
             variant="secondary"
             leftIcon={RefreshCw}
@@ -130,8 +130,11 @@ export function LogsToolbar({
 
       {/* Row 2: Server-side search + options + severity filter */}
       <div className="flex flex-wrap items-center gap-2">
-        <form onSubmit={handleSearchSubmit} className="flex min-w-64 flex-1 items-center gap-1.5">
-          <div className="relative flex-1">
+        <form
+          onSubmit={handleSearchSubmit}
+          className="flex min-w-64 flex-1 flex-wrap items-center gap-1.5"
+        >
+          <div className="relative min-w-48 flex-1">
             <Input
               aria-label={t('logs.search.placeholder')}
               placeholder={t('logs.search.placeholder')}

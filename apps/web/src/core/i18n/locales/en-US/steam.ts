@@ -66,8 +66,9 @@ export const steamEnUS = {
     steamCmdPlaceholder: 'e.g. C:\\steamcmd\\steamcmd.exe or /usr/games/steamcmd',
     steamCmdHint: 'Absolute path to the executable binary or its parent directory.',
     workshopLabel: 'Workshop Staging Path',
-    workshopPlaceholder: 'e.g. D:\\DayZServer\\steamapps\\workshop',
-    workshopHint: 'Directory where DayZ mods are downloaded. Needs capacity for 50GB–200GB+.',
+    workshopPlaceholder: 'e.g. D:\\DayZWorkshop',
+    workshopHint:
+      'SteamCMD downloads mods into steamapps/workshop inside this folder. Needs capacity for 50GB–200GB+.',
     metaLabel: 'SteamCMD Working Folder',
     metaPlaceholder: 'e.g. C:\\DayZServer\\steamapps',
     metaHint:
