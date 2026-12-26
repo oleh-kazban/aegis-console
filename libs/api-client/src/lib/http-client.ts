@@ -2,7 +2,6 @@ import { type ZodType } from 'zod';
 
 import {
   type ApiErrorCode,
-  apiErrorCodeSchema,
   type ApiErrorParams,
   apiErrorParamsSchema,
   type ApiFieldErrorsMap,
@@ -66,10 +65,11 @@ export class ApiError extends Error {
     return undefined;
   }
 
-  get errorCode(): ApiErrorCode | undefined {
+  /** A core code, or a module's own code: any string of the code shape. */
+  get errorCode(): ApiErrorCode | (string & {}) | undefined {
     if (this.data && typeof this.data === 'object' && 'errorCode' in this.data) {
-      const parsed = apiErrorCodeSchema.safeParse((this.data as { errorCode: unknown }).errorCode);
-      return parsed.success ? parsed.data : undefined;
+      const code = (this.data as { errorCode: unknown }).errorCode;
+      return typeof code === 'string' && /^[A-Z][A-Z0-9_]*$/.test(code) ? code : undefined;
     }
     return undefined;
   }

@@ -5,6 +5,7 @@ import { showToast } from '@aegis/ui';
 
 import { backupsQueryKeys } from '../../features/backups/backups.queries';
 import { modsQueryKeys } from '../../features/mods/mods.queries';
+import { invalidateModuleState } from '../../features/modules/module-cache';
 import { i18n } from '../i18n';
 
 export const TASKS_QUERY_KEY = ['tasks'] as const;
@@ -38,6 +39,7 @@ export function applyTaskProgress(queryClient: QueryClient, raw: unknown): void 
       void queryClient.invalidateQueries({ queryKey: backupsQueryKeys.list(task.serverId) });
     }
     void queryClient.invalidateQueries({ queryKey: modsQueryKeys.list(task.serverId) });
+    void invalidateModuleState(queryClient, task.serverId);
     void queryClient.invalidateQueries({ queryKey: ['server-update-status', task.serverId] });
   }
 }

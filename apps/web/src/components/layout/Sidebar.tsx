@@ -1,18 +1,23 @@
 import { useEffect, useId } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { useQuery } from '@tanstack/react-query';
 import { Link, useLocation } from '@tanstack/react-router';
 import { ArrowLeft, type LucideIcon, RadioTower, X } from 'lucide-react';
 
 import {
   type NavigationScope,
   type NavigationSectionId,
-  type RouteLabelKey,
+  serverQueries,
   useActiveServer,
   useFeatureFlags,
   useLayoutStore,
   useNavigationContext,
 } from '@aegis/web/core';
+
+// Direct path: keeps the mocks of the core barrel working.
+import { EDITION } from '../../core/edition';
+import { hasModules, moduleMenuItems } from '../../core/modules/module-registry';
 
 import { Logo } from './Logo';
 import { ServerSelector } from './ServerSelector';
@@ -27,7 +32,8 @@ Architectural Note:
 ==================================================================== */
 interface SidebarSectionItem {
   to: string;
-  label: RouteLabelKey;
+  /** Already translated. */
+  label: string;
   icon: LucideIcon;
   requiresServer?: boolean;
 }
@@ -126,7 +132,7 @@ function SidebarContent({
                       className={`${linkBaseClasses} text-[var(--color-text-muted)] opacity-50 cursor-not-allowed`}
                     >
                       <Icon className="w-4.25 h-4.25 shrink-0" />
-                      <span className="truncate">{t(item.label)}</span>
+                      <span className="truncate">{item.label}</span>
                     </div>
                   );
                 }
@@ -141,7 +147,7 @@ function SidebarContent({
                     onClick={onNavigate}
                   >
                     <Icon className="w-4.25 h-4.25 shrink-0" />
-                    <span className="truncate">{t(item.label)}</span>
+                    <span className="truncate">{item.label}</span>
                   </Link>
                 );
               })}
@@ -176,7 +182,7 @@ function SidebarContent({
 }
 
 export function Sidebar() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { isEnabled } = useFeatureFlags();
   const { isMobileSidebarOpen, closeMobileSidebar } = useLayoutStore();
   const { activeServer, isLoading, error } = useActiveServer();
@@ -184,6 +190,11 @@ export function Sidebar() {
 
   const location = useLocation();
   const pathname = location?.pathname;
+
+  const { data: serverModules } = useQuery({
+    ...serverQueries.modules(activeServer?.id ?? ''),
+    enabled: hasModules() && Boolean(activeServer),
+  });
 
   // Auto-close mobile sidebar on route change
   useEffect(() => {
@@ -220,26 +231,23 @@ export function Sidebar() {
       : 'shell.sidebar.noServerReason';
   }
 
-  const visibleSections = sections
-    .map(section => {
-      if (section.featureFlag && !isEnabled(section.featureFlag)) {
-        return null;
-      }
+  const moduleItems = scope === 'server' ? moduleMenuItems(serverModules, i18n.language) : [];
+  // Core has no expansion section: only module items fill it.
+  const allSections: typeof sections =
+    scope === 'server' ? [...sections, { id: 'expansion', items: [] }] : sections;
 
-      const visibleItems = section.items.filter(
-        item => !item.featureFlag || isEnabled(item.featureFlag),
-      );
-
-      if (visibleItems.length === 0) {
-        return null;
-      }
-
-      return {
-        ...section,
-        items: visibleItems,
-      };
-    })
-    .filter((section): section is NonNullable<typeof section> => section !== null);
+  const visibleSections: SidebarSection[] = allSections.flatMap(section => {
+    // A flag hides the core items of its section, not the module items.
+    const coreItems =
+      section.featureFlag && !isEnabled(section.featureFlag)
+        ? []
+        : section.items
+            .filter(item => !item.featureFlag || isEnabled(item.featureFlag))
+            .filter(item => item.to !== '/settings/modules' || hasModules())
+            .map(item => ({ ...item, label: t(item.label) }));
+    const items = [...coreItems, ...moduleItems.filter(item => item.section === section.id)];
+    return items.length > 0 ? [{ id: section.id, items }] : [];
+  });
 
   return (
     <>
@@ -267,13 +275,18 @@ export function Sidebar() {
               <Link
                 to="/dashboard"
                 onClick={closeMobileSidebar}
-                aria-label={t('shell.sidebar.homeLink')}
+                aria-label={t('shell.sidebar.homeLink', { edition: EDITION })}
                 className="flex items-center gap-2.5 cursor-pointer select-none"
               >
                 <Logo className="w-7.5 h-7.75 shrink-0" animateOnHover />
                 <div className="flex flex-col leading-none">
-                  <span className="font-semibold text-logo tracking-tight text-[var(--color-text-main)]">
-                    AEGIS
+                  <span className="flex items-baseline gap-x-1 whitespace-nowrap">
+                    <span className="font-semibold text-logo tracking-tight text-[var(--color-text-main)]">
+                      AEGIS
+                    </span>
+                    <span className="text-micro font-semibold tracking-tight uppercase text-[var(--color-text-main)]">
+                      {EDITION}
+                    </span>
                   </span>
                   {/* eslint-disable-next-line aegis/no-arbitrary-value -- logo subtitle letter spacing, no token */}
                   <span className="text-logo-sub font-semibold tracking-[0.25em] text-[var(--color-text-muted)] mt-0.5">
@@ -313,13 +326,18 @@ export function Sidebar() {
       >
         <Link
           to="/dashboard"
-          aria-label={t('shell.sidebar.homeLink')}
+          aria-label={t('shell.sidebar.homeLink', { edition: EDITION })}
           className="flex items-center gap-2.5 px-1 py-1 mb-5 cursor-pointer select-none"
         >
           <Logo className="w-7.5 h-7.75 shrink-0" animateOnHover />
           <div className="flex flex-col leading-none">
-            <span className="font-semibold text-logo tracking-tight text-[var(--color-text-main)]">
-              AEGIS
+            <span className="flex items-baseline gap-x-1 whitespace-nowrap">
+              <span className="font-semibold text-logo tracking-tight text-[var(--color-text-main)]">
+                AEGIS
+              </span>
+              <span className="text-micro font-semibold tracking-tight uppercase text-[var(--color-text-main)]">
+                {EDITION}
+              </span>
             </span>
             {/* eslint-disable-next-line aegis/no-arbitrary-value -- logo subtitle letter spacing, no token */}
             <span className="text-logo-sub font-semibold tracking-[0.25em] text-[var(--color-text-muted)] mt-0.5">

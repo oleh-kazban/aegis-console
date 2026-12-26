@@ -14,6 +14,7 @@ import { flavorEnUS } from './flavor';
 import { logsEnUS } from './logs';
 import { maintenanceEnUS } from './maintenance';
 import { modsEnUS } from './mods';
+import { modulesEnUS } from './modules';
 import { playersEnUS } from './players';
 import { profileEnUS } from './profile';
 import { serverSettingsEnUS } from './serverSettings';
@@ -21,7 +22,6 @@ import { shellEnUS } from './shell';
 import { steamEnUS } from './steam';
 import { themeEnUS } from './theme';
 import { enUSUiTranslations, type UiTranslations } from './ui';
-import { worldEnUS } from './world';
 
 /** App strings, one file per area (R13 part B). Each area's shape types its keys. */
 const appEnUS = {
@@ -35,12 +35,12 @@ const appEnUS = {
   logs: logsEnUS,
   theme: themeEnUS,
   mods: modsEnUS,
+  modules: modulesEnUS,
   players: playersEnUS,
   steam: steamEnUS,
   serverSettings: serverSettingsEnUS,
   maintenance: maintenanceEnUS,
   profile: profileEnUS,
-  world: worldEnUS,
 };
 type AppTranslations = typeof appEnUS;
 
@@ -103,11 +103,10 @@ export type NotificationCode =
   | 'OTHER_SESSIONS_REVOKED'
   | 'CURRENT_SESSION_REVOKED'
   | 'LOG_ALERTS_CLEARED'
-  | 'MAP_PACK_IMPORTED'
-  | 'MAP_PACK_DELETED'
   | 'BACKUP_STARTED'
   | 'BACKUP_CANCELLED'
-  | 'BACKUPS_DELETED';
+  | 'BACKUPS_DELETED'
+  | 'MODULE_STATE_SAVED';
 
 export type ToastTranslationEntry = {
   title: string;
@@ -490,6 +489,10 @@ export const enUSTranslations: TranslationCatalog = {
       description:
         '"{{name}}" cannot be started or changed while a backup is running. Wait for it to finish.',
     },
+    MODULE_UNAVAILABLE: {
+      title: 'Module Unavailable',
+      description: 'This module is not available on this server.',
+    },
     SERVER_BACKUP_UNSAFE_LINK: {
       title: 'Backup Refused: Unsafe Link',
       description: "'{{path}}' points outside the install folder.",
@@ -561,18 +564,6 @@ export const enUSTranslations: TranslationCatalog = {
       title: 'Whitelist Entry Not Found',
       description: 'The selected player ID was already removed from whitelist.txt.',
     },
-    MAP_PACK_NOT_FOUND: {
-      title: 'Map Pack Not Found',
-      description: 'The requested map pack is not installed.',
-    },
-    MAP_PACK_INVALID: {
-      title: 'Invalid Map Pack',
-      description: 'The uploaded archive is not a valid Aegis Map Pack (.zip).',
-    },
-    MAP_TILE_NOT_FOUND: {
-      title: 'Map Tile Not Found',
-      description: 'The requested map tile does not exist.',
-    },
   },
   validation: {
     REQUIRED: 'This field is required.',
@@ -617,6 +608,10 @@ export const enUSTranslations: TranslationCatalog = {
     },
   },
   notifications: {
+    MODULE_STATE_SAVED: {
+      title: 'Module updated',
+      description: '{{name}}: mode set to {{state}}.',
+    },
     CONNECTION_RESTORED: {
       title: 'Connection restored',
       description: 'The Aegis server is reachable again.',
@@ -868,14 +863,6 @@ export const enUSTranslations: TranslationCatalog = {
     LOG_ALERTS_CLEARED: {
       title: 'Alerts Cleared',
       description: 'The log alerts were cleared.',
-    },
-    MAP_PACK_IMPORTED: {
-      title: 'Map Pack Imported',
-      description: '"{{name}}" imported ({{tiles}} WebP tiles).',
-    },
-    MAP_PACK_DELETED: {
-      title: 'Map Pack Removed',
-      description: 'The map pack has been deleted.',
     },
   },
   serverStatus: {

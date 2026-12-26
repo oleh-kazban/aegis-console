@@ -8,6 +8,7 @@ import { signSession } from '../__fixtures__/session-token';
 import { loadEnv } from '../config/env';
 import { FakeProcessManager } from '../services/server/__fixtures__/fake-process-manager';
 
+import { createFakeModule } from './__fixtures__/fake-module';
 import { buildApp } from './app';
 import { ADMIN_FORBIDDEN_MESSAGE, requireAdmin, ROLE_GATE_OPEN_ROUTES } from './role-guards';
 
@@ -17,15 +18,11 @@ const PUBLIC_ROUTES = [
   'POST /api/v1/auth/refresh',
 ];
 const ADMIN_GUARDED_ROUTES = [
-  'DELETE /api/v1/maps/:mapId',
   'DELETE /api/v1/servers/:id',
   'DELETE /api/v1/servers/:id/bans/:target',
   'DELETE /api/v1/servers/:id/mods/:modId',
   'DELETE /api/v1/servers/:id/restart-schedules/:scheduleId',
   'DELETE /api/v1/servers/:id/whitelist/:playerId',
-  'GET /api/v1/maps',
-  'GET /api/v1/maps/:mapId/landmarks',
-  'GET /api/v1/maps/:mapId/tiles/:layer/:z/:xy',
   'GET /api/v1/servers/:id/config/server-dz',
   'GET /api/v1/servers/:id/config/server-dz/revisions',
   'GET /api/v1/servers/:id/config/server-dz/revisions/:revisionId',
@@ -33,15 +30,12 @@ const ADMIN_GUARDED_ROUTES = [
   'GET /api/v1/servers/:id/players',
   'GET /api/v1/servers/:id/query',
   'GET /api/v1/servers/:id/telemetry',
-  'GET /api/v1/servers/:id/world/loot',
-  'GET /api/v1/servers/:id/world/tactical',
   'GET /api/v1/settings/steam',
   'GET /api/v1/workshop/search',
   'PATCH /api/v1/servers/:id',
   'PATCH /api/v1/servers/:id/mods/:modId',
   'PATCH /api/v1/servers/:id/restart-schedules/:scheduleId',
   'PATCH /api/v1/settings/steam',
-  'POST /api/v1/maps/import',
   'POST /api/v1/servers',
   'POST /api/v1/servers/:id/bans',
   'POST /api/v1/servers/:id/config/battleye/sync',
@@ -87,6 +81,15 @@ const ADMIN_GUARDED_ROUTES = [
 ];
 const ADMIN_GUARDED_ROUTE_COUNT = ADMIN_GUARDED_ROUTES.length;
 const DUMMY_PARAM = '00000000-0000-4000-8000-000000000000';
+// A fake module, so the gate is proven whatever the build list holds.
+const MODULES = [createFakeModule().entry];
+// Module routes get their auth hook from the wrapper scope, which `route.onRequest` does not list.
+const isModuleRoute = (url: string) =>
+  MODULES.some(
+    m =>
+      url.startsWith(`/api/v1/servers/:id/modules/${m.manifest.id}/`) ||
+      url.startsWith(`/api/v1/modules/${m.manifest.id}/`),
+  );
 
 interface RouteEntry {
   key: string;
@@ -119,6 +122,7 @@ describe('role gate over every registered route', () => {
       }),
       db,
       processManager,
+      modules: MODULES,
     });
     const table: RouteEntry[] = [];
     // Plugins load at ready(), so a root hook added now sees every route.
@@ -164,8 +168,31 @@ describe('role gate over every registered route', () => {
   });
 
   it('leaves only the pinned public routes without an auth hook (AC-5)', () => {
-    const unauthenticated = routes.filter(r => !hasAuthHook(r)).map(r => r.key);
+    const unauthenticated = routes
+      .filter(r => !hasAuthHook(r) && !isModuleRoute(r.url))
+      .map(r => r.key);
     expect(unauthenticated.sort()).toEqual([...PUBLIC_ROUTES].sort());
+  });
+
+  it('answers 401 without a token on every module route', async () => {
+    const targets = routes.filter(r => isModuleRoute(r.url));
+    expect(targets.length).toBeGreaterThan(0);
+
+    for (const route of targets) {
+      const res = await app.inject({ method: route.method as 'GET', url: concreteUrl(route) });
+      expect(res.statusCode, route.key).toBe(401);
+    }
+  });
+
+  it('gates the appliance routes of a module behind the default role gate', async () => {
+    const targets = routes.filter(r => r.url.startsWith('/api/v1/modules/'));
+    expect(targets.length).toBeGreaterThan(0);
+
+    for (const route of targets) {
+      const res = await callAs(route, 'viewer');
+      expect(res.statusCode, route.key).toBe(403);
+      expect(res.json().errorCode, route.key).toBe('AUTH_FORBIDDEN_ADMIN_REQUIRED');
+    }
   });
 
   it('lists only registered routes in the allowlist (AC-8)', () => {
@@ -217,7 +244,8 @@ describe('role gate over every registered route', () => {
   it('uses the shared requireAdmin on every pinned route, after an auth hook (AC-9)', () => {
     const guarded = routes.filter(isAdminGuarded);
     expect(guarded).toHaveLength(ADMIN_GUARDED_ROUTE_COUNT);
-    for (const route of guarded) {
+    // A module route has its auth hook on the wrapper scope; the 401 test above covers it.
+    for (const route of guarded.filter(r => !isModuleRoute(r.url))) {
       expect(hasAuthHook(route), route.key).toBe(true);
       const authIndex = route.hooks.findIndex(
         h => h === app.authenticate || h === app.authenticateSse,

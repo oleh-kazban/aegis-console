@@ -9,6 +9,10 @@ import type {
   ApiFieldErrorsMap,
   ServerFsDiagnosticIssueDto,
 } from '@aegis/api-contracts';
+import type { ModuleErrorCode, ModuleNotificationCode } from '@aegis/module-api';
+
+// Types only: the module list imports this file, so it must not import the list.
+import type { ModuleDictionaries } from '../modules/module-web';
 
 import {
   enUSTranslations,
@@ -47,17 +51,58 @@ if (!i18n.isInitialized) {
   });
 }
 
-function isKnownErrorCode(code: unknown): code is ApiErrorCode {
-  return typeof code === 'string' && code in enUSTranslations.errors;
+/** Module codes and the namespace (module id) that holds their text. */
+const moduleNamespaces = {
+  errors: new Map<string, string>(),
+  notifications: new Map<string, string>(),
+};
+
+/** Adds a module's dictionaries under the namespace of its id. */
+export function registerModuleMessages(moduleId: string, dictionaries: ModuleDictionaries): void {
+  const en = dictionaries['en-US'] as Partial<Record<'errors' | 'notifications', object>>;
+  const added = (['errors', 'notifications'] as const).flatMap(kind =>
+    Object.keys(en[kind] ?? {}).map(code => ({ kind, code })),
+  );
+  // Every code is checked before anything is added.
+  for (const { kind, code } of added) {
+    const owner = moduleNamespaces[kind].get(code);
+    if (Object.hasOwn(enUSTranslations[kind], code) || (owner && owner !== moduleId)) {
+      throw new Error(`Module "${moduleId}" cannot take the code "${code}": it is already used.`);
+    }
+  }
+  for (const { kind, code } of added) moduleNamespaces[kind].set(code, moduleId);
+  for (const language of ['en-US', 'uk-UA'] as const) {
+    i18n.addResourceBundle(language, moduleId, dictionaries[language], true, true);
+  }
+}
+
+/** Module keys are not in the typed catalogue of core, and differ from build to build. */
+function moduleText(
+  namespace: string,
+  path: string,
+  params: ApiErrorParams,
+): ToastTranslationEntry {
+  const translate = i18n.t.bind(i18n) as unknown as (key: string, options: object) => string;
+  return {
+    title: translate(`${path}.title`, { ...params, ns: namespace }),
+    description: translate(`${path}.description`, { ...params, ns: namespace }),
+  };
+}
+
+function isKnownErrorCode(code: unknown): code is ApiErrorCode | ModuleErrorCode {
+  return (
+    typeof code === 'string' &&
+    (code in enUSTranslations.errors || moduleNamespaces.errors.has(code))
+  );
 }
 
 /** Codes whose text is plural: the param that holds the count, passed to i18next as `count`. */
-const COUNT_PARAM: Partial<Record<ApiErrorCode | NotificationCode, string>> = {
+const COUNT_PARAM: Partial<Record<string, string>> = {
   CONFIG_VALIDATION_FAILED: 'errorCount',
   MODS_BATCH_ADDED: 'addedCount',
-};
+} satisfies Partial<Record<ApiErrorCode | NotificationCode, string>>;
 
-function withCount(code: ApiErrorCode | NotificationCode, params?: ApiErrorParams): ApiErrorParams {
+function withCount(code: string, params?: ApiErrorParams): ApiErrorParams {
   const countParam = COUNT_PARAM[code];
   const safeParams = params ?? {};
   return countParam && countParam in safeParams
@@ -65,7 +110,13 @@ function withCount(code: ApiErrorCode | NotificationCode, params?: ApiErrorParam
     : safeParams;
 }
 
-function translateErrorCode(code: ApiErrorCode, params?: ApiErrorParams): ToastTranslationEntry {
+function translateErrorCode(
+  errorCode: ApiErrorCode | ModuleErrorCode,
+  params?: ApiErrorParams,
+): ToastTranslationEntry {
+  const namespace = moduleNamespaces.errors.get(errorCode);
+  if (namespace) return moduleText(namespace, `errors.${errorCode}`, params ?? {});
+  const code = errorCode as ApiErrorCode;
   const safeParams = withCount(code, params);
   return {
     title: i18n.t(`errors.${code}.title`, safeParams),
@@ -83,7 +134,7 @@ function clientError(
 }
 
 function extractErrorDetails(error: unknown): {
-  errorCode?: ApiErrorCode;
+  errorCode?: ApiErrorCode | ModuleErrorCode;
   params?: ApiErrorParams;
   apiMessage?: string;
 } {
@@ -140,7 +191,7 @@ export function resolveApiErrorMessage(
 
   if (errorCode) {
     const translated = translateErrorCode(errorCode, params);
-    return apiMessage && SERVER_MESSAGE_PREFERRED_CODES.includes(errorCode)
+    return apiMessage && (SERVER_MESSAGE_PREFERRED_CODES as readonly string[]).includes(errorCode)
       ? { title: translated.title, description: apiMessage }
       : translated;
   }
@@ -205,9 +256,14 @@ export function resolveFieldErrors(fieldErrors?: ApiFieldErrorsMap): Record<stri
 }
 
 export function resolveNotificationMessage(
-  code: NotificationCode,
+  notificationCode: NotificationCode | ModuleNotificationCode,
   params?: ApiErrorParams,
 ): ToastTranslationEntry {
+  const namespace = moduleNamespaces.notifications.get(notificationCode);
+  if (namespace) {
+    return moduleText(namespace, `notifications.${notificationCode}`, params ?? {});
+  }
+  const code = notificationCode as NotificationCode;
   const interpolationParams = withCount(code, params);
   return {
     title: i18n.t(`notifications.${code}.title`, interpolationParams),

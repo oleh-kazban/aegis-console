@@ -1,3 +1,5 @@
+import type { ModuleMessages } from '@aegis/module-api';
+
 import type { TranslationCatalog } from './locales/en-US';
 
 import 'i18next';
@@ -6,6 +8,6 @@ import 'i18next';
 declare module 'i18next' {
   interface CustomTypeOptions {
     defaultNS: 'translation';
-    resources: { translation: TranslationCatalog };
+    resources: { translation: TranslationCatalog } & ModuleMessages;
   }
 }

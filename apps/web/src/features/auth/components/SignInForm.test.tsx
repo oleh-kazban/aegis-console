@@ -135,7 +135,7 @@ describe('SignInForm', () => {
 
   it('navigates to preserved redirect query parameter destination upon successful sign in', async () => {
     const user = userEvent.setup();
-    mockSearchParams = { redirect: '/system' };
+    mockSearchParams = { redirect: '/players' };
 
     vi.spyOn(apiClient.auth, 'login').mockResolvedValue({
       accessToken: 'jwt-access-123',
@@ -165,7 +165,7 @@ describe('SignInForm', () => {
 
     await waitFor(() => {
       expect(mockInvalidate).toHaveBeenCalled();
-      expect(mockNavigate).toHaveBeenCalledWith({ to: '/system' });
+      expect(mockNavigate).toHaveBeenCalledWith({ to: '/players' });
     });
   });
 

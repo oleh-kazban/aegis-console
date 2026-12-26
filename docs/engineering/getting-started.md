@@ -28,7 +28,11 @@ pnpm start:web      # web console on http://localhost:4200
 
 The web dev server proxies `/api` to the daemon.
 
-> **Windows:** start both servers from the path with an uppercase drive letter (`D:\Projects\...`). A lowercase `d:\` path makes Vite load some modules twice, which duplicates `AuthContext` and breaks sign-in.
+`pnpm start` serves the core modules only and ignores `AEGIS_MODULES_FILE` from the shell. `pnpm start:full` adds the modules of `modules-external/build-lists/full.json` and stops if that file is missing.
+
+`pnpm start`, `pnpm start:full` and `pnpm build` first remove the generated module files and `dist/` (`pnpm clean:modules` does only that). A running instance that serves from `dist/` breaks. The cleanup removes all of `dist/`, so keep no daemon data there (`DSM_DATA_DIR` is relative to the working folder).
+
+> **Windows:** `pnpm start` and `pnpm start:full` handle the drive letter themselves. For `start:web` and `start:server`, start both servers from the path with an uppercase drive letter (`D:\Projects\...`). A lowercase `d:\` path makes Vite load some modules twice, which duplicates `AuthContext` and breaks sign-in.
 
 On first start the daemon creates the database with no account. It then creates a temporary setup account and writes its username and password to `manager-data/setup-credentials.txt`. The log prints the path of the file and the time it expires, never the credentials. The setup account and the file are valid for 60 minutes. Restart the daemon to get new ones. Creating the root account deletes the setup account and the file. No variable presets a password.
 
@@ -55,6 +59,15 @@ Copy `.env.example` to `.env.local`. The daemon validates its environment with Z
 | `DSM_SERVER_STOP_TIMEOUT_MS`       | `60000`                                       | Time to wait for a graceful stop before force-killing                                      |
 | `STEAM_VAULT_KEY`, `DSM_VAULT_KEY` | none                                          | Key for encrypted secrets. Without one, a key file is created in `manager-data/.vault.key` |
 | `VITE_API_URL`                     | empty                                         | Web app: API origin. Empty uses the Vite proxy                                             |
+| `AEGIS_MODULES_FILE`               | none                                          | Build and check commands: extra module list. Set it in the shell only (see "Modules")      |
+
+### Modules
+
+A build contains the modules of the core list, `modules/build-list.json`, plus the modules of the list that `AEGIS_MODULES_FILE` names (absolute, or relative to the repository root). The core list is empty. A list is a JSON array of ids such as `["fixture"]`, or an object `{ "edition": "Lab", "modules": ["fixture"] }`. Without `edition`, the app shows `CE`; with it, that name (1 to 8 Latin letters, digits and single spaces) in the sidebar and tab titles. Each id is a folder in `modules/` or in the git-ignored `modules-external/`. A missing list, an unknown, repeated or ambiguous id, an id that is already in the core list, or a broken module folder stops the command.
+
+Set `AEGIS_MODULES_FILE` in the shell only. Nx commands also read `.env*` files, but `pnpm lint`, `pnpm lint:types` and `pnpm check:cycles` do not, so a value in such a file gives them a different module set.
+
+`pnpm` scripts and Nx targets generate the files that include the listed modules before they run. The editor reports the generated imports as missing until a command has run once. A running dev server does not re-read the list: restart it after a change. Use one list at a time in one checkout.
 
 ### Behind a reverse proxy
 

@@ -18,25 +18,25 @@ describe('useDocumentTitle', () => {
     mockUseActiveServer.mockReturnValue(noServer);
   });
 
-  it('sets "<page> · Aegis" when there is no active server', () => {
+  it('sets "<page> · Aegis CE" when there is no active server', () => {
     renderHook(() => useDocumentTitle('Mods'));
-    expect(document.title).toBe('Mods · Aegis');
+    expect(document.title).toBe('Mods · Aegis CE');
   });
 
   it('includes the active server name', () => {
     mockUseActiveServer.mockReturnValue(withServer('Chernarus'));
     renderHook(() => useDocumentTitle('Mods'));
-    expect(document.title).toBe('Mods · Chernarus · Aegis');
+    expect(document.title).toBe('Mods · Chernarus · Aegis CE');
   });
 
-  it('sets "Aegis" when called without a page', () => {
+  it('sets "Aegis CE" when called without a page', () => {
     renderHook(() => useDocumentTitle());
-    expect(document.title).toBe('Aegis');
+    expect(document.title).toBe('Aegis CE');
   });
 
   it('restores the previous title on unmount', () => {
     const { unmount } = renderHook(() => useDocumentTitle('Mods'));
-    expect(document.title).toBe('Mods · Aegis');
+    expect(document.title).toBe('Mods · Aegis CE');
     unmount();
     expect(document.title).toBe('Original');
   });
@@ -44,15 +44,15 @@ describe('useDocumentTitle', () => {
   it('updates the title when the active server changes', () => {
     mockUseActiveServer.mockReturnValue(withServer('Chernarus'));
     const { rerender } = renderHook(() => useDocumentTitle('Mods'));
-    expect(document.title).toBe('Mods · Chernarus · Aegis');
+    expect(document.title).toBe('Mods · Chernarus · Aegis CE');
 
     mockUseActiveServer.mockReturnValue(withServer('Livonia'));
     rerender();
-    expect(document.title).toBe('Mods · Livonia · Aegis');
+    expect(document.title).toBe('Mods · Livonia · Aegis CE');
 
     mockUseActiveServer.mockReturnValue(noServer);
     rerender();
-    expect(document.title).toBe('Mods · Aegis');
+    expect(document.title).toBe('Mods · Aegis CE');
   });
 
   it('updates the title when the page changes', () => {
@@ -60,6 +60,6 @@ describe('useDocumentTitle', () => {
       initialProps: { page: 'Mods' },
     });
     rerender({ page: 'Players' });
-    expect(document.title).toBe('Players · Aegis');
+    expect(document.title).toBe('Players · Aegis CE');
   });
 });

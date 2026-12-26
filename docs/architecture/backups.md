@@ -48,7 +48,7 @@ A link inside a source is followed when its target is inside the install folder,
 - every other write under `/api/v1/servers/:id`, refused by one request hook
 - a second backup
 
-The hook lets through calls that change no server file: path validation, the log cleanup preview, `serverDZ.cfg` sync, validate and edit lock, and backup deletion.
+The hook lets through calls that change no server file: path validation, the log cleanup preview, `serverDZ.cfg` sync, validate and edit lock, backup deletion, and the module state change (`PUT modules/:moduleId`).
 
 The locks give a clear message early. Step 4 is the safety net for a writer they miss, including DayZ started outside Aegis.
 

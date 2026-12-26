@@ -679,6 +679,20 @@ export const migrations: DsmMigration[] = [
       }
     },
   },
+  {
+    id: '0027_server_module_settings',
+    name: 'Store the per-server module On/Off overrides',
+    up: (sqlite: Database.Database) => {
+      sqlite.exec(`
+        CREATE TABLE IF NOT EXISTS server_module_settings (
+          server_id TEXT NOT NULL REFERENCES servers(id) ON DELETE CASCADE,
+          module_id TEXT NOT NULL,
+          state TEXT NOT NULL CHECK (state IN ('on','off')),
+          PRIMARY KEY (server_id, module_id)
+        );
+      `);
+    },
+  },
 ];
 
 export function runMigrations(sqlite: Database.Database, options?: MigrationOptions): void {

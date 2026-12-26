@@ -28,6 +28,9 @@ import { AuthContext } from '@aegis/web/features/auth';
 import { FaqModal, useFaqStore } from '@aegis/web/features/faq';
 import { ThemeToggleButton } from '@aegis/web/features/theme';
 
+// Direct path: keeps the mocks of the core barrel working.
+import { modulePageName } from '../../core/modules/module-registry';
+
 import { ConnectionStatus } from './ConnectionStatus';
 import { RunningTasksIndicator } from './RunningTasksIndicator';
 
@@ -196,6 +199,7 @@ export function Header() {
   let subpageLabel: string | undefined;
   if (matchedBreadcrumb) subpageLabel = t(matchedBreadcrumb);
   else if (pathname.startsWith('/settings')) subpageLabel = t('shell.header.settings');
+  else subpageLabel = modulePageName(pathname, i18n.language);
 
   useEffect(() => {
     const previousUserId = prevUserIdRef.current;

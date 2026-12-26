@@ -916,18 +916,6 @@ The audit read the daemon's source (36 files, about 10,300 lines), ran its tests
 - **Recommendation:** keep the values used at start for the running server, or block the change while it runs.
 - **Decision:** no.
 
-#### TD-SRV-027 · A crafted map pack or mission file can block the server for minutes · Medium
-
-- **Verified:** by reading the code; no crafted file was run. A deflated pack entry with a forged small uncompressed size is still decoded in full, up to about 1032 times the upload size, in a synchronous call (`services/world/map-pack-zip.ts`). The lazy regexes over mission files are quadratic within the 5 MiB cap (`services/world/world-overlays-zones.ts`, `world-vanilla-overlays.ts`).
-- **Impact:** the manager stops responding until the work ends or it is restarted. Both need an administrator to import the pack or place the file.
-- **Recommendation:** inflate with `zlib.inflateRawSync` and `maxOutputLength`, or move the import to a worker thread. Read the XML files with `forEachNamedBlock`.
-
-#### TD-SRV-028 · A failed map pack import rollback can leave the old pack hidden · Low
-
-- **Verified:** by reading `importPackZip` in `services/world/map-pack.service.ts`. If removing the new folder or renaming the backup fails, the old pack stays in `.backup-*` and the second error replaces the first. A crash between the two renames has the same result.
-- **Impact:** the pack is not listed until someone renames the folder back. No data is lost.
-- **Recommendation:** recover `.backup-*` folders at start-up and keep the original error.
-
 #### TD-SRV-029 · The ADM parser does not read the global chat format · Low
 
 - **Verified:** a real ADM log writes `[Chat - Global]("name"(id=…)): text`; `CHAT_LINE` in `services/logs/server-adm-line-parser.ts` expects `Chat("name"(id=…)): text`. The format may come from a mod.
@@ -1089,11 +1077,11 @@ The audit ran the 87 test files (874 tests, 96.12% statement coverage), read the
 
 #### TD-WEB-015 · The side menu shows server pages when no server is available (resolved) · Medium
 
-- **Verified (product owner, 2026-12-01):** the server selector shows "No server registered", and the menu still lists the server pages (Players, Mods, Maintenance, Server logs, Tactical map, Loot heatmap, Types workbench, Server settings, Discord webhooks). The operator cannot tell which server "Mods" or "Maintenance" refers to. The same screen appears when no server exists and when the server list could not be loaded, and the two cases look identical.
+- **Verified (product owner, 2026-12-01):** the server selector shows "No server registered", and the menu still lists the server pages (Players, Mods, Maintenance, Server logs, Server settings). The operator cannot tell which server "Mods" or "Maintenance" refers to. The same screen appears when no server exists and when the server list could not be loaded, and the two cases look identical.
 - **Code:** `Sidebar.tsx` chooses the menu sections only by route scope (`getNavigationScope`). `activeServer` decides the link search parameter and nothing else. `ServerSelector.tsx` prints "No server registered" when `activeServer` is empty, including after a failed load.
 - **Impact:** the menu leads to pages that can only show an empty state, and the operator gets no hint what is wrong.
 - **Recommendation:** when there is no active server, show only what works without one (Dashboard, the appliance settings, the profile) and keep the server pages visible but disabled, or hide them, with one line that says why ("Register a server to use these pages" or "Could not load servers"). Separate the "none registered" and "could not load" texts in the selector. Needs a product decision on disabled versus hidden.
-- **Decision:** disabled, not hidden. With no active server the server pages are inert (`aria-disabled`, not links) and share one reason line. Server settings stays a link, because it is where a server is registered. Dashboard, System overview, the appliance settings and the profile are unchanged. Two texts: "No server registered" / "Register a server to use these pages" when the list is empty, and "Could not load servers" / a load-failed reason when the load failed. While loading, or when an active server exists (also after a failed refetch), every item is a link.
+- **Decision:** disabled, not hidden. With no active server the server pages are inert (`aria-disabled`, not links) and share one reason line. Server settings stays a link, because it is where a server is registered. Dashboard, the appliance settings and the profile are unchanged. Two texts: "No server registered" / "Register a server to use these pages" when the list is empty, and "Could not load servers" / a load-failed reason when the load failed. While loading, or when an active server exists (also after a failed refetch), every item is a link.
 - **Resolved.** `navigation.config.ts` marks the server pages with `requiresServer`. `Sidebar.tsx` renders them inert with the reason, and `ServerSelector.tsx` separates the two texts.
 
 #### TD-WEB-016 · A response that fails schema validation shows its raw text (resolved) · Low
@@ -1152,21 +1140,6 @@ The audit ran the 87 test files (874 tests, 96.12% statement coverage), read the
 - **Code:** `features/dashboard` (`ServerPowerButtons`, `ServerHero`) uses `useStartServer`, `useGracefulStop`, `useForceStop`, `StopServerDialog` and `useNow`, which `features/maintenance` exports through its `index.ts`, and reads the `maintenance.*` texts. `docs/architecture/frontend.md` says features do not import each other.
 - **Recommendation:** move the shared hooks to `core/` if a third feature needs them.
 - **Decision (product owner, 2026-12-11):** accepted. The header buttons must behave exactly like the Maintenance tiles, so they share the hooks. The exception is recorded in `frontend.md`.
-
-#### TD-WEB-024 · Map marker details stay English in the Ukrainian UI · Low
-
-- **Verified:** marker `details` text (`Faction:`, `Mode:`, `Radius`, `Trader zone`, `Quest NPC`, `Occupied`, `Empty`), grouped `Fresh Spawn (…)` labels and the fallback names `Dynamic Gas #n`, `Static Gas Zone` and `Effect Area` are built in English by the server.
-- **Recommendation:** send keys and parameters in the contract and translate them in the web app.
-
-#### TD-WEB-025 · A marker tooltip near the map edge hides behind the map controls · Low
-
-- **Verified:** live, on the tactical map: a tooltip that opens upward near the top edge is covered by the toolbar, and by the zoom buttons at the left.
-- **Recommendation:** open the tooltip towards the free side, or draw tooltips above the controls.
-
-#### TD-WEB-026 · The map pack upload box shows the raw accepted types · Low
-
-- **Verified:** live: the box shows `.zip,application/zip`.
-- **Recommendation:** show a readable label.
 
 ## 5. Libraries (`libs/*` except `ui`)
 

@@ -67,12 +67,9 @@ Each area maps to epics in the [backlog](backlog.md). The [feature map](feature-
 | Server configuration | `serverDZ.cfg` editor with locks and revisions, BattlEye config, launch parameters      |
 | Steam and mods       | SteamCMD integration, Workshop search, mod list and load order, `.bikey` keys           |
 | Monitoring           | Dashboard, host and process telemetry, logs (`.RPT`, `.ADM`, script)                    |
-| Economy              | `types.xml` and related files: large-file editing, validation, diff                     |
 | Players              | Roster, kick and ban, messages through RCON                                             |
 | Maintenance          | Restart scheduler, backups, restore, wipe                                               |
 | Audit                | Record of administrative actions                                                        |
-| Notifications        | Discord webhooks and bot                                                                |
-| World                | Player map and loot heatmap                                                             |
 | Appliance            | Packaging as a service, self-update, clean-install wizard                               |
 
 ### Out of scope
@@ -87,7 +84,7 @@ Each area maps to epics in the [backlog](backlog.md). The [feature map](feature-
 These need a product decision. The old specs assumed answers that conflict with the current direction, so nothing below is stated as fact.
 
 1. **Server groups and fleet view.** The old spec had server groups, an all-servers view and per-server permissions. The code supports several servers but has no groups. Keep groups in scope, or drop them?
-2. **Game-side telemetry.** The old spec made the map, loot heatmap and server FPS depend on a separately installed DSM DayZ telemetry mod. Is that mod planned, or do these features rely on logs and RCON only?
+2. **Server FPS.** The old spec made server FPS depend on a separately installed DSM DayZ telemetry mod. Is that mod planned, or does server FPS come from logs and RCON only?
 3. **Audit integrity.** The old spec asked for tamper-evident audit logs (hash chaining). Keep that requirement or use a plain append-only table?
 4. **Multi-factor authentication.** The old spec listed MFA as planned. In scope?
 5. **Support access.** The old spec had a temporary, audited access role for support. With two fixed roles, drop it?
