@@ -2,7 +2,7 @@
 
 > **Project Acronym:** `DSM`
 > **Last Updated:** `2026-12-26`
-> **Next Available ID:** `DSM-00401`
+> **Next Available ID:** `DSM-00403`
 
 ---
 
@@ -115,9 +115,9 @@
 | `DSM-00216` | Download a backup archive                                                                | `Story` | `P2 (Medium)`   | `BACKLOG`   | `DSM-00215`                                                     |
 | `DSM-00217` | Delete a backup with confirmation                                                        | `Story` | `P2 (Medium)`   | `DONE`      | `DSM-00215`                                                     |
 | `DSM-00218` | Choose backup scope: profiles, configs or full install                                   | `Story` | `P2 (Medium)`   | `BACKLOG`   | `DSM-00215`                                                     |
-| `DSM-00219` | Restore a persistence backup                                                             | `Story` | `P1 (High)`     | `BACKLOG`   | `DSM-00215`                                                     |
+| `DSM-00219` | Restore a persistence backup                                                             | `Story` | `P1 (High)`     | `DONE`      | `DSM-00215`                                                     |
 | `DSM-00220` | Keep only the last N backups per server                                                  | `Story` | `P3 (Low)`      | `BACKLOG`   | `DSM-00217`                                                     |
-| `DSM-00221` | Wipe server persistence with keyword confirmation                                        | `Story` | `P1 (High)`     | `BACKLOG`   | `DSM-00214`                                                     |
+| `DSM-00221` | Wipe server persistence with keyword confirmation                                        | `Story` | `P1 (High)`     | `DONE`      | `DSM-00214`                                                     |
 | `DSM-00239` | Add restart schedule table (migration)                                                   | `Task`  | `P1 (High)`     | `DONE`      | `None`                                                          |
 | `DSM-00240` | Create daily restart times and see the next run                                          | `Story` | `P1 (High)`     | `DONE`      | `DSM-00239`                                                     |
 | `DSM-00241` | Run scheduled restarts                                                                   | `Story` | `P1 (High)`     | `DONE`      | `DSM-00240`, `DSM-00168`                                        |
@@ -237,6 +237,8 @@
 | `DSM-00398` | Move the tactical map and loot heatmap into a world module                               | `Task`  | `P1 (High)`     | `DONE`      | `DSM-00397`                                                     |
 | `DSM-00399` | Move the world and expansion-ai modules to the private module repository                 | `Task`  | `P1 (High)`     | `DONE`      | `DSM-00398`                                                     |
 | `DSM-00400` | Community edition cleanup                                                                | `Task`  | `P1 (High)`     | `DONE`      | `DSM-00399`                                                     |
+| `DSM-00401` | Restore selected parts of a backup                                                       | `Story` | `P3 (Low)`      | `BACKLOG`   | `DSM-00219`                                                     |
+| `DSM-00402` | Create server: explain a Steam query port collision                                      | `Bug`   | `P3 (Low)`      | `BACKLOG`   | `None`                                                          |
 
 ---
 
@@ -1995,7 +1997,7 @@
 
 - **Priority**: `P1 (High)`
 - **Type**: `Story`
-- **Status**: `BACKLOG`
+- **Status**: `DONE`
 - **Parent**: `DSM-00118`
 - **Depends On**: `DSM-00215`
 - **High-Level Requirements**:
@@ -2003,6 +2005,36 @@
 - **Scope Boundaries**:
   - **Included**: Restore endpoint, safety backup, atomic swap, keyword dialog, tests.
   - **Excluded / Deferred**: Partial restores.
+
+---
+
+### [DSM-00401] Restore selected parts of a backup
+
+- **Priority**: `P3 (Low)`
+- **Type**: `Story`
+- **Status**: `BACKLOG`
+- **Parent**: `DSM-00118`
+- **Depends On**: `DSM-00219`
+- **High-Level Requirements**:
+  Operators choose what a restore puts back: player data, settings or both. Player data also lives in mod folders under the mission and the profiles, so the parts have to keep it consistent.
+- **Scope Boundaries**:
+  - **Included**: Choice in the restore dialog, matching restore scope, tests.
+  - **Excluded / Deferred**: Custom file lists.
+
+---
+
+### [DSM-00402] Create server: explain a Steam query port collision
+
+- **Priority**: `P3 (Low)`
+- **Type**: `Bug`
+- **Status**: `BACKLOG`
+- **Parent**: `None`
+- **Depends On**: `None`
+- **High-Level Requirements**:
+  The Create server dialog has no query port field: Aegis reads `steamQueryPort` from the `serverDZ.cfg` in the install folder. When that port is taken (for example, a copied server folder), the dialog shows only a "Port Collision Detected" toast that names a port the operator never typed. The error says that the port comes from `serverDZ.cfg`, and it is shown in the dialog, next to the install path.
+- **Scope Boundaries**:
+  - **Included**: Inline error in the dialog, message text in every language, tests.
+  - **Excluded / Deferred**: A query port field in the dialog, editing `serverDZ.cfg` on create.
 
 ---
 
@@ -2025,7 +2057,7 @@
 
 - **Priority**: `P1 (High)`
 - **Type**: `Story`
-- **Status**: `BACKLOG`
+- **Status**: `DONE`
 - **Parent**: `DSM-00118`
 - **Depends On**: `DSM-00214`
 - **High-Level Requirements**:

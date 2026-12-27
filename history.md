@@ -1160,6 +1160,40 @@ Migration and migration test.
 
 ---
 
+## [DSM-00221] Wipe server persistence with keyword confirmation
+
+- **Type**: `Story`
+- **Priority**: `P1 (High)`
+- **Status**: `DONE`
+- **Dependencies**: `DSM-00214`
+
+### Summary
+
+On `/maintenance`, operators wipe the persistence of a stopped server after typing `CONFIRM_WIPE`; DSM always takes a pre-wipe backup first and aborts the wipe if that backup fails.
+
+### Delivered Capabilities
+
+Wipe endpoint, pre-wipe backup, keyword dialog, toasts, tests.
+
+---
+
+## [DSM-00219] Restore a persistence backup
+
+- **Type**: `Story`
+- **Priority**: `P1 (High)`
+- **Status**: `DONE`
+- **Dependencies**: `DSM-00215`
+
+### Summary
+
+Operators restore a backup into a stopped server after keyword confirmation; DSM first takes a safety backup of the current state and swaps atomically, leaving the current state intact if the restore fails.
+
+### Delivered Capabilities
+
+Restore endpoint, safety backup, atomic swap, keyword dialog, tests.
+
+---
+
 ## [DSM-00217] Delete a backup with confirmation
 
 - **Type**: `Story`
