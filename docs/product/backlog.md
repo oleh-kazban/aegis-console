@@ -2,7 +2,7 @@
 
 > **Project Acronym:** `DSM`
 > **Last Updated:** `2026-12-27`
-> **Next Available ID:** `DSM-00428`
+> **Next Available ID:** `DSM-00429`
 
 ---
 
@@ -262,8 +262,9 @@
 | `DSM-00423` | Show the audit log                                                                       | `Story` | `P1 (High)`     | `BACKLOG`   | `DSM-00422`                                                     |
 | `DSM-00424` | Show password strength on the root setup screen                                          | `Task`  | `P1 (High)`     | `BACKLOG`   | `None`                                                          |
 | `DSM-00425` | The "Invalid Config Path" message hides the real cause                                   | `Bug`   | `P1 (High)`     | `BACKLOG`   | `None`                                                          |
-| `DSM-00426` | Server settings page crashes over plain HTTP on a LAN address                            | `Bug`   | `P0 (Critical)` | `BACKLOG`   | `None`                                                          |
+| `DSM-00426` | Server settings page crashes over plain HTTP on a LAN address                            | `Bug`   | `P0 (Critical)` | `DONE`      | `None`                                                          |
 | `DSM-00427` | An absolute profile path is accepted but its logs cannot be read                         | `Bug`   | `P3 (Low)`      | `BACKLOG`   | `None`                                                          |
+| `DSM-00428` | Copy buttons report success over plain HTTP although nothing is copied                   | `Bug`   | `P1 (High)`     | `BACKLOG`   | `None`                                                          |
 
 ---
 
@@ -4257,7 +4258,7 @@
 
 - **Priority**: `P0 (Critical)`
 - **Type**: `Bug`
-- **Status**: `BACKLOG`
+- **Status**: `DONE`
 - **Parent**: `None`
 - **Depends On**: `None`
 - **High-Level Requirements**:
@@ -4280,3 +4281,18 @@
 - **Scope Boundaries**:
   - **Included**: Validation on create, the ignored update, tests.
   - **Excluded / Deferred**: New path features.
+
+---
+
+### [DSM-00428] Copy buttons report success over plain HTTP although nothing is copied
+
+- **Priority**: `P1 (High)`
+- **Type**: `Bug`
+- **Status**: `BACKLOG`
+- **Parent**: `None`
+- **Depends On**: `None`
+- **High-Level Requirements**:
+  Copying the launch parameters or the compiled command either copies the text or says that it could not. Today, over plain HTTP on a LAN address, `navigator.clipboard` is missing, yet `LaunchParamsPreviewCard.tsx` and `CompiledCommandPanel.tsx` show the copied state. Found by reading code, not reproduced.
+- **Scope Boundaries**:
+  - **Included**: A red toast or a working fallback, tests, a browser check.
+  - **Excluded / Deferred**: Requiring HTTPS.
