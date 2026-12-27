@@ -1,3 +1,6 @@
+// eslint-disable-next-line simple-import-sort/imports -- Zod is configured before any schema is built.
+import './core/zod-jitless';
+
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 
