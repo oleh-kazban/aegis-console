@@ -31,11 +31,11 @@ This map answers one question: what works today, and what does not. Statuses com
 
 ## Operator access
 
-| Capability                                | PBI         | Status      | Notes                                                                                                                                 |
-| :---------------------------------------- | :---------- | :---------- | :------------------------------------------------------------------------------------------------------------------------------------ |
-| Sign-in, sessions, token refresh          | `DSM-00107` | Built       | No default account: the first start creates a setup account and the setup screen creates root ([vision](vision-and-scope.md#4-users)) |
-| Profile, password change, active sessions | `DSM-00109` | Built       | `/profile`                                                                                                                            |
-| Operators page                            | -           | Placeholder | `/settings/operators`. Root-only page to add, disable and delete admins, reset passwords and revoke sessions                          |
+| Capability                                | PBI                        | Status      | Notes                                                                                                                                 |
+| :---------------------------------------- | :------------------------- | :---------- | :------------------------------------------------------------------------------------------------------------------------------------ |
+| Sign-in, sessions, token refresh          | `DSM-00107`                | Built       | No default account: the first start creates a setup account and the setup screen creates root ([vision](vision-and-scope.md#4-users)) |
+| Profile, password change, active sessions | `DSM-00109`                | Built       | `/profile`                                                                                                                            |
+| Operators page                            | `DSM-00404` to `DSM-00408` | Placeholder | `/settings/operators`. Root-only page to add, disable and delete admins, reset passwords and revoke sessions                          |
 
 ## Server management
 
@@ -74,7 +74,7 @@ This map answers one question: what works today, and what does not. Statuses com
 | Server logs: RPT, ADM, script, crash  | `DSM-00117`                | Built       | `/logs/rpt`, `/logs/adm`, `/logs/script`, `/logs/crash`: live tail, whole-file search, severity filters, issues summary, structured ADM events, downloads                                                                                           |
 | Log rotation, archiving and retention | `DSM-00381` to `DSM-00389` | Built       | Card on `/maintenance`: policy, dry run, manual and automatic cleanup, download, restore and delete of archives                                                                                                                                     |
 | Host and process telemetry, history   | `DSM-00122`                | Partial     | Process and host CPU and memory are sampled and pushed live, the host also while the server is stopped (`DSM-00177` to `DSM-00179`). History and a selectable interval are not built                                                                |
-| Audit trail                           | -                          | Placeholder | `/audit`. No backlog epic found; see the open questions                                                                                                                                                                                             |
+| Audit trail                           | `DSM-00422`, `DSM-00423`   | Placeholder | `/audit`. Planned for [1.0](release-1.0.md)                                                                                                                                                                                                         |
 
 ## Operations
 
@@ -96,11 +96,9 @@ This map answers one question: what works today, and what does not. Statuses com
 
 ## Totals
 
-The backlog holds 227 items: 109 `DONE`, 4 `TODO`, 1 `CANCELLED`, and 113 `BACKLOG`. Several epics and stories that are built, such as the log pages, are still marked `BACKLOG` there.
+The backlog holds 250 items: 135 `DONE`, 3 `TODO`, 1 `CANCELLED`, and 111 `BACKLOG`. Several epics and stories that are built, such as the log pages, are still marked `BACKLOG` there.
 
 ## Open questions
 
-1. **Audit trail.** `/audit` is a console route, and the vision lists an audit log, but the backlog has no epic for it. Add one, or drop the route?
-2. **Operator management backlog.** The root role, first-run setup, the operators page and the root-password reset have no PBIs yet. Draft them with the refactor plan?
-3. **Automation page.** What belongs on `/settings/automation` that the restart scheduler (`DSM-00140`) does not cover?
-4. **Application settings.** What does `/settings/app` hold (port, retention, update channel)?
+1. **Automation page.** What belongs on `/settings/automation` that the restart scheduler (`DSM-00140`) does not cover?
+2. **Application settings.** What does `/settings/app` hold (port, retention, update channel)?
