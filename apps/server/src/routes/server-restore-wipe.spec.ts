@@ -49,7 +49,7 @@ describe('Server restore and wipe', { timeout: 60_000 }, () => {
       fs.readdirSync(dir, { withFileTypes: true }).flatMap(entry => {
         const full = path.join(dir, entry.name);
         const name = `${prefix}${entry.name}`;
-        if (!fs.statSync(full).isDirectory()) return [[name, fs.readFileSync(full, 'utf8')]];
+        if (entry.isFile()) return [[name, fs.readFileSync(full, 'utf8')]];
         const inner = Object.entries(tree(full, `${name}/`));
         return inner.length > 0 ? inner : [[`${name}/`, '']];
       }),
