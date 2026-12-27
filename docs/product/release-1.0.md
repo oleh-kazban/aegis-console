@@ -29,7 +29,7 @@ In delivery order. Items in one row can run together.
 
 | Step | Items                                  | Result                                       |
 | ---: | :------------------------------------- | :------------------------------------------- |
-|    1 | `DSM-00409`, `00410`                   | One process serves the app, safely           |
+|    1 | `DSM-00409`, `00410`, `00426`          | One process serves the app, safely           |
 |    2 | `DSM-00404` to `00408`                 | Operator accounts                            |
 |    3 | `DSM-00411`, `00271`, `00272`, `00416` | Windows and Linux builds that upgrade safely |
 |    4 | `DSM-00273`, `00274`, `00275`          | Services and password recovery               |

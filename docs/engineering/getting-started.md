@@ -74,6 +74,77 @@ Set `AEGIS_MODULES_FILE` in the shell only. Nx commands also read `.env*` files,
 
 Set `TRUST_PROXY` to the address or CIDR list of your proxy, for example `127.0.0.1` or `10.0.0.0/8,::1`. Aegis then reads the client address from `X-Forwarded-For` for the sign-in rate limit and the address stored with each session. If it is left off, all clients share the proxy address. `true` trusts every hop, so a client can choose its own address when the proxy appends to `X-Forwarded-For` instead of replacing it. Numbers (hop counts) are not accepted. The accepted keywords, in lower case, are `loopback`, `linklocal` and `uniquelocal`. The proxy must append to or overwrite `X-Forwarded-For`, and clients must not be able to reach Aegis directly, otherwise the address list has no effect. A forwarded value that is not a valid IP address is recorded as `unknown`. An invalid value stops the start and names `TRUST_PROXY`.
 
+#### HTTPS with Caddy
+
+[Caddy](https://caddyserver.com/docs/) is the tested reverse proxy. nginx and Traefik are untested. Caddy gets the certificate, redirects HTTP to HTTPS and passes event streams through without buffering. Start Aegis as in "Production setup", then use one of these two `Caddyfile` configurations with your own host name, and start it with `caddy run` in the folder of the file (or as a service).
+
+A host name on your local network only (tested):
+
+```text
+{
+	log default {
+		format filter {
+			request>uri query {
+				replace ticket REDACTED
+			}
+		}
+	}
+}
+
+aegis.home.arpa {
+	tls internal
+	reverse_proxy 127.0.0.1:5000
+}
+```
+
+A public domain (untested). The domain must resolve to the machine, and ports 80 and 443 must be reachable from the internet:
+
+```text
+{
+	log default {
+		format filter {
+			request>uri query {
+				replace ticket REDACTED
+			}
+		}
+	}
+}
+
+aegis.example.com {
+	reverse_proxy 127.0.0.1:5000
+}
+```
+
+**Aegis settings.** With Caddy on the same machine, set both in the shell or the service environment:
+
+```text
+HOST=127.0.0.1
+TRUST_PROXY=127.0.0.1
+```
+
+Keep `127.0.0.1` in the `Caddyfile`, not `localhost`, so that the address Aegis sees matches `TRUST_PROXY`. Allow inbound ports 80 and 443 in the firewall. Add no inbound rule for port 5000, and remove one that exists. Caddy ignores an `X-Forwarded-For` sent by a client, so a client cannot choose its recorded address.
+
+With Caddy on another machine, set `HOST` to the LAN address of the Aegis machine and `TRUST_PROXY` to the address of the proxy, point `reverse_proxy` to the Aegis address, and allow port 5000 in the firewall from the proxy only. Remove every other allow rule that covers port 5000, such as a port rule or the `node.exe` program rule that Windows creates from its listen prompt. Otherwise other hosts bypass the proxy. The hop from Caddy to Aegis is unencrypted HTTP, passwords and tokens included: use this setup only on a trusted network, or keep Caddy on the same machine.
+
+**LAN certificate.** `tls internal` signs the certificate with Caddy's own certificate authority (CA). Each client must resolve the host name to the Caddy machine (local DNS or the `hosts` file) and trust the CA:
+
+- On the Caddy machine: Caddy tries to add its root certificate to the system trust store when it first uses it. If it has no permission, run `caddy trust` as administrator or with `sudo` while Caddy runs.
+- On every other device: copy `pki/authorities/local/root.crt` from Caddy's data folder and import it as a trusted root authority. The data folder is `%AppData%\Caddy` on Windows and `$HOME/.local/share/caddy` on Linux, for the account that runs Caddy (the Linux package service uses `/var/lib/caddy/.local/share/caddy`). Some browsers keep their own trust store and need the import there too. Never copy the `.key` files.
+
+**HSTS (optional).** Aegis does not send `Strict-Transport-Security`. To add it in the proxy, put this line in the site block:
+
+```text
+header Strict-Transport-Security "max-age=31536000"
+```
+
+A browser that has seen it refuses plain HTTP for that host name on every port, `http://host:5000` included, and allows no bypass of a certificate error until the time (one year here) runs out.
+
+**Logs.** The event stream addresses carry one-time `?ticket=` values. Keep the global options block at the top of the `Caddyfile`: without it, Caddy writes the values into its own log, for example when a client disconnects or Aegis is down. If your `Caddyfile` already has a global block, put the `log default` part into it. Also leave access logs off (the default: no `log` directive in a site block).
+
+The web app and the API must share one origin, as they do here. The `Content-Security-Policy` of Aegis blocks a custom build whose `VITE_API_URL` points to another origin.
+
+Without a proxy, nothing changes: Aegis keeps serving plain HTTP.
+
 ### Production setup
 
 One process serves the web app and `/api/v1` on one port.
@@ -86,7 +157,7 @@ The built server reads no env file: only the Nx commands read `.env*`, so `.env.
 
 Aegis finds the web build next to the server build, so the working directory does not matter for it. `DSM_DATA_DIR` still resolves against the working directory. Set `DSM_WEB_DIR` only if the web build is somewhere else. A production start without a web build fails and names the folder. Restart Aegis after a new build: it serves the files it found at start.
 
-Put HTTPS in front of Aegis with a reverse proxy that you provide. Aegis does not manage certificates. See the [FAQ](../../faq.md). Leave `SESSION_SECRET` empty to let Aegis generate a key once and keep it in `manager-data/.session.key`. It signs the login tokens. Set it only if the data directory is not kept between starts (every start would then create a new key and sign everyone out), or if the key must come from your own secret store. If the key file is invalid, the start fails and names the file: fix it, delete it (this signs everyone out), or set `SESSION_SECRET`. The data directory must support hard links (NTFS, ext4 and xfs do; FAT, exFAT and some network shares do not). On such a directory, set `SESSION_SECRET` instead.
+Put HTTPS in front of Aegis with a reverse proxy that you provide. Aegis does not manage certificates. See [HTTPS with Caddy](#https-with-caddy). Leave `SESSION_SECRET` empty to let Aegis generate a key once and keep it in `manager-data/.session.key`. It signs the login tokens. Set it only if the data directory is not kept between starts (every start would then create a new key and sign everyone out), or if the key must come from your own secret store. If the key file is invalid, the start fails and names the file: fix it, delete it (this signs everyone out), or set `SESSION_SECRET`. The data directory must support hard links (NTFS, ext4 and xfs do; FAT, exFAT and some network shares do not). On such a directory, set `SESSION_SECRET` instead.
 
 ## Commands
 

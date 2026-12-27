@@ -13,7 +13,22 @@ import { loadEnv } from '../config/env';
 import { buildApp } from './app';
 import { isAppRoute } from './web-app';
 
-const INDEX = '<!doctype html><title>fake app</title>';
+// CRLF, as a build on a Windows checkout may write it.
+const INDEX =
+  '<!doctype html><title>fake app</title><script>\r\ndocument.title = "a";\r\nrun();\r\n</script>';
+// sha256 of the script text with LF endings, which is what the browser hashes (openssl).
+const SCRIPT_HASH = "'sha256-4RLLTMuSAzSkkWmXRVgr80vVnfVF/GZuZnti3bCG0W0='";
+const CSP = [
+  "default-src 'self'",
+  `script-src 'self' ${SCRIPT_HASH}`,
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data: blob:",
+  "connect-src 'self'",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  "frame-ancestors 'none'",
+].join('; ');
 const CANARY = 'CANARY-outside-the-web-folder';
 const HIDDEN = 'HIDDEN-dot-file-content';
 const IMMUTABLE = 'public, max-age=31536000, immutable';
@@ -352,6 +367,79 @@ describe('headers and logs (NFR-1, NFR-2)', () => {
     expect(log).not.toContain('SECRET-');
     expect(missing.body).not.toContain('app-old');
     expect(missing.body).not.toContain('SECRET-');
+  });
+});
+
+describe('Content-Security-Policy of the served app (AC-1, AC-3, AC-7)', () => {
+  const expectPolicy = (headers: Record<string, unknown>, label: string) => {
+    expect(headers, label).toMatchObject({ ...SECURITY_HEADERS, 'content-security-policy': CSP });
+    expect(headers, label).not.toHaveProperty('strict-transport-security');
+  };
+
+  it.each([
+    ['/', 200],
+    ['/login', 200],
+    ['/assets/app-abc.js', 200],
+    ['/assets/app-old.js', 404],
+    ['/api/v1/nope', 404],
+    ['/api/v1/auth/sessions', 401],
+    ['/health', 200],
+  ])('sends the policy with the script hash on %s (%i)', async (url, status) => {
+    const res = await get(url);
+
+    expect(res.statusCode).toBe(status);
+    expectPolicy(res.headers, url);
+  });
+
+  it('sends it on an API success', async () => {
+    const signed = signSession(app);
+
+    const res = await get('/api/v1/auth/sessions', {
+      authorization: `Bearer ${signed.accessToken}`,
+    });
+
+    expect(res.statusCode).toBe(200);
+    expectPolicy(res.headers, 'API success');
+  });
+
+  it('sends it on a CORS preflight', async () => {
+    const res = await app.inject({
+      method: 'OPTIONS',
+      url: '/api/v1/auth/login',
+      headers: { origin: 'http://localhost:4200', 'access-control-request-method': 'POST' },
+    });
+
+    expect(res.headers['access-control-allow-origin']).toBe('http://localhost:4200');
+    expectPolicy(res.headers, 'preflight');
+  });
+
+  it('sends it on a 429', async () => {
+    const login = () =>
+      app.inject({
+        method: 'POST',
+        url: '/api/v1/auth/login',
+        payload: { usernameOrEmail: 'nobody', password: 'wrong' },
+      });
+    for (let i = 0; i < 10; i++) await login();
+
+    const res = await login();
+
+    expect(res.statusCode).toBe(429);
+    expectPolicy(res.headers, '429');
+  });
+
+  it('sends it on the event stream', async () => {
+    const signed = signSession(app);
+    const res = await fetch(`http://127.0.0.1:${port}/api/v1/realtime/sse`, {
+      headers: { authorization: `Bearer ${signed.accessToken}` },
+    });
+    const reader = (res.body as ReadableStream<Uint8Array>).getReader();
+    try {
+      expect(res.status).toBe(200);
+      expectPolicy(Object.fromEntries(res.headers), 'stream');
+    } finally {
+      await reader.cancel().catch(() => undefined);
+    }
   });
 });
 

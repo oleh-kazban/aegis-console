@@ -56,14 +56,17 @@ describe('Server log stream security headers (AC-1)', () => {
     fs.rmSync(installDir, { recursive: true, force: true });
   });
 
-  it('carries the three headers and text/event-stream on the stream response', async () => {
+  it('carries the security headers and text/event-stream on the stream response', async () => {
     const signed = signSession(app);
     const res = await fetch(url, { headers: { authorization: `Bearer ${signed.accessToken}` } });
     const reader = (res.body as ReadableStream<Uint8Array>).getReader();
     try {
       expect(res.status).toBe(200);
       expect(res.headers.get('content-type')).toContain('text/event-stream');
+      const health = await app.inject({ method: 'GET', url: '/health' });
+      expect(health.headers['content-security-policy']).toContain("default-src 'self'");
       expect(Object.fromEntries(res.headers)).toMatchObject({
+        'content-security-policy': health.headers['content-security-policy'],
         'x-content-type-options': 'nosniff',
         'x-frame-options': 'DENY',
         'referrer-policy': 'no-referrer',

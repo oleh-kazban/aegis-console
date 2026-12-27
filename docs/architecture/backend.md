@@ -42,7 +42,7 @@ In production one process serves the web app and the API (see the [decision](ove
 
 **Body parsing:** a custom JSON parser accepts an empty body with `Content-Type: application/json` (clients send it on `DELETE`). A body with a `__proto__` key or a `constructor.prototype` path is rejected with `400`. Invalid JSON is also a `400` (`VALIDATION_FAILED`).
 
-**Response headers:** every response carries `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY` and `Referrer-Policy: no-referrer`. This includes errors, 404 and 429 answers, `/health` and the event streams. Aegis does not set a Content-Security-Policy or HSTS. A reverse proxy that terminates HTTPS can add HSTS.
+**Response headers:** every response carries `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY` and `Referrer-Policy: no-referrer`. This includes errors, 404 and 429 answers, `/health` and the event streams. They also carry one `Content-Security-Policy` (`app/security-headers.ts`): everything from the app's own origin, no objects, no framing. Scripts allow no `'unsafe-inline'` or `'unsafe-eval'`; inline scripts of the served `index.html` are allowed by a SHA-256 hash that the server computes at start. Styles allow `'unsafe-inline'` and images allow `data:` and `blob:`. The web app switches Zod to jitless mode for this (`apps/web/src/core/zod-jitless.ts`). Aegis does not set HSTS. A reverse proxy that terminates HTTPS can add it.
 
 **Error handler:** one app-level handler turns errors into the API error envelope (see [Errors](#4-errors)). `server-config.ts` sets its own handler for its plugin scope.
 

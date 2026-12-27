@@ -2,7 +2,7 @@
 
 > **Project Acronym:** `DSM`
 > **Last Updated:** `2026-12-27`
-> **Next Available ID:** `DSM-00426`
+> **Next Available ID:** `DSM-00428`
 
 ---
 
@@ -246,7 +246,7 @@
 | `DSM-00407` | Root resets an admin's password                                                          | `Story` | `P0 (Critical)` | `BACKLOG`   | `DSM-00405`                                                     |
 | `DSM-00408` | Root deletes an admin                                                                    | `Story` | `P0 (Critical)` | `BACKLOG`   | `DSM-00404`                                                     |
 | `DSM-00409` | Serve the web app from the server                                                        | `Task`  | `P0 (Critical)` | `DONE`      | `None`                                                          |
-| `DSM-00410` | Content-Security-Policy and HTTPS proxy setup                                            | `Task`  | `P0 (Critical)` | `BACKLOG`   | `DSM-00409`                                                     |
+| `DSM-00410` | Content-Security-Policy and HTTPS proxy setup                                            | `Task`  | `P0 (Critical)` | `DONE`      | `DSM-00409`                                                     |
 | `DSM-00411` | Back up the database before migrations                                                   | `Story` | `P0 (Critical)` | `BACKLOG`   | `None`                                                          |
 | `DSM-00412` | Release verification on a real Windows host                                              | `Task`  | `P0 (Critical)` | `BACKLOG`   | `None`                                                          |
 | `DSM-00413` | Release verification on Linux                                                            | `Task`  | `P0 (Critical)` | `BACKLOG`   | `DSM-00272`, `DSM-00274`                                        |
@@ -262,6 +262,8 @@
 | `DSM-00423` | Show the audit log                                                                       | `Story` | `P1 (High)`     | `BACKLOG`   | `DSM-00422`                                                     |
 | `DSM-00424` | Show password strength on the root setup screen                                          | `Task`  | `P1 (High)`     | `BACKLOG`   | `None`                                                          |
 | `DSM-00425` | The "Invalid Config Path" message hides the real cause                                   | `Bug`   | `P1 (High)`     | `BACKLOG`   | `None`                                                          |
+| `DSM-00426` | Server settings page crashes over plain HTTP on a LAN address                            | `Bug`   | `P0 (Critical)` | `BACKLOG`   | `None`                                                          |
+| `DSM-00427` | An absolute profile path is accepted but its logs cannot be read                         | `Bug`   | `P3 (Low)`      | `BACKLOG`   | `None`                                                          |
 
 ---
 
@@ -4015,7 +4017,7 @@
 
 - **Priority**: `P0 (Critical)`
 - **Type**: `Task`
-- **Status**: `BACKLOG`
+- **Status**: `DONE`
 - **Parent**: `None`
 - **Depends On**: `DSM-00409`
 - **High-Level Requirements**:
@@ -4248,3 +4250,33 @@
 - **Scope Boundaries**:
   - **Included**: The message for each cause behind `CONFIG_PATH_INVALID`, the link to Server settings, tests, a browser check.
   - **Excluded / Deferred**: Changing which paths are accepted.
+
+---
+
+### [DSM-00426] Server settings page crashes over plain HTTP on a LAN address
+
+- **Priority**: `P0 (Critical)`
+- **Type**: `Bug`
+- **Status**: `BACKLOG`
+- **Parent**: `None`
+- **Depends On**: `None`
+- **High-Level Requirements**:
+  The Server settings page (`/settings/server`: ports, paths, config editor, delete) works when the console is opened over plain HTTP on a LAN address. Today the whole page crashes there with `TypeError: crypto.randomUUID is not a function`: browsers provide it only in secure contexts, and `useConfigEditSession.ts` calls it unguarded. Reproduced.
+- **Scope Boundaries**:
+  - **Included**: A fallback for the session token, tests, a browser check.
+  - **Excluded / Deferred**: Requiring HTTPS.
+
+---
+
+### [DSM-00427] An absolute profile path is accepted but its logs cannot be read
+
+- **Priority**: `P3 (Low)`
+- **Type**: `Bug`
+- **Status**: `BACKLOG`
+- **Parent**: `None`
+- **Depends On**: `None`
+- **High-Level Requirements**:
+  Creating a server through the API with an absolute `profilePath` inside the install folder either fails with a clear field error or gives a server whose logs can be read. Today the create answers 201 and the log stream then answers 400 `CONFIG_PATH_INVALID`. A `PATCH` of `profilePath` answers 200 and changes nothing. The web form was not checked.
+- **Scope Boundaries**:
+  - **Included**: Validation on create, the ignored update, tests.
+  - **Excluded / Deferred**: New path features.
