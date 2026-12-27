@@ -11,6 +11,7 @@ Every document starts with a status block. Documents describe what the code does
 | [Vision and scope](product/vision-and-scope.md)                   | Purpose, pillars, users, scope, open questions                                       |
 | [Feature map](product/feature-map.md)                             | What is built, partial, placeholder or planned                                       |
 | [Backlog](product/backlog.md)                                     | Product backlog items (source of `history.md`)                                       |
+| [Release 1.0](product/release-1.0.md)                             | What the first production release contains, and in which order                       |
 | [Modularity](product/modularity.md)                               | Core and modules: mechanism and UI built, no feature moved into a module             |
 | [Community edition](product/community-edition.md)                 | What this repository keeps and what moves to private modules (accepted, not built)   |
 | [Open questions](product/open-questions.md)                       | Questions that wait for a product decision                                           |

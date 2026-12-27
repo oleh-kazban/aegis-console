@@ -2,7 +2,7 @@
 
 |              |                                                                                                    |
 | :----------- | :------------------------------------------------------------------------------------------------- |
-| **Status**   | _Planned_. Nothing in this document is implemented                                                 |
+| **Status**   | _Planned_. Nothing in this document is implemented except static serving (`DSM-00409`)             |
 | **Verified** | Against commit `4118d1e`: the code has no packaging, service, CLI, updater or backup code          |
 | **Source**   | The backlog epics below and the earlier design (RFC-002), compared with the code and the decisions |
 | **Audience** | Maintainers and AI agents                                                                          |
@@ -22,7 +22,7 @@ This is the plan for how Aegis is shipped, installed, updated and backed up on s
 
 ## 2. Decisions that apply
 
-- **Production serving.** One Fastify process serves the built web app and `/api/v1` on one port, same origin. An optional reverse proxy adds HTTPS and must not buffer SSE ([overview](overview.md#decided)). The static-file serving is not written yet, and it belongs to `DSM-00271` and `DSM-00272`.
+- **Production serving.** One Fastify process serves the built web app and `/api/v1` on one port, same origin. An optional reverse proxy adds HTTPS and must not buffer SSE ([overview](overview.md#decided)). The static-file serving is done in `DSM-00409`.
 - **Node.js.** The latest LTS, pinned, and bundled with the appliance.
 - **First run.** An empty database opens a setup screen that creates the `root` account. A host command resets a lost root password (`DSM-00275`).
 - **Game servers outlive Aegis.** Stopping or updating Aegis never stops DayZ. Aegis finds the running server again at boot (`reconcile`, see the [backend](backend.md#1-startup-and-shutdown)).
@@ -104,7 +104,7 @@ Backup archives live in `manager-data/backups`. The old design listed the folder
 
 The epics depend on each other:
 
-1. Static serving and the packaging items (`DSM-00271`, `DSM-00272`) make a runnable product. The services and the password reset CLI follow.
+1. The packaging items (`DSM-00271`, `DSM-00272`), on top of the static serving (`DSM-00409`), make a runnable product. The services and the password reset CLI follow.
 2. The first-run root setup needs the role change and belongs with the CLI, because the reset command and the setup screen both create or change the root account.
 3. The updater needs the appliance layout, the health `version` field and the database snapshot.
 4. Backups, the install wizard and the port checks are independent of the packaging and can go in any order.

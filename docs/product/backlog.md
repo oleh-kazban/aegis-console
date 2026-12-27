@@ -1,8 +1,8 @@
 # Product Backlog: DayZ Server Manager (`DSM`)
 
 > **Project Acronym:** `DSM`
-> **Last Updated:** `2026-12-26`
-> **Next Available ID:** `DSM-00403`
+> **Last Updated:** `2026-12-27`
+> **Next Available ID:** `DSM-00426`
 
 ---
 
@@ -239,6 +239,29 @@
 | `DSM-00400` | Community edition cleanup                                                                | `Task`  | `P1 (High)`     | `DONE`      | `DSM-00399`                                                     |
 | `DSM-00401` | Restore selected parts of a backup                                                       | `Story` | `P3 (Low)`      | `BACKLOG`   | `DSM-00219`                                                     |
 | `DSM-00402` | Create server: explain a Steam query port collision                                      | `Bug`   | `P3 (Low)`      | `BACKLOG`   | `None`                                                          |
+| `DSM-00403` | Mods table: the Sync Status column changes width and the content jumps                   | `Bug`   | `P3 (Low)`      | `BACKLOG`   | `None`                                                          |
+| `DSM-00404` | Root lists operators and creates an admin                                                | `Story` | `P0 (Critical)` | `BACKLOG`   | `None`                                                          |
+| `DSM-00405` | An admin changes the temporary password at first sign-in                                 | `Story` | `P0 (Critical)` | `BACKLOG`   | `DSM-00404`                                                     |
+| `DSM-00406` | Root disables and enables an admin                                                       | `Story` | `P0 (Critical)` | `BACKLOG`   | `DSM-00404`                                                     |
+| `DSM-00407` | Root resets an admin's password                                                          | `Story` | `P0 (Critical)` | `BACKLOG`   | `DSM-00405`                                                     |
+| `DSM-00408` | Root deletes an admin                                                                    | `Story` | `P0 (Critical)` | `BACKLOG`   | `DSM-00404`                                                     |
+| `DSM-00409` | Serve the web app from the server                                                        | `Task`  | `P0 (Critical)` | `DONE`      | `None`                                                          |
+| `DSM-00410` | Content-Security-Policy and HTTPS proxy setup                                            | `Task`  | `P0 (Critical)` | `BACKLOG`   | `DSM-00409`                                                     |
+| `DSM-00411` | Back up the database before migrations                                                   | `Story` | `P0 (Critical)` | `BACKLOG`   | `None`                                                          |
+| `DSM-00412` | Release verification on a real Windows host                                              | `Task`  | `P0 (Critical)` | `BACKLOG`   | `None`                                                          |
+| `DSM-00413` | Release verification on Linux                                                            | `Task`  | `P0 (Critical)` | `BACKLOG`   | `DSM-00272`, `DSM-00274`                                        |
+| `DSM-00414` | Operator documentation for install, upgrade and recovery                                 | `Task`  | `P0 (Critical)` | `BACKLOG`   | `DSM-00273`, `DSM-00274`, `DSM-00275`, `DSM-00411`              |
+| `DSM-00415` | README for the 1.0 release                                                               | `Task`  | `P0 (Critical)` | `BACKLOG`   | `DSM-00414`                                                     |
+| `DSM-00416` | Release version and third-party notices                                                  | `Task`  | `P0 (Critical)` | `BACKLOG`   | `DSM-00271`                                                     |
+| `DSM-00417` | Start a DayZ server when Aegis starts                                                    | `Story` | `P1 (High)`     | `BACKLOG`   | `None`                                                          |
+| `DSM-00418` | Restart a crashed server, with a crash-loop limit                                        | `Story` | `P1 (High)`     | `BACKLOG`   | `None`                                                          |
+| `DSM-00419` | Hide the placeholder pages                                                               | `Task`  | `P1 (High)`     | `BACKLOG`   | `DSM-00404`, `DSM-00423`                                        |
+| `DSM-00420` | Close the known SteamCMD limits                                                          | `Task`  | `P1 (High)`     | `BACKLOG`   | `None`                                                          |
+| `DSM-00421` | A server closed outside Aegis does not read as crashed                                   | `Bug`   | `P1 (High)`     | `BACKLOG`   | `None`                                                          |
+| `DSM-00422` | Record administrative actions                                                            | `Story` | `P1 (High)`     | `BACKLOG`   | `None`                                                          |
+| `DSM-00423` | Show the audit log                                                                       | `Story` | `P1 (High)`     | `BACKLOG`   | `DSM-00422`                                                     |
+| `DSM-00424` | Show password strength on the root setup screen                                          | `Task`  | `P1 (High)`     | `BACKLOG`   | `None`                                                          |
+| `DSM-00425` | The "Invalid Config Path" message hides the real cause                                   | `Bug`   | `P1 (High)`     | `BACKLOG`   | `None`                                                          |
 
 ---
 
@@ -2035,6 +2058,21 @@
 - **Scope Boundaries**:
   - **Included**: Inline error in the dialog, message text in every language, tests.
   - **Excluded / Deferred**: A query port field in the dialog, editing `serverDZ.cfg` on create.
+
+---
+
+### [DSM-00403] Mods table: the Sync Status column changes width and the content jumps
+
+- **Priority**: `P3 (Low)`
+- **Type**: `Bug`
+- **Status**: `BACKLOG`
+- **Parent**: `None`
+- **Depends On**: `None`
+- **High-Level Requirements**:
+  Known issue. In Mods Management, a row can show two tags in the Sync Status column (the sync status with the download stage or a disk problem). The tags sit side by side, so the column grows and the other columns move. The column keeps its width when the number of tags or their text changes, for example by stacking the tags.
+- **Scope Boundaries**:
+  - **Included**: Sync Status cell layout, tests, a browser check.
+  - **Excluded / Deferred**: Other table columns.
 
 ---
 
@@ -3882,3 +3920,331 @@
   - **Excluded / Deferred**: The other placeholder pages.
 
 ---
+
+### [DSM-00404] Root lists operators and creates an admin
+
+- **Priority**: `P0 (Critical)`
+- **Type**: `Story`
+- **Status**: `BACKLOG`
+- **Parent**: `None`
+- **Depends On**: `None`
+- **High-Level Requirements**:
+  On `/settings/operators` root sees all operators and creates an admin with a temporary password. Usernames are unique ignoring case. Only root sees the page and can call its routes.
+- **Scope Boundaries**:
+  - **Included**: Contracts, client, routes guarded by the root check, page, tests, a browser check.
+  - **Excluded / Deferred**: Password change at first sign-in (`DSM-00405`), custom roles.
+
+---
+
+### [DSM-00405] An admin changes the temporary password at first sign-in
+
+- **Priority**: `P0 (Critical)`
+- **Type**: `Story`
+- **Status**: `BACKLOG`
+- **Parent**: `None`
+- **Depends On**: `DSM-00404`
+- **High-Level Requirements**:
+  An admin with a temporary password can do nothing else until they set their own. The server enforces it, not only the page.
+- **Scope Boundaries**:
+  - **Included**: A stored flag (migration), server enforcement, the change screen, tests.
+  - **Excluded / Deferred**: Password expiry.
+
+---
+
+### [DSM-00406] Root disables and enables an admin
+
+- **Priority**: `P0 (Critical)`
+- **Type**: `Story`
+- **Status**: `BACKLOG`
+- **Parent**: `None`
+- **Depends On**: `DSM-00404`
+- **High-Level Requirements**:
+  A disabled admin cannot sign in, and disabling ends their sessions and open event streams at once. Root enables the account again.
+- **Scope Boundaries**:
+  - **Included**: Migration, routes, sign-in check, page actions, tests.
+  - **Excluded / Deferred**: Deleting accounts (`DSM-00408`).
+
+---
+
+### [DSM-00407] Root resets an admin's password
+
+- **Priority**: `P0 (Critical)`
+- **Type**: `Story`
+- **Status**: `BACKLOG`
+- **Parent**: `None`
+- **Depends On**: `DSM-00405`
+- **High-Level Requirements**:
+  Root sets a new temporary password for an admin. The admin's sessions end, and they change the password at the next sign-in. Root can also revoke an admin's sessions without a reset.
+- **Scope Boundaries**:
+  - **Included**: Routes, page actions, tests.
+  - **Excluded / Deferred**: Recovery of the root password (`DSM-00275`).
+
+---
+
+### [DSM-00408] Root deletes an admin
+
+- **Priority**: `P0 (Critical)`
+- **Type**: `Story`
+- **Status**: `BACKLOG`
+- **Parent**: `None`
+- **Depends On**: `DSM-00404`
+- **High-Level Requirements**:
+  Root deletes an admin after a confirmation. Their sessions end. Root cannot be deleted. Audit records keep the username.
+- **Scope Boundaries**:
+  - **Included**: Route, confirmation, tests.
+  - **Excluded / Deferred**: Root transfer.
+
+---
+
+### [DSM-00409] Serve the web app from the server
+
+- **Priority**: `P0 (Critical)`
+- **Type**: `Task`
+- **Status**: `DONE`
+- **Parent**: `None`
+- **Depends On**: `None`
+- **High-Level Requirements**:
+  In production one process serves the built web app and `/api/v1` on one port, same origin. Deep links load the app, and unknown `/api` paths still answer 404.
+- **Scope Boundaries**:
+  - **Included**: Static serving with caching headers, path safety, tests.
+  - **Excluded / Deferred**: Packaging (`DSM-00271`).
+
+---
+
+### [DSM-00410] Content-Security-Policy and HTTPS proxy setup
+
+- **Priority**: `P0 (Critical)`
+- **Type**: `Task`
+- **Status**: `BACKLOG`
+- **Parent**: `None`
+- **Depends On**: `DSM-00409`
+- **High-Level Requirements**:
+  The served web app sends a Content-Security-Policy that it works under. The operator documentation shows a tested HTTPS reverse proxy setup that does not buffer event streams.
+- **Scope Boundaries**:
+  - **Included**: Security headers, proxy documentation, a browser check.
+  - **Excluded / Deferred**: TLS inside Aegis.
+
+---
+
+### [DSM-00411] Back up the database before migrations
+
+- **Priority**: `P0 (Critical)`
+- **Type**: `Story`
+- **Status**: `BACKLOG`
+- **Parent**: `None`
+- **Depends On**: `None`
+- **High-Level Requirements**:
+  Before a start applies a migration, Aegis saves a copy of the database. A failed migration leaves a usable copy and a clear message. The manual upgrade steps are documented and tested.
+- **Scope Boundaries**:
+  - **Included**: Snapshot, retention of the copies, upgrade and rollback steps, tests.
+  - **Excluded / Deferred**: The self-updater (`DSM-00277` to `DSM-00284`).
+
+---
+
+### [DSM-00412] Release verification on a real Windows host
+
+- **Priority**: `P0 (Critical)`
+- **Type**: `Task`
+- **Status**: `BACKLOG`
+- **Parent**: `None`
+- **Depends On**: `None`
+- **High-Level Requirements**:
+  Run on a real host: SteamCMD guided install and update, Steam Guard, task cancel, custom branch, RCON keep-alive and stop, and whether a player name can contain a quote (`TD-SRV-031`, `TD-LIB-003`, `TD-SRV-030`).
+- **Scope Boundaries**:
+  - **Included**: The test pass, findings logged as bugs.
+  - **Excluded / Deferred**: Linux (`DSM-00413`).
+
+---
+
+### [DSM-00413] Release verification on Linux
+
+- **Priority**: `P0 (Critical)`
+- **Type**: `Task`
+- **Status**: `BACKLOG`
+- **Parent**: `None`
+- **Depends On**: `DSM-00272`, `DSM-00274`
+- **High-Level Requirements**:
+  The same pass on Linux, with the process sampler, Steam sign-in (`SEC-11`), SteamCMD links and the systemd service. The owner has WSL only. What WSL cannot verify is listed, and the owner decides how Linux is labelled.
+- **Scope Boundaries**:
+  - **Included**: The test pass on WSL, the list of unverified items.
+  - **Excluded / Deferred**: ARM.
+
+---
+
+### [DSM-00414] Operator documentation for install, upgrade and recovery
+
+- **Priority**: `P0 (Critical)`
+- **Type**: `Task`
+- **Status**: `BACKLOG`
+- **Parent**: `None`
+- **Depends On**: `DSM-00273`, `DSM-00274`, `DSM-00275`, `DSM-00411`
+- **High-Level Requirements**:
+  An operator installs, upgrades, backs up, restores, recovers a password and uninstalls on Windows and Linux by following the documentation.
+- **Scope Boundaries**:
+  - **Included**: Operator documents, both languages of the FAQ where it changes.
+  - **Excluded / Deferred**: Developer setup.
+
+---
+
+### [DSM-00415] README for the 1.0 release
+
+- **Priority**: `P0 (Critical)`
+- **Type**: `Task`
+- **Status**: `BACKLOG`
+- **Parent**: `None`
+- **Depends On**: `DSM-00414`
+- **High-Level Requirements**:
+  The README describes the released product: no early development warning, correct clone address, and a current list of what is not built.
+- **Scope Boundaries**:
+  - **Included**: README and screenshots.
+  - **Excluded / Deferred**: License terms.
+
+---
+
+### [DSM-00416] Release version and third-party notices
+
+- **Priority**: `P0 (Critical)`
+- **Type**: `Task`
+- **Status**: `BACKLOG`
+- **Parent**: `None`
+- **Depends On**: `DSM-00271`
+- **High-Level Requirements**:
+  A release has one version, shown in the app and returned by the health route, and ships the license notices of what it bundles.
+- **Scope Boundaries**:
+  - **Included**: Versioning, notices file, release checks.
+  - **Excluded / Deferred**: Changes to the Aegis license.
+
+---
+
+### [DSM-00417] Start a DayZ server when Aegis starts
+
+- **Priority**: `P1 (High)`
+- **Type**: `Story`
+- **Status**: `BACKLOG`
+- **Parent**: `None`
+- **Depends On**: `None`
+- **High-Level Requirements**:
+  The operator switches it on per server. After a host reboot and the start of Aegis, that server starts. A server that already runs is adopted, not started twice.
+- **Scope Boundaries**:
+  - **Included**: Setting, start logic, tests.
+  - **Excluded / Deferred**: Restart after a crash (`DSM-00418`).
+
+---
+
+### [DSM-00418] Restart a crashed server, with a crash-loop limit
+
+- **Priority**: `P1 (High)`
+- **Type**: `Story`
+- **Status**: `BACKLOG`
+- **Parent**: `None`
+- **Depends On**: `None`
+- **High-Level Requirements**:
+  The operator switches it on per server. After an unexpected exit Aegis starts the server again. After too many crashes in a short time it stops trying and raises a notification. The limit is set in the requirements.
+- **Scope Boundaries**:
+  - **Included**: Setting, limit, notification, tests.
+  - **Excluded / Deferred**: Crash diagnosis and mod quarantine.
+
+---
+
+### [DSM-00419] Hide the placeholder pages
+
+- **Priority**: `P1 (High)`
+- **Type**: `Task`
+- **Status**: `BACKLOG`
+- **Parent**: `None`
+- **Depends On**: `DSM-00404`, `DSM-00423`
+- **High-Level Requirements**:
+  No menu item or route leads to a placeholder page.
+- **Scope Boundaries**:
+  - **Included**: Application settings and automation pages, and any other placeholder left.
+  - **Excluded / Deferred**: Building those pages.
+
+---
+
+### [DSM-00420] Close the known SteamCMD limits
+
+- **Priority**: `P1 (High)`
+- **Type**: `Task`
+- **Status**: `BACKLOG`
+- **Parent**: `None`
+- **Depends On**: `None`
+- **High-Level Requirements**:
+  The documentation says that a branch password is visible in the process list during an update, and a failed update says that `serverDZ.cfg` was restored (`TD-SRV-034`).
+- **Scope Boundaries**:
+  - **Included**: Documentation, the failure message, tests.
+  - **Excluded / Deferred**: Translating server-built reasons.
+
+---
+
+### [DSM-00421] A server closed outside Aegis does not read as crashed
+
+- **Priority**: `P1 (High)`
+- **Type**: `Bug`
+- **Status**: `BACKLOG`
+- **Parent**: `None`
+- **Depends On**: `None`
+- **High-Level Requirements**:
+  When the server log ends with a clean shutdown, Aegis says the server was stopped outside Aegis. It keeps the failed state.
+- **Scope Boundaries**:
+  - **Included**: Exit reason, texts, tests.
+  - **Excluded / Deferred**: Other exit reasons.
+
+---
+
+### [DSM-00422] Record administrative actions
+
+- **Priority**: `P1 (High)`
+- **Type**: `Story`
+- **Status**: `BACKLOG`
+- **Parent**: `None`
+- **Depends On**: `None`
+- **High-Level Requirements**:
+  Aegis stores who did what, to which server and when: lifecycle actions, configuration saves, mod changes, backups, restore, wipe, kicks, bans and operator changes. No secrets are stored.
+- **Scope Boundaries**:
+  - **Included**: Migration, recording, retention, tests.
+  - **Excluded / Deferred**: Export, tamper evidence.
+
+---
+
+### [DSM-00423] Show the audit log
+
+- **Priority**: `P1 (High)`
+- **Type**: `Story`
+- **Status**: `BACKLOG`
+- **Parent**: `None`
+- **Depends On**: `DSM-00422`
+- **High-Level Requirements**:
+  `/audit` lists the recorded actions, newest first, with filters by operator and server.
+- **Scope Boundaries**:
+  - **Included**: Route, page, tests, a browser check.
+  - **Excluded / Deferred**: Export.
+
+---
+
+### [DSM-00424] Show password strength on the root setup screen
+
+- **Priority**: `P1 (High)`
+- **Type**: `Task`
+- **Status**: `BACKLOG`
+- **Parent**: `None`
+- **Depends On**: `None`
+- **High-Level Requirements**:
+  The setup screen shows the same password strength check as the profile password form. The other screens that set a password (`DSM-00404`, `DSM-00405`, `DSM-00407`) use it too.
+- **Scope Boundaries**:
+  - **Included**: Sharing the profile strength bar so both features can use it, the setup screen, tests, a browser check.
+  - **Excluded / Deferred**: Changing the password rules.
+
+---
+
+### [DSM-00425] The "Invalid Config Path" message hides the real cause
+
+- **Priority**: `P1 (High)`
+- **Type**: `Bug`
+- **Status**: `BACKLOG`
+- **Parent**: `None`
+- **Depends On**: `None`
+- **High-Level Requirements**:
+  Seen on the Mods page of a server whose install folder does not exist: the toast says that configuration paths failed containment checks or point to a symlink. The server sends the specific reason with `CONFIG_PATH_INVALID`, and the web app drops it. The operator sees what is wrong and can reach Server settings to fix it, in every language.
+- **Scope Boundaries**:
+  - **Included**: The message for each cause behind `CONFIG_PATH_INVALID`, the link to Server settings, tests, a browser check.
+  - **Excluded / Deferred**: Changing which paths are accepted.

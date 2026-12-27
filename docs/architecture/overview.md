@@ -89,7 +89,7 @@ Beyond the tags:
    └── config services ──► serverDZ.cfg and BattlEye config files on disk
 ```
 
-In development the web app (`:4200`) proxies `/api` to the daemon (`:5000`). In production, one Fastify process serves the built SPA and the API on a single port, same origin. This is decided but not implemented yet: `apps/server` has no static-file plugin today.
+In development the web app (`:4200`) proxies `/api` to the daemon (`:5000`). In production, one Fastify process serves the built SPA and the API on a single port, same origin. The daemon serves the web app when `NODE_ENV` is `production` or `DSM_WEB_DIR` is set (see [backend](backend.md#2-what-buildapp-sets-up)).
 
 ### Contract-first API
 
@@ -176,7 +176,7 @@ SQLite, one file: `database/manager.sqlite` in the data folder (`DSM_DATA_DIR`, 
 
 ### Decided
 
-- **Production serving.** One process: Fastify serves the built SPA (with a fallback to `index.html`) and `/api/v1` on one port, same origin. HTTPS is added by an optional reverse proxy in front, which must not buffer SSE. Not implemented yet; the work belongs to the appliance epic (`DSM-00144`).
+- **Production serving.** One process: Fastify serves the built SPA (with a fallback to `index.html`) and `/api/v1` on one port, same origin. HTTPS is added by an optional reverse proxy in front, which must not buffer SSE. The serving is in place (`DSM-00409`); packaging belongs to the appliance epic (`DSM-00144`).
 - **Authorization.** Three roles: `root` (the installer, exactly one), `admin` and `setup`. A valid access token of a `root` or `admin` user is the check for every endpoint, except an explicit allowlist (initially `GET /api/v1/auth/me`). Only operator-management endpoints additionally require `root`, through one central `requireRoot` check. The duplicated role helpers are replaced by one `requireAdmin`. The `users.role` column needs no migration for the type change; the `root` row arrives with a later slice. See [tech debt](../tech-debt.md).
 - **First run.** The first start creates a temporary setup account (valid for 60 minutes) and writes its credentials to `manager-data/setup-credentials.txt`; the server log prints the path and the expiry, never the credentials. Signing in with it opens the setup screen (`/setup`), where the root account is created. There is no default account or password. Lost root passwords are reset by a CLI command (appliance epic `DSM-00144`).
 - **Node.js.** Node 26, the latest LTS, is pinned in `engines` in `package.json` and in `.nvmrc`. CI reads `.nvmrc`, and the README names the same version.

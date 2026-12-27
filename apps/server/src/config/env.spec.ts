@@ -155,6 +155,26 @@ describe('loadEnv', () => {
     });
   });
 
+  describe('DSM_WEB_DIR', () => {
+    it('is not set by default', () => {
+      expect(loadEnv({}).DSM_WEB_DIR).toBeUndefined();
+    });
+
+    it.each(['', '   '])('treats %j as not set', value => {
+      expect(loadEnv({ DSM_WEB_DIR: value }).DSM_WEB_DIR).toBeUndefined();
+    });
+
+    it('resolves a relative value against the working directory', () => {
+      expect(loadEnv({ DSM_WEB_DIR: 'my-web' }).DSM_WEB_DIR).toBe(path.resolve('my-web'));
+    });
+
+    it('keeps an absolute value', () => {
+      const absolute = path.resolve('some', 'absolute', 'web');
+
+      expect(loadEnv({ DSM_WEB_DIR: absolute }).DSM_WEB_DIR).toBe(absolute);
+    });
+  });
+
   describe('removed variables', () => {
     it.each(['DATABASE_PATH', 'DSM_BACKUP_DIR'])('rejects %s and names DSM_DATA_DIR', name => {
       expect(() => loadEnv({ [name]: 'secret-folder/x' })).toThrow(

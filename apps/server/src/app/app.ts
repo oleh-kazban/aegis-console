@@ -22,6 +22,7 @@ import { dataPaths } from '../config/data-dir';
 import { type EnvConfig } from '../config/env';
 import { listenWarning } from '../config/network';
 import { resolveSessionSecret } from '../config/session-secret';
+import { resolveWebDir } from '../config/web-dir';
 import { modules as builtModules } from '../modules.generated';
 import { registerAuthRoutes } from '../routes/auth';
 import { registerHealthRoutes } from '../routes/health';
@@ -84,6 +85,7 @@ import { registerPlayerServices } from './player-services';
 import { registerRestartScheduling } from './restart-scheduling';
 import { enforceRoleGate } from './role-guards';
 import { registerSecurityHeaders } from './security-headers';
+import { isAppRoute, registerWebApp } from './web-app';
 
 export interface BuildAppOptions {
   config: EnvConfig;
@@ -125,6 +127,8 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
   app.log.debug({ modules: modules.map(m => m.manifest.id) }, 'Modules in this build');
 
   const paths = dataPaths(options.config.DSM_DATA_DIR);
+  // Before anything is written: a refused start creates nothing.
+  const webDir = resolveWebDir(options.config, paths.dataDir);
   configureVaultKeyDir(paths.dataDir);
   const dbInstance =
     options.db ?? initDatabase({ dbPath: paths.database, vaultKeyDir: paths.dataDir });
@@ -353,6 +357,7 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
   });
 
   registerSecurityHeaders(app);
+  if (webDir) registerWebApp(app, webDir);
   // Allow empty bodies when Content-Type: application/json is sent on DELETE/GET requests
   const defaultJsonParser = app.getDefaultJsonParser('error', 'error');
   app.addContentTypeParser('application/json', { parseAs: 'string' }, (req, body, done) => {
@@ -399,9 +404,12 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
   });
 
   // Fastify's default 404 logs "Route <method>:<raw url> not found", which would bypass redaction.
-  app.setNotFoundHandler((_request, reply) =>
-    reply.status(404).send({ statusCode: 404, error: 'Not Found', message: 'Route not found' }),
-  );
+  app.setNotFoundHandler((request, reply) => {
+    if (webDir && isAppRoute(request.method, request.url)) return reply.sendFile('index.html');
+    return reply
+      .status(404)
+      .send({ statusCode: 404, error: 'Not Found', message: 'Route not found' });
+  });
 
   app.setErrorHandler(
     (error: Error & { statusCode?: number; errorCode?: string }, request, reply) => {
@@ -421,6 +429,8 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
       if (statusCode === 400 || statusCode === 413 || statusCode === 415) {
         return sendApiError(reply, statusCode, 'VALIDATION_FAILED', error.message);
       }
+      // A failed `If-Match` on a public file is the client's condition, not a server error.
+      if (statusCode === 412) return reply.status(412).send();
       app.log.error(error);
       return sendApiError(
         reply,
