@@ -80,6 +80,16 @@ describe('MaintenanceView', () => {
     expect(screen.getByRole('button', { name: /Force-stop/ })).toBeInTheDocument();
   });
 
+  it('shows the world wipe card after the other cards', () => {
+    activeServer({ servers: [server], activeServer: server, activeServerId: ID });
+    renderView();
+
+    const titles = screen.getAllByRole('heading').map(heading => heading.textContent);
+
+    expect(titles.at(-1)).toBe('World wipe');
+    expect(screen.getByRole('button', { name: 'Wipe world' })).toBeDisabled();
+  });
+
   it("shows the player warnings card with the active server's warning times", async () => {
     activeServer({ servers: [server], activeServer: server, activeServerId: ID });
     renderView();

@@ -150,6 +150,8 @@ export interface ServerLifecycleDeps {
   configBackupDir?: string;
   /** True while a running SteamCMD task targets the server or writes one of its Workshop mods. */
   steamCmdBlocks?: (serverId: string, workshopIds: readonly string[]) => boolean;
+  /** Throws while a backup, restore or wipe holds the server's files, or one is unfinished. */
+  assertFilesFree?: (serverId: string) => void;
 }
 
 /** RCON bound to all interfaces is reached through loopback (DSM runs on the game host). */
@@ -285,6 +287,7 @@ export class ServerLifecycleService {
   private readonly configSync: ServerLifecycleDeps['configSync'];
   private readonly configBackupDir: string | undefined;
   private readonly steamCmdBlocks: ServerLifecycleDeps['steamCmdBlocks'];
+  private readonly assertFilesFree: ServerLifecycleDeps['assertFilesFree'];
 
   constructor(
     deps: ServerLifecycleDeps,
@@ -294,6 +297,7 @@ export class ServerLifecycleService {
     this.configSync = deps.configSync;
     this.configBackupDir = deps.configBackupDir;
     this.steamCmdBlocks = deps.steamCmdBlocks;
+    this.assertFilesFree = deps.assertFilesFree;
     this.rcon = deps.rcon ?? (target => new BattlEyeRconClient(target));
     this.readyPollMs = options.readyPollMs ?? DEFAULT_READY_POLL_MS;
     this.readinessProbe = options.readinessProbe ?? a2sReadinessProbe;
@@ -336,6 +340,7 @@ export class ServerLifecycleService {
 
   /** REQ-01: validates, marks `starting`, spawns the launch command and tracks the process. */
   async start(serverId: string): Promise<Server> {
+    this.assertFilesFree?.(serverId);
     this.syncConfigBeforeStart(serverId);
     const { server, command } = this.sqlite
       .transaction(() => {

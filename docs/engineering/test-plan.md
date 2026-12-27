@@ -49,7 +49,7 @@ Each row is checked on the success path and, for each mutation, on one failure p
 | F6  | Mods                  | Add, enable, disable, reorder, edit, delete, import, export, replace real folders, status badges                 |
 | F7  | Players               | Empty and stopped states, whitelist and ban list add and remove, bulk paste                                      |
 | F8  | Logs                  | RPT, ADM, script and crash pages, follow, search, large file, missing file                                       |
-| F9  | Maintenance           | Backup create and delete, log rotation, archives, restore, restart times, updates card                           |
+| F9  | Maintenance           | Backup create, restore and delete, world wipe, log rotation, archives, restart times, updates card               |
 | F10 | Steam settings        | Paths, validation, diagnostics, "not configured" states                                                          |
 | F11 | Modules and shell     | Modules page, menu, header menus, search, FAQ, notifications, running tasks, not-found page                      |
 | F12 | Placeholders          | `/settings/operators`, `/audit`, `/settings/app`, `/settings/automation` show a planned-feature view             |

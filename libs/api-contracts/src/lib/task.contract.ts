@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+import { apiErrorParamsSchema } from './error.contract';
+
 /** SSE `task.progress`: background task created, updated, or finished. */
 export const TASK_PROGRESS_EVENT = 'task.progress';
 
@@ -10,9 +12,14 @@ export const BACKGROUND_TASK_KINDS = [
   'server_update',
   'server_verify',
   'server_backup',
+  'server_restore',
+  'server_wipe',
 ] as const;
 export const backgroundTaskKindSchema = z.enum(BACKGROUND_TASK_KINDS);
 export type BackgroundTaskKind = z.infer<typeof backgroundTaskKindSchema>;
+
+/** A restore or wipe task in one of these phases changes server files and cannot be cancelled. */
+export const COMMITTED_TASK_PHASES: readonly string[] = ['replacing', 'deleting'];
 
 export const BACKGROUND_TASK_STATES = ['running', 'succeeded', 'failed', 'cancelled'] as const;
 export const backgroundTaskStateSchema = z.enum(BACKGROUND_TASK_STATES);
@@ -81,6 +88,8 @@ export const backgroundTaskSchema = z.object({
   progress: backgroundTaskProgressSchema,
   message: z.string().nullable(),
   errorCode: z.string().nullable(),
+  /** Params of `errorCode`, set only on a failed task. */
+  errorParams: apiErrorParamsSchema.optional(),
   /** True when a succeeded run finished only part of its items. */
   partial: z.boolean().optional(),
   startedAt: z.iso.datetime(),

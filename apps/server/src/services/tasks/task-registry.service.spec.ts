@@ -673,3 +673,64 @@ describe('BackgroundTaskRegistry', () => {
     });
   });
 });
+
+describe('file locks and failed task params', () => {
+  const settled = () => new Promise(resolve => setTimeout(resolve, 10));
+  const registry = () => new BackgroundTaskRegistry({ broadcast: vi.fn() });
+
+  it.each([
+    ['server_backup', 'SERVER_BACKUP_IN_PROGRESS'],
+    ['server_restore', 'SERVER_RESTORE_IN_PROGRESS'],
+    ['server_wipe', 'SERVER_WIPE_IN_PROGRESS'],
+  ] as const)('refuses other work on the files while a %s runs', async (kind, errorCode) => {
+    const tasks = registry();
+    let release: () => void = () => undefined;
+    tasks.startBackupTask({
+      kind,
+      serverId: 'a',
+      serverName: 'Alpha',
+      lockedServerIds: ['a', 'b'],
+      label: 'x',
+      run: () => new Promise<void>(resolve => (release = resolve)),
+    });
+    const refusal = expect.objectContaining({ errorCode, params: { name: 'Alpha' } });
+    const run = async () => undefined;
+
+    expect(tasks.lockingKind('b')).toBe(kind);
+    expect(() =>
+      tasks.startBackupTask({
+        kind: 'server_wipe',
+        serverId: 'b',
+        lockedServerIds: ['b'],
+        label: 'y',
+        run,
+      }),
+    ).toThrow(refusal);
+    expect(() =>
+      tasks.startSteamCmdTask({ kind: 'server_update', serverId: 'b', label: 'y', run }),
+    ).toThrow(refusal);
+    await Promise.resolve();
+    release();
+    await settled();
+    expect(tasks.lockingKind('b')).toBeNull();
+  });
+
+  it.each([
+    ['copies the params of a failed task', { path: 'a/b' }, { path: 'a/b' }],
+    ['drops params that are not valid', { path: { content: 'secret' } }, undefined],
+  ])('%s', async (_name, params, expected) => {
+    const tasks = registry();
+    const task = tasks.startBackupTask({
+      kind: 'server_restore',
+      serverId: 'a',
+      lockedServerIds: ['a'],
+      label: 'x',
+      run: async () => {
+        throw Object.assign(new Error('no'), { errorCode: 'SERVER_SWAP_FAILED', params });
+      },
+    });
+    await settled();
+
+    expect(tasks.get(task.id)?.errorParams).toEqual(expected);
+  });
+});

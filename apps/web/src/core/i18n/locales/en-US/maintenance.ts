@@ -273,4 +273,20 @@ export const maintenanceEnUS = {
     verifyConfirmDescription:
       'SteamCMD will validate all vanilla DayZ server depot files. Any manually modified vanilla depot files may be reset; profiles/ and serverDZ.cfg are untouched.',
   },
+  wipe: {
+    title: 'World wipe',
+    subtitle: 'Delete the world of the current mission and start it fresh.',
+    hint: 'A backup is taken first. You can restore it on the Backups page.',
+    action: 'Wipe world',
+    stopRequired: 'Stop the server before wiping its world.',
+    busy: 'Wait for the backup, restore or wipe to finish.',
+    confirmTitle: 'Wipe the world of {{name}}?',
+    deletes:
+      "Bases, vehicles, characters, DayZ's own storage backups and any mod data kept inside storage_* are deleted.",
+    keeps: 'Mod data outside those folders (money, groups, quests, profiles) stays.',
+    safety: 'A backup is taken first.',
+    failed: 'Could not start the wipe',
+    doneTitle: 'World wiped',
+    done: 'The previous world is in the "Before wipe" backup.',
+  },
 };

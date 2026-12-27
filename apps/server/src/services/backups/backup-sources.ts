@@ -26,6 +26,15 @@ export interface BackupSources {
   /** Every mission folder in the archive: `mission` first, then the recorded one if different. */
   missions: string[];
   profiles: string;
+  /** Profile logs and crash dumps: not archived, and carried over by a restore. */
+  excluded: BackupFile[];
+}
+
+export interface ScanOptions {
+  /** Further mission folders to include, when they exist. */
+  extraMissions?: readonly string[];
+  /** For a safety backup of a broken server: what is missing is skipped, not an error. */
+  allowMissing?: boolean;
 }
 
 /** Server logs and crash dumps: large, and no player state. */
@@ -33,6 +42,10 @@ const PROFILE_LOG_PATTERN = /\.(rpt|adm|log|mdmp)$/i;
 /** Short-lived files Aegis itself writes to test that a folder is writable. */
 const PROBE_FILE_PREFIX = '.dsm_fs_probe_';
 const OPTIONAL_CONFIG_FILES = ['ban.txt', 'whitelist.txt'];
+
+/** A probe can vanish meanwhile. A link with its name is refused like any other. */
+const isProbeFile = async (target: string, name: string): Promise<boolean> =>
+  name.startsWith(PROBE_FILE_PREFIX) && !(await lstat(target).catch(() => null))?.isSymbolicLink();
 
 export function unreadable(name: string, cause: unknown): ServiceError {
   const reason = cause instanceof Error ? ` ${cause.message}` : '';
@@ -50,32 +63,39 @@ const isMissing = (err: unknown): boolean => (err as NodeJS.ErrnoException).code
 export async function scanBackupSources(
   server: Pick<Server, 'installPath' | 'profilePath' | 'missionPath'>,
   platform: NodeJS.Platform = process.platform,
+  { extraMissions = [], allowMissing = false }: ScanOptions = {},
 ): Promise<BackupSources> {
   const installReal = await realpath(server.installPath).catch(err => {
     throw unreadable(server.installPath, err);
   });
   const files = new Map<string, BackupFile>();
   const directories = new Set<string>();
+  const excluded: BackupFile[] = [];
   const toName = (target: string): string =>
     path.relative(installReal, target).split(path.sep).join('/');
 
-  /** `logicalPath` is where the entry appears in the install folder, also behind a link. */
-  async function visit(
-    logicalPath: string,
-    skip: RegExp | null,
-    ancestors: ReadonlySet<string>,
-  ): Promise<void> {
+  /**
+   * `logicalPath` is where the entry appears in the install folder, also behind a link. `nested`
+   * entries lie inside a mission or profile folder, where a link cannot be backed up.
+   */
+  async function visit(logicalPath: string, skip: RegExp | null, nested = false): Promise<void> {
     const name = toName(logicalPath);
-    let real: string;
+    let real: string | null;
     let info: Stats;
+    let isLink: boolean;
     try {
       const own = await lstat(logicalPath);
-      real = await realpath(logicalPath);
-      info = own.isSymbolicLink() ? await stat(real) : own;
+      isLink = own.isSymbolicLink();
+      real = await realpath(logicalPath).catch(err => {
+        // A nested link that leads nowhere is still refused as a link.
+        if (nested && isLink) return null;
+        throw err;
+      });
+      info = isLink && real !== null ? await stat(real) : own;
     } catch (err) {
       throw unreadable(name, err);
     }
-    if (!isPathContainedWithin(real, installReal, platform)) {
+    if (real !== null && !isPathContainedWithin(real, installReal, platform)) {
       throw new ServiceError(
         422,
         'SERVER_BACKUP_UNSAFE_LINK',
@@ -83,26 +103,31 @@ export async function scanBackupSources(
         { params: { path: name } },
       );
     }
+    if (real === null || (nested && isLink)) {
+      throw new ServiceError(
+        422,
+        'SERVER_BACKUP_NESTED_LINK',
+        `'${name}' is a link. A backup cannot hold links inside a mission or profile folder.`,
+        { params: { path: name } },
+      );
+    }
 
     if (info.isFile()) {
-      if (!skip?.test(logicalPath)) {
-        files.set(name, { name, path: real, size: info.size, mtimeMs: info.mtimeMs });
-      }
+      const file = { name, path: real, size: info.size, mtimeMs: info.mtimeMs };
+      if (skip?.test(logicalPath)) excluded.push(file);
+      else files.set(name, file);
       return;
     }
     if (!info.isDirectory()) {
       throw unreadable(name, new Error('It is not a file or a folder.'));
     }
-    // A link back to a parent folder is already being read.
-    if (ancestors.has(real)) return;
     directories.add(name);
     const children = await readdir(logicalPath).catch(err => {
       throw unreadable(name, err);
     });
-    const next = new Set(ancestors).add(real);
     for (const child of children.sort((a, b) => a.localeCompare(b))) {
-      if (child.startsWith(PROBE_FILE_PREFIX)) continue;
-      await visit(path.join(logicalPath, child), skip, next);
+      const target = path.join(logicalPath, child);
+      if (!(await isProbeFile(target, child))) await visit(target, skip, true);
     }
   }
 
@@ -135,27 +160,49 @@ export async function scanBackupSources(
       },
     );
 
+  /** Visits a folder or file the backup requires; `allowMissing` skips one that is not there. */
+  const include = async (target: string, skip: RegExp | null = null): Promise<boolean> => {
+    if (allowMissing && !(await exists(target))) return false;
+    await visit(target, skip);
+    return true;
+  };
+
   // serverDZ.cfg, the mission it names and the profiles are required; `visit` throws when missing.
-  await visit(path.join(installReal, 'serverDZ.cfg'), null, new Set());
-  const mission = `mpmissions/${readMissionTemplate(installReal, platform)}`;
-  await visit(within(mission), null, new Set());
+  await include(path.join(installReal, 'serverDZ.cfg'));
+  let mission = '';
+  try {
+    mission = `mpmissions/${readMissionTemplate(installReal, platform)}`;
+  } catch (err) {
+    if (!allowMissing) throw err;
+  }
+  const missions: string[] = [];
+  const keys = new Set<string>();
+  const addMission = async (name: string, target: string): Promise<void> => {
+    if (!(await exists(target))) return;
+    const key = await folderKey(target);
+    if (keys.has(key)) return;
+    keys.add(key);
+    missions.push(name);
+    await visit(target, null);
+  };
+  if (mission) {
+    if (!allowMissing && !(await exists(within(mission)))) {
+      await visit(within(mission), null);
+    }
+    await addMission(mission, within(mission));
+  }
   // The record can lag behind an edited serverDZ.cfg: keep the recorded mission too.
-  const recorded = within(server.missionPath);
-  const missions = [mission];
-  if (
-    (await exists(recorded)) &&
-    (await folderKey(recorded)) !== (await folderKey(within(mission)))
-  ) {
-    missions.push(toName(recorded));
-    await visit(recorded, null, new Set());
+  for (const relative of [server.missionPath, ...extraMissions]) {
+    const target = within(relative);
+    await addMission(toName(target), target);
   }
   for (const fileName of OPTIONAL_CONFIG_FILES) {
     const target = path.join(installReal, fileName);
-    if (await exists(target)) await visit(target, null, new Set());
+    if (await exists(target)) await visit(target, null);
   }
   // Includes the BattlEye folder, which lives inside the profile folder.
   const profiles = within(server.profilePath);
-  await visit(profiles, PROFILE_LOG_PATTERN, new Set());
+  await include(profiles, PROFILE_LOG_PATTERN);
 
   return {
     files: [...files.values()],
@@ -163,10 +210,11 @@ export async function scanBackupSources(
     mission,
     missions,
     profiles: toName(profiles),
+    excluded,
   };
 }
 
-function readMissionTemplate(installReal: string, platform: NodeJS.Platform): string {
+export function readMissionTemplate(installReal: string, platform: NodeJS.Platform): string {
   try {
     const config = readServerDzConfig(installReal, platform);
     const template =

@@ -105,6 +105,10 @@ export type NotificationCode =
   | 'LOG_ALERTS_CLEARED'
   | 'BACKUP_STARTED'
   | 'BACKUP_CANCELLED'
+  | 'RESTORE_STARTED'
+  | 'WIPE_STARTED'
+  | 'RESTORE_CANCELLED'
+  | 'WIPE_CANCELLED'
   | 'BACKUPS_DELETED'
   | 'MODULE_STATE_SAVED';
 
@@ -482,7 +486,8 @@ export const enUSTranslations: TranslationCatalog = {
     },
     SERVER_BACKUP_NOT_STOPPED: {
       title: 'Server Is Running',
-      description: 'Stop "{{name}}" and every server that shares its folders before backing it up.',
+      description:
+        'Stop "{{name}}" and every server that shares its folders before backing up, restoring or wiping it.',
     },
     SERVER_BACKUP_IN_PROGRESS: {
       title: 'Backup in Progress',
@@ -497,13 +502,19 @@ export const enUSTranslations: TranslationCatalog = {
       title: 'Backup Refused: Unsafe Link',
       description: "'{{path}}' points outside the install folder.",
     },
+    SERVER_BACKUP_NESTED_LINK: {
+      title: 'Backup Refused: Link Inside a Folder',
+      description:
+        '"{{path}}" is a link. Mission and profile folders cannot be backed up while they hold links. Replace it with a real folder or file, or remove it.',
+    },
     SERVER_BACKUP_TOO_LARGE: {
       title: 'Backup Too Large',
       description: 'The server files do not fit into one backup archive.',
     },
     SERVER_BACKUP_NO_SPACE: {
       title: 'Not Enough Disk Space',
-      description: 'Free some disk space on the Aegis data drive and try again.',
+      description:
+        "Free some disk space on the Aegis data drive or the server's drive and try again.",
     },
     SERVER_BACKUP_FILE_UNREADABLE: {
       title: 'Backup Failed: Unreadable File',
@@ -516,6 +527,63 @@ export const enUSTranslations: TranslationCatalog = {
     SERVER_BACKUP_VERIFY_FAILED: {
       title: 'Backup Failed Verification',
       description: 'The archive did not match the server files, so it was deleted.',
+    },
+    SERVER_RESTORE_IN_PROGRESS: {
+      title: 'Restore in Progress',
+      description:
+        '"{{name}}" cannot be started or changed while a restore is running. Wait for it to finish.',
+    },
+    SERVER_WIPE_IN_PROGRESS: {
+      title: 'Wipe in Progress',
+      description:
+        '"{{name}}" cannot be started or changed while a wipe is running. Wait for it to finish.',
+    },
+    SERVER_SWAP_INCOMPLETE: {
+      title: 'Server Files Need Recovery',
+      description:
+        'A file change on "{{name}}" is unfinished, so it cannot be started or changed. Close programs using its files and restart Aegis. Safety backup: {{backup}}.',
+    },
+    SERVER_SWAP_FAILED: {
+      title: 'File Change Failed',
+      description: 'Could not replace or delete "{{path}}". The server files are as before.',
+    },
+    SERVER_BACKUP_NOT_FOUND: {
+      title: 'Backup Not Found',
+      description: 'It may have been deleted. Refresh the list.',
+    },
+    SERVER_BACKUP_IN_USE: {
+      title: 'Backup in Use',
+      description:
+        '"{{name}}" is needed by a running or unfinished file change and was not deleted.',
+    },
+    SERVER_BACKUP_DAMAGED: {
+      title: 'Backup Is Damaged',
+      description: 'It cannot be read or does not match its file list. No server file was changed.',
+    },
+    SERVER_BACKUP_UNSUPPORTED_VERSION: {
+      title: 'Unsupported Backup Format',
+      description: 'This version of Aegis cannot restore it. No server file was changed.',
+    },
+    SERVER_BACKUP_FOREIGN: {
+      title: 'Backup of Another Server',
+      description: 'It cannot be restored here. No server file was changed.',
+    },
+    SERVER_BACKUP_UNSAFE_PATH: {
+      title: 'Restore Refused: Unsafe Path',
+      description: '"{{path}}" may not be written. No server file was changed.',
+    },
+    SERVER_BACKUP_PROFILE_MISMATCH: {
+      title: 'Different Profiles Folder',
+      description:
+        'The backup uses another profiles folder than this server. No server file was changed.',
+    },
+    SERVER_WIPE_NOTHING: {
+      title: 'Nothing to Wipe',
+      description: 'The current mission has no storage folder.',
+    },
+    SERVER_LINKED_FOLDER: {
+      title: 'Wipe Refused: Linked Folder',
+      description: '"{{path}}" is a link to another folder. Nothing was deleted.',
     },
     SERVER_BACKUP_DELETE_FAILED: {
       title: 'Backup Not Deleted',
@@ -850,6 +918,22 @@ export const enUSTranslations: TranslationCatalog = {
     BACKUP_CANCELLED: {
       title: 'Backup cancelled',
       description: 'The unfinished archive is removed.',
+    },
+    RESTORE_STARTED: {
+      title: 'Restore started',
+      description: 'The server cannot be started or changed until it finishes.',
+    },
+    WIPE_STARTED: {
+      title: 'Wipe started',
+      description: 'The server cannot be started or changed until it finishes.',
+    },
+    RESTORE_CANCELLED: {
+      title: 'Restore cancelled',
+      description: 'No server file was changed.',
+    },
+    WIPE_CANCELLED: {
+      title: 'Wipe cancelled',
+      description: 'Nothing was deleted.',
     },
     BACKUPS_DELETED: {
       title: 'Backups deleted',

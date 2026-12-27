@@ -61,6 +61,8 @@ const ADMIN_GUARDED_ROUTES = [
   'POST /api/v1/servers/:id/restart-schedules',
   'POST /api/v1/servers/:id/backups',
   'POST /api/v1/servers/:id/backups/delete',
+  'POST /api/v1/servers/:id/backups/:backupId/restore',
+  'POST /api/v1/servers/:id/wipe',
   'POST /api/v1/servers/:id/start',
   'POST /api/v1/servers/:id/stop',
   'POST /api/v1/servers/:id/stop/cancel',

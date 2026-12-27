@@ -8,7 +8,7 @@
 
 ## 1. Goal
 
-An operator takes a backup of a stopped server, sees the backups that exist and deletes the ones no longer needed. This is slice 1. Later slices add restore, download, wipe, a backup before a scheduled restart and pruning.
+An operator takes a backup of a stopped server, sees the backups that exist, restores one and deletes the ones no longer needed, and can wipe the world. Later slices add download, a backup before a scheduled restart and pruning.
 
 ## 2. What holds player state
 
@@ -45,7 +45,7 @@ These follow the decisions in section 4. One rule governs them: **a backup liste
 
 7. No file is skipped silently. A file that cannot be read fails the backup and is named in the error.
 8. A file that changes, appears or disappears while the backup runs fails the backup.
-9. A link or junction that points inside the install folder is followed. One that points outside fails the backup and is named. Nothing outside the install folder is read.
+9. A backup holds no links. A junction or symbolic link inside a mission or profile folder fails the backup and is named, so restore and wipe fail too and nothing changes. A mission or profile folder that is itself a link is followed. A link that points outside the install folder fails the backup and is named. Nothing outside the install folder is read. Mod folder junctions are not part of a backup and are unaffected.
 10. The archive carries a manifest: every file with its size and SHA-256, the server, mission, time and backup format version.
 11. Before success is reported, the finished archive is reopened and every entry is decompressed and compared with the manifest.
 12. The archive is written to a temporary file, flushed to disk and renamed only after verification. A failure or an Aegis restart leaves no listed partial archive, and leftover temporary files are removed at the next start.
@@ -75,7 +75,23 @@ Out of scope for slice 1: restore, download, wipe, retention, scheduled backups,
 
 ## 4. Decisions (2026-12-23)
 
-- A backup holds the mission folder, `profiles/` and the server configuration. This widens `DSM-00214`, which named persistence only. Restore (slice 2) must let the operator choose what to put back: player data, settings or both.
+- A backup holds the mission folder, `profiles/` and the server configuration. This widens `DSM-00214`, which named persistence only. Restore puts back the whole backup. Choosing parts of it is `DSM-00401`.
 - A backup is taken only while the server is stopped. A scheduled restart is the later natural moment (`DSM-00244`).
 - Reliability comes before size and speed. `storage_*/backup/` is therefore included: it is the fallback when the live storage was already damaged at backup time.
 - Mods, keys and server binaries are not included. Steam can download them again.
+
+## 5. Restore and wipe
+
+Both need a stopped server, a typed keyword (`CONFIRM_RESTORE`, `CONFIRM_WIPE`) and the administrator role. Each takes a safety backup first, listed as "Before restore" or "Before wipe", and stops when that backup fails.
+
+**Restore** (`/settings/backups`) puts back the whole backup:
+
+- Every file of the manifest returns, checked by size and SHA-256. Other files in the mission and profile folders the backup holds are removed. Server logs and crash dumps in the profile folder stay.
+- `ban.txt` and `whitelist.txt` are removed when the backup does not hold them. Other missions, mods, keys and binaries stay.
+- A mission or profile folder the backup does not hold (a safety backup of a broken server) stays as it is.
+- It is refused when the backup is damaged, has another format version, belongs to another server, names a path outside the restored folders or uses another profile folder.
+- Afterwards the server record names the restored mission.
+
+**Wipe** (`/maintenance`) deletes every `storage_*` folder of the mission `serverDZ.cfg` names, including DayZ's own storage copies and mod data kept inside them. Mod data elsewhere stays. A `storage_*` folder that is itself a link is refused.
+
+**All or nothing.** Files change by renames inside `<install>/.aegis-swap/`, recorded in a journal. A failure, or the next start of Aegis after a crash, returns the previous state or completes the new one. While `.aegis-swap` exists, the server cannot start or be changed. From the file change on, the task cannot be cancelled.
