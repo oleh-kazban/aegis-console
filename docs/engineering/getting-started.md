@@ -53,6 +53,7 @@ Copy `.env.example` to `.env.local`. The daemon validates its environment with Z
 | `LOG_LEVEL`                        | `info`                                        | Pino level                                                                                 |
 | `SESSION_SECRET`                   | none                                          | Optional, at least 32 characters. Empty: Aegis keeps a key in `manager-data/.session.key`  |
 | `DSM_DATA_DIR`                     | `manager-data`                                | Folder for the database, keys, setup file and config backups. The log prints it at start   |
+| `DSM_WEB_DIR`                      | none                                          | Folder of the built web app. Empty: `dist/apps/web` in `production`, otherwise not served  |
 | `TRUST_PROXY`                      | off                                           | Reverse proxy to trust: an address or CIDR list, or `true`. See "Behind a reverse proxy"   |
 | `DSM_SERVER_READY_POLL_MS`         | `2000`                                        | Pause between readiness checks of a starting server                                        |
 | `DSM_SERVER_POLL_INTERVAL_MS`      | `5000`                                        | Liveness poll for supervised processes                                                     |
@@ -74,6 +75,16 @@ Set `AEGIS_MODULES_FILE` in the shell only. Nx commands also read `.env*` files,
 Set `TRUST_PROXY` to the address or CIDR list of your proxy, for example `127.0.0.1` or `10.0.0.0/8,::1`. Aegis then reads the client address from `X-Forwarded-For` for the sign-in rate limit and the address stored with each session. If it is left off, all clients share the proxy address. `true` trusts every hop, so a client can choose its own address when the proxy appends to `X-Forwarded-For` instead of replacing it. Numbers (hop counts) are not accepted. The accepted keywords, in lower case, are `loopback`, `linklocal` and `uniquelocal`. The proxy must append to or overwrite `X-Forwarded-For`, and clients must not be able to reach Aegis directly, otherwise the address list has no effect. A forwarded value that is not a valid IP address is recorded as `unknown`. An invalid value stops the start and names `TRUST_PROXY`.
 
 ### Production setup
+
+One process serves the web app and `/api/v1` on one port.
+
+1. Run `pnpm build`.
+2. Set `NODE_ENV=production`. The default is `development`, which serves no web app.
+3. Run `node dist/apps/server/main.js` and open `http://localhost:5000`.
+
+The built server reads no env file: only the Nx commands read `.env*`, so `.env.local` has no effect here. Set `NODE_ENV` and every other variable in the shell or in the service environment.
+
+Aegis finds the web build next to the server build, so the working directory does not matter for it. `DSM_DATA_DIR` still resolves against the working directory. Set `DSM_WEB_DIR` only if the web build is somewhere else. A production start without a web build fails and names the folder. Restart Aegis after a new build: it serves the files it found at start.
 
 Put HTTPS in front of Aegis with a reverse proxy that you provide. Aegis does not manage certificates. See the [FAQ](../../faq.md). Leave `SESSION_SECRET` empty to let Aegis generate a key once and keep it in `manager-data/.session.key`. It signs the login tokens. Set it only if the data directory is not kept between starts (every start would then create a new key and sign everyone out), or if the key must come from your own secret store. If the key file is invalid, the start fails and names the file: fix it, delete it (this signs everyone out), or set `SESSION_SECRET`. The data directory must support hard links (NTFS, ext4 and xfs do; FAT, exFAT and some network shares do not). On such a directory, set `SESSION_SECRET` instead.
 

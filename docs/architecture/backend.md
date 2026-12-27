@@ -18,7 +18,7 @@ The backend is one Fastify 5 daemon in `apps/server`. It serves the REST API und
 4. After the server is ready, `ServerLifecycleService.reconcile()` re-adopts DayZ processes that survived a restart. A failure is logged and does not stop the boot.
 5. On `SIGINT` or `SIGTERM` the app closes, the database closes, and the process exits with `0`. When the app closes, only the lifecycle timers stop: DayZ processes keep running.
 
-The daemon does not serve the web app yet. In production, one process is meant to serve both (see the [decision](overview.md#decided)); the static-file plugin is not written.
+In production one process serves the web app and the API (see the [decision](overview.md#decided) and "Web app" in section 2).
 
 ## 2. What `buildApp` sets up
 
@@ -37,6 +37,8 @@ The daemon does not serve the web app yet. In production, one process is meant t
 | `authenticateIgnoringSession`                                                   | Route hook for logout: verifies the access token but not the session row       |
 
 **Plugins:** `@fastify/cors` (origins from `CORS_ORIGIN`, credentials allowed), `@fastify/rate-limit` (`global: false`, so only routes that ask for a limit have one), `@fastify/sensible`, and `@fastify/jwt` (secret from `SESSION_SECRET` or `.session.key`).
+
+**Web app:** `resolveWebDir` (`config/web-dir.ts`) turns serving on when `DSM_WEB_DIR` is set or `NODE_ENV` is `production` (then the folder is `web` next to the server build). The start fails when the folder has no `index.html`, or when it overlaps the data folder. `registerWebApp` (`app/web-app.ts`) uses `@fastify/static` with one route per file found at start; dot files are skipped. Hashed files directly in `assets/` are cached for a year, every other file is revalidated (`no-cache`). The not-found handler answers `index.html` to a `GET` or `HEAD` outside `/api` and `/assets/`, and the JSON 404 to everything else.
 
 **Body parsing:** a custom JSON parser accepts an empty body with `Content-Type: application/json` (clients send it on `DELETE`). A body with a `__proto__` key or a `constructor.prototype` path is rejected with `400`. Invalid JSON is also a `400` (`VALIDATION_FAILED`).
 
@@ -239,7 +241,6 @@ Each route and service has a spec next to it (`*.spec.ts`). Route tests build th
 
 ## 10. Known gaps
 
-- No static serving of the web app (see section 1).
 - The profile routes are registered twice, under `/api/v1/profile` and `/api/v1/auth/profile`.
 - Only login, refresh, the setup route and change-password are rate limited.
 - The defaults `HOST=0.0.0.0` and `CORS_ORIGIN` for the dev servers are not production settings (see the open deployment question in the [overview](overview.md#open)).

@@ -130,6 +130,7 @@
     "@fastify/jwt": "10.2.9",
     "@fastify/rate-limit": "11.3.0",
     "@fastify/sensible": "6.0.8",
+    "@fastify/static": "11.0.0",
     "@fontsource/ibm-plex-mono": "5.3.2",
     "@fontsource/inter": "5.3.2",
     "@hookform/resolvers": "7.0.22",

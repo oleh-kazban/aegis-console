@@ -245,7 +245,7 @@
 | `DSM-00406` | Root disables and enables an admin                                                       | `Story` | `P0 (Critical)` | `BACKLOG`   | `DSM-00404`                                                     |
 | `DSM-00407` | Root resets an admin's password                                                          | `Story` | `P0 (Critical)` | `BACKLOG`   | `DSM-00405`                                                     |
 | `DSM-00408` | Root deletes an admin                                                                    | `Story` | `P0 (Critical)` | `BACKLOG`   | `DSM-00404`                                                     |
-| `DSM-00409` | Serve the web app from the server                                                        | `Task`  | `P0 (Critical)` | `BACKLOG`   | `None`                                                          |
+| `DSM-00409` | Serve the web app from the server                                                        | `Task`  | `P0 (Critical)` | `DONE`      | `None`                                                          |
 | `DSM-00410` | Content-Security-Policy and HTTPS proxy setup                                            | `Task`  | `P0 (Critical)` | `BACKLOG`   | `DSM-00409`                                                     |
 | `DSM-00411` | Back up the database before migrations                                                   | `Story` | `P0 (Critical)` | `BACKLOG`   | `None`                                                          |
 | `DSM-00412` | Release verification on a real Windows host                                              | `Task`  | `P0 (Critical)` | `BACKLOG`   | `None`                                                          |
@@ -3998,7 +3998,7 @@
 
 - **Priority**: `P0 (Critical)`
 - **Type**: `Task`
-- **Status**: `BACKLOG`
+- **Status**: `DONE`
 - **Parent**: `None`
 - **Depends On**: `None`
 - **High-Level Requirements**:
