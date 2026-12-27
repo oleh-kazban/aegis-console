@@ -1,13 +1,15 @@
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
+import { APP_VERSION } from '../../core/config/app-version';
+
 import { Footer } from './Footer';
 
 describe('Footer', () => {
   it('renders default application version and flavor text branding without logo', () => {
     const { container } = render(<Footer />);
 
-    expect(screen.getByText('v0.1.0')).toBeInTheDocument();
+    expect(screen.getByText(APP_VERSION)).toBeInTheDocument();
     // REQ-01: Logo must not be rendered in the footer
     expect(container.querySelector('svg')).toBeNull();
   });

@@ -31,7 +31,9 @@ Do not skip hooks. Fix the cause when a hook fails.
 
 ## 4. Pull requests
 
-The maintainer opens and merges pull requests. The body follows the template in `.github/pull_request_template.md` and these sections, filled with results that were actually run:
+The maintainer opens and merges pull requests, with "Squash and merge". The title is a Conventional Commit subject, such as `feat(web): add operator accounts`: it becomes the commit on `master` and decides the next version. The `PR Title` workflow checks it.
+
+The body follows the template in `.github/pull_request_template.md` and these sections, filled with results that were actually run:
 
 1. Architectural intent and overview
 2. Key changes by package
@@ -46,6 +48,8 @@ The maintainer opens and merges pull requests. The body follows the template in 
 | `ci.yaml`               | push, pull request         | Four parallel jobs: format, cycles, lint and typecheck; web and UI tests; server and database tests; build |
 | `pr-validation.yaml`    | pull request               | The same four jobs as `ci.yaml`, run on affected projects only (`nx affected`)                             |
 | `sonar.yaml`            | push, pull request         | SonarQube Cloud analysis and quality gate (coverage and duplication)                                       |
+| `pr-title.yaml`         | pull request               | Checks that the title is a Conventional Commit subject                                                     |
+| `release-please.yaml`   | push to `master`           | Keeps the release pull request open (see "Versions and releases")                                          |
 | `codeql.yaml`           | push, pull request, weekly | CodeQL security analysis                                                                                   |
 | `deploy-storybook.yaml` | push to `master`           | Publishes Storybook to GitHub Pages                                                                        |
 | `auto-pr-summary.yaml`  | pull request               | Generates a pull request summary                                                                           |
@@ -58,7 +62,24 @@ The shared setup lives in `.github/actions/setup-workspace` (Node and pnpm).
 - `history.md` at the repository root is generated from the items marked `DONE`. Run `pnpm docs:sync`. Never edit `history.md` by hand. Keep unrelated formatting changes out of item commits.
 - `pnpm docs:sync` also copies `faq.md` and `history.md` into the web app, where the help modal shows them. Translated FAQ copies live next to `faq.md` as `faq.<locale>.md` (for example `faq.uk-UA.md`) and are copied to `<locale>/faq.md`. Change a translated copy in the same commit as `faq.md`.
 
-## 7. Dependencies
+## 7. Versions and releases
+
+[release-please](https://github.com/googleapis/release-please) sets the version. The repository has one version, in the root `package.json`; the web app shows it.
+
+- After a merge with a `feat`, `fix`, `perf` or `revert` title, or a breaking change, it opens or updates a release pull request with the next version and the release notes.
+- Merging that pull request updates `package.json`, creates the tag `vX.Y.Z` and publishes the GitHub release. Nothing is released until then.
+- Before 1.0.0, `fix` raises the last number, and `feat` or a breaking change raises the middle one. Release 1.0.0 is set by hand: add `Release-As: 1.0.0` as the last line of a squash commit body.
+- There is no `CHANGELOG.md`. The GitHub releases list the changes of each version, and `history.md` stays the backlog history.
+- Do not edit `.release-please-manifest.json` or the version in `package.json` by hand.
+
+Repository setup, once:
+
+1. Create a fine-grained personal access token for this repository only, with read and write access to **Contents**, **Issues** and **Pull requests**.
+2. Create a GitHub environment named `release`, limit its deployment branches to `master`, and save the token in it as the secret `RELEASE_PLEASE_TOKEN`. Renew the token before it expires, or the release workflow fails.
+3. Allow only squash merging, and set the default squash commit title to the pull request title. With a merge commit, release-please reads the branch commits instead of the title.
+4. Add `Conventional PR Title` to the required status checks of `master`.
+
+## 8. Dependencies
 
 - All versions are pinned exactly in `package.json` (no `^` or `~`).
 - `pnpm-workspace.yaml` overrides a transitive `undici` to a patched version.

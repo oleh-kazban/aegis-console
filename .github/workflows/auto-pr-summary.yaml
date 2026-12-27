@@ -11,7 +11,10 @@ permissions:
 jobs:
   summarize:
     name: Generate Architectural PR Summary
-    if: github.event.pull_request.head.repo.full_name == github.repository
+    # release-please reads the description of its own pull request, so leave that one alone.
+    if: >-
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      !startsWith(github.head_ref, 'release-please--')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
