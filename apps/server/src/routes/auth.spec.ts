@@ -54,6 +54,7 @@ describe('Auth Routes (/api/v1/auth)', () => {
         username: 'admin',
         email: 'admin@dsm.local',
         role: 'admin',
+        mustChangePassword: false,
       });
     });
 

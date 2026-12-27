@@ -93,14 +93,23 @@ export function PasswordStrengthBar({ password = '', className = '' }: PasswordS
             }`}
           >
             {item.valid ? (
-              // eslint-disable-next-line aegis/no-arbitrary-value -- icon stroke weight, no token form
-              <Check className="w-3.5 h-3.5 text-[var(--color-success)] shrink-0 stroke-[2.5]" />
+              <Check
+                aria-hidden="true"
+                // eslint-disable-next-line aegis/no-arbitrary-value -- icon stroke weight, no token form
+                className="w-3.5 h-3.5 text-[var(--color-success)] shrink-0 stroke-[2.5]"
+              />
             ) : (
-              <span className="w-3.5 h-3.5 flex items-center justify-center shrink-0">
+              <span
+                aria-hidden="true"
+                className="w-3.5 h-3.5 flex items-center justify-center shrink-0"
+              >
                 <span className="w-1.5 h-1.5 rounded-full bg-[var(--color-text-muted)]/50" />
               </span>
             )}
             <span>{item.label}</span>
+            <span className="sr-only">
+              {t(item.valid ? 'profile.strength.met' : 'profile.strength.notMet')}
+            </span>
           </div>
         ))}
       </div>

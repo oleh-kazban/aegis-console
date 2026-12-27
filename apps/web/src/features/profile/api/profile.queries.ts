@@ -1,15 +1,11 @@
 import { useQuery } from '@tanstack/react-query';
 
 import { apiClient } from '@aegis/api-client';
+import { sessionsQueryKeys } from '@aegis/web/core';
 
 export const profileQueryKeys = {
   all: ['profile'] as const,
   current: () => [...profileQueryKeys.all, 'current'] as const,
-};
-
-export const sessionsQueryKeys = {
-  all: ['sessions'] as const,
-  list: () => [...sessionsQueryKeys.all, 'list'] as const,
 };
 
 export function useProfileQuery() {

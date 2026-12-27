@@ -186,10 +186,6 @@ export const shellEnUS = {
         description:
           'Daemon web server port, reverse proxy trust, database WAL management, and module toggles.',
       },
-      settingsOperators: {
-        title: 'Console Operators',
-        description: 'Administrator account management and session supervision.',
-      },
       settingsAutomation: {
         title: 'Automation & Watchdog',
         description:

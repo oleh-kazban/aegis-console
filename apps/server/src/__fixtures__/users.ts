@@ -14,6 +14,8 @@ export interface InsertUserOptions {
   createdAt?: Date;
   /** Stored hash to use instead of a fresh one for `password` (a legacy-format row). */
   passwordHash?: string;
+  mustChangePassword?: boolean;
+  disabled?: boolean;
 }
 
 /** The pre-versioned hash format `salt:key`. Test-only. */
@@ -55,6 +57,8 @@ export function insertUser(
       email,
       passwordHash: options.passwordHash ?? hashPassword(password),
       role,
+      mustChangePassword: options.mustChangePassword ?? false,
+      disabled: options.disabled ?? false,
       createdAt: options.createdAt ?? new Date(),
     })
     .run();

@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@aegis/api-client';
 import { showToast } from '@aegis/ui';
 
-import * as mutationsModule from '../api/profile.mutations';
+import * as accountModule from '../../../core/account/account.mutations';
 
 import { PasswordRotationCard } from './PasswordRotationCard';
 
@@ -26,10 +26,10 @@ describe('PasswordRotationCard', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
-    vi.spyOn(mutationsModule, 'useChangePasswordMutation').mockReturnValue({
+    vi.spyOn(accountModule, 'useChangePasswordMutation').mockReturnValue({
       mutate: mockMutate,
       isPending: false,
-    } as unknown as ReturnType<typeof mutationsModule.useChangePasswordMutation>);
+    } as unknown as ReturnType<typeof accountModule.useChangePasswordMutation>);
   });
 
   it('renders all password input fields and policy notice', () => {

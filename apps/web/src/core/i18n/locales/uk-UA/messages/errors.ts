@@ -52,6 +52,22 @@ export const errorsUkUA = {
     title: 'Ця електронна пошта вже використовується',
     description: 'Укажіть іншу адресу електронної пошти.',
   },
+  AUTH_PASSWORD_CHANGE_REQUIRED: {
+    title: 'Потрібно змінити пароль',
+    description: 'Щоб продовжити, установіть власний пароль.',
+  },
+  AUTH_PASSWORD_UNCHANGED: {
+    title: 'Пароль не змінено',
+    description: 'Новий пароль має відрізнятися від тимчасового.',
+  },
+  OPERATOR_NOT_FOUND: {
+    title: 'Обліковий запис не знайдено',
+    description: 'Цього облікового запису вже немає.',
+  },
+  OPERATOR_ROOT_PROTECTED: {
+    title: 'Обліковий запис root захищено',
+    description: 'Цю дію не можна застосувати до root.',
+  },
   AUTH_RATE_LIMIT_EXCEEDED: {
     title: 'Забагато запитів',
     description: 'Виявлено забагато спроб. Зачекайте трохи, перш ніж спробувати знову.',

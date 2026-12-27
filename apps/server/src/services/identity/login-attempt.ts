@@ -14,7 +14,7 @@ import { findLoginAccount } from './login-name';
 
 export type LoginCheck =
   | { kind: 'ok'; user: typeof users.$inferSelect; rehash: 'none' | 'done' | 'failed' }
-  | { kind: 'invalid'; reason: 'wrong_password' | 'unknown_user' }
+  | { kind: 'invalid'; reason: 'wrong_password' | 'unknown_user' | 'disabled' }
   | { kind: 'delayed'; retryAfterSeconds: number };
 
 export interface LoginCheckDeps {
@@ -62,9 +62,11 @@ export function checkLogin(
   const state = guard.check(key);
   if (!state.allowed) return { kind: 'delayed', retryAfterSeconds: state.retryAfterSeconds };
 
-  if (!verify(input.password, user?.passwordHash) || !user) {
+  // `verify` stays first: a disabled account costs the same work and counts towards the delay.
+  if (!verify(input.password, user?.passwordHash) || !user || user.disabled) {
     guard.recordFailure(key);
-    return { kind: 'invalid', reason: user ? 'wrong_password' : 'unknown_user' };
+    if (!user) return { kind: 'invalid', reason: 'unknown_user' };
+    return { kind: 'invalid', reason: user.disabled ? 'disabled' : 'wrong_password' };
   }
   guard.recordSuccess(key);
   return { kind: 'ok', user, rehash: upgradeHash(db, user, input.password, rehash) };

@@ -55,6 +55,7 @@ export const registerAuthRoutes: FastifyPluginAsync = async fastify => {
                   displayName: { type: 'string' },
                   email: { type: 'string' },
                   role: { type: 'string', enum: [...USER_ROLE_VALUES] },
+                  mustChangePassword: { type: 'boolean' },
                 },
               },
             },
@@ -184,6 +185,14 @@ export const registerAuthRoutes: FastifyPluginAsync = async fastify => {
         if (!user) {
           return sendApiError(reply, 401, 'AUTH_USER_NOT_FOUND', 'User not found');
         }
+        if (user.disabled) {
+          return sendApiError(
+            reply,
+            401,
+            'AUTH_SESSION_EXPIRED',
+            'Session has expired or was revoked',
+          );
+        }
 
         const now = new Date();
         const result = rotateRefreshToken(fastify.sqlite, fastify.db, {
@@ -273,6 +282,7 @@ export const registerAuthRoutes: FastifyPluginAsync = async fastify => {
               displayName: { type: 'string' },
               email: { type: 'string' },
               role: { type: 'string', enum: [...USER_ROLE_VALUES] },
+              mustChangePassword: { type: 'boolean' },
             },
           },
         },
@@ -290,6 +300,7 @@ export const registerAuthRoutes: FastifyPluginAsync = async fastify => {
         displayName: user.displayName ?? undefined,
         email: user.email ?? undefined,
         role: user.role,
+        mustChangePassword: user.mustChangePassword,
       };
 
       return reply.send(response);

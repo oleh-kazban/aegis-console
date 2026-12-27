@@ -188,10 +188,6 @@ export const shellUkUA = {
         description:
           'Порт вебсервера служби, довіра до зворотного проксі, керування WAL бази даних і перемикачі модулів.',
       },
-      settingsOperators: {
-        title: 'Оператори консолі',
-        description: 'Керування обліковими записами адміністраторів і нагляд за сеансами.',
-      },
       settingsAutomation: {
         title: 'Автоматизація і watchdog',
         description:

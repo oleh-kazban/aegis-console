@@ -232,6 +232,30 @@ export const notificationsUkUA = {
     title: 'Пароль змінено',
     description: 'Ваш пароль оновлено, а всі інші активні сеанси завершено.',
   },
+  OPERATOR_CREATED: {
+    title: 'Адміністратора створено',
+    description: '{{username}} може увійти з тимчасовим паролем.',
+  },
+  OPERATOR_DISABLED: {
+    title: 'Обліковий запис вимкнено',
+    description: '{{username}} більше не може входити.',
+  },
+  OPERATOR_ENABLED: {
+    title: 'Обліковий запис увімкнено',
+    description: '{{username}} знову може входити.',
+  },
+  OPERATOR_PASSWORD_RESET: {
+    title: 'Пароль скинуто',
+    description: '{{username}} має встановити новий пароль під час наступного входу.',
+  },
+  OPERATOR_SESSIONS_REVOKED: {
+    title: 'Сеанси завершено',
+    description: '{{username}} вийшов із системи на всіх пристроях.',
+  },
+  OPERATOR_DELETED: {
+    title: 'Обліковий запис видалено',
+    description: '{{username}} видалено.',
+  },
   SESSION_REVOKED: {
     title: 'Сеанс завершено',
     description: 'Сеанс пристрою відкликано.',

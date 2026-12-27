@@ -5,7 +5,13 @@ import { type DatabaseInstance, initDatabase, sessions } from '@aegis/database';
 
 import { insertUser } from '../../__fixtures__/users';
 
-import { deleteExpiredSessions, findLiveSession, revokeSessions } from './sessions';
+import {
+  deleteExpiredSessions,
+  findLiveSession,
+  listSessions,
+  revokeOwnedSession,
+  revokeSessions,
+} from './sessions';
 
 const T0 = new Date('2026-11-27T10:00:00.000Z');
 const HOUR_MS = 3_600_000;
@@ -240,5 +246,74 @@ describe('revokeSessions (AC-9)', () => {
     revoke({ sid: 'a' });
 
     expect(rowsWhenClosed).not.toContain('a');
+  });
+});
+
+describe('listSessions and revokeOwnedSession (operator accounts AC-19, AC-20)', () => {
+  let dbi: DatabaseInstance;
+  let userId: string;
+  const hub = { closeSession: vi.fn() };
+
+  const insertSession = (id: string, lastActiveMs: number, ttlMs = HOUR_MS, owner = userId) =>
+    dbi.db
+      .insert(sessions)
+      .values({
+        id,
+        userId: owner,
+        lastActiveAt: new Date(Date.now() + lastActiveMs),
+        createdAt: T0,
+        expiresAt: new Date(Date.now() + ttlMs),
+        refreshJti: `jti-${id}`,
+      })
+      .run();
+
+  beforeEach(() => {
+    dbi = initDatabase({ dbPath: ':memory:' });
+    userId = insertUser(dbi).id;
+    hub.closeSession.mockClear();
+  });
+
+  afterEach(() => {
+    dbi.close();
+  });
+
+  it('lists the unexpired sessions of the user, most recently active first', () => {
+    insertSession('older', -HOUR_MS);
+    insertSession('newer', 0);
+    insertSession('expired', 0, -1_000);
+    insertSession('foreign', 0, HOUR_MS, insertUser(dbi).id);
+
+    expect(listSessions(dbi.db, userId).map(s => s.id)).toEqual(['newer', 'older']);
+  });
+
+  it('marks only the given session current', () => {
+    insertSession('a', 0);
+    insertSession('b', -HOUR_MS);
+
+    expect(listSessions(dbi.db, userId, 'b').map(s => s.isCurrent)).toEqual([false, true]);
+    expect(listSessions(dbi.db, userId).map(s => s.isCurrent)).toEqual([false, false]);
+  });
+
+  it('returns no refresh token identifier', () => {
+    insertSession('a', 0);
+
+    expect(JSON.stringify(listSessions(dbi.db, userId))).not.toContain('jti-a');
+  });
+
+  it('ends a session of the user and closes its streams', () => {
+    insertSession('a', 0);
+
+    expect(revokeOwnedSession({ db: dbi.db, hub }, userId, 'a')).toBe(true);
+    expect(listSessions(dbi.db, userId)).toEqual([]);
+    expect(hub.closeSession).toHaveBeenCalledWith('a');
+  });
+
+  it('leaves a session of another user alone', () => {
+    const other = insertUser(dbi).id;
+    insertSession('foreign', 0, HOUR_MS, other);
+
+    expect(revokeOwnedSession({ db: dbi.db, hub }, userId, 'foreign')).toBe(false);
+    expect(listSessions(dbi.db, other)).toHaveLength(1);
+    expect(hub.closeSession).not.toHaveBeenCalled();
   });
 });

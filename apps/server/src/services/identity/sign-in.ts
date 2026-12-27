@@ -98,6 +98,7 @@ export function issueSignIn(
       displayName: user.displayName ?? undefined,
       email: user.email ?? undefined,
       role: user.role,
+      mustChangePassword: user.mustChangePassword,
     },
   };
 }

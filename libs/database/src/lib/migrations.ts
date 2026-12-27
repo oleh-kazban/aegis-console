@@ -693,6 +693,28 @@ export const migrations: DsmMigration[] = [
       `);
     },
   },
+  {
+    id: '0028_user_temporary_password',
+    name: 'Mark accounts that must replace a temporary password',
+    up: (sqlite: Database.Database) => {
+      const columns = sqlite.pragma('table_info(users)') as { name: string }[];
+      if (!columns.some(column => column.name === 'must_change_password')) {
+        sqlite.exec(
+          'ALTER TABLE users ADD COLUMN must_change_password INTEGER NOT NULL DEFAULT 0;',
+        );
+      }
+    },
+  },
+  {
+    id: '0029_user_disabled',
+    name: 'Allow root to disable an account',
+    up: (sqlite: Database.Database) => {
+      const columns = sqlite.pragma('table_info(users)') as { name: string }[];
+      if (!columns.some(column => column.name === 'disabled')) {
+        sqlite.exec('ALTER TABLE users ADD COLUMN disabled INTEGER NOT NULL DEFAULT 0;');
+      }
+    },
+  },
 ];
 
 export function runMigrations(sqlite: Database.Database, options?: MigrationOptions): void {

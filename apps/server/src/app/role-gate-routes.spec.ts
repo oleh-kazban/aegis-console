@@ -5,12 +5,19 @@ import { USER_ROLE_VALUES } from '@aegis/api-contracts';
 import { type DatabaseInstance, initDatabase } from '@aegis/database';
 
 import { signSession } from '../__fixtures__/session-token';
+import { insertUser } from '../__fixtures__/users';
 import { loadEnv } from '../config/env';
 import { FakeProcessManager } from '../services/server/__fixtures__/fake-process-manager';
 
 import { createFakeModule } from './__fixtures__/fake-module';
 import { buildApp } from './app';
-import { ADMIN_FORBIDDEN_MESSAGE, requireAdmin, ROLE_GATE_OPEN_ROUTES } from './role-guards';
+import {
+  ADMIN_FORBIDDEN_MESSAGE,
+  requireAdmin,
+  requireRoot,
+  ROLE_GATE_OPEN_ROUTES,
+  TEMPORARY_PASSWORD_OPEN_ROUTES,
+} from './role-guards';
 
 const PUBLIC_ROUTES = [
   'GET /api/v1/health',
@@ -80,6 +87,22 @@ const ADMIN_GUARDED_ROUTES = [
   'POST /api/v1/workshop/lookup',
   'PUT /api/v1/servers/:id/config/server-dz',
   'PUT /api/v1/servers/:id/mods/reorder',
+];
+const ROOT_GUARDED_ROUTES = [
+  'DELETE /api/v1/operators/:id',
+  'DELETE /api/v1/operators/:id/sessions/:sessionId',
+  'GET /api/v1/operators/:id/sessions',
+  'GET /api/v1/operators',
+  'PATCH /api/v1/operators/:id',
+  'POST /api/v1/operators',
+  'POST /api/v1/operators/:id/reset-password',
+  'POST /api/v1/operators/:id/revoke-sessions',
+];
+const TEMPORARY_PASSWORD_ROUTES = [
+  'GET /api/v1/auth/me',
+  'POST /api/v1/auth/logout',
+  'POST /api/v1/auth/profile/change-password',
+  'POST /api/v1/profile/change-password',
 ];
 const ADMIN_GUARDED_ROUTE_COUNT = ADMIN_GUARDED_ROUTES.length;
 const DUMMY_PARAM = '00000000-0000-4000-8000-000000000000';
@@ -294,6 +317,116 @@ describe('role gate over every registered route', () => {
     expect(processManager.spawnCalls).toHaveLength(0);
     expect(processManager.killCalls).toHaveLength(0);
     expect(snapshot()).toEqual(before);
+  });
+
+  describe('root-only routes (operator accounts AC-2)', () => {
+    const targets = () => routes.filter(r => r.hooks.includes(requireRoot));
+
+    it('carries requireRoot on exactly the pinned routes, after authenticate', () => {
+      expect(
+        targets()
+          .map(r => r.key)
+          .sort(),
+      ).toEqual([...ROOT_GUARDED_ROUTES].sort());
+      for (const route of targets()) {
+        expect(route.hooks.indexOf(app.authenticate), route.key).toBe(0);
+      }
+    });
+
+    it('answers 401 without a session', async () => {
+      for (const route of targets()) {
+        const res = await app.inject({ method: route.method as 'GET', url: concreteUrl(route) });
+        expect(res.statusCode, route.key).toBe(401);
+      }
+    });
+
+    it('answers an admin 403 and changes nothing', async () => {
+      const before = db.sqlite.prepare('SELECT * FROM users').all();
+
+      for (const route of targets()) {
+        const res = await callAs(route, 'admin');
+        expect(res.statusCode, route.key).toBe(403);
+        expect(res.json().errorCode, route.key).toBe('AUTH_FORBIDDEN_ROOT_REQUIRED');
+      }
+
+      expect(db.sqlite.prepare('SELECT * FROM users').all()).toEqual(before);
+    });
+  });
+
+  describe('temporary password (operator accounts AC-9)', () => {
+    const flaggedSession = () => {
+      const user = insertUser(db, { mustChangePassword: true });
+      return signSession(app, { sub: user.id });
+    };
+    const restricted = () =>
+      routes.filter(r => !isPublic(r) && !TEMPORARY_PASSWORD_ROUTES.includes(r.key));
+    const expectRefused = async (accessToken: string) => {
+      for (const route of restricted()) {
+        const res = await app.inject({
+          method: route.method as 'GET',
+          url: concreteUrl(route),
+          headers: { authorization: `Bearer ${accessToken}` },
+        });
+        expect(res.statusCode, route.key).toBe(403);
+        expect(res.json().errorCode, route.key).toBe('AUTH_PASSWORD_CHANGE_REQUIRED');
+      }
+    };
+
+    it('opens exactly read-own-identity, change-own-password and sign-out', () => {
+      expect([...TEMPORARY_PASSWORD_OPEN_ROUTES].sort()).toEqual(TEMPORARY_PASSWORD_ROUTES);
+    });
+
+    it('refuses every other route, module routes and streams included, and changes nothing', async () => {
+      const { accessToken } = flaggedSession();
+      const before = db.sqlite.prepare('SELECT * FROM users').all();
+      expect(restricted().some(r => isModuleRoute(r.url))).toBe(true);
+      expect(restricted().map(r => r.key)).toContain('GET /api/v1/realtime/sse');
+
+      await expectRefused(accessToken);
+
+      expect(db.sqlite.prepare('SELECT * FROM users').all()).toEqual(before);
+      expect(processManager.spawnCalls).toHaveLength(0);
+    });
+
+    it('still refuses after a token refresh', async () => {
+      const { refreshToken } = flaggedSession();
+      const res = await app.inject({
+        method: 'POST',
+        url: '/api/v1/auth/refresh',
+        payload: { refreshToken },
+      });
+      expect(res.statusCode).toBe(200);
+
+      await expectRefused(res.json().accessToken);
+    });
+
+    it('refuses a stream opened with a ticket issued before the flag was set', async () => {
+      const user = insertUser(db);
+      const { sid } = signSession(app, { sub: user.id });
+      const { ticket } = app.sseTickets.issue({
+        sub: user.id,
+        username: user.username,
+        role: 'admin',
+        sid,
+      });
+      db.sqlite.prepare('UPDATE users SET must_change_password = 1 WHERE id = ?').run(user.id);
+
+      const res = await app.inject({ method: 'GET', url: `/api/v1/realtime/sse?ticket=${ticket}` });
+
+      expect(res.statusCode).toBe(403);
+      expect(res.json().errorCode).toBe('AUTH_PASSWORD_CHANGE_REQUIRED');
+    });
+
+    it('lets the flagged account read its identity and sign out', async () => {
+      const { accessToken } = flaggedSession();
+      const headers = { authorization: `Bearer ${accessToken}` };
+
+      const identity = await app.inject({ method: 'GET', url: '/api/v1/auth/me', headers });
+      const logout = await app.inject({ method: 'POST', url: '/api/v1/auth/logout', headers });
+
+      expect(identity.json().mustChangePassword).toBe(true);
+      expect(logout.statusCode).toBe(204);
+    });
   });
 
   it.each(['POST /api/v1/auth/login', 'GET /api/v1/auth/me'])(

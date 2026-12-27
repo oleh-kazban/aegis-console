@@ -185,11 +185,19 @@ export const registerProfileRoutes: FastifyPluginAsync = async fastify => {
         });
       }
 
+      if (user.mustChangePassword && newPassword === currentPassword) {
+        const message = 'The new password must differ from the temporary one';
+        return sendApiError(reply, 400, 'AUTH_PASSWORD_UNCHANGED', {
+          message,
+          fieldErrors: { newPassword: { code: 'AUTH_PASSWORD_UNCHANGED', message } },
+        });
+      }
+
       // Update password hash
       const newPasswordHash = hashPassword(newPassword);
       fastify.db
         .update(users)
-        .set({ passwordHash: newPasswordHash })
+        .set({ passwordHash: newPasswordHash, mustChangePassword: false })
         .where(eq(users.id, user.id))
         .run();
 

@@ -1,26 +1,18 @@
-import { useCallback } from 'react';
-
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 
 import { apiClient } from '@aegis/api-client';
-import type { ChangePasswordDto, UpdateProfileDto } from '@aegis/api-contracts';
+import type { UpdateProfileDto } from '@aegis/api-contracts';
+import { useInvalidateSessions } from '@aegis/web/core';
 
 import { useAuth } from '../../auth';
 
-import { profileQueryKeys, sessionsQueryKeys } from './profile.queries';
+import { profileQueryKeys } from './profile.queries';
 
 /**
- * Error handling for these four mutations lives at the call site, in one place each: the two form
+ * Error handling for these mutations lives at the call site, in one place each: the two form
  * cards decide between inline field errors and a toast with `reportServerErrors` (it needs the
  * form), and the sessions card toasts every failure. The hooks only own the cache effects.
  */
-
-function useInvalidateSessions() {
-  const queryClient = useQueryClient();
-  return useCallback(() => {
-    void queryClient.invalidateQueries({ queryKey: sessionsQueryKeys.all });
-  }, [queryClient]);
-}
 
 export function useUpdateProfileMutation() {
   const queryClient = useQueryClient();
@@ -33,17 +25,6 @@ export function useUpdateProfileMutation() {
       if (updateUser && updatedProfile.displayName !== undefined) {
         updateUser({ displayName: updatedProfile.displayName });
       }
-    },
-  });
-}
-
-export function useChangePasswordMutation() {
-  const invalidateSessions = useInvalidateSessions();
-
-  return useMutation({
-    mutationFn: (dto: ChangePasswordDto) => apiClient.profile.changePassword(dto),
-    onSuccess: () => {
-      invalidateSessions();
     },
   });
 }

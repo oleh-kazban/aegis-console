@@ -105,6 +105,26 @@ describe('checkLogin', () => {
     });
   });
 
+  describe('disabled account (AC-12, NFR-4)', () => {
+    const insertDisabled = () => insertUser(dbi, { username: 'gone', disabled: true });
+
+    it('refuses the right password and still verifies exactly once', () => {
+      insertDisabled();
+
+      expect(attempt('gone', RIGHT)).toEqual({ kind: 'invalid', reason: 'disabled' });
+      expect(verify).toHaveBeenCalledTimes(1);
+      expect(verify).toHaveBeenCalledWith(RIGHT, expect.stringMatching(/^scrypt\$/));
+    });
+
+    it('counts the attempt towards the sign-in delay', () => {
+      insertDisabled();
+
+      failTimes('gone', 5);
+
+      expect(attempt('gone', RIGHT)).toMatchObject({ kind: 'delayed' });
+    });
+  });
+
   describe('results', () => {
     it('returns the user for the right password by username', () => {
       const admin = insertUser(dbi, { username: 'admin' });

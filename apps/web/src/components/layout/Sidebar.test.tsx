@@ -439,7 +439,28 @@ describe('Sidebar', () => {
       expect(backButton).not.toHaveAttribute('data-search');
     });
 
-    it('renders all appliance navigation sections and links uniformly without role filtering and with clean search params search: () => ({})', () => {
+    it('shows the operators link to root (AC-2)', () => {
+      authStorage.set({ ...adminUser, role: 'root' }, false);
+      renderSidebar();
+
+      // Appliance Sections
+      expect(screen.getByText('Infrastructure')).toBeInTheDocument();
+      expect(screen.getByText('Appliance')).toBeInTheDocument();
+
+      // Server sections should NOT be rendered
+      expect(screen.queryByText('Overview')).not.toBeInTheDocument();
+      expect(screen.queryByText('Operations')).not.toBeInTheDocument();
+      expect(screen.queryByText('Observability')).not.toBeInTheDocument();
+      expect(screen.queryByText('World')).not.toBeInTheDocument();
+      expect(screen.queryByText('Configuration')).not.toBeInTheDocument();
+
+      expect(screen.getByRole('link', { name: /console operators/i })).toHaveAttribute(
+        'href',
+        '/settings/operators',
+      );
+    });
+
+    it('renders the appliance navigation for an admin without the root-only link, with clean search params', () => {
       renderSidebar();
 
       // Appliance Sections
@@ -464,10 +485,8 @@ describe('Sidebar', () => {
       expect(appLink).toHaveAttribute('href', '/settings/app');
       expect(appLink).toHaveAttribute('data-search', '{}');
 
-      const operatorsLink = screen.getByRole('link', { name: /console operators/i });
-      expect(operatorsLink).toBeInTheDocument();
-      expect(operatorsLink).toHaveAttribute('href', '/settings/operators');
-      expect(operatorsLink).toHaveAttribute('data-search', '{}');
+      // Root only: the signed-in user here is an admin.
+      expect(screen.queryByRole('link', { name: /console operators/i })).not.toBeInTheDocument();
 
       const auditLink = screen.getByRole('link', { name: /audit log/i });
       expect(auditLink).toBeInTheDocument();

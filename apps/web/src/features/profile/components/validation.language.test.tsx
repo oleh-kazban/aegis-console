@@ -7,6 +7,7 @@ import {
   switchToUkrainianTestBundle,
 } from '@aegis/web/core/i18n/__fixtures__/uk-test-bundle';
 
+import * as accountModule from '../../../core/account/account.mutations';
 import * as mutationsModule from '../api/profile.mutations';
 
 import { PasswordRotationCard } from './PasswordRotationCard';
@@ -44,8 +45,8 @@ beforeEach(() => {
   vi.spyOn(mutationsModule, 'useUpdateProfileMutation').mockReturnValue(
     mutation as unknown as ReturnType<typeof mutationsModule.useUpdateProfileMutation>,
   );
-  vi.spyOn(mutationsModule, 'useChangePasswordMutation').mockReturnValue(
-    mutation as unknown as ReturnType<typeof mutationsModule.useChangePasswordMutation>,
+  vi.spyOn(accountModule, 'useChangePasswordMutation').mockReturnValue(
+    mutation as unknown as ReturnType<typeof accountModule.useChangePasswordMutation>,
   );
 });
 

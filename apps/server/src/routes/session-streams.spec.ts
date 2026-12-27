@@ -206,6 +206,51 @@ describe('Open event streams follow the session (AC-9, AC-10)', () => {
     expect(row?.lastActiveAt.getTime()).toBe(stale.getTime());
   });
 
+  it.each([
+    ['disable', 'PATCH', '', { disabled: true }],
+    ['password reset', 'POST', '/reset-password', undefined],
+    ['revoke all', 'POST', '/revoke-sessions', undefined],
+    ['delete', 'DELETE', '', undefined],
+  ] as const)(
+    'closes every stream of an admin on %s, in the request (operator accounts NFR-2)',
+    async (_name, method, path, payload) => {
+      const root = signSession(app, { role: 'root' });
+      const a = session();
+      const b = session(a.userId);
+      const bystander = session();
+      const streams = [await openStream(a), await openStream(b), await openStream(bystander)];
+
+      const res = await app.inject({
+        method,
+        url: `/api/v1/operators/${a.userId}${path}`,
+        headers: { authorization: `Bearer ${root.accessToken}` },
+        payload,
+      });
+
+      expect(res.statusCode).toBeLessThan(300);
+      expect(await openFlags(streams)).toEqual([false, false, true]);
+      // One root account per test.
+      dbi.db.delete(users).where(eq(users.id, root.userId)).run();
+    },
+  );
+
+  it('closes only the streams of the session root terminates (AC-20)', async () => {
+    const root = signSession(app, { role: 'root' });
+    const a = session();
+    const b = session(a.userId);
+    const streams = [await openStream(a), await openStream(b)];
+
+    const res = await app.inject({
+      method: 'DELETE',
+      url: `/api/v1/operators/${a.userId}/sessions/${a.sid}`,
+      headers: { authorization: `Bearer ${root.accessToken}` },
+    });
+
+    expect(res.statusCode).toBe(204);
+    expect(await openFlags(streams)).toEqual([false, true]);
+    dbi.db.delete(users).where(eq(users.id, root.userId)).run();
+  });
+
   it('keeps a live session open through the heartbeat', async () => {
     const live = session();
     const stream = await openStream(live);

@@ -48,6 +48,17 @@ export const authEnUS = {
     networkDescription: 'Could not reach the server. Check your connection and try again.',
     unexpectedDescription: 'An unexpected error occurred. Please try again.',
   },
+  changePassword: {
+    eyebrow: 'PASSWORD CHANGE REQUIRED',
+    title: 'Set your own password',
+    subtitle: 'You signed in with a temporary password. Set a new one to continue.',
+    currentLabel: 'Temporary password',
+    newLabel: 'New password',
+    confirmLabel: 'Confirm new password',
+    submit: 'Set password and continue',
+    currentRequired: 'Temporary password is required',
+    unchanged: 'The new password must differ from the temporary one',
+  },
   validation: {
     usernameOrEmailRequired: 'Username or email is required',
     invalidEmail: 'Please enter a valid email address',

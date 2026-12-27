@@ -118,12 +118,12 @@ export function Modal({
       className={`m-auto max-h-[calc(100dvh-2rem)] w-full flex-col rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] p-0 text-[var(--color-text-main)] shadow-[var(--shadow-card)] backdrop:bg-scrim backdrop:backdrop-blur-xs open:flex ${SIZE_CLASSES[size]} ${className}`.trim()}
     >
       <div className="flex shrink-0 items-start justify-between gap-4 p-6 pb-0">
-        <div className="flex min-w-0 items-start gap-3.5">
+        <div className="flex min-w-0 items-start gap-3.5 [&>svg]:shrink-0">
           {icon}
           <div className="min-w-0">
             <h2
               id={titleId}
-              className="text-base font-semibold leading-tight text-[var(--color-text-main)]"
+              className="text-base font-semibold leading-tight text-[var(--color-text-main)] wrap-anywhere"
             >
               {title}
             </h2>
