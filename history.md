@@ -4,6 +4,23 @@ This document records all completed product backlog items and operational featur
 
 ---
 
+## [DSM-00410] Content-Security-Policy and HTTPS proxy setup
+
+- **Type**: `Task`
+- **Priority**: `P0 (Critical)`
+- **Status**: `DONE`
+- **Dependencies**: `DSM-00409`
+
+### Summary
+
+The served web app sends a Content-Security-Policy that it works under. The operator documentation shows a tested HTTPS reverse proxy setup that does not buffer event streams.
+
+### Delivered Capabilities
+
+Security headers, proxy documentation, a browser check.
+
+---
+
 ## [DSM-00409] Serve the web app from the server
 
 - **Type**: `Task`
