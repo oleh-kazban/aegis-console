@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { apiClient } from '@aegis/api-client';
 import type {
@@ -240,5 +240,42 @@ describe('useConfigEditSession guards', () => {
       });
       expect(done).toBe(false);
     });
+  });
+});
+
+describe('useConfigEditSession over plain HTTP (no crypto.randomUUID)', () => {
+  const UUID_V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(apiClient.serverConfig.syncServerDzConfig).mockResolvedValue(config);
+    vi.mocked(apiClient.serverConfig.getServerDzConfig).mockResolvedValue(config);
+    vi.mocked(apiClient.serverConfig.releaseConfigLock).mockResolvedValue({ released: true });
+    // Browsers expose getRandomValues, but not randomUUID, outside secure contexts.
+    vi.stubGlobal('crypto', { getRandomValues: crypto.getRandomValues.bind(crypto) });
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('opens each edit session with a new v4 UUID token', async () => {
+    const { result } = renderSession();
+    await waitFor(() => expect(result.current.configQuery.data).toBeDefined());
+
+    await act(async () => {
+      await result.current.beginEditing();
+    });
+    await waitFor(() => expect(result.current.session.status).toBe('editing'));
+    act(() => result.current.finishEditing());
+    await act(async () => {
+      await result.current.beginEditing();
+    });
+
+    const tokens = vi
+      .mocked(apiClient.serverConfig.acquireConfigLock)
+      .mock.calls.map(([, body]) => body.sessionToken);
+    expect(tokens).toEqual([expect.stringMatching(UUID_V4), expect.stringMatching(UUID_V4)]);
+    expect(tokens[0]).not.toBe(tokens[1]);
   });
 });
