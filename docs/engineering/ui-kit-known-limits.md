@@ -174,7 +174,7 @@ Source: the private reports of the tasks done between 2026-11-18 and 2026-11-28 
 | Change-password guessing with a stolen token   | Accepted   | Capped at 5/min per user. No escalation after repeated failures (SR-1).                                                                              |
 | `scryptSync` blocks the event loop             | Accepted   | About 35 ms per attempt. Bounded by the IP limit and the guard.                                                                                      |
 | `Retry-After` header on a 429                  | Unverified | Not needed by the web app (it reads the body `params`). Not checked end to end.                                                                      |
-| No Content Security Policy                     | Open       | Waits until the daemon serves the SPA (SEC-07 follow-up). Check the SPA's referrer behaviour then.                                                   |
+| No Content Security Policy                     | Resolved   | Fixed by DSM-00410: the server sends a CSP. It already sends `Referrer-Policy: no-referrer`.                                                         |
 
 ### Server lifecycle and platform
 

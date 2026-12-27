@@ -15,8 +15,8 @@ DayZ Dedicated Servers communicate across distinct UDP and TCP protocols for gam
 | **`2302`**  | `UDP`    | Inbound         | **Game Port**                       | Default gameplay port. Client game traffic connects here. If running multiple server instances on the same host, increment by at least +2 (e.g., 2302, 2304).                                                                                 |
 | **`27016`** | `UDP`    | Inbound         | **Steam Query Port**                | Steam Master Server browser query port. Defined via `steamQueryPort = 27016;` in `serverDZ.cfg`. Essential for server discovery in the in-game and launcher browser.                                                                          |
 | **`2310`**  | `UDP`    | Inbound / Local | **BattlEye RCON Port**              | Remote administration port defined in the BattlEye config (`profiles/BattlEye/BEServer_x64.cfg`, or `beserver_x64.cfg` on Linux) with `RConPort 2310`. Aegis generates this file. Restrict access to `127.0.0.1` or authorized admin subnets. |
-| **`4200`**  | `TCP`    | Inbound / Local | **Aegis web console (development)** | Development server of the web console. A production install will serve the console and the API on one port, which is not decided yet.                                                                                                         |
-| **`5000`**  | `TCP`    | Inbound / Local | **Aegis backend API**               | Fastify REST API and Server-Sent Events (SSE). Keep it on the local network or behind a reverse proxy.                                                                                                                                        |
+| **`4200`**  | `TCP`    | Inbound / Local | **Aegis web console (development)** | Development server of the web console. A production install does not use it: one process serves the console and the API on the API port.                                                                                                      |
+| **`5000`**  | `TCP`    | Inbound / Local | **Aegis backend API**               | Fastify REST API and Server-Sent Events (SSE). In production it also serves the web console. Keep it on the local network or behind a reverse proxy.                                                                                          |
 
 ### Firewall Configuration Tips
 
@@ -99,9 +99,11 @@ Backing up a DayZ server does not require archiving tens of gigabytes of static 
 
 ### HTTPS
 
-- **Put HTTPS in front of Aegis.** Run a reverse proxy (for example nginx, Caddy or Traefik) that serves the web console over HTTPS and forwards requests to the Aegis daemon.
-- **Certificates are yours.** Aegis does not manage certificates. The reverse proxy obtains and renews them.
-- **Restrict direct access.** Set `HOST=127.0.0.1` when the proxy runs on the same machine, so only the proxy can reach the daemon. With the default `0.0.0.0`, the daemon logs a warning at start.
+- **Put HTTPS in front of Aegis.** Run a reverse proxy that serves the web console over HTTPS and forwards requests to the Aegis daemon. Caddy is the tested proxy. nginx and Traefik are untested.
+- **Certificates are yours.** Aegis does not manage certificates. The reverse proxy obtains and renews them. Caddy also redirects HTTP to HTTPS. For a host name on your local network only, each device must trust Caddy's own certificate authority.
+- **Restrict direct access.** When the proxy runs on the same machine, set `HOST=127.0.0.1` and `TRUST_PROXY=127.0.0.1`, so only the proxy can reach the daemon and sessions record the client address. With the default `0.0.0.0`, the daemon logs a warning at start.
+- **HSTS belongs in the proxy.** Aegis does not send it.
+- **Full guide.** The configuration and the steps are in `docs/engineering/getting-started.md`.
 - **Session key.** Leave `SESSION_SECRET` empty and Aegis creates and keeps a key in `manager-data/.session.key`. Back this file up with the rest of `manager-data/`.
 
 ### First start and lost setup credentials
