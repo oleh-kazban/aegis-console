@@ -191,6 +191,7 @@ describe('server module routes (DSM-00394)', () => {
   it('accepts the state PUT while the server is backed up', async () => {
     let release: () => void = () => undefined;
     app.taskRegistry.startBackupTask({
+      kind: 'server_backup',
       serverId: SERVER_ID,
       lockedServerIds: [SERVER_ID],
       label: 'Backup',

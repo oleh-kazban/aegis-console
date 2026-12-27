@@ -6,10 +6,11 @@ import type { TFunction } from 'i18next';
 import { X } from 'lucide-react';
 
 import { apiClient } from '@aegis/api-client';
-import type { BackgroundTaskDto } from '@aegis/api-contracts';
+import { type BackgroundTaskDto, COMMITTED_TASK_PHASES } from '@aegis/api-contracts';
 import { Button, Loader, ProgressBar } from '@aegis/ui';
 import { findCurrentItem, notifyApiError, useNow } from '@aegis/web/core';
 
+import { focusParentOnRemove } from '../../core/realtime/focus-parent-on-remove';
 import { TASKS_QUERY_KEY } from '../../core/realtime/task-progress.realtime';
 
 import { CurrentModLine } from './CurrentModLine';
@@ -103,6 +104,7 @@ function RunningTasksIndicatorInner() {
             {runningTasks.map(task => (
               <div
                 key={task.id}
+                tabIndex={-1}
                 className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-subtle)] p-2.5 space-y-2"
               >
                 <div className="flex items-start justify-between gap-2">
@@ -118,14 +120,17 @@ function RunningTasksIndicatorInner() {
                       {task.message ?? task.progress.phase}
                     </p>
                   </div>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    isLoading={cancelMutation.isPending && cancelMutation.variables === task.id}
-                    onClick={() => cancelMutation.mutate(task.id)}
-                  >
-                    {t('common.actions.cancel')}
-                  </Button>
+                  {!COMMITTED_TASK_PHASES.includes(task.progress.phase) && (
+                    <Button
+                      ref={focusParentOnRemove}
+                      type="button"
+                      variant="ghost"
+                      isLoading={cancelMutation.isPending && cancelMutation.variables === task.id}
+                      onClick={() => cancelMutation.mutate(task.id)}
+                    >
+                      {t('common.actions.cancel')}
+                    </Button>
+                  )}
                 </div>
                 <CurrentModLine task={task} now={now} />
                 <ProgressBar

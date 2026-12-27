@@ -34,6 +34,18 @@ function blocker() {
 }
 const step = () => ({ signal: new AbortController().signal, onBytes: () => undefined });
 
+/** File links need a privilege on Windows. */
+const canLinkFiles = (() => {
+  const probe = path.join(os.tmpdir(), `aegis-link-probe-${process.pid}`);
+  try {
+    fs.symlinkSync(os.tmpdir(), probe, 'file');
+    fs.unlinkSync(probe);
+    return true;
+  } catch {
+    return false;
+  }
+})();
+
 describe('Server backups', { timeout: 30_000 }, () => {
   let app: FastifyInstance;
   let db: DatabaseInstance;
@@ -169,6 +181,7 @@ describe('Server backups', { timeout: 30_000 }, () => {
   it('refuses writes to the server while it is backed up, then allows them', async () => {
     const { hold, release } = blocker();
     const task = app.taskRegistry.startBackupTask({
+      kind: 'server_backup',
       serverId,
       lockedServerIds: [serverId],
       label: 'Backup',
@@ -211,7 +224,7 @@ describe('Server backups', { timeout: 30_000 }, () => {
     await Promise.resolve();
     release();
     await finished(task);
-    expect(app.taskRegistry.isServerBackingUp(serverId)).toBe(false);
+    expect(app.taskRegistry.lockingKind(serverId)).toBeNull();
   });
 
   it('fails and leaves nothing when the server files do not fit or the disk is full', async () => {
@@ -267,6 +280,7 @@ describe('Server backups', { timeout: 30_000 }, () => {
     await finished(steamCmd);
 
     const first = app.taskRegistry.startBackupTask({
+      kind: 'server_backup',
       serverId,
       lockedServerIds: [serverId],
       label: 'Backup',
@@ -380,6 +394,7 @@ describe('Server backups', { timeout: 30_000 }, () => {
 
     const { hold, release } = blocker();
     const task = app.taskRegistry.startBackupTask({
+      kind: 'server_backup',
       serverId,
       lockedServerIds: [serverId],
       label: 'Backup',
@@ -400,6 +415,7 @@ describe('Server backups', { timeout: 30_000 }, () => {
   it('cannot be cancelled once the archive is being published', async () => {
     const { hold, release } = blocker();
     const task = app.taskRegistry.startBackupTask({
+      kind: 'server_backup',
       serverId,
       lockedServerIds: [serverId],
       label: 'Backup',
@@ -459,6 +475,7 @@ describe('Server backups', { timeout: 30_000 }, () => {
 
     const { hold, release } = blocker();
     const task = app.taskRegistry.startBackupTask({
+      kind: 'server_backup',
       serverId,
       lockedServerIds: [serverId],
       label: 'Backup',
@@ -515,6 +532,7 @@ describe('Server backups', { timeout: 30_000 }, () => {
   it('lets calls that change no server file through during a backup', async () => {
     const { hold, release } = blocker();
     const task = app.taskRegistry.startBackupTask({
+      kind: 'server_backup',
       serverId,
       lockedServerIds: [serverId],
       label: 'Backup',
@@ -586,15 +604,103 @@ describe('Server backups', { timeout: 30_000 }, () => {
   const link = (target: string, at: string) =>
     fs.symlinkSync(target, path.join(install, at), 'junction');
 
-  it('follows a link that stays inside the install folder and survives a loop', async () => {
+  const nestedLink = (name: string) => ({
+    statusCode: 422,
+    errorCode: 'SERVER_BACKUP_NESTED_LINK',
+    params: { path: name },
+  });
+
+  it.each([
+    ['the profiles folder', 'profiles/linked'],
+    ['the mission folder', 'mpmissions/dayzOffline.chernarusplus/storage_1/linked'],
+  ])('refuses a folder link inside %s and names it', async (_case, name) => {
+    write('elsewhere/data.bin');
+    link(path.join(install, 'elsewhere'), name);
+
+    await expect(scanBackupSources(server())).rejects.toMatchObject(nestedLink(name));
+  });
+
+  it('refuses a link that loops back to its own parent', async () => {
+    link(path.join(install, 'profiles'), 'profiles/loop');
+
+    await expect(scanBackupSources(server())).rejects.toMatchObject(nestedLink('profiles/loop'));
+  });
+
+  it('refuses a link to nothing, also for a safety backup', async () => {
+    fs.mkdirSync(path.join(install, 'gone'));
+    link(path.join(install, 'gone'), 'profiles/dead');
+    fs.rmdirSync(path.join(install, 'gone'));
+
+    for (const options of [{}, { allowMissing: true }]) {
+      await expect(scanBackupSources(server(), process.platform, options)).rejects.toMatchObject(
+        nestedLink('profiles/dead'),
+      );
+    }
+  });
+
+  it('calls a profiles folder that is a link to nothing unreadable', async () => {
+    fs.rmSync(path.join(install, 'profiles'), { recursive: true });
+    fs.mkdirSync(path.join(install, 'gone'));
+    link(path.join(install, 'gone'), 'profiles');
+    fs.rmdirSync(path.join(install, 'gone'));
+
+    await expect(scanBackupSources(server())).rejects.toMatchObject({
+      errorCode: 'SERVER_BACKUP_FILE_UNREADABLE',
+      params: { path: 'profiles' },
+    });
+  });
+
+  it('skips a real probe file but refuses a junction with a probe name', async () => {
+    write('profiles/.dsm_fs_probe_1.tmp');
+    const names = (await scanBackupSources(server())).files.map(file => file.name);
+    expect(names.filter(name => name.includes('probe'))).toEqual([]);
+
+    write('elsewhere/data.bin');
+    link(path.join(install, 'elsewhere'), 'profiles/.dsm_fs_probe_x');
+
+    await expect(scanBackupSources(server())).rejects.toMatchObject(
+      nestedLink('profiles/.dsm_fs_probe_x'),
+    );
+  });
+
+  it.runIf(canLinkFiles)('refuses a file link inside a source folder', async () => {
+    write('elsewhere/data.bin');
+    fs.symlinkSync(
+      path.join(install, 'elsewhere/data.bin'),
+      path.join(install, 'profiles/linked.bin'),
+      'file',
+    );
+
+    await expect(scanBackupSources(server())).rejects.toMatchObject(
+      nestedLink('profiles/linked.bin'),
+    );
+  });
+
+  it('adds no archive when a backup is refused for a link, and works once it is gone', async () => {
     write('elsewhere/data.bin');
     link(path.join(install, 'elsewhere'), 'profiles/linked');
-    link(path.join(install, 'profiles'), 'profiles/loop');
+
+    expect(await backUp()).toMatchObject({
+      state: 'failed',
+      errorCode: 'SERVER_BACKUP_NESTED_LINK',
+      errorParams: { path: 'profiles/linked' },
+    });
+    expect(fs.existsSync(backupDir()) ? fs.readdirSync(backupDir()) : []).toEqual([]);
+
+    fs.rmSync(path.join(install, 'profiles/linked'));
+    expect((await backUp()).state).toBe('succeeded');
+  });
+
+  it('reads a profiles folder that is itself a link, and ignores mod folder links', async () => {
+    fs.renameSync(path.join(install, 'profiles'), path.join(install, 'real-profiles'));
+    link(path.join(install, 'real-profiles'), 'profiles');
+    fs.mkdirSync(path.join(root, 'workshop'));
+    link(path.join(root, 'workshop'), '@Mod');
 
     const names = (await scanBackupSources(server())).files.map(file => file.name);
 
-    expect(names).toContain('profiles/linked/data.bin');
-    expect(names.filter(name => name.startsWith('profiles/loop/'))).toEqual([]);
+    expect(names).toContain('profiles/ExpansionMod/ATM/player.json');
+    expect(names.filter(name => name.startsWith('@Mod'))).toEqual([]);
   });
 
   it('refuses a link that leaves the install folder', async () => {

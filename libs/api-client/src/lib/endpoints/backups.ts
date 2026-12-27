@@ -23,6 +23,20 @@ export function createBackupsEndpoint(client: HttpClient) {
         taskAcceptedResponseSchema,
       ),
 
+    restore: (serverId: string, backupId: string): Promise<TaskAcceptedResponseDto> =>
+      client.post(
+        `/api/v1/servers/${encodeURIComponent(serverId)}/backups/${encodeURIComponent(backupId)}/restore`,
+        taskAcceptedResponseSchema,
+        { confirm: 'CONFIRM_RESTORE' },
+      ),
+
+    wipe: (serverId: string): Promise<TaskAcceptedResponseDto> =>
+      client.post(
+        `/api/v1/servers/${encodeURIComponent(serverId)}/wipe`,
+        taskAcceptedResponseSchema,
+        { confirm: 'CONFIRM_WIPE' },
+      ),
+
     remove: (serverId: string, ids: string[]): Promise<ServerBackupDeleteResponseDto> =>
       client.post(
         `/api/v1/servers/${encodeURIComponent(serverId)}/backups/delete`,

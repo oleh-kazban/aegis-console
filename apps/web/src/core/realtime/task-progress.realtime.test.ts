@@ -5,6 +5,7 @@ import type { BackgroundTaskDto, BackgroundTasksListResponseDto } from '@aegis/a
 import { showToast } from '@aegis/ui';
 
 import { modsQueryKeys } from '../../features/mods/mods.queries';
+import { serverConfigQueryKeys } from '../../features/server-settings/components/server-config/server-config.queries';
 import { i18n } from '../i18n';
 import { serverQueryKeys } from '../server/server.queries';
 
@@ -206,5 +207,97 @@ describe('applyTaskProgress module detection', () => {
     expect(qc.getQueryState(serverQueryKeys.modules('a'))?.isInvalidated).toBe(true);
     expect(qc.getQueryState(serverQueryKeys.modules('b'))?.isInvalidated).toBe(false);
     vi.restoreAllMocks();
+  });
+});
+
+describe('restore and wipe task outcomes', () => {
+  beforeEach(() => {
+    vi.spyOn(showToast, 'error').mockImplementation(() => undefined as never);
+    vi.spyOn(showToast, 'success').mockImplementation(() => undefined as never);
+  });
+  afterEach(async () => {
+    vi.restoreAllMocks();
+    await i18n.changeLanguage('en-US');
+  });
+
+  it.each([
+    ['server_restore', 'Backup restored', 'The server files match the backup.'],
+    ['server_wipe', 'World wiped', 'The previous world is in the "Before wipe" backup.'],
+  ] as const)('announces a finished %s', (kind, title, description) => {
+    applyTaskProgress(new QueryClient(), { task: task({ kind, state: 'succeeded' }) });
+
+    expect(showToast.success).toHaveBeenCalledWith(title, description);
+  });
+
+  it.each([
+    ['en-US', 'File Change Failed'],
+    ['uk-UA', 'Не вдалося змінити файли'],
+  ])('translates a failed task by code and params in %s', async (language, title) => {
+    await i18n.changeLanguage(language);
+
+    applyTaskProgress(new QueryClient(), {
+      task: task({
+        kind: 'server_restore',
+        state: 'failed',
+        errorCode: 'SERVER_SWAP_FAILED',
+        errorParams: { path: 'profiles/a.json' },
+        message: 'server text',
+      }),
+    });
+
+    expect(showToast.error).toHaveBeenCalledWith(title, expect.stringContaining('profiles/a.json'));
+  });
+
+  it.each([
+    ['en-US', 'Backup Refused: Link Inside a Folder'],
+    ['uk-UA', 'Копіювання відхилено: посилання всередині теки'],
+  ])('translates a failed backup by code with the path in %s', async (language, title) => {
+    await i18n.changeLanguage(language);
+
+    applyTaskProgress(new QueryClient(), {
+      task: task({
+        kind: 'server_backup',
+        state: 'failed',
+        errorCode: 'SERVER_BACKUP_NESTED_LINK',
+        errorParams: { path: 'profiles/linked' },
+        message: 'server text',
+      }),
+    });
+
+    expect(showToast.error).toHaveBeenCalledWith(title, expect.stringContaining('profiles/linked'));
+  });
+
+  it('keeps the server message for a failed wipe without a code', () => {
+    applyTaskProgress(new QueryClient(), {
+      task: task({ kind: 'server_wipe', state: 'failed', message: 'server text' }),
+    });
+
+    expect(showToast.error).toHaveBeenCalledWith(i18n.t('shell.tasks.failedTitle'), 'server text');
+  });
+
+  it.each(['server_backup', 'server_restore', 'server_wipe'] as const)(
+    'reloads the backup list when a %s ends',
+    kind => {
+      const queryClient = new QueryClient();
+      const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
+
+      applyTaskProgress(queryClient, {
+        task: task({ kind, state: 'failed', serverId: 'srv-1' }),
+      });
+
+      expect(invalidate).toHaveBeenCalledWith({ queryKey: ['server-backups', 'srv-1'] });
+    },
+  );
+
+  it('reloads the servers and their settings after a restore', () => {
+    const queryClient = new QueryClient();
+    const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
+
+    applyTaskProgress(queryClient, {
+      task: task({ kind: 'server_restore', state: 'succeeded', serverId: 'srv-1' }),
+    });
+
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: serverQueryKeys.all });
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: serverConfigQueryKeys.server('srv-1') });
   });
 });

@@ -251,6 +251,22 @@ export const notificationsUkUA = {
     title: 'Копіювання скасовано',
     description: 'Незавершений архів видаляється.',
   },
+  RESTORE_STARTED: {
+    title: 'Відновлення почалося',
+    description: 'Сервер не можна запустити чи змінити до завершення.',
+  },
+  WIPE_STARTED: {
+    title: 'Очищення почалося',
+    description: 'Сервер не можна запустити чи змінити до завершення.',
+  },
+  RESTORE_CANCELLED: {
+    title: 'Відновлення скасовано',
+    description: 'Файли сервера не змінено.',
+  },
+  WIPE_CANCELLED: {
+    title: 'Очищення скасовано',
+    description: 'Нічого не видалено.',
+  },
   BACKUPS_DELETED: {
     title: 'Копії видалено',
     description_one: 'Видалено {{count}} копію.',

@@ -1,8 +1,8 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Archive, DatabaseBackup, Trash2 } from 'lucide-react';
+import { Archive, DatabaseBackup, RotateCcw, Trash2 } from 'lucide-react';
 
 import { apiClient } from '@aegis/api-client';
 import { isServerActiveStatus, type ServerSummaryDto } from '@aegis/api-contracts';
@@ -12,8 +12,8 @@ import {
   Checkbox,
   Confirmation,
   formatFileSize,
+  KeywordConfirmation,
   Notice,
-  ProgressBar,
   Table,
   TableBody,
   TableBulkActions,
@@ -22,14 +22,20 @@ import {
   TableHead,
   TableHeader,
   TableRow,
+  Tag,
 } from '@aegis/ui';
+import { FileTaskNotice, useFileTask } from '@aegis/web/components';
 import { notifyApiError, notifySuccess } from '@aegis/web/core';
 
 import { TASKS_QUERY_KEY } from '../../core/realtime/task-progress.realtime';
 
 import { backupsQueryKeys } from './backups.queries';
 
-const PHASES = ['scanning', 'archiving', 'verifying'] as const;
+const REASONS = {
+  manual: { key: 'manual', color: 'default' },
+  pre_restore: { key: 'preRestore', color: 'info' },
+  pre_wipe: { key: 'preWipe', color: 'warning' },
+} as const;
 const COLUMNS = 5;
 
 export function ServerBackups({
@@ -42,6 +48,9 @@ export function ServerBackups({
 
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
   const [pendingDelete, setPendingDelete] = useState<string[] | null>(null);
+  const [pendingRestore, setPendingRestore] = useState<string | null>(null);
+  const [startedTaskId, setStartedTaskId] = useState<string>();
+  const hintId = useId();
 
   const backups = useQuery({
     queryKey: backupsQueryKeys.list(server.id),
@@ -50,16 +59,7 @@ export function ServerBackups({
     meta: { suppressErrorToast: true },
   });
 
-  const { data: tasksData } = useQuery({
-    queryKey: TASKS_QUERY_KEY,
-    queryFn: () => apiClient.tasks.list(),
-    staleTime: 30_000,
-  });
-  const activeTask = tasksData?.tasks.find(
-    task =>
-      task.state === 'running' && task.kind === 'server_backup' && task.serverId === server.id,
-  );
-  const phase = PHASES.find(name => name === activeTask?.progress.phase) ?? 'scanning';
+  const activeTask = useFileTask(server.id);
 
   const createMutation = useMutation({
     mutationFn: () => apiClient.backups.create(server.id),
@@ -70,13 +70,15 @@ export function ServerBackups({
     onError: err => notifyApiError(err, t('backups.createFailed')),
   });
 
-  const cancelMutation = useMutation({
-    mutationFn: (taskId: string) => apiClient.tasks.cancel(taskId),
-    onSuccess: () => {
+  const restoreMutation = useMutation({
+    mutationFn: (backupId: string) => apiClient.backups.restore(server.id, backupId),
+    onSuccess: ({ task }) => {
+      setStartedTaskId(task.id);
       void queryClient.invalidateQueries({ queryKey: TASKS_QUERY_KEY });
-      notifySuccess('BACKUP_CANCELLED');
+      notifySuccess('RESTORE_STARTED');
     },
-    onError: err => notifyApiError(err, t('shell.tasks.cancelFailed')),
+    onError: err => notifyApiError(err, t('backups.restore.failed')),
+    onSettled: () => setPendingRestore(null),
   });
 
   const deleteMutation = useMutation({
@@ -109,17 +111,24 @@ export function ServerBackups({
     return createdAt ? new Date(createdAt).toLocaleString(document.documentElement.lang) : id;
   };
 
+  const isSwapping = Boolean(activeTask) && activeTask?.kind !== 'server_backup';
+  const isLocked = isActive || Boolean(activeTask);
+  let hint = t('backups.sameHost');
+  if (isSwapping) hint = t('backups.busy');
+  else if (isActive) hint = t('backups.stopRequired');
+
   return (
     <Card title={server.name} subtitle={t('backups.cardSubtitle')}>
       <div className="space-y-4 pt-2">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <p className="text-xs text-[var(--color-text-muted)]">
-            {isActive ? t('backups.stopRequired') : t('backups.sameHost')}
+          <p id={hintId} className="text-xs text-[var(--color-text-muted)]">
+            {hint}
           </p>
           <Button
             variant="primary"
             leftIcon={DatabaseBackup}
-            disabled={isActive || Boolean(activeTask)}
+            disabled={isLocked}
+            aria-describedby={isLocked ? hintId : undefined}
             isLoading={createMutation.isPending}
             onClick={() => createMutation.mutate()}
           >
@@ -128,24 +137,7 @@ export function ServerBackups({
         </div>
 
         {activeTask && (
-          <Notice variant="info" title={t(`backups.phase.${phase}`)}>
-            <div className="space-y-2 pt-1">
-              <ProgressBar
-                value={activeTask.progress.percent ?? 0}
-                size="sm"
-                active
-                showValue
-                aria-label={t(`backups.phase.${phase}`)}
-              />
-              <Button
-                variant="secondary"
-                isLoading={cancelMutation.isPending}
-                onClick={() => cancelMutation.mutate(activeTask.id)}
-              >
-                {t('common.actions.cancel')}
-              </Button>
-            </div>
-          </Notice>
+          <FileTaskNotice task={activeTask} focusCancel={activeTask.id === startedTaskId} />
         )}
 
         {backups.isError ? (
@@ -192,7 +184,9 @@ export function ServerBackups({
                   </TableHead>
                   <TableHead>{t('backups.dateColumn')}</TableHead>
                   <TableHead align="right">{t('backups.sizeColumn')}</TableHead>
-                  <TableHead align="right">{t('backups.filesColumn')}</TableHead>
+                  <TableHead align="right" className="max-sm:hidden">
+                    {t('backups.filesColumn')}
+                  </TableHead>
                   <TableHead align="right">
                     <span className="sr-only">{t('backups.actionsColumn')}</span>
                   </TableHead>
@@ -216,14 +210,28 @@ export function ServerBackups({
                           onChange={() => toggle(backup.id)}
                         />
                       </TableCell>
-                      <TableCell className="tabular-nums">{dateOf(backup.id)}</TableCell>
+                      <TableCell className="tabular-nums">
+                        <span className="block">{dateOf(backup.id)}</span>
+                        <Tag variant="subtle" color={REASONS[backup.reason].color}>
+                          {t(`backups.kind.${REASONS[backup.reason].key}`)}
+                        </Tag>
+                      </TableCell>
                       <TableCell align="right" className="whitespace-nowrap tabular-nums">
                         {formatFileSize(backup.sizeBytes)}
                       </TableCell>
-                      <TableCell align="right" className="tabular-nums">
+                      <TableCell align="right" className="tabular-nums max-sm:hidden">
                         {backup.fileCount ?? t('backups.unreadable')}
                       </TableCell>
-                      <TableCell align="right">
+                      <TableCell align="right" className="whitespace-nowrap">
+                        <Button
+                          variant="ghost"
+                          icon={RotateCcw}
+                          aria-label={t('backups.restoreRow', { date: dateOf(backup.id) })}
+                          disabled={isLocked}
+                          aria-describedby={isLocked ? hintId : undefined}
+                          title={isLocked ? hint : undefined}
+                          onClick={() => setPendingRestore(backup.id)}
+                        />
                         <Button
                           variant="ghost"
                           destructive
@@ -240,6 +248,25 @@ export function ServerBackups({
           </div>
         )}
       </div>
+
+      {pendingRestore && (
+        <KeywordConfirmation
+          variant="danger"
+          keyword="CONFIRM_RESTORE"
+          title={t('backups.restore.title', { name: server.name, date: dateOf(pendingRestore) })}
+          description={
+            <span className="block space-y-2">
+              <span className="block">{t('backups.restore.replaces')}</span>
+              <span className="block">{t('backups.restore.removes')}</span>
+              <span className="block">{t('backups.restore.safety')}</span>
+            </span>
+          }
+          confirmLabel={t('backups.restore.confirm')}
+          isLoading={restoreMutation.isPending}
+          onCancel={() => setPendingRestore(null)}
+          onConfirm={() => restoreMutation.mutate(pendingRestore)}
+        />
+      )}
 
       {pendingDelete && (
         <Confirmation

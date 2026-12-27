@@ -1,6 +1,17 @@
 import { eq } from 'drizzle-orm';
 import crypto from 'node:crypto';
-import { mkdir, open, readdir, rename, stat, statfs, unlink } from 'node:fs/promises';
+import {
+  copyFile,
+  link,
+  mkdir,
+  readdir,
+  realpath,
+  rename,
+  stat,
+  statfs,
+  unlink,
+  utimes,
+} from 'node:fs/promises';
 import path from 'node:path';
 
 import {
@@ -14,15 +25,61 @@ import { type DatabaseInstance, type Server, servers } from '@aegis/database';
 import { countZipEntries, ZIP32_MAX_BYTES, ZIP32_MAX_ENTRIES } from '../archive/zip-reader';
 import { A2sQueryError } from '../query/a2s-info';
 import type { A2sQueryFn } from '../query/server-query.service';
-import { safeRealpath } from '../server/server-path-safety';
+import { isPathContainedWithin, safeRealpath } from '../server/server-path-safety';
 import { ServiceError } from '../service-error';
-import type { BackgroundTaskRegistry, TaskRunContext } from '../tasks/task-registry.service';
+import {
+  type BackgroundTaskRegistry,
+  type FileTaskKind,
+  LOCK_ERRORS,
+  type TaskRunContext,
+} from '../tasks/task-registry.service';
 
-import { BACKUP_FORMAT_VERSION, verifyBackupArchive, writeBackupArchive } from './backup-archive';
-import { findChangedFile, scanBackupSources } from './backup-sources';
+import {
+  BACKUP_FORMAT_VERSION,
+  type BackupManifest,
+  verifyBackupArchive,
+  writeBackupArchive,
+} from './backup-archive';
+import {
+  damaged,
+  extractRoots,
+  isSafeSegment,
+  readRestorePlan,
+  type RestorePlan,
+} from './backup-restore';
+import {
+  type BackupSources,
+  findChangedFile,
+  readMissionTemplate,
+  scanBackupSources,
+  type ScanOptions,
+  unreadable,
+} from './backup-sources';
+import {
+  applySwap,
+  hasPendingSwap,
+  pendingSafetyBackupId,
+  recoverSwap,
+  removeSwapDir,
+  stagedPath,
+  SwapError,
+  type SwapItem,
+  type SwapOps,
+  syncDirectory,
+} from './file-swap';
 
 const FREE_SPACE_MARGIN_BYTES = 512 * 1024 * 1024;
 const TEMP_FILE_PATTERN = /^\.backup-.*\.tmp$/;
+const STORAGE_FOLDER_PATTERN = /^storage_/i;
+/** `link` error codes where a copy is needed instead. */
+const NO_HARD_LINK_CODES = ['EPERM', 'ENOTSUP', 'ENOSYS', 'EXDEV', 'EMLINK'];
+
+const BLOCK_REASONS: Record<FileTaskKind, string> = {
+  server_backup: 'it is being backed up',
+  server_restore: 'it is being restored',
+  server_wipe: 'its world is being wiped',
+};
+type SafetySuffix = 'pre-restore' | 'pre-wipe';
 
 export interface ServerBackupDeps {
   db: DatabaseInstance['db'];
@@ -35,6 +92,7 @@ export interface ServerBackupDeps {
   /** Test seams. */
   freeBytes?: (dir: string) => Promise<number>;
   maxBytes?: number;
+  swapOps?: SwapOps;
 }
 
 async function freeDiskBytes(dir: string): Promise<number> {
@@ -42,34 +100,113 @@ async function freeDiskBytes(dir: string): Promise<number> {
   return info.bavail * info.bsize;
 }
 
-/** `backup-20261223-101500-123Z.zip` */
-function backupFileName(date: Date): string {
-  return `backup-${date
-    .toISOString()
-    .replace(/[-:]/g, '')
-    .replace('T', '-')
-    .replace('.', '-')}.zip`;
+/** `backup-20261223-101500-123Z.zip`, or with the reason of a safety backup before `.zip`. */
+function backupFileName(date: Date, suffix?: SafetySuffix): string {
+  const stamp = date.toISOString().replace(/[-:]/g, '').replace('T', '-').replace('.', '-');
+  const tail = suffix ? `-${suffix}` : '';
+  return `backup-${stamp}${tail}.zip`;
 }
 
 function createdAtFromName(name: string): string {
   return name.replace(
-    /^backup-(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})(\d{2})-(\d{3})Z\.zip$/,
+    /^backup-(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})(\d{2})-(\d{3})Z.*$/,
     '$1-$2-$3T$4:$5:$6.$7Z',
   );
 }
 
-/** Makes the rename survive a power loss. Windows cannot open a folder for this. */
-async function syncDirectory(dir: string): Promise<void> {
-  if (process.platform === 'win32') return;
-  const handle = await open(dir, 'r');
-  try {
-    await handle.sync();
-  } finally {
-    await handle.close();
+function reasonFromName(name: string): ServerBackupDto['reason'] {
+  if (name.endsWith('-pre-restore.zip')) return 'pre_restore';
+  return name.endsWith('-pre-wipe.zip') ? 'pre_wipe' : 'manual';
+}
+
+function noSpace(): ServiceError {
+  return new ServiceError(
+    422,
+    'SERVER_BACKUP_NO_SPACE',
+    'Not enough free disk space for a backup.',
+  );
+}
+
+/** The `storage_*` folders of a mission, as real paths relative to the install folder. */
+async function storageFolders(installReal: string, mission: string): Promise<string[]> {
+  const toName = (target: string): string =>
+    path.relative(installReal, target).split(path.sep).join('/');
+  const missionReal = await realpath(path.join(installReal, mission)).catch(err => {
+    throw unreadable(mission, err);
+  });
+  if (!isPathContainedWithin(missionReal, installReal, process.platform)) {
+    throw new ServiceError(
+      422,
+      'SERVER_BACKUP_UNSAFE_LINK',
+      `'${mission}' points outside the install folder.`,
+      { params: { path: mission } },
+    );
+  }
+  const entries = await readdir(missionReal, { withFileTypes: true }).catch(err => {
+    throw unreadable(mission, err);
+  });
+  const folders: string[] = [];
+  for (const entry of entries) {
+    if (!STORAGE_FOLDER_PATTERN.test(entry.name)) continue;
+    const name = toName(path.join(missionReal, entry.name));
+    if (entry.isSymbolicLink()) {
+      throw new ServiceError(422, 'SERVER_LINKED_FOLDER', `'${name}' is a link.`, {
+        params: { path: name },
+      });
+    }
+    if (entry.isDirectory()) folders.push(name);
+  }
+  if (folders.length === 0) {
+    throw new ServiceError(422, 'SERVER_WIPE_NOTHING', 'The mission has no storage folder.');
+  }
+  return folders;
+}
+
+/** Names the server file behind a failed unpack, or the backup when the archive failed. */
+function unpackFailurePath(plan: RestorePlan, installReal: string, failed?: string): string {
+  const name = failed ? path.relative(installReal, failed).split(path.sep).join('/') : '..';
+  if (name.startsWith('..') || path.isAbsolute(name)) return path.basename(plan.archivePath);
+  return name.replace(
+    /^\.aegis-swap\/new\/(\d+)/,
+    (staged, index: string) => plan.roots[Number(index)]?.target ?? staged,
+  );
+}
+
+/** Puts the current profile logs into the staged profile folder, so a restore keeps them. */
+async function carryLogs(
+  plan: RestorePlan,
+  installReal: string,
+  sources: BackupSources,
+): Promise<void> {
+  const index = plan.roots.findIndex(root => root.name === plan.manifest.profiles);
+  if (index < 0) return;
+  const prefix = `${sources.profiles}/`;
+  for (const log of sources.excluded) {
+    if (!log.name.startsWith(prefix)) continue;
+    const target = path.join(stagedPath(installReal, index), log.name.slice(prefix.length));
+    try {
+      await mkdir(path.dirname(target), { recursive: true });
+      await unlink(target).catch((err: NodeJS.ErrnoException) => {
+        if (err.code !== 'ENOENT') throw err;
+      });
+      await link(log.path, target).catch(async (err: NodeJS.ErrnoException) => {
+        if (!NO_HARD_LINK_CODES.includes(err.code ?? '')) throw err;
+        await copyFile(log.path, target);
+        const modified = new Date(log.mtimeMs);
+        await utimes(target, modified, modified);
+      });
+    } catch {
+      throw new ServiceError(500, 'SERVER_SWAP_FAILED', `Could not keep '${log.name}'.`, {
+        params: { path: log.name },
+      });
+    }
   }
 }
 
 export class ServerBackupService {
+  /** `serverId/backupId` of the backups a running restore or wipe needs. */
+  private readonly inUse = new Set<string>();
+
   constructor(private readonly deps: ServerBackupDeps) {}
 
   private serverDir(serverId: string): string {
@@ -101,7 +238,7 @@ export class ServerBackupService {
     return new ServiceError(
       409,
       'SERVER_BACKUP_NOT_STOPPED',
-      `"${server.name}" is running. Stop it before backing up.`,
+      `"${server.name}" is running. Stop it before backing up, restoring or wiping it.`,
       { params: { name: server.name } },
     );
   }
@@ -117,16 +254,66 @@ export class ServerBackupService {
     throw this.notStopped(server);
   }
 
-  /** True while a backup reads the files this server uses, also for a record added meanwhile. */
-  isLocked(serverId: string): boolean {
-    const server = this.deps.db.select().from(servers).where(eq(servers.id, serverId)).get();
-    return Boolean(
-      server &&
-      this.relatedServers(server).some(other => this.deps.taskRegistry.isServerBackingUp(other.id)),
+  private find(serverId: string): Server | undefined {
+    return this.deps.db.select().from(servers).where(eq(servers.id, serverId)).get();
+  }
+
+  /**
+   * Why this server's files may not be used or changed now: a running backup, restore or wipe of
+   * them (also for a record added meanwhile), or an unfinished file change.
+   */
+  blocker(serverId: string): ServiceError | null {
+    const server = this.find(serverId);
+    if (!server) return null;
+    for (const other of this.relatedServers(server)) {
+      const kind = this.deps.taskRegistry.lockingKind(other.id);
+      if (!kind) continue;
+      return new ServiceError(
+        409,
+        LOCK_ERRORS[kind].code,
+        `"${server.name}" cannot be changed while ${BLOCK_REASONS[kind]}.`,
+        { params: { name: server.name } },
+      );
+    }
+    if (!hasPendingSwap(server.installPath)) return null;
+    const backup = pendingSafetyBackupId(server.installPath) ?? '-';
+    return new ServiceError(
+      409,
+      'SERVER_SWAP_INCOMPLETE',
+      `A file change on "${server.name}" is unfinished. Safety backup: ${backup}.`,
+      { params: { name: server.name, backup } },
     );
   }
 
-  async create(server: Server): Promise<BackgroundTaskDto> {
+  /** Finishes or undoes file changes a stopped or crashed Aegis left behind. */
+  async recoverSwaps(): Promise<void> {
+    const installs = new Set<string>();
+    let records: Server[] = [];
+    try {
+      records = this.deps.db.select().from(servers).all();
+    } catch (err) {
+      // The app still starts, to report its health. A pending change keeps its server blocked.
+      this.deps.logger.warn({ err }, 'Could not look for unfinished file changes');
+    }
+    for (const server of records) {
+      if (!hasPendingSwap(server.installPath)) continue;
+      const real = safeRealpath(server.installPath);
+      if (real) installs.add(real);
+    }
+    for (const install of installs) {
+      await recoverSwap(install, this.deps.swapOps).catch((err: unknown) =>
+        this.deps.logger.warn({ err }, 'Could not recover an unfinished file change'),
+      );
+    }
+  }
+
+  /** Checks that the server is idle, then registers the task that locks its files. */
+  private async startExclusive<T>(
+    server: Server,
+    kind: FileTaskKind,
+    prepare: (current: Server) => Promise<T>,
+    run: (current: Server, ctx: TaskRunContext, prepared: T) => Promise<string>,
+  ): Promise<BackgroundTaskDto> {
     this.assertStopped(this.relatedServers(server));
     // Records an edited serverDZ.cfg first, so the current query port is the one probed.
     for (const other of this.relatedServers(server)) {
@@ -135,25 +322,254 @@ export class ServerBackupService {
     for (const other of this.relatedServers(server)) {
       await this.assertNotAnswering(other);
     }
+    const probed = this.find(server.id);
+    if (!probed) {
+      throw new ServiceError(404, 'SERVER_NOT_FOUND', 'Server not found.');
+    }
+    const blocked = this.blocker(server.id);
+    if (blocked) throw blocked;
+    const prepared = await prepare(probed);
+
     // Read again with no await before the lock, so a start cannot slip in between.
     const current = this.relatedServers(server);
     this.assertStopped(current);
-    const fresh = this.deps.db.select().from(servers).where(eq(servers.id, server.id)).get();
+    const late = this.blocker(server.id);
+    if (late) throw late;
+    const fresh = this.find(server.id);
     if (!fresh) {
       throw new ServiceError(404, 'SERVER_NOT_FOUND', 'Server not found.');
     }
 
+    const label = { server_backup: 'Backup', server_restore: 'Restore', server_wipe: 'Wipe' }[kind];
     return this.deps.taskRegistry.startBackupTask({
+      kind,
       serverId: fresh.id,
+      serverName: fresh.name,
       lockedServerIds: current.map(other => other.id),
-      label: `Backup ${fresh.name}`,
-      run: ctx => this.run(fresh, ctx),
+      label: `${label} ${fresh.name}`,
+      run: ctx => run(fresh, ctx, prepared),
     });
   }
 
-  private async run(server: Server, ctx: TaskRunContext): Promise<string> {
+  async create(server: Server): Promise<BackgroundTaskDto> {
+    return this.startExclusive(
+      server,
+      'server_backup',
+      async () => undefined,
+      async (fresh, ctx) => {
+        const { manifest } = await this.writeBackup(fresh, ctx, { commit: () => ctx.commit() });
+        return `Backed up ${manifest.files.length} files of "${fresh.name}".`;
+      },
+    );
+  }
+
+  async restore(server: Server, backupId: string): Promise<BackgroundTaskDto> {
+    return this.startExclusive(
+      server,
+      'server_restore',
+      async current => {
+        if (!SERVER_BACKUP_ID_REGEX.test(backupId)) {
+          throw new ServiceError(404, 'SERVER_BACKUP_NOT_FOUND', 'Backup not found.');
+        }
+        return readRestorePlan(path.join(this.serverDir(current.id), backupId), current);
+      },
+      (fresh, ctx, plan) => this.runRestore(fresh, ctx, backupId, plan),
+    );
+  }
+
+  async wipe(server: Server): Promise<BackgroundTaskDto> {
+    return this.startExclusive(
+      server,
+      'server_wipe',
+      async current => {
+        const installReal = await realpath(current.installPath).catch(err => {
+          throw unreadable(current.installPath, err);
+        });
+        const template = readMissionTemplate(installReal, process.platform);
+        if (!isSafeSegment(template, process.platform)) {
+          throw unreadable('serverDZ.cfg', new Error('It names no mission template.'));
+        }
+        await storageFolders(installReal, `mpmissions/${template}`);
+      },
+      (fresh, ctx) => this.runWipe(fresh, ctx),
+    );
+  }
+
+  private async runRestore(
+    server: Server,
+    ctx: TaskRunContext,
+    backupId: string,
+    plan: RestorePlan,
+  ): Promise<string> {
+    const protectedId = `${server.id}/${backupId}`;
+    this.inUse.add(protectedId);
+    const installReal = await realpath(server.installPath).catch(err => {
+      this.inUse.delete(protectedId);
+      throw unreadable(server.installPath, err);
+    });
+    let safetyId: string | undefined;
+    let swapping = false;
+    try {
+      await this.unpack(plan, installReal, ctx);
+      const safety = await this.writeBackup(server, ctx, {
+        suffix: 'pre-restore',
+        scanOptions: { extraMissions: plan.manifest.missions, allowMissing: true },
+      });
+      safetyId = safety.id;
+      await carryLogs(plan, installReal, safety.sources);
+      // A late cancel must still remove the unpacked copy: no await from here to the swap.
+      ctx.signal.throwIfAborted();
+      swapping = true;
+      await this.swap(server, ctx, {
+        installReal,
+        items: plan.roots,
+        safetyBackupId: safety.id,
+        phase: 'replacing',
+      });
+    } finally {
+      // Once the swap has begun, only its recovery may remove the swap folder.
+      if (!swapping) {
+        await removeSwapDir(installReal).catch((err: unknown) =>
+          this.deps.logger.warn({ err }, 'Could not remove the unpacked backup'),
+        );
+      }
+      this.inUse.delete(protectedId);
+      if (safetyId) this.inUse.delete(`${server.id}/${safetyId}`);
+    }
+    this.syncAfterRestore(server, plan.manifest);
+    return `Restored "${server.name}".`;
+  }
+
+  private async unpack(plan: RestorePlan, installReal: string, ctx: TaskRunContext): Promise<void> {
+    ctx.updateProgress({ phase: 'unpacking', percent: 0 });
+    const totalBytes = plan.manifest.files.reduce((sum, file) => sum + file.size, 0);
+    if (totalBytes > ZIP32_MAX_BYTES) throw damaged();
+    const freeBytes = await (this.deps.freeBytes ?? freeDiskBytes)(installReal);
+    if (freeBytes < totalBytes + FREE_SPACE_MARGIN_BYTES) throw noSpace();
+    let done = 0;
+    try {
+      await extractRoots(plan, installReal, ctx.signal, bytes => {
+        done += bytes;
+        ctx.updateProgress({
+          percent: Math.min(99, Math.floor((done * 100) / Math.max(1, totalBytes))),
+        });
+      });
+    } catch (err) {
+      if (ctx.signal.aborted || err instanceof ServiceError) throw err;
+      if ((err as NodeJS.ErrnoException).code === 'ENOSPC') throw noSpace();
+      throw new ServiceError(500, 'SERVER_SWAP_FAILED', 'Could not unpack the backup.', {
+        params: {
+          path: unpackFailurePath(plan, installReal, (err as NodeJS.ErrnoException).path),
+        },
+      });
+    }
+  }
+
+  private async runWipe(server: Server, ctx: TaskRunContext): Promise<string> {
+    const installReal = await realpath(server.installPath);
+    const safety = await this.writeBackup(server, ctx, { suffix: 'pre-wipe' });
+    try {
+      // Listed again, from the mission the safety backup holds.
+      const items = (await storageFolders(installReal, safety.manifest.mission)).map(target => ({
+        target,
+        staged: false,
+      }));
+      await this.swap(server, ctx, {
+        installReal,
+        items,
+        safetyBackupId: safety.id,
+        phase: 'deleting',
+      });
+    } finally {
+      this.inUse.delete(`${server.id}/${safety.id}`);
+    }
+    return `Wiped the world of "${server.name}".`;
+  }
+
+  /** The point of no return: from here the task cannot be cancelled. */
+  private async swap(
+    server: Server,
+    ctx: TaskRunContext,
+    {
+      installReal,
+      items,
+      safetyBackupId,
+      phase,
+    }: {
+      installReal: string;
+      items: readonly SwapItem[];
+      safetyBackupId: string;
+      phase: 'replacing' | 'deleting';
+    },
+  ): Promise<void> {
+    ctx.signal.throwIfAborted();
+    ctx.commit();
+    ctx.updateProgress({ phase, percent: null });
+    try {
+      const leftover = await applySwap(
+        installReal,
+        items.map(({ target, staged }) => ({ target, staged })),
+        safetyBackupId,
+        this.deps.swapOps,
+      );
+      if (leftover) {
+        this.deps.logger.warn(
+          { err: leftover },
+          'Could not remove the swap folder; the server stays blocked until Aegis restarts',
+        );
+      }
+    } catch (err) {
+      if (!(err instanceof SwapError)) throw err;
+      this.deps.logger.warn({ err }, 'Could not change the server files');
+      if (err.rolledBack) {
+        throw new ServiceError(500, 'SERVER_SWAP_FAILED', err.message, {
+          params: { path: err.path },
+        });
+      }
+      throw new ServiceError(
+        500,
+        'SERVER_SWAP_INCOMPLETE',
+        `A file change on "${server.name}" is unfinished. Safety backup: ${safetyBackupId}.`,
+        { params: { name: server.name, backup: safetyBackupId } },
+      );
+    }
+  }
+
+  /** The files are already in place, so a failure here is only logged. */
+  private syncAfterRestore(server: Server, manifest: BackupManifest): void {
+    for (const other of this.relatedServers(server)) {
+      try {
+        const missionPath = manifest.mission;
+        if (missionPath && other.missionPath.replace(/\\/g, '/') !== missionPath) {
+          this.deps.db
+            .update(servers)
+            .set({ missionPath, updatedAt: new Date() })
+            .where(eq(servers.id, other.id))
+            .run();
+        }
+        this.deps.configSync.recordExternalChange(this.find(other.id) ?? other);
+      } catch (err) {
+        this.deps.logger.warn({ err }, 'Could not record the restored server settings');
+      }
+    }
+  }
+
+  /**
+   * Writes and verifies one archive of the server's files. `commit` is called right before the
+   * archive gets its final name, when nothing else follows it. A safety backup is protected from
+   * deletion until the caller releases it.
+   */
+  private async writeBackup(
+    server: Server,
+    ctx: TaskRunContext,
+    {
+      suffix,
+      scanOptions,
+      commit,
+    }: { suffix?: SafetySuffix; scanOptions?: ScanOptions; commit?: () => void },
+  ): Promise<{ id: string; manifest: BackupManifest; sources: BackupSources }> {
     ctx.updateProgress({ phase: 'scanning', percent: 0 });
-    const sources = await scanBackupSources(server);
+    const sources = await scanBackupSources(server, process.platform, scanOptions);
     const totalBytes = sources.files.reduce((sum, file) => sum + file.size, 0);
     const maxBytes = this.deps.maxBytes ?? ZIP32_MAX_BYTES;
     // One entry is the manifest.
@@ -168,13 +584,7 @@ export class ServerBackupService {
     const dir = this.serverDir(server.id);
     await mkdir(dir, { recursive: true, mode: 0o700 });
     const freeBytes = await (this.deps.freeBytes ?? freeDiskBytes)(dir);
-    if (freeBytes < totalBytes + FREE_SPACE_MARGIN_BYTES) {
-      throw new ServiceError(
-        422,
-        'SERVER_BACKUP_NO_SPACE',
-        'Not enough free disk space for a backup.',
-      );
-    }
+    if (freeBytes < totalBytes + FREE_SPACE_MARGIN_BYTES) throw noSpace();
 
     // Writing and reading back each count as half of the work.
     let done = 0;
@@ -191,7 +601,8 @@ export class ServerBackupService {
     });
 
     const createdAt = new Date();
-    const fileName = backupFileName(createdAt);
+    const fileName = backupFileName(createdAt, suffix);
+    if (suffix) this.inUse.add(`${server.id}/${fileName}`);
     const tmpPath = path.join(dir, `.${fileName}.${crypto.randomBytes(6).toString('hex')}.tmp`);
     try {
       ctx.updateProgress({ phase: 'archiving' });
@@ -209,7 +620,10 @@ export class ServerBackupService {
       ctx.updateProgress({ phase: 'verifying' });
       await verifyBackupArchive(tmpPath, manifest, step('verifying'));
 
-      const changedFile = findChangedFile(sources, await scanBackupSources(server));
+      const changedFile = findChangedFile(
+        sources,
+        await scanBackupSources(server, process.platform, scanOptions),
+      );
       if (changedFile) {
         throw new ServiceError(
           409,
@@ -219,10 +633,13 @@ export class ServerBackupService {
         );
       }
       ctx.signal.throwIfAborted();
-      ctx.commit();
+      commit?.();
       await rename(tmpPath, path.join(dir, fileName));
       await syncDirectory(dir);
-      return `Backed up ${manifest.files.length} files of "${server.name}".`;
+      return { id: fileName, manifest, sources };
+    } catch (err) {
+      this.inUse.delete(`${server.id}/${fileName}`);
+      throw err;
     } finally {
       // After a successful rename there is nothing left to remove.
       await unlink(tmpPath).catch(() => undefined);
@@ -254,6 +671,7 @@ export class ServerBackupService {
         createdAt: createdAtFromName(name),
         sizeBytes: info.size,
         fileCount: entries === null ? null : Math.max(0, entries - 1),
+        reason: reasonFromName(name),
       });
     }
     return backups;
@@ -263,10 +681,17 @@ export class ServerBackupService {
   async remove(serverId: string, ids: readonly string[]): Promise<number> {
     const dir = this.serverDir(serverId);
     const failed: string[] = [];
+    const kept: string[] = [];
+    const server = this.find(serverId);
+    const pending = server ? pendingSafetyBackupId(server.installPath) : null;
     let deleted = 0;
     for (const id of new Set(ids)) {
       // The id becomes a path: only a backup file name may pass.
       if (!SERVER_BACKUP_ID_REGEX.test(id)) continue;
+      if (id === pending || this.inUse.has(`${serverId}/${id}`)) {
+        kept.push(id);
+        continue;
+      }
       try {
         await unlink(path.join(dir, id));
         deleted += 1;
@@ -282,6 +707,14 @@ export class ServerBackupService {
         'SERVER_BACKUP_DELETE_FAILED',
         `Could not delete ${failed.join(', ')}.`,
         { params: { name: failed.join(', ') } },
+      );
+    }
+    if (kept.length > 0) {
+      throw new ServiceError(
+        409,
+        'SERVER_BACKUP_IN_USE',
+        `${kept.join(', ')} is needed by a file change and was not deleted.`,
+        { params: { name: kept.join(', ') } },
       );
     }
     return deleted;
