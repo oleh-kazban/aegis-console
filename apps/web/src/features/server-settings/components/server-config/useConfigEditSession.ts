@@ -9,7 +9,7 @@ import type {
   ServerDzConfigResponseDto,
   ServerDzProjectionDto,
 } from '@aegis/api-contracts';
-import { i18n, notifyApiError, notifySuccess, serverQueryKeys } from '@aegis/web/core';
+import { i18n, notifyApiError, notifySuccess, randomUuid, serverQueryKeys } from '@aegis/web/core';
 
 import { serverConfigQueries, serverConfigQueryKeys } from './server-config.queries';
 import type {
@@ -61,7 +61,7 @@ function hasProjectionMismatch(
 
 export function useConfigEditSession({ serverId, serverName }: UseConfigEditSessionOptions) {
   const queryClient = useQueryClient();
-  const [sessionToken, setSessionToken] = useState(() => crypto.randomUUID());
+  const [sessionToken, setSessionToken] = useState(randomUuid);
   const sessionTokenRef = useRef(sessionToken);
   const [session, setSession] = useState<ConfigEditSession>({ status: 'idle' });
   const [conflictStep, setConflictStep] = useState<SaveConflictStep>('none');
@@ -238,7 +238,7 @@ export function useConfigEditSession({ serverId, serverName }: UseConfigEditSess
       if (session.status === 'editing') {
         return false;
       }
-      const nextToken = crypto.randomUUID();
+      const nextToken = randomUuid();
       sessionTokenRef.current = nextToken;
       setSessionToken(nextToken);
       setSession({ status: 'acquiring' });
