@@ -44,9 +44,9 @@ In delivery order. Items in one row can run together.
 | Unattended running | `DSM-00417` start with Aegis, `00418` restart after a crash           |
 | Audit              | `DSM-00422`, `00423`                                                  |
 | Backups            | `DSM-00216` download, `00220` keep the last N, `00244` before restart |
-| Server and Steam   | `DSM-00362`, `00402`, `00341`, `00346`, `00420`, `00421`              |
+| Server and Steam   | `DSM-00362`, `00402`, `00341`, `00346`, `00420`, `00421`, `00425`     |
 | Players            | `DSM-00196` broadcast                                                 |
-| Polish             | `DSM-00403`, `00360`, `00419`                                         |
+| Polish             | `DSM-00403`, `00360`, `00419`, `00424`                                |
 
 Also before the release: the runtime dependency updates.
 

@@ -2,7 +2,7 @@
 
 > **Project Acronym:** `DSM`
 > **Last Updated:** `2026-12-27`
-> **Next Available ID:** `DSM-00424`
+> **Next Available ID:** `DSM-00426`
 
 ---
 
@@ -260,6 +260,8 @@
 | `DSM-00421` | A server closed outside Aegis does not read as crashed                                   | `Bug`   | `P1 (High)`     | `BACKLOG`   | `None`                                                          |
 | `DSM-00422` | Record administrative actions                                                            | `Story` | `P1 (High)`     | `BACKLOG`   | `None`                                                          |
 | `DSM-00423` | Show the audit log                                                                       | `Story` | `P1 (High)`     | `BACKLOG`   | `DSM-00422`                                                     |
+| `DSM-00424` | Show password strength on the root setup screen                                          | `Task`  | `P1 (High)`     | `BACKLOG`   | `None`                                                          |
+| `DSM-00425` | The "Invalid Config Path" message hides the real cause                                   | `Bug`   | `P1 (High)`     | `BACKLOG`   | `None`                                                          |
 
 ---
 
@@ -4218,3 +4220,31 @@
   - **Excluded / Deferred**: Export.
 
 ---
+
+### [DSM-00424] Show password strength on the root setup screen
+
+- **Priority**: `P1 (High)`
+- **Type**: `Task`
+- **Status**: `BACKLOG`
+- **Parent**: `None`
+- **Depends On**: `None`
+- **High-Level Requirements**:
+  The setup screen shows the same password strength check as the profile password form. The other screens that set a password (`DSM-00404`, `DSM-00405`, `DSM-00407`) use it too.
+- **Scope Boundaries**:
+  - **Included**: Sharing the profile strength bar so both features can use it, the setup screen, tests, a browser check.
+  - **Excluded / Deferred**: Changing the password rules.
+
+---
+
+### [DSM-00425] The "Invalid Config Path" message hides the real cause
+
+- **Priority**: `P1 (High)`
+- **Type**: `Bug`
+- **Status**: `BACKLOG`
+- **Parent**: `None`
+- **Depends On**: `None`
+- **High-Level Requirements**:
+  Seen on the Mods page of a server whose install folder does not exist: the toast says that configuration paths failed containment checks or point to a symlink. The server sends the specific reason with `CONFIG_PATH_INVALID`, and the web app drops it. The operator sees what is wrong and can reach Server settings to fix it, in every language.
+- **Scope Boundaries**:
+  - **Included**: The message for each cause behind `CONFIG_PATH_INVALID`, the link to Server settings, tests, a browser check.
+  - **Excluded / Deferred**: Changing which paths are accepted.

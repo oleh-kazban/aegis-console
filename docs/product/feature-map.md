@@ -96,7 +96,7 @@ This map answers one question: what works today, and what does not. Statuses com
 
 ## Totals
 
-The backlog holds 250 items: 135 `DONE`, 3 `TODO`, 1 `CANCELLED`, and 111 `BACKLOG`. Several epics and stories that are built, such as the log pages, are still marked `BACKLOG` there.
+The backlog holds 252 items: 136 `DONE`, 3 `TODO`, 1 `CANCELLED`, and 112 `BACKLOG`. Several epics and stories that are built, such as the log pages, are still marked `BACKLOG` there.
 
 ## Open questions
 
