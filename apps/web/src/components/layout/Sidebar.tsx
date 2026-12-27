@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef } from 'react';
+import { useContext, useEffect, useId, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { useQuery } from '@tanstack/react-query';
@@ -18,6 +18,7 @@ import {
 // Direct path: keeps the mocks of the core barrel working.
 import { EDITION } from '../../core/edition';
 import { hasModules, moduleMenuItems } from '../../core/modules/module-registry';
+import { AuthContext } from '../../features/auth/auth.context';
 
 import { Logo } from './Logo';
 import { ServerSelector } from './ServerSelector';
@@ -187,6 +188,7 @@ export function Sidebar() {
   const { isMobileSidebarOpen, closeMobileSidebar } = useLayoutStore();
   const { activeServer, isLoading, error } = useActiveServer();
   const { scope, sections } = useNavigationContext();
+  const isRoot = useContext(AuthContext)?.user?.role === 'root';
 
   const location = useLocation();
   const pathname = location?.pathname;
@@ -271,6 +273,7 @@ export function Sidebar() {
         : section.items
             .filter(item => !item.featureFlag || isEnabled(item.featureFlag))
             .filter(item => item.to !== '/settings/modules' || hasModules())
+            .filter(item => !item.rootOnly || isRoot)
             .map(item => ({ ...item, label: t(item.label) }));
     const items = [...coreItems, ...moduleItems.filter(item => item.section === section.id)];
     return items.length > 0 ? [{ id: section.id, items }] : [];

@@ -902,4 +902,21 @@ describe('AuthProvider & useAuth', () => {
       expectHistoryGone();
     });
   });
+
+  it('keeps the temporary-password flag of a sign-in and skips the profile (AC-8)', async () => {
+    const profile = vi.spyOn(apiClient.profile, 'get');
+    vi.spyOn(apiClient.auth, 'login').mockResolvedValue({
+      accessToken: 'a',
+      refreshToken: 'r',
+      expiresIn: 900,
+      user: { id: 'u1', username: 'helper', role: 'admin', mustChangePassword: true },
+    });
+    const { result } = renderHook(() => useAuth(), { wrapper: AuthProvider });
+
+    await act(() => result.current.login({ usernameOrEmail: 'helper', password: 'x' }));
+
+    expect(result.current.user?.mustChangePassword).toBe(true);
+    expect(authStorage.get()?.mustChangePassword).toBe(true);
+    expect(profile).not.toHaveBeenCalled();
+  });
 });

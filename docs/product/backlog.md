@@ -3929,7 +3929,7 @@
 
 - **Priority**: `P0 (Critical)`
 - **Type**: `Story`
-- **Status**: `BACKLOG`
+- **Status**: `DONE`
 - **Parent**: `None`
 - **Depends On**: `None`
 - **High-Level Requirements**:
@@ -3944,7 +3944,7 @@
 
 - **Priority**: `P0 (Critical)`
 - **Type**: `Story`
-- **Status**: `BACKLOG`
+- **Status**: `DONE`
 - **Parent**: `None`
 - **Depends On**: `DSM-00404`
 - **High-Level Requirements**:
@@ -3959,7 +3959,7 @@
 
 - **Priority**: `P0 (Critical)`
 - **Type**: `Story`
-- **Status**: `BACKLOG`
+- **Status**: `DONE`
 - **Parent**: `None`
 - **Depends On**: `DSM-00404`
 - **High-Level Requirements**:
@@ -3974,11 +3974,11 @@
 
 - **Priority**: `P0 (Critical)`
 - **Type**: `Story`
-- **Status**: `BACKLOG`
+- **Status**: `DONE`
 - **Parent**: `None`
 - **Depends On**: `DSM-00405`
 - **High-Level Requirements**:
-  Root sets a new temporary password for an admin. The admin's sessions end, and they change the password at the next sign-in. Root can also revoke an admin's sessions without a reset.
+  Root sets a new temporary password for an admin. The admin's sessions end, and they change the password at the next sign-in. Root can also revoke an admin's sessions without a reset: all of them, or one from the list of that admin's sessions.
 - **Scope Boundaries**:
   - **Included**: Routes, page actions, tests.
   - **Excluded / Deferred**: Recovery of the root password (`DSM-00275`).
@@ -3989,11 +3989,11 @@
 
 - **Priority**: `P0 (Critical)`
 - **Type**: `Story`
-- **Status**: `BACKLOG`
+- **Status**: `DONE`
 - **Parent**: `None`
 - **Depends On**: `DSM-00404`
 - **High-Level Requirements**:
-  Root deletes an admin after a confirmation. Their sessions end. Root cannot be deleted. Audit records keep the username.
+  Root deletes an admin after a confirmation. Their sessions end. Root cannot be deleted. The rule that audit records keep the username belongs to `DSM-00422`.
 - **Scope Boundaries**:
   - **Included**: Route, confirmation, tests.
   - **Excluded / Deferred**: Root transfer.
@@ -4203,7 +4203,7 @@
 - **Parent**: `None`
 - **Depends On**: `None`
 - **High-Level Requirements**:
-  Aegis stores who did what, to which server and when: lifecycle actions, configuration saves, mod changes, backups, restore, wipe, kicks, bans and operator changes. No secrets are stored.
+  Aegis stores who did what, to which server and when: lifecycle actions, configuration saves, mod changes, backups, restore, wipe, kicks, bans and operator changes. Records store the username as text, so they keep it after the account is deleted. No secrets are stored.
 - **Scope Boundaries**:
   - **Included**: Migration, recording, retention, tests.
   - **Excluded / Deferred**: Export, tamper evidence.

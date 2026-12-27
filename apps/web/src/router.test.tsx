@@ -128,7 +128,7 @@ describe('Router Topology & Navigation', () => {
     expect(await screen.findByRole('heading', { name: title })).toBeInTheDocument();
   });
 
-  it('renders /settings/operators and /settings/steam for authenticated operators', async () => {
+  it('renders /settings/operators for root and /settings/steam for operators', async () => {
     vi.spyOn(apiClient.steam, 'getSettings').mockResolvedValueOnce({
       id: 'default',
       steamCmdPath: 'C:\\steamcmd\\steamcmd.exe',
@@ -147,7 +147,11 @@ describe('Router Topology & Navigation', () => {
       updatedAt: new Date().toISOString(),
     });
 
-    const operatorsView = renderRoute('/settings/operators', mockAdminAuth);
+    vi.spyOn(apiClient.operators, 'list').mockResolvedValue({ operators: [] });
+    const operatorsView = renderRoute('/settings/operators', {
+      ...mockAdminAuth,
+      user: { id: 'usr-root', username: 'owner', email: '', role: 'root' },
+    });
     await waitFor(() => {
       expect(screen.getByRole('heading', { name: 'Console Operators' })).toBeInTheDocument();
     });
@@ -157,6 +161,50 @@ describe('Router Topology & Navigation', () => {
     await waitFor(() => {
       expect(screen.getByRole('heading', { name: 'Steam CMD & Workshop' })).toBeInTheDocument();
     });
+  });
+
+  it('sends an admin from /settings/operators to the dashboard (AC-2)', async () => {
+    const list = vi.spyOn(apiClient.operators, 'list');
+    const { history } = renderRoute('/settings/operators', mockAdminAuth);
+
+    expect(await screen.findByRole('heading', { name: 'Dashboard' })).toBeInTheDocument();
+    expect(history.location.pathname).toBe('/dashboard');
+    expect(list).not.toHaveBeenCalled();
+  });
+
+  const flaggedAuth = {
+    ...mockAdminAuth,
+    user: {
+      id: 'usr-new',
+      username: 'helper',
+      email: '',
+      role: 'admin' as const,
+      mustChangePassword: true,
+    },
+  };
+
+  it.each(['/', '/dashboard', '/profile', '/settings/operators', '/sign-in', '/setup', '/nope'])(
+    'keeps a temporary password on the change screen from %s (AC-8)',
+    async path => {
+      const profile = vi.spyOn(apiClient.profile, 'get');
+      const { history } = renderRoute(path, flaggedAuth);
+
+      expect(
+        await screen.findByRole('heading', { level: 2, name: 'Set your own password' }),
+      ).toBeInTheDocument();
+      expect(history.location.pathname).toBe('/change-password');
+      expect(screen.queryByRole('navigation')).not.toBeInTheDocument();
+      expect(profile).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([
+    ['an unflagged user', mockAdminAuth, '/dashboard'],
+    ['a signed-out visitor', mockGuestAuth, '/sign-in'],
+  ])('moves %s away from /change-password', async (_name, auth, target) => {
+    const { history } = renderRoute('/change-password', auth);
+
+    await waitFor(() => expect(history.location.pathname).toBe(target));
   });
 
   it('redirects /logs index route to /logs/rpt', async () => {
@@ -216,7 +264,12 @@ describe('Router Topology & Navigation', () => {
       'titles %s with its breadcrumb label and the active server',
       async (path, label) => {
         vi.spyOn(apiClient.servers, 'list').mockResolvedValue([server]);
-        renderRoute(path, mockAdminAuth);
+        // The operators page opens for root only.
+        const root = { id: 'usr-root', username: 'owner', email: '', role: 'root' as const };
+        renderRoute(
+          path,
+          path === '/settings/operators' ? { ...mockAdminAuth, user: root } : mockAdminAuth,
+        );
 
         // ROUTE_BREADCRUMBS holds dictionary keys; the title shows the English text.
         const text = i18n.t(label);

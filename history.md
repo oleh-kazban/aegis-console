@@ -72,6 +72,91 @@ Static serving with caching headers, path safety, tests.
 
 ---
 
+## [DSM-00408] Root deletes an admin
+
+- **Type**: `Story`
+- **Priority**: `P0 (Critical)`
+- **Status**: `DONE`
+- **Dependencies**: `DSM-00404`
+
+### Summary
+
+Root deletes an admin after a confirmation. Their sessions end. Root cannot be deleted. The rule that audit records keep the username belongs to `DSM-00422`.
+
+### Delivered Capabilities
+
+Route, confirmation, tests.
+
+---
+
+## [DSM-00407] Root resets an admin's password
+
+- **Type**: `Story`
+- **Priority**: `P0 (Critical)`
+- **Status**: `DONE`
+- **Dependencies**: `DSM-00405`
+
+### Summary
+
+Root sets a new temporary password for an admin. The admin's sessions end, and they change the password at the next sign-in. Root can also revoke an admin's sessions without a reset: all of them, or one from the list of that admin's sessions.
+
+### Delivered Capabilities
+
+Routes, page actions, tests.
+
+---
+
+## [DSM-00406] Root disables and enables an admin
+
+- **Type**: `Story`
+- **Priority**: `P0 (Critical)`
+- **Status**: `DONE`
+- **Dependencies**: `DSM-00404`
+
+### Summary
+
+A disabled admin cannot sign in, and disabling ends their sessions and open event streams at once. Root enables the account again.
+
+### Delivered Capabilities
+
+Migration, routes, sign-in check, page actions, tests.
+
+---
+
+## [DSM-00405] An admin changes the temporary password at first sign-in
+
+- **Type**: `Story`
+- **Priority**: `P0 (Critical)`
+- **Status**: `DONE`
+- **Dependencies**: `DSM-00404`
+
+### Summary
+
+An admin with a temporary password can do nothing else until they set their own. The server enforces it, not only the page.
+
+### Delivered Capabilities
+
+A stored flag (migration), server enforcement, the change screen, tests.
+
+---
+
+## [DSM-00404] Root lists operators and creates an admin
+
+- **Type**: `Story`
+- **Priority**: `P0 (Critical)`
+- **Status**: `DONE`
+- **Dependencies**: `None`
+
+### Summary
+
+On `/settings/operators` root sees all operators and creates an admin with a temporary password. Usernames are unique ignoring case. Only root sees the page and can call its routes.
+
+### Delivered Capabilities
+
+Contracts, client, routes guarded by the root check, page, tests, a browser check.
+
+---
+
 ## [DSM-00400] Community edition cleanup
 
 - **Type**: `Task`

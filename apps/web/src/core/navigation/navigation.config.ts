@@ -111,6 +111,8 @@ export interface NavigationItemConfig {
   featureFlag?: keyof ModuleFlags;
   /** Inert while no server is active, because the page works on one server. */
   requiresServer?: boolean;
+  /** Shown to the root account only. */
+  rootOnly?: boolean;
 }
 
 export type NavigationSectionId = keyof TranslationCatalog['shell']['navSections'];
@@ -220,6 +222,7 @@ export const APPLIANCE_NAVIGATION_SECTIONS: NavigationSectionConfig[] = [
         to: '/settings/operators',
         label: ROUTE_BREADCRUMBS['/settings/operators'],
         icon: UserCheck,
+        rootOnly: true,
       },
       {
         to: '/audit',

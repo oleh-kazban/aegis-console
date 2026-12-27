@@ -9,6 +9,7 @@ export * from './lib/log-retention.contract';
 export * from './lib/log-severity';
 export * from './lib/mod.contract';
 export * from './lib/module.contract';
+export * from './lib/operators.contract';
 export * from './lib/path-rules';
 export * from './lib/player-messages';
 export * from './lib/players.contract';

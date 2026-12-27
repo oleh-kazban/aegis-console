@@ -5,21 +5,16 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { apiClient } from '@aegis/api-client';
+import { sessionsQueryKeys, useChangePasswordMutation } from '@aegis/web/core';
 
 import * as authModule from '../../auth';
 
 import {
-  useChangePasswordMutation,
   useRevokeOtherSessionsMutation,
   useRevokeSessionMutation,
   useUpdateProfileMutation,
 } from './profile.mutations';
-import {
-  profileQueryKeys,
-  sessionsQueryKeys,
-  useProfileQuery,
-  useSessionsQuery,
-} from './profile.queries';
+import { profileQueryKeys, useProfileQuery, useSessionsQuery } from './profile.queries';
 
 describe('Profile Queries & Mutations', () => {
   let queryClient: QueryClient;

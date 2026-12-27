@@ -23,6 +23,7 @@ export const validationUkUA = {
   AUTH_PASSWORD_MISMATCH: 'Поточний пароль неправильний.',
   AUTH_USERNAME_TAKEN: 'Це ім’я користувача вже зайняте',
   AUTH_EMAIL_TAKEN: 'Ця електронна пошта вже використовується іншим обліковим записом',
+  AUTH_PASSWORD_UNCHANGED: 'Новий пароль має відрізнятися від тимчасового',
   RESTART_SCHEDULE_TIME_CONFLICT: 'Перезапуск о {{timeOfDay}} уже заплановано.',
 };
 

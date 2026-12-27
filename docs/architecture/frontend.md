@@ -26,13 +26,13 @@ When the signed-in user changes, the app calls `router.invalidate()`, so route g
 
 ## 2. Source layout
 
-| Folder        | Content                                                                                                                                      |
-| :------------ | :------------------------------------------------------------------------------------------------------------------------------------------- |
-| `components/` | App-level components: `layout/` (shell, header, sidebar, footer, placeholder, error fallbacks) and `forms/`                                  |
-| `core/`       | Infrastructure shared by features, see section 3                                                                                             |
-| `features/`   | One slice per product area: `auth`, `dashboard`, `faq`, `flavor-text`, `maintenance`, `mods`, `profile`, `server-settings`, `steam`, `theme` |
-| `router.tsx`  | The route tree                                                                                                                               |
-| `styles/`     | `theme.css`, fonts and animations                                                                                                            |
+| Folder        | Content                                                                                                                                                   |
+| :------------ | :-------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `components/` | App-level components: `layout/` (shell, header, sidebar, footer, placeholder, error fallbacks), `forms/` and `sessions/`                                  |
+| `core/`       | Infrastructure shared by features, see section 3                                                                                                          |
+| `features/`   | One slice per product area: `auth`, `dashboard`, `faq`, `flavor-text`, `maintenance`, `mods`, `operators`, `profile`, `server-settings`, `steam`, `theme` |
+| `router.tsx`  | The route tree                                                                                                                                            |
+| `styles/`     | `theme.css`, fonts and animations                                                                                                                         |
 
 Imports use the aliases `@aegis/web/core` and `@aegis/web/components`. A feature does not import another feature's internals. One accepted exception: `dashboard` uses the lifecycle hooks, the stop dialog and `useNow` that `maintenance` exports through its `index.ts` (TD-WEB-023).
 
@@ -42,6 +42,7 @@ The dashboard header pictures are static files in `public/assets/images/hero/`: 
 
 | Module               | Purpose                                                                                                      |
 | :------------------- | :----------------------------------------------------------------------------------------------------------- |
+| `core/account`       | The operator's own session query keys and the password change mutation                                       |
 | `core/query`         | The query client (30 s stale time, one retry, no refetch on window focus) and the global query error handler |
 | `core/server`        | Server queries and keys, and `useActiveServer`                                                               |
 | `core/server-status` | Display helpers for the server status                                                                        |
@@ -69,15 +70,17 @@ Routing is code-based with TanStack Router (`router.tsx`). The router context ca
 - Index routes redirect to the first child: `/logs` to `/logs/rpt`, `/settings` to `/settings/steam`.
 - Some routes check a feature flag in `beforeLoad` and redirect to `/dashboard` when it is off.
 
-| Route                                                                               | State       | Flag          |
-| :---------------------------------------------------------------------------------- | :---------- | :------------ |
-| `/dashboard`, `/maintenance`, `/profile`, `/settings/server`, `/settings/steam`     | Implemented |               |
-| `/mods`                                                                             | Implemented | `modsManager` |
-| `/players`                                                                          | Implemented |               |
-| `/audit`, `/logs/rpt`, `/logs/adm`, `/logs/script`                                  | Placeholder |               |
-| `/settings/app`, `/settings/operators`, `/settings/automation`, `/settings/backups` | Placeholder |               |
-| `/settings/modules`                                                                 | Implemented |               |
-| `/modules/<id>/<page>`                                                              | Implemented | active module |
+| Route                                                                           | State       | Flag          |
+| :------------------------------------------------------------------------------ | :---------- | :------------ |
+| `/dashboard`, `/maintenance`, `/profile`, `/settings/server`, `/settings/steam` | Implemented |               |
+| `/mods`                                                                         | Implemented | `modsManager` |
+| `/players`                                                                      | Implemented |               |
+| `/audit`, `/logs/rpt`, `/logs/adm`, `/logs/script`                              | Placeholder |               |
+| `/settings/operators` (root only)                                               | Implemented |               |
+| `/change-password` (temporary password only)                                    | Implemented |               |
+| `/settings/app`, `/settings/automation`, `/settings/backups`                    | Placeholder |               |
+| `/settings/modules`                                                             | Implemented |               |
+| `/modules/<id>/<page>`                                                          | Implemented | active module |
 
 A placeholder route renders `PlaceholderView`. The [feature map](../product/feature-map.md) lists what each page will do.
 
@@ -103,7 +106,7 @@ Every request has a time limit: 30 s by default, 60 s for the workshop calls and
 
 **Refresh.** When a request answers `401`, the client calls the refresh handler once (concurrent requests share the call), stores the new access token and repeats the request. If there is no refresh token or the refresh fails, the handler signs the user out. Sign-in and refresh requests are never retried.
 
-**Roles.** The stored user is normalized to the role `admin` when it is read (see [vision](../product/vision-and-scope.md#4-users) for the planned `root` role).
+**Roles.** The stored user keeps its role (`root`, `admin` or `setup`; see [vision](../product/vision-and-scope.md#4-users)). The operators page and its sidebar item are for `root` only. While `mustChangePassword` is set, the root route redirects every address to `/change-password`.
 
 ## 7. Server state
 

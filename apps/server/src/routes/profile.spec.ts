@@ -1,5 +1,5 @@
 import type { FastifyInstance } from 'fastify';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { apiErrorResponseSchema } from '@aegis/api-contracts';
 import { type DatabaseInstance, initDatabase, sessions, verifyPassword } from '@aegis/database';
@@ -583,5 +583,84 @@ describe.each(['/api/v1/profile', '/api/v1/auth/profile'])('role model on %s', p
 
     expect(res.statusCode).toBe(403);
     expect(res.json().errorCode).toBe('AUTH_FORBIDDEN_ADMIN_REQUIRED');
+  });
+});
+
+describe('Change of a temporary password (operator accounts AC-10)', () => {
+  const TEMPORARY = DEFAULT_TEST_PASSWORD;
+  const OWN = 'My-Own-Pass-42!';
+  let app: FastifyInstance;
+  let dbi: DatabaseInstance;
+  let token: string;
+  let otherSid: string;
+
+  beforeEach(async () => {
+    dbi = initDatabase({ dbPath: ':memory:' });
+    app = buildApp({
+      config: loadEnv({
+        SESSION_SECRET: 'test-session-secret-at-least-32-chars-long!',
+        LOG_LEVEL: 'silent',
+      }),
+      db: dbi,
+    });
+    await app.ready();
+    const user = insertUser(dbi, { username: 'helper', mustChangePassword: true });
+    token = signSession(app, { sub: user.id }).accessToken;
+    otherSid = signSession(app, { sub: user.id }).sid;
+  });
+
+  afterEach(async () => {
+    await app.close();
+    dbi.close();
+  });
+
+  const change = (currentPassword: string, newPassword: string) =>
+    app.inject({
+      method: 'POST',
+      url: '/api/v1/profile/change-password',
+      headers: { authorization: `Bearer ${token}` },
+      payload: { currentPassword, newPassword, confirmPassword: newPassword },
+    });
+  const get = (url: string) =>
+    app.inject({ method: 'GET', url, headers: { authorization: `Bearer ${token}` } });
+  const login = (password: string) =>
+    app.inject({
+      method: 'POST',
+      url: '/api/v1/auth/login',
+      payload: { usernameOrEmail: 'helper', password },
+    });
+
+  it('lifts the restriction, keeps this session, ends the others and retires the password', async () => {
+    const res = await change(TEMPORARY, OWN);
+
+    expect(res.statusCode).toBe(200);
+    expect((await get('/api/v1/profile')).statusCode).toBe(200);
+    expect(
+      dbi.db
+        .select()
+        .from(sessions)
+        .all()
+        .map(s => s.id),
+    ).not.toContain(otherSid);
+    expect((await login(TEMPORARY)).statusCode).toBe(401);
+    expect((await login(OWN)).json().user.mustChangePassword).toBe(false);
+  });
+
+  it.each([
+    ['a wrong current password', 'Wrong-Pass-9!', OWN, 'AUTH_PASSWORD_MISMATCH'],
+    ['a rule violation', TEMPORARY, 'short', 'VALIDATION_FAILED'],
+    ['an unchanged password', TEMPORARY, TEMPORARY, 'AUTH_PASSWORD_UNCHANGED'],
+  ])('keeps the restriction after %s', async (_name, current, next, code) => {
+    const res = await change(current, next);
+
+    expect(res.statusCode).toBe(400);
+    expect(res.json().errorCode).toBe(code);
+    expect((await get('/api/v1/profile')).statusCode).toBe(403);
+  });
+
+  it('names the field of an unchanged password', async () => {
+    const res = await change(TEMPORARY, TEMPORARY);
+
+    expect(res.json().fieldErrors.newPassword.code).toBe('AUTH_PASSWORD_UNCHANGED');
   });
 });

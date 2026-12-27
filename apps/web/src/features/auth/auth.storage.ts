@@ -65,6 +65,13 @@ export const authStorage = {
     }
   },
 
+  /** Rewrites the user where it already is, so a remembered session keeps its refresh token. */
+  setUser(user: AuthUser): void {
+    // The same store `get` reads: a tab's own session wins over a remembered one.
+    const inTab = sessionStorageDriver.get(AUTH_STORAGE_KEY, null) !== null;
+    (inTab ? sessionStorageDriver : localStorageDriver).set(AUTH_STORAGE_KEY, user);
+  },
+
   setTokens(tokens: { accessToken?: string; refreshToken?: string }): void {
     const isPersistent = localStorageDriver.get(AUTH_STORAGE_KEY, null) !== null;
     const primary = isPersistent ? localStorageDriver : sessionStorageDriver;

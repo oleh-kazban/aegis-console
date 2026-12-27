@@ -1,21 +1,24 @@
-import type { FastifyInstance, FastifyRequest } from 'fastify';
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { UserRole } from '@aegis/api-contracts';
 import { type DatabaseInstance, initDatabase } from '@aegis/database';
 
 import { signSession } from '../__fixtures__/session-token';
+import { insertUser } from '../__fixtures__/users';
 import { loadEnv } from '../config/env';
 
 import { buildApp } from './app';
 import {
   ADMIN_FORBIDDEN_MESSAGE,
+  enforceAccountState,
   enforceRoleGate,
   isAdminRole,
   requireAdmin,
   requireRoot,
   ROLE_GATE_OPEN_ROUTES,
   ROOT_FORBIDDEN_MESSAGE,
+  TEMPORARY_PASSWORD_OPEN_ROUTES,
 } from './role-guards';
 
 /** Sets `request.user` from the x-test-role header so the guards run without `authenticate`. */
@@ -217,5 +220,53 @@ describe('role guards', () => {
         'POST /api/v1/auth/logout',
       ]);
     });
+  });
+});
+
+describe('enforceAccountState (operator accounts AC-9, NFR-1)', () => {
+  let dbi: DatabaseInstance;
+
+  beforeEach(() => {
+    dbi = initDatabase({ dbPath: ':memory:' });
+  });
+
+  afterEach(() => {
+    dbi.close();
+  });
+
+  const run = async (userId: string, method = 'GET', url = '/api/v1/servers') => {
+    const reply = { status: vi.fn().mockReturnThis(), send: vi.fn().mockReturnThis() };
+    const request = { user: { sub: userId }, method, routeOptions: { url } };
+    await enforceAccountState(
+      dbi.db,
+      request as unknown as FastifyRequest,
+      reply as unknown as FastifyReply,
+    );
+    return reply.status.mock.calls[0]?.[0] ?? 'passed';
+  };
+
+  it('passes an active account and an id with no account', async () => {
+    expect(await run(insertUser(dbi).id)).toBe('passed');
+    expect(await run('nobody')).toBe('passed');
+  });
+
+  it('answers 401 for a disabled account, even on an open route', async () => {
+    const { id } = insertUser(dbi, { disabled: true, mustChangePassword: true });
+
+    expect(await run(id, 'GET', '/api/v1/auth/me')).toBe(401);
+  });
+
+  it('answers 403 for a temporary password outside the open routes', async () => {
+    const { id } = insertUser(dbi, { mustChangePassword: true });
+
+    expect(await run(id)).toBe(403);
+    expect(await run(id, 'DELETE', '/api/v1/auth/me')).toBe(403);
+  });
+
+  it.each([...TEMPORARY_PASSWORD_OPEN_ROUTES])('lets a temporary password call %s', async key => {
+    const { id } = insertUser(dbi, { mustChangePassword: true });
+    const [method, url] = key.split(' ');
+
+    expect(await run(id, method, url)).toBe('passed');
   });
 });

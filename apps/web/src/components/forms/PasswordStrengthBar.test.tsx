@@ -25,6 +25,13 @@ describe('PasswordStrengthBar', () => {
     expect(screen.getByText('Empty')).toBeInTheDocument();
   });
 
+  it('tells a screen reader whether each rule is met (UX-22)', () => {
+    render(<PasswordStrengthBar password="abc" />);
+
+    expect(screen.getByText('Lowercase').parentElement).toHaveTextContent('Lowercase, met');
+    expect(screen.getByText('Uppercase').parentElement).toHaveTextContent('Uppercase, not met');
+  });
+
   it('evaluates weak score when 1 or 2 criteria are met', () => {
     // Only lowercase + length (2 criteria)
     render(<PasswordStrengthBar password="short" />);

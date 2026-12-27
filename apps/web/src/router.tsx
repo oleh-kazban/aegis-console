@@ -16,7 +16,7 @@ import {
   RouteErrorFallback,
 } from '@aegis/web/components';
 
-import { type AuthContextValue, Setup, SignIn } from './features/auth';
+import { type AuthContextValue, ChangeTemporaryPassword, Setup, SignIn } from './features/auth';
 import { BackupsView } from './features/backups';
 import { Dashboard } from './features/dashboard';
 import { LogsView } from './features/logs';
@@ -24,6 +24,7 @@ import { MaintenanceView } from './features/maintenance';
 import { ModsView } from './features/mods';
 import { ModulePage, ModulesView } from './features/modules';
 import { RootNotFound } from './features/not-found';
+import { OperatorsView } from './features/operators';
 import { PlayersView } from './features/players';
 import { ProfileView } from './features/profile';
 import { ServerSettingsView } from './features/server-settings';
@@ -74,6 +75,12 @@ export const rootSearchSchema = z.object({
 // 1. Root route with context contract
 const rootRoute = createRootRouteWithContext<RouterContext>()({
   validateSearch: (search: Record<string, unknown>): RootSearch => rootSearchSchema.parse(search),
+  // A temporary password leaves one screen, whatever the URL (unknown ones included).
+  beforeLoad: ({ context, location }) => {
+    if (context?.auth?.user?.mustChangePassword && location.pathname !== '/change-password') {
+      throw redirect({ to: '/change-password' });
+    }
+  },
   component: RootLayout,
   notFoundComponent: RootNotFound,
   errorComponent: RootErrorFallback,
@@ -117,6 +124,21 @@ const setupRoute = createRoute({
     }
   },
   component: Setup,
+});
+
+const changePasswordRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/change-password',
+  beforeLoad: ({ context }) => {
+    const user = context?.auth?.user;
+    if (!user) {
+      throw redirect({ to: '/sign-in' });
+    }
+    if (!user.mustChangePassword) {
+      throw redirect({ to: '/dashboard' });
+    }
+  },
+  component: ChangeTemporaryPassword,
 });
 
 export interface AuthedSearch {
@@ -285,7 +307,12 @@ const settingsOperatorsRoute = createRoute({
   getParentRoute: () => authedRoute,
   path: '/settings/operators',
   staticData: { breadcrumb: ROUTE_BREADCRUMBS['/settings/operators'], scope: 'appliance' },
-  component: () => <PlannedPage page="settingsOperators" />,
+  beforeLoad: ({ context }) => {
+    if (context?.auth?.user?.role !== 'root') {
+      throw redirect({ to: '/dashboard' });
+    }
+  },
+  component: OperatorsView,
 });
 
 const settingsAutomationRoute = createRoute({
@@ -328,6 +355,7 @@ const routeTree = rootRoute.addChildren([
   indexRoute,
   signInRoute,
   setupRoute,
+  changePasswordRoute,
   authedRoute.addChildren([
     dashboardRoute,
     playersRoute,

@@ -73,6 +73,8 @@ export const profileEnUS = {
     failed: 'Password Rotation Failed',
   },
   strength: {
+    met: ', met',
+    notMet: ', not met',
     label: 'Password Strength',
     empty: 'Empty',
     weak: 'Weak',
@@ -95,6 +97,7 @@ export const profileEnUS = {
     empty: 'No active sessions recorded.',
     current: 'Current Session',
     terminate: 'Terminate',
+    terminateLabel: 'Terminate session: {{device}}, {{ip}}',
     signOut: 'Sign out',
     terminateOthers_one: 'Terminate All Other Active Sessions ({{count}})',
     terminateOthers_other: 'Terminate All Other Active Sessions ({{count}})',

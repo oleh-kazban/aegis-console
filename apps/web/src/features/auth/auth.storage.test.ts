@@ -54,6 +54,39 @@ describe('authStorage', () => {
     expect(window.localStorage.getItem('dsm_refresh_token')).toBe(JSON.stringify('ref-new'));
   });
 
+  it.each([
+    ['remembered', true],
+    ['tab-only', false],
+  ])('rewrites the user of a %s session in place, keeping its tokens (AC-10)', (_name, keep) => {
+    authStorage.clear();
+    authStorage.set({ ...mockUser, mustChangePassword: true }, keep, {
+      accessToken: 'token-abc',
+      refreshToken: 'ref-xyz',
+    });
+
+    authStorage.setUser({ ...mockUser, mustChangePassword: false });
+
+    const [kept, other] = keep
+      ? [window.localStorage, window.sessionStorage]
+      : [window.sessionStorage, window.localStorage];
+    expect(authStorage.get()?.mustChangePassword).toBe(false);
+    expect(authStorage.getRefreshToken()).toBe('ref-xyz');
+    expect(kept.getItem(AUTH_STORAGE_KEY)).not.toBeNull();
+    expect(other.getItem(AUTH_STORAGE_KEY)).toBeNull();
+  });
+
+  it('rewrites the tab session and leaves the remembered account of another user alone', () => {
+    authStorage.clear();
+    const remembered = { ...mockUser, id: 'usr-other', username: 'other' };
+    window.localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(remembered));
+    window.sessionStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(mockUser));
+
+    authStorage.setUser({ ...mockUser, displayName: 'Changed' });
+
+    expect(authStorage.get()?.displayName).toBe('Changed');
+    expect(window.localStorage.getItem(AUTH_STORAGE_KEY)).toBe(JSON.stringify(remembered));
+  });
+
   it('clears user and tokens from both storages', () => {
     authStorage.set(mockUser, true, { accessToken: 'token-abc', refreshToken: 'ref-xyz' });
     authStorage.clear();

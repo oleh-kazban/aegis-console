@@ -1,3 +1,4 @@
+export * from './account';
 export * from './config/app-version';
 export * from './features';
 export * from './format-elapsed';

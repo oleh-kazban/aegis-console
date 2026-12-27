@@ -73,6 +73,8 @@ export const profileUkUA = {
     failed: 'Не вдалося змінити пароль',
   },
   strength: {
+    met: ', виконано',
+    notMet: ', не виконано',
     label: 'Надійність пароля',
     empty: 'Порожній',
     weak: 'Слабкий',
@@ -95,6 +97,7 @@ export const profileUkUA = {
     empty: 'Активних сеансів немає.',
     current: 'Поточний сеанс',
     terminate: 'Завершити',
+    terminateLabel: 'Завершити сеанс: {{device}}, {{ip}}',
     signOut: 'Вийти',
     terminateOthers_one: 'Завершити всі інші сеанси ({{count}})',
     terminateOthers_few: 'Завершити всі інші сеанси ({{count}})',

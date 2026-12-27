@@ -2,6 +2,7 @@ import { createAuthEndpoint } from './lib/endpoints/auth';
 import { createBackupsEndpoint } from './lib/endpoints/backups';
 import { createHealthEndpoint } from './lib/endpoints/health';
 import { createModsEndpoint } from './lib/endpoints/mods';
+import { createOperatorsEndpoint } from './lib/endpoints/operators';
 import { createProfileEndpoint } from './lib/endpoints/profile';
 import { createRealtimeEndpoint } from './lib/endpoints/realtime';
 import { createRestartSchedulesEndpoint } from './lib/endpoints/restart-schedules';
@@ -18,6 +19,7 @@ export * from './lib/endpoints/auth';
 export * from './lib/endpoints/backups';
 export * from './lib/endpoints/health';
 export * from './lib/endpoints/mods';
+export * from './lib/endpoints/operators';
 export * from './lib/endpoints/profile';
 export * from './lib/endpoints/realtime';
 export * from './lib/endpoints/restart-schedules';
@@ -39,6 +41,7 @@ export function createApiClient(config: HttpClientConfig = {}) {
     backups: createBackupsEndpoint(client),
     health: createHealthEndpoint(client),
     mods: createModsEndpoint(client),
+    operators: createOperatorsEndpoint(client),
     profile: createProfileEndpoint(client),
     realtime: createRealtimeEndpoint(client),
     restartSchedules: createRestartSchedulesEndpoint(client),

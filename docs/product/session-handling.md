@@ -48,7 +48,7 @@ A session ends when the operator ends it, and it ends everywhere: in the browser
 ### 3.3 Event streams
 
 - **R-SSE-1.** The stream hub stores the user id and the session id of every client.
-- **R-SSE-2.** The hub closes the streams of a session when the session is deleted by sign-out, revoke, revoke-others (all sessions except the current one), password change, or refresh-token reuse.
+- **R-SSE-2.** The hub closes the streams of a session when the session is deleted by sign-out, revoke, revoke-others (all sessions except the current one), password change, refresh-token reuse, or by root: disabling the account, resetting its password, revoking one or all of its sessions, or deleting it.
 - **R-SSE-3.** At each heartbeat (15 seconds) the hub checks every client's session without updating its last-active time. It closes the streams whose session is missing or expired.
 - **R-SSE-4.** The web app treats a closed stream as it does today: it reconnects with a new ticket, and a rejected ticket signs the operator out.
 

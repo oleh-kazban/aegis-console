@@ -10,6 +10,7 @@ export const authUserSchema = z.object({
   displayName: z.string().nullable().optional(),
   email: z.email().optional(),
   role: userRoleSchema,
+  mustChangePassword: z.boolean().optional(),
 });
 export type AuthUserDto = z.infer<typeof authUserSchema>;
 

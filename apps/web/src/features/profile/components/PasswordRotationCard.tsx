@@ -5,13 +5,16 @@ import { KeyRound, ShieldAlert } from 'lucide-react';
 
 import { createPasswordSchema } from '@aegis/api-contracts';
 import { Card, Notice, PasswordInput } from '@aegis/ui';
-import { SaveButton } from '@aegis/web/components';
-import { i18n, notifyApiError, notifySuccess, useEditableForm } from '@aegis/web/core';
+import { PasswordStrengthBar, SaveButton } from '@aegis/web/components';
+import {
+  i18n,
+  notifyApiError,
+  notifySuccess,
+  useChangePasswordMutation,
+  useEditableForm,
+} from '@aegis/web/core';
 
 import { translateCredentialMessage } from '../../auth';
-import { useChangePasswordMutation } from '../api/profile.mutations';
-
-import { PasswordStrengthBar } from './PasswordStrengthBar';
 
 type PasswordField = 'currentPassword' | 'newPassword' | 'confirmPassword';
 
