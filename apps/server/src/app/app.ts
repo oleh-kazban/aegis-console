@@ -27,6 +27,7 @@ import { modules as builtModules } from '../modules.generated';
 import { registerAuthRoutes } from '../routes/auth';
 import { registerHealthRoutes } from '../routes/health';
 import { registerLaunchCommandRoutes } from '../routes/launch-command';
+import { registerOperatorsRoutes } from '../routes/operators';
 import { registerProfileRoutes } from '../routes/profile';
 import { registerRealtimeRoutes } from '../routes/realtime';
 import { registerServerBackupRoutes } from '../routes/server-backups';
@@ -83,7 +84,7 @@ import { registerLogMonitor } from './log-monitor';
 import { registerModuleRoutes } from './module-routes';
 import { registerPlayerServices } from './player-services';
 import { registerRestartScheduling } from './restart-scheduling';
-import { enforceRoleGate } from './role-guards';
+import { enforceAccountState, enforceRoleGate } from './role-guards';
 import { registerSecurityHeaders } from './security-headers';
 import { isAppRoute, registerWebApp } from './web-app';
 
@@ -175,6 +176,16 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
     await serverBackups.removeLeftovers();
     await serverBackups.recoverSwaps();
   });
+  const sessionChecked = new WeakSet<FastifyRequest>();
+  // onRequest runs before the body arrives. A held-back body must not outlive a revoke or disable.
+  app.addHook('preHandler', async (request, reply) => {
+    if (!sessionChecked.has(request)) return;
+    if (!app.isSessionActive(request.user.sid)) {
+      return sendApiError(reply, 401, 'AUTH_SESSION_INVALID', 'Session is invalid or expired');
+    }
+    return enforceAccountState(app.db, request, reply);
+  });
+
   // A backup, restore or wipe holds these files, and an unfinished file change blocks them: every
   // write to the server waits, whichever route asks for it. These POSTs change no server file.
   const openDuringBackup = new Set(
@@ -484,6 +495,11 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
           'Invalid or missing authentication token',
         );
       }
+      if (checkSession) {
+        const refused = await enforceAccountState(app.db, request, reply);
+        if (refused) return refused;
+        sessionChecked.add(request);
+      }
       return enforceRoleGate(request, reply);
     };
   app.decorate('authenticate', authenticateWith(true));
@@ -512,6 +528,8 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
       return sendApiError(reply, 401, 'AUTH_SESSION_INVALID', 'Session is invalid or expired');
     }
     request.user = { ...identity, type: 'access' };
+    const refused = await enforceAccountState(app.db, request, reply);
+    if (refused) return refused;
     return enforceRoleGate(request, reply);
   });
 
@@ -520,6 +538,7 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
   app.register(registerProfileRoutes, { prefix: '/api/v1/profile' });
   app.register(registerProfileRoutes, { prefix: '/api/v1/auth/profile' });
   app.register(registerSessionsRoutes, { prefix: '/api/v1/auth/sessions' });
+  app.register(registerOperatorsRoutes, { prefix: '/api/v1/operators' });
   app.register(registerSetupRoutes, {
     prefix: '/api/v1/setup',
     setupFileDir: paths.dataDir,
