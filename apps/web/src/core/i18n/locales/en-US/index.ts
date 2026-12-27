@@ -15,6 +15,7 @@ import { logsEnUS } from './logs';
 import { maintenanceEnUS } from './maintenance';
 import { modsEnUS } from './mods';
 import { modulesEnUS } from './modules';
+import { operatorsEnUS } from './operators';
 import { playersEnUS } from './players';
 import { profileEnUS } from './profile';
 import { serverSettingsEnUS } from './serverSettings';
@@ -36,6 +37,7 @@ const appEnUS = {
   theme: themeEnUS,
   mods: modsEnUS,
   modules: modulesEnUS,
+  operators: operatorsEnUS,
   players: playersEnUS,
   steam: steamEnUS,
   serverSettings: serverSettingsEnUS,
@@ -110,7 +112,13 @@ export type NotificationCode =
   | 'RESTORE_CANCELLED'
   | 'WIPE_CANCELLED'
   | 'BACKUPS_DELETED'
-  | 'MODULE_STATE_SAVED';
+  | 'MODULE_STATE_SAVED'
+  | 'OPERATOR_CREATED'
+  | 'OPERATOR_DISABLED'
+  | 'OPERATOR_ENABLED'
+  | 'OPERATOR_PASSWORD_RESET'
+  | 'OPERATOR_SESSIONS_REVOKED'
+  | 'OPERATOR_DELETED';
 
 export type ToastTranslationEntry = {
   title: string;
@@ -212,6 +220,22 @@ export const enUSTranslations: TranslationCatalog = {
     AUTH_EMAIL_TAKEN: {
       title: 'Email already in use',
       description: 'Use a different email address.',
+    },
+    AUTH_PASSWORD_CHANGE_REQUIRED: {
+      title: 'Password change required',
+      description: 'Set your own password to continue.',
+    },
+    AUTH_PASSWORD_UNCHANGED: {
+      title: 'Password unchanged',
+      description: 'The new password must differ from the temporary one.',
+    },
+    OPERATOR_NOT_FOUND: {
+      title: 'Account Not Found',
+      description: 'The account no longer exists.',
+    },
+    OPERATOR_ROOT_PROTECTED: {
+      title: 'Root account is protected',
+      description: 'This action cannot be used on the root account.',
     },
     AUTH_RATE_LIMIT_EXCEEDED: {
       title: 'Too Many Requests',
@@ -657,6 +681,7 @@ export const enUSTranslations: TranslationCatalog = {
     AUTH_PASSWORD_MISMATCH: 'Current password is incorrect.',
     AUTH_USERNAME_TAKEN: 'This username is already taken',
     AUTH_EMAIL_TAKEN: 'This email is already used by another account',
+    AUTH_PASSWORD_UNCHANGED: 'The new password must differ from the temporary one',
     RESTART_SCHEDULE_TIME_CONFLICT: 'A restart at {{timeOfDay}} is already scheduled.',
   },
   clientErrors: {
@@ -939,6 +964,30 @@ export const enUSTranslations: TranslationCatalog = {
       title: 'Backups deleted',
       description_one: 'Deleted {{count}} backup.',
       description_other: 'Deleted {{count}} backups.',
+    },
+    OPERATOR_CREATED: {
+      title: 'Admin created',
+      description: '{{username}} can sign in with the temporary password.',
+    },
+    OPERATOR_DISABLED: {
+      title: 'Account disabled',
+      description: '{{username}} can no longer sign in.',
+    },
+    OPERATOR_ENABLED: {
+      title: 'Account enabled',
+      description: '{{username}} can sign in again.',
+    },
+    OPERATOR_PASSWORD_RESET: {
+      title: 'Password reset',
+      description: '{{username}} must set a new password at the next sign-in.',
+    },
+    OPERATOR_SESSIONS_REVOKED: {
+      title: 'Sessions revoked',
+      description: '{{username}} is signed out on every device.',
+    },
+    OPERATOR_DELETED: {
+      title: 'Account deleted',
+      description: '{{username}} was removed.',
     },
     CURRENT_SESSION_REVOKED: {
       title: 'Signed Out',
