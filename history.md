@@ -4,6 +4,23 @@ This document records all completed product backlog items and operational featur
 
 ---
 
+## [DSM-00409] Serve the web app from the server
+
+- **Type**: `Task`
+- **Priority**: `P0 (Critical)`
+- **Status**: `DONE`
+- **Dependencies**: `None`
+
+### Summary
+
+In production one process serves the built web app and `/api/v1` on one port, same origin. Deep links load the app, and unknown `/api` paths still answer 404.
+
+### Delivered Capabilities
+
+Static serving with caching headers, path safety, tests.
+
+---
+
 ## [DSM-00400] Community edition cleanup
 
 - **Type**: `Task`

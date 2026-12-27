@@ -31,6 +31,15 @@ export const envSchema = z.object({
       z.string().trim().min(1).default('manager-data'),
     )
     .transform(value => path.resolve(value)),
+  // Folder of the built web app. Unset: see `resolveWebDir`.
+  DSM_WEB_DIR: z.preprocess(
+    value => (typeof value === 'string' && value.trim() === '' ? undefined : value),
+    z
+      .string()
+      .trim()
+      .transform(value => path.resolve(value))
+      .optional(),
+  ),
   TRUST_PROXY: z
     .string()
     .optional()
