@@ -4,6 +4,23 @@ This document records all completed product backlog items and operational featur
 
 ---
 
+## [DSM-00426] Server settings page crashes over plain HTTP on a LAN address
+
+- **Type**: `Bug`
+- **Priority**: `P0 (Critical)`
+- **Status**: `DONE`
+- **Dependencies**: `None`
+
+### Summary
+
+The Server settings page (`/settings/server`: ports, paths, config editor, delete) works when the console is opened over plain HTTP on a LAN address. Today the whole page crashes there with `TypeError: crypto.randomUUID is not a function`: browsers provide it only in secure contexts, and `useConfigEditSession.ts` calls it unguarded. Reproduced.
+
+### Delivered Capabilities
+
+A fallback for the session token, tests, a browser check.
+
+---
+
 ## [DSM-00410] Content-Security-Policy and HTTPS proxy setup
 
 - **Type**: `Task`
