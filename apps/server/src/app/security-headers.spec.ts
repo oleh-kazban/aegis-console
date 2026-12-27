@@ -7,8 +7,28 @@ import { signSession } from '../__fixtures__/session-token';
 import { loadEnv } from '../config/env';
 
 import { buildApp } from './app';
+import { contentSecurityPolicy } from './security-headers';
+
+/** The whole policy (AC-2), with the given extra `script-src` sources. */
+const policy = (...hashes: string[]) =>
+  [
+    "default-src 'self'",
+    ["script-src 'self'", ...hashes].join(' '),
+    "style-src 'self' 'unsafe-inline'",
+    "img-src 'self' data: blob:",
+    "connect-src 'self'",
+    "object-src 'none'",
+    "base-uri 'self'",
+    "form-action 'self'",
+    "frame-ancestors 'none'",
+  ].join('; ');
+
+// sha256 of the text `\ndocument.title = "a";\nrun();\n`, computed with openssl.
+const SCRIPT_HASH = "'sha256-4RLLTMuSAzSkkWmXRVgr80vVnfVF/GZuZnti3bCG0W0='";
+const SCRIPT = '<script>\ndocument.title = "a";\nrun();\n</script>';
 
 const EXPECTED = {
+  'content-security-policy': policy(),
   'x-content-type-options': 'nosniff',
   'x-frame-options': 'DENY',
   'referrer-policy': 'no-referrer',
@@ -17,6 +37,51 @@ const EXPECTED = {
 const expectHeaders = (headers: Record<string, unknown>) => {
   expect(headers).toMatchObject(EXPECTED);
 };
+
+describe('contentSecurityPolicy (AC-2, AC-7)', () => {
+  it('limits every source to the own origin when the page has no inline script', () => {
+    expect(contentSecurityPolicy()).toBe(policy());
+    expect(contentSecurityPolicy('<!doctype html><title>x</title>')).toBe(policy());
+  });
+
+  it('allows the exact inline script of the page by its hash', () => {
+    expect(contentSecurityPolicy(`<head>${SCRIPT}</head>`)).toBe(policy(SCRIPT_HASH));
+  });
+
+  it.each(['\r\n', '\r'])('gives the same hash for a page with %j line endings', ending => {
+    expect(contentSecurityPolicy(SCRIPT.replaceAll('\n', ending))).toBe(policy(SCRIPT_HASH));
+  });
+
+  it('follows a changed inline script', () => {
+    const changed = contentSecurityPolicy(SCRIPT.replace('run();', 'walk();'));
+
+    expect(changed).toContain("'sha256-");
+    expect(changed).not.toContain(SCRIPT_HASH);
+  });
+
+  it('hashes the script text as UTF-8', () => {
+    expect(contentSecurityPolicy('<script>say("Привіт")</script>')).toBe(
+      policy("'sha256-8pYrQexA977U5NVnMK7pCB/ndx+RjHIU5noZ/kY5E0c='"),
+    );
+  });
+
+  it('allows each of several inline scripts, and no script loaded by src', () => {
+    const result = contentSecurityPolicy(
+      `${SCRIPT}<script type="module" src="/assets/app.js"></script><script>say("Привіт")</script>`,
+    );
+
+    expect(result).toBe(
+      policy(SCRIPT_HASH, "'sha256-8pYrQexA977U5NVnMK7pCB/ndx+RjHIU5noZ/kY5E0c='"),
+    );
+  });
+
+  it.each(['unsafe-eval', 'upgrade-insecure-requests', '*', 'http:', 'https:'])(
+    'never contains %s',
+    forbidden => {
+      expect(contentSecurityPolicy(SCRIPT)).not.toContain(forbidden);
+    },
+  );
+});
 
 describe('Security headers on every API response (AC-1)', () => {
   let app: FastifyInstance;

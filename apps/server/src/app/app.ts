@@ -356,7 +356,7 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
     }
   });
 
-  registerSecurityHeaders(app);
+  registerSecurityHeaders(app, webDir);
   if (webDir) registerWebApp(app, webDir);
   // Allow empty bodies when Content-Type: application/json is sent on DELETE/GET requests
   const defaultJsonParser = app.getDefaultJsonParser('error', 'error');
