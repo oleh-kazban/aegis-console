@@ -39,6 +39,42 @@ describe('Backups Endpoint', () => {
     );
   });
 
+  const id = 'backup-20261223-101500-123Z.zip';
+  it.each([
+    [
+      'server_restore',
+      `${url}/${id}/restore`,
+      'CONFIRM_RESTORE',
+      () => endpoint.restore(serverId, id),
+    ],
+    [
+      'server_wipe',
+      `https://test-server/api/v1/servers/${serverId}/wipe`,
+      'CONFIRM_WIPE',
+      () => endpoint.wipe(serverId),
+    ],
+  ])('starts a %s with its keyword', async (kind, target, confirm, call) => {
+    const task = {
+      id: '22222222-2222-4222-8222-222222222222',
+      kind,
+      serverId,
+      label: 'x',
+      state: 'running',
+      progress: { percent: 0, phase: 'starting' },
+      message: null,
+      errorCode: null,
+      startedAt: '2026-12-23T10:00:00.000Z',
+      finishedAt: null,
+    };
+    const fetchSpy = respond(202, { task });
+
+    await expect(call()).resolves.toMatchObject({ task: { kind } });
+    expect(fetchSpy).toHaveBeenCalledWith(
+      target,
+      expect.objectContaining({ method: 'POST', body: JSON.stringify({ confirm }) }),
+    );
+  });
+
   it('starts a backup and returns its task', async () => {
     const task = {
       id: '22222222-2222-4222-8222-222222222222',
