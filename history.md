@@ -4,6 +4,23 @@ This document records all completed product backlog items and operational featur
 
 ---
 
+## [DSM-00429] Automatic versioning and releases with release-please
+
+- **Type**: `Task`
+- **Priority**: `P0 (Critical)`
+- **Status**: `DONE`
+- **Dependencies**: `None`
+
+### Summary
+
+The version of Aegis comes from the Conventional Commit titles of merged pull requests. Merging the release pull request creates the version tag and the GitHub release.
+
+### Delivered Capabilities
+
+The release-please workflow and configuration, a pull request title check, maintainer documentation.
+
+---
+
 ## [DSM-00426] Server settings page crashes over plain HTTP on a LAN address
 
 - **Type**: `Bug`

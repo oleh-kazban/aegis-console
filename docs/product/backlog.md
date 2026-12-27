@@ -2,7 +2,7 @@
 
 > **Project Acronym:** `DSM`
 > **Last Updated:** `2026-12-27`
-> **Next Available ID:** `DSM-00429`
+> **Next Available ID:** `DSM-00430`
 
 ---
 
@@ -265,6 +265,7 @@
 | `DSM-00426` | Server settings page crashes over plain HTTP on a LAN address                            | `Bug`   | `P0 (Critical)` | `DONE`      | `None`                                                          |
 | `DSM-00427` | An absolute profile path is accepted but its logs cannot be read                         | `Bug`   | `P3 (Low)`      | `BACKLOG`   | `None`                                                          |
 | `DSM-00428` | Copy buttons report success over plain HTTP although nothing is copied                   | `Bug`   | `P1 (High)`     | `BACKLOG`   | `None`                                                          |
+| `DSM-00429` | Automatic versioning and releases with release-please                                    | `Task`  | `P0 (Critical)` | `DONE`      | `None`                                                          |
 
 ---
 
@@ -4296,3 +4297,18 @@
 - **Scope Boundaries**:
   - **Included**: A red toast or a working fallback, tests, a browser check.
   - **Excluded / Deferred**: Requiring HTTPS.
+
+---
+
+### [DSM-00429] Automatic versioning and releases with release-please
+
+- **Priority**: `P0 (Critical)`
+- **Type**: `Task`
+- **Status**: `DONE`
+- **Parent**: `None`
+- **Depends On**: `None`
+- **High-Level Requirements**:
+  The version of Aegis comes from the Conventional Commit titles of merged pull requests. Merging the release pull request creates the version tag and the GitHub release.
+- **Scope Boundaries**:
+  - **Included**: The release-please workflow and configuration, a pull request title check, maintainer documentation.
+  - **Excluded / Deferred**: The version in the health route and license notices (`DSM-00416`), release archives (`DSM-00276`).

@@ -33,7 +33,7 @@ In delivery order. Items in one row can run together.
 |    2 | `DSM-00404` to `00408`                 | Operator accounts                            |
 |    3 | `DSM-00411`, `00271`, `00272`, `00416` | Windows and Linux builds that upgrade safely |
 |    4 | `DSM-00273`, `00274`, `00275`          | Services and password recovery               |
-|    5 | `DSM-00276`                            | Signed archives on GitHub Releases           |
+|    5 | `DSM-00429`, `00276`                   | Signed archives on GitHub Releases           |
 |    6 | `DSM-00412`, `00413`                   | Verified on real systems                     |
 |    7 | `DSM-00414`, `00415`                   | Documentation and README                     |
 
