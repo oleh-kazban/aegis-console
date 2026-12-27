@@ -1,6 +1,8 @@
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
+import { APP_VERSION } from '../../core/config/app-version';
+
 import { PageContainer, type PageContainerMaxWidth } from './PageContainer';
 
 describe('PageContainer', () => {
@@ -14,7 +16,7 @@ describe('PageContainer', () => {
     expect(screen.getByTestId('page-content')).toBeInTheDocument();
     const main = screen.getByRole('main');
     expect(main).toHaveClass('flex-1', 'flex-col');
-    expect(screen.getByText('v0.1.0')).toBeInTheDocument();
+    expect(screen.getByText(APP_VERSION)).toBeInTheDocument();
 
     const contentWrapper = screen.getByTestId('page-content').parentElement;
     expect(contentWrapper).toHaveClass('w-full');
@@ -53,6 +55,6 @@ describe('PageContainer', () => {
     const main = screen.getByRole('main');
     expect(main).toHaveClass('overflow-hidden', 'custom-map-bleed');
     expect(screen.getByTestId('tactical-map')).toBeInTheDocument();
-    expect(screen.queryByText('v0.1.0')).not.toBeInTheDocument();
+    expect(screen.queryByText(APP_VERSION)).not.toBeInTheDocument();
   });
 });
