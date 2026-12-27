@@ -1,0 +1,29 @@
+name: Release Please
+
+# Keeps a release pull request open. Merging it tags the version and publishes a GitHub release.
+on:
+  push:
+    branches: [master]
+
+# The action uses its own token, so the workflow token needs no rights.
+permissions: {}
+
+concurrency:
+  group: release-please
+  cancel-in-progress: false
+
+jobs:
+  release-please:
+    name: Release Please
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    # Holds the token. The environment allows only master, so no other branch can read it.
+    environment: release
+    steps:
+      - name: Open or update the release pull request
+        uses: googleapis/release-please-action@27f1e904f8f8f51ba798e71484ab92895a74d0dc # v5.0.4
+        with:
+          # A token of its own: pull requests opened with GITHUB_TOKEN run no checks.
+          token: ${{ secrets.RELEASE_PLEASE_TOKEN }}
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json
