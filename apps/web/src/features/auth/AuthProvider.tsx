@@ -91,7 +91,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(prev => {
       if (!prev) return null;
       const updated = { ...prev, ...patch };
-      authStorage.set(updated);
+      authStorage.setUser(updated);
       return updated;
     });
   };
@@ -103,6 +103,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       displayName: response.user.displayName,
       email: response.user.email ?? '',
       role: response.user.role,
+      mustChangePassword: response.user.mustChangePassword,
     };
 
     apiClient.client.setToken(response.accessToken);
@@ -135,10 +136,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [userId]);
 
   // R-LNG-4: the profile language wins once signed in; a failed load keeps the language in use.
-  // A setup session has no profile (the role gate answers 403), so it is skipped.
-  const isSetup = user?.role === 'setup';
+  // A setup session and a temporary password have no profile (403), so they are skipped.
+  const hasNoProfile = user?.role === 'setup' || Boolean(user?.mustChangePassword);
   useEffect(() => {
-    if (!userId || isSetup) return;
+    if (!userId || hasNoProfile) return;
     let active = true;
     apiClient.profile
       .get()
@@ -149,7 +150,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => {
       active = false;
     };
-  }, [userId, isSetup]);
+  }, [userId, hasNoProfile]);
 
   useEffect(() => {
     const existingToken = authStorage.getToken();

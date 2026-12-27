@@ -127,10 +127,18 @@ describe('ActiveSessionsCard', () => {
     expect(screen.getByText('Active 2 days ago')).toBeInTheDocument();
   });
 
+  it('names each terminate button after its device and address', () => {
+    render(<ActiveSessionsCard />);
+
+    expect(
+      screen.getByRole('button', { name: 'Terminate session: Firefox on Linux, 127.0.0.3' }),
+    ).toHaveTextContent('Terminate');
+  });
+
   it('terminates a single remote session immediately without confirmation modal', () => {
     render(<ActiveSessionsCard />);
 
-    const terminateBtns = screen.getAllByRole('button', { name: 'Terminate' });
+    const terminateBtns = screen.getAllByRole('button', { name: /^Terminate session:/ });
     fireEvent.click(terminateBtns[0]); // sess-remote-1
 
     expect(mockRevokeSingle).toHaveBeenCalledWith(
@@ -211,7 +219,7 @@ describe('ActiveSessionsCard', () => {
     render(<ActiveSessionsCard />);
 
     // 1. Rapid double click on remote session Terminate
-    const terminateBtns = screen.getAllByRole('button', { name: 'Terminate' });
+    const terminateBtns = screen.getAllByRole('button', { name: /^Terminate session:/ });
     fireEvent.click(terminateBtns[0]);
     fireEvent.click(terminateBtns[0]);
     expect(mockRevokeSingle).toHaveBeenCalledTimes(1);
