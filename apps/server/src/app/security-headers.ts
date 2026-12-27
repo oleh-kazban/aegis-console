@@ -12,11 +12,14 @@ export const SECURITY_HEADERS = {
 
 /** The policy the served web app runs under. `indexHtml` supplies the inline scripts to allow. */
 export function contentSecurityPolicy(indexHtml = ''): string {
-  const hashes = Array.from(indexHtml.matchAll(/<script>([\s\S]*?)<\/script>/g), ([, script]) => {
-    // Browsers hash the text after they normalize newlines, so a CRLF checkout must match too.
-    const text = script.replace(/\r\n?/g, '\n');
-    return ` 'sha256-${createHash('sha256').update(text, 'utf8').digest('base64')}'`;
-  });
+  const hashes = Array.from(
+    indexHtml.matchAll(/<script>([\s\S]*?)<\/script[^>]*>/gi),
+    ([, script]) => {
+      // Browsers hash the text after they normalize newlines, so a CRLF checkout must match too.
+      const text = script.replace(/\r\n?/g, '\n');
+      return ` 'sha256-${createHash('sha256').update(text, 'utf8').digest('base64')}'`;
+    },
+  );
   return [
     "default-src 'self'",
     `script-src 'self'${hashes.join('')}`,

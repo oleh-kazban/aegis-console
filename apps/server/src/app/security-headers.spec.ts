@@ -59,6 +59,12 @@ describe('contentSecurityPolicy (AC-2, AC-7)', () => {
     expect(changed).not.toContain(SCRIPT_HASH);
   });
 
+  it('finds the script whatever the case of its tags, as HTML does', () => {
+    expect(contentSecurityPolicy('<SCRIPT>\ndocument.title = "a";\nrun();\n</Script >')).toBe(
+      policy(SCRIPT_HASH),
+    );
+  });
+
   it('hashes the script text as UTF-8', () => {
     expect(contentSecurityPolicy('<script>say("Привіт")</script>')).toBe(
       policy("'sha256-8pYrQexA977U5NVnMK7pCB/ndx+RjHIU5noZ/kY5E0c='"),
