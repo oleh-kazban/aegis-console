@@ -117,6 +117,8 @@ describe('Migration 0016_steam_settings_nullable_paths', () => {
       '0025_server_mod_keys',
       '0026_server_mod_remote_checked_at',
       '0027_server_module_settings',
+      '0028_user_temporary_password',
+      '0029_user_disabled',
     ]);
     expect(migrations.at(-1)?.name).toBeTruthy();
   });

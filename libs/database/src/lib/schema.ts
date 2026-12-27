@@ -42,6 +42,8 @@ export const users = sqliteTable('users', {
   locale: text('locale', { enum: SUPPORTED_LOCALES }),
   createdAt: integer('created_at', { mode: 'timestamp' }).notNull(),
   lastLoginAt: integer('last_login_at', { mode: 'timestamp' }),
+  mustChangePassword: integer('must_change_password', { mode: 'boolean' }).notNull().default(false),
+  disabled: integer('disabled', { mode: 'boolean' }).notNull().default(false),
 });
 
 export type User = typeof users.$inferSelect;

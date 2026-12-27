@@ -704,6 +704,8 @@ describe('Database Migrations — 0007_server_config_editor', () => {
           '0025_server_mod_keys',
           '0026_server_mod_remote_checked_at',
           '0027_server_module_settings',
+          '0028_user_temporary_password',
+          '0029_user_disabled',
         ]);
 
         expect(
@@ -1476,5 +1478,55 @@ describe('server port defaults', () => {
     expect(servers.gamePort.default).toBe(DEFAULT_GAME_PORT);
     expect(servers.queryPort.default).toBe(DEFAULT_QUERY_PORT);
     expect(servers.rconPort.default).toBe(DEFAULT_RCON_PORT);
+  });
+});
+
+describe('Migrations 0028 and 0029: account state (AC-17)', () => {
+  const upTo0027 = () => {
+    const sqlite = new Database(':memory:');
+    runMigrations(sqlite);
+    sqlite.exec(`
+      ALTER TABLE users DROP COLUMN must_change_password;
+      ALTER TABLE users DROP COLUMN disabled;
+      DELETE FROM _dsm_migrations WHERE id IN ('0028_user_temporary_password', '0029_user_disabled');
+      INSERT INTO users (id, username, password_hash, role, created_at)
+        VALUES ('u1', 'owner', 'hash-1', 'root', 1), ('u2', 'helper', 'hash-2', 'admin', 2);
+      INSERT INTO sessions (id, user_id, last_active_at, created_at, expires_at)
+        VALUES ('sid-1', 'u2', 1, 1, 4000000000);
+    `);
+    return sqlite;
+  };
+
+  it('leaves existing accounts active with no forced change, and keeps passwords and sessions', () => {
+    const sqlite = upTo0027();
+    try {
+      runMigrations(sqlite);
+
+      expect(
+        sqlite
+          .prepare(
+            'SELECT id, password_hash, must_change_password, disabled FROM users ORDER BY id',
+          )
+          .all(),
+      ).toEqual([
+        { id: 'u1', password_hash: 'hash-1', must_change_password: 0, disabled: 0 },
+        { id: 'u2', password_hash: 'hash-2', must_change_password: 0, disabled: 0 },
+      ]);
+      expect(sqlite.prepare('SELECT id FROM sessions').all()).toEqual([{ id: 'sid-1' }]);
+    } finally {
+      sqlite.close();
+    }
+  });
+
+  it('runs again without an error when the columns already exist', () => {
+    const sqlite = upTo0027();
+    try {
+      runMigrations(sqlite);
+      for (const migration of migrations.slice(-2)) migration.up(sqlite);
+
+      expect(sqlite.prepare('SELECT count(*) AS n FROM users').get()).toEqual({ n: 2 });
+    } finally {
+      sqlite.close();
+    }
   });
 });
