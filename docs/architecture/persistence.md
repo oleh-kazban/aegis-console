@@ -25,7 +25,7 @@ Aegis stores its own state in one SQLite file. Game files stay on disk in their 
 
 ## 2. Migrations
 
-- Migrations are written by hand in `migrations.ts`, in an ordered array. Each has an id (`0001_initial_users` ... `0027_server_module_settings`), a name and an `up` function. Drizzle's own migrator and `drizzle-kit` are not used.
+- Migrations are written by hand in `migrations.ts`, in an ordered array. Each has an id (`0001_initial_users` ... `0029_user_disabled`), a name and an `up` function. Drizzle's own migrator and `drizzle-kit` are not used.
 - Applied ids are recorded in `_dsm_migrations` (`id`, `name`, `applied_at`).
 - `runMigrations` runs all pending migrations inside one `IMMEDIATE` transaction, so two processes that start together do not apply them twice.
 - The existing migrations are idempotent: they use `CREATE TABLE IF NOT EXISTS` and check `table_info` before `ALTER TABLE`. A new migration follows the same pattern, gets the next number, and updates `schema.ts` in the same change.
@@ -57,6 +57,7 @@ Application tables.
 - `server_mod_keys.server_id` references `servers` and `server_mod_keys.mod_id` references `server_mods`, both with `ON DELETE CASCADE`.
 - `server_mods.server_id`, `server_restart_schedules.server_id`, `server_players.server_id`, `server_rpt_cursors.server_id`, `server_module_settings.server_id` and both config tables reference `servers` with `ON DELETE CASCADE`.
 - `config_edit_locks.user_id` cascades with the user. `server_config_revisions.user_id` is set to `NULL` when the user is deleted, so the history stays.
+- `users.must_change_password` (migration `0028`) and `users.disabled` (migration `0029`) default to 0, so existing accounts are unchanged. An older build ignores both: it lets a disabled account sign in and drops the forced change. Delete or reset such accounts before a downgrade.
 - `server_module_settings` (migration `0027`) has the primary key `(server_id, module_id)`; `state` is `on` or `off`. An older build ignores the table.
 - `config_edit_locks` has the primary key `(server_id, file_kind)`. `server_config_revisions` has an index on `(server_id, file_kind, created_at DESC)`. `server_mods` has unique indexes on `(server_id, workshop_id)` and `(server_id, folder_name)`. `server_restart_schedules` has a unique index on `(server_id, time_of_day)`. `server_mod_keys` has a unique index on `(server_id, mod_id, key_file_name_lower)` and an index on `(server_id, key_file_name_lower)`.
 
