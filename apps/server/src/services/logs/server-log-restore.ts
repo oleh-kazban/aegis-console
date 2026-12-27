@@ -10,13 +10,11 @@ import {
   utimes,
 } from 'node:fs/promises';
 import path from 'node:path';
-import { pipeline } from 'node:stream/promises';
-import { crc32 } from 'node:zlib';
 
 import type { RestoreLogArchiveResponseDto } from '@aegis/api-contracts';
 
 import {
-  openZipEntry,
+  extractZipEntry,
   readZipEntries,
   ZIP32_MAX_BYTES,
   ZipArchiveInvalidError,
@@ -46,43 +44,6 @@ async function pathExists(filePath: string): Promise<boolean> {
       return false;
     }
     throw err;
-  }
-}
-
-/** Inflates one entry into a new file at `targetPath`, checking its size and checksum. */
-async function extractEntry(
-  archive: FileHandle,
-  archivePath: string,
-  entry: ZipEntryInfo,
-  targetPath: string,
-): Promise<void> {
-  const out = await open(targetPath, 'wx');
-  try {
-    // Opened after the target, so a failed open leaves no stream holding the archive.
-    const { source, inflate } = await openZipEntry(archive, archivePath, entry);
-    let size = 0;
-    let checksum = 0;
-    await pipeline(source, inflate, async (chunks: AsyncIterable<Buffer>) => {
-      for await (const chunk of chunks) {
-        size += chunk.length;
-        if (size > entry.size) {
-          throw new ZipArchiveInvalidError();
-        }
-        checksum = crc32(chunk, checksum);
-        await out.writeFile(chunk);
-      }
-    });
-    if (size !== entry.size || checksum !== entry.crc32) {
-      throw new ZipArchiveInvalidError();
-    }
-    await out.sync();
-  } catch (err) {
-    if ((err as NodeJS.ErrnoException).code?.startsWith('Z_')) {
-      throw new ZipArchiveInvalidError();
-    }
-    throw err;
-  } finally {
-    await out.close();
   }
 }
 
@@ -121,7 +82,9 @@ async function restoreEntry(params: {
     `.${params.entry.name}.${crypto.randomBytes(6).toString('hex')}.tmp`,
   );
   try {
-    await extractEntry(params.archive, params.archivePath, params.entry, tmpPath);
+    await extractZipEntry(params.archive, params.archivePath, params.entry, {
+      targetPath: tmpPath,
+    });
     if (params.mtime) {
       await utimes(tmpPath, params.mtime, params.mtime);
     }

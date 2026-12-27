@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 
 import {
+  apiErrorParamsSchema,
   type BackgroundTaskDto,
   type BackgroundTaskItemDto,
   type BackgroundTaskKind,
@@ -42,8 +43,21 @@ export interface TaskPartialOutcome {
   partial: true;
 }
 
+/** Tasks that lock a server's files. */
+export type FileTaskKind = 'server_backup' | 'server_restore' | 'server_wipe';
+
+/** The error each locking task answers with. */
+export const LOCK_ERRORS = {
+  server_backup: { code: 'SERVER_BACKUP_IN_PROGRESS', message: 'A backup is already running.' },
+  server_restore: { code: 'SERVER_RESTORE_IN_PROGRESS', message: 'A restore is running.' },
+  server_wipe: { code: 'SERVER_WIPE_IN_PROGRESS', message: 'A wipe is running.' },
+} as const;
+
 export interface StartBackupTaskOptions extends Pick<StartSteamCmdTaskOptions, 'label' | 'run'> {
+  kind: FileTaskKind;
   serverId: string;
+  /** Names the server in a conflict error. */
+  serverName?: string;
   /** Every server whose files the backup reads; writes to them are refused while it runs. */
   lockedServerIds: readonly string[];
 }
@@ -51,6 +65,7 @@ export interface StartBackupTaskOptions extends Pick<StartSteamCmdTaskOptions, '
 interface InternalTask {
   dto: BackgroundTaskDto;
   lockedServerIds: readonly string[];
+  serverName?: string;
   workshopIds: readonly string[];
   controller: AbortController;
   committed?: boolean;
@@ -102,14 +117,33 @@ export class BackgroundTaskRegistry {
     return entry?.dto.state === 'running' && entry.workshopIds.includes(workshopId);
   }
 
-  /** True while a running backup reads this server's files. */
-  public isServerBackingUp(serverId: string): boolean {
-    return [...this.tasks.values()].some(
+  /** The running backup, restore or wipe that holds this server's files. */
+  public lockingKind(serverId: string): FileTaskKind | null {
+    const entry = this.lockOf(serverId);
+    return entry ? (entry.dto.kind as FileTaskKind) : null;
+  }
+
+  private lockOf(serverId: string): InternalTask | undefined {
+    return [...this.tasks.values()].find(
       entry => entry.dto.state === 'running' && entry.lockedServerIds.includes(serverId),
     );
   }
 
-  /** Backups run next to SteamCMD work, one per server. The caller checks the servers are idle. */
+  private assertUnlocked(serverIds: readonly string[]): void {
+    for (const serverId of serverIds) {
+      const entry = this.lockOf(serverId);
+      if (!entry) continue;
+      const { code, message } = LOCK_ERRORS[entry.dto.kind as FileTaskKind];
+      throw new ServiceError(
+        409,
+        code,
+        message,
+        entry.serverName ? { params: { name: entry.serverName } } : undefined,
+      );
+    }
+  }
+
+  /** These run next to SteamCMD work, one per server. The caller checks the servers are idle. */
   public startBackupTask(options: StartBackupTaskOptions): BackgroundTaskDto {
     const steamCmd = this.getActiveSteamCmdTask();
     if (steamCmd?.serverId && options.lockedServerIds.includes(steamCmd.serverId)) {
@@ -119,17 +153,13 @@ export class BackgroundTaskRegistry {
         `A SteamCMD task is changing these files: ${steamCmd.label}.`,
       );
     }
-    if (options.lockedServerIds.some(id => this.isServerBackingUp(id))) {
-      throw new ServiceError(409, 'SERVER_BACKUP_IN_PROGRESS', 'A backup is already running.');
-    }
-    return this.launch({ ...options, kind: 'server_backup' }, options.lockedServerIds);
+    this.assertUnlocked(options.lockedServerIds);
+    return this.launch(options, options.lockedServerIds, options.serverName);
   }
 
   public startSteamCmdTask(options: StartSteamCmdTaskOptions): BackgroundTaskDto {
     options.guard?.();
-    if (options.serverId !== null && this.isServerBackingUp(options.serverId)) {
-      throw new ServiceError(409, 'SERVER_BACKUP_IN_PROGRESS', 'A backup is running.');
-    }
+    if (options.serverId !== null) this.assertUnlocked([options.serverId]);
     if (this.activeSteamCmdTaskId !== null) {
       const active = this.tasks.get(this.activeSteamCmdTaskId)?.dto;
       throw new ServiceError(
@@ -149,6 +179,7 @@ export class BackgroundTaskRegistry {
   private launch(
     options: StartSteamCmdTaskOptions,
     lockedServerIds: readonly string[],
+    serverName?: string,
   ): BackgroundTaskDto {
     const id = crypto.randomUUID();
     const controller = new AbortController();
@@ -176,6 +207,7 @@ export class BackgroundTaskRegistry {
       dto,
       workshopIds: options.workshopIds ?? [],
       lockedServerIds,
+      serverName,
       controller,
       lastBroadcastAt: Date.now(),
     };
@@ -257,7 +289,15 @@ export class BackgroundTaskRegistry {
               ? err.errorCode
               : 'INTERNAL_SERVER_ERROR';
           const message = err instanceof Error ? err.message : 'Background task failed.';
-          this.finish(entry, { state: 'failed', message, errorCode: code });
+          const params = apiErrorParamsSchema.safeParse(
+            err && typeof err === 'object' && 'params' in err ? err.params : undefined,
+          );
+          this.finish(entry, {
+            state: 'failed',
+            message,
+            errorCode: code,
+            errorParams: params.success ? params.data : undefined,
+          });
         },
       );
 
@@ -289,6 +329,7 @@ export class BackgroundTaskRegistry {
       state: 'succeeded' | 'failed' | 'cancelled';
       message: string | null;
       errorCode: string | null;
+      errorParams?: BackgroundTaskDto['errorParams'];
       partial?: true;
       progressPatch?: Partial<BackgroundTaskProgressDto>;
     },
@@ -304,6 +345,7 @@ export class BackgroundTaskRegistry {
         : entry.dto.progress,
       message: outcome.message,
       errorCode: outcome.errorCode,
+      ...(outcome.errorParams ? { errorParams: outcome.errorParams } : {}),
       finishedAt: new Date().toISOString(),
     };
     if (this.activeSteamCmdTaskId === entry.dto.id) {

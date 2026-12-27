@@ -75,7 +75,7 @@ import { SteamSettingsService } from '../services/steam/steam-settings.service';
 import { steamWorkshopService } from '../services/steam/steam-workshop.service';
 import { BackgroundTaskRegistry } from '../services/tasks/task-registry.service';
 import { ServerTelemetryService } from '../services/telemetry/server-telemetry.service';
-import { sendApiError } from '../utils/api-error';
+import { sendApiError, sendServiceFailure } from '../utils/api-error';
 import { serializeRequest } from '../utils/log-redaction';
 
 import { registerLogMonitor } from './log-monitor';
@@ -169,9 +169,10 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
   app.decorate('serverBackups', serverBackups);
   app.addHook('onReady', async () => {
     await serverBackups.removeLeftovers();
+    await serverBackups.recoverSwaps();
   });
-  // A backup reads these files: every write to the server waits, whichever route asks for it.
-  // These POSTs change no server file, so they stay open.
+  // A backup, restore or wipe holds these files, and an unfinished file change blocks them: every
+  // write to the server waits, whichever route asks for it. These POSTs change no server file.
   const openDuringBackup = new Set(
     [
       'backups/delete',
@@ -196,12 +197,8 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
       return;
     }
     const { id } = request.params as { id: string };
-    if (!serverBackups.isLocked(id)) return;
-    const name = app.serverService.get(id)?.name ?? id;
-    return sendApiError(reply, 409, 'SERVER_BACKUP_IN_PROGRESS', {
-      message: `"${name}" cannot be changed while it is being backed up.`,
-      params: { name },
-    });
+    const block = serverBackups.blocker(id);
+    if (block) return sendServiceFailure(reply, block);
   });
   const steamHealth = new SteamHealthService(dbInstance.db);
   app.decorate('steamHealth', steamHealth);
@@ -276,6 +273,10 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
       steamCmdBlocks: (serverId, workshopIds) =>
         taskRegistry.isServerBlockedBySteamCmd(serverId, workshopIds),
       rcon: options.rconSessionFactory,
+      assertFilesFree: serverId => {
+        const block = serverBackups.blocker(serverId);
+        if (block) throw block;
+      },
     },
     {
       readyPollMs: options.config.DSM_SERVER_READY_POLL_MS,

@@ -122,6 +122,27 @@ describe('ServerLifecycleService', () => {
       );
     });
 
+    it('spawns nothing and keeps the status while the server files are not free', async () => {
+      const held = new Error('held');
+      const assertFilesFree = vi.fn(() => {
+        throw held;
+      });
+      const guarded = new ServerLifecycleService({
+        db: dbInstance.db,
+        sqlite: dbInstance.sqlite,
+        processes,
+        locks,
+        assertFilesFree,
+      });
+
+      await expect(guarded.start(SERVER_ID)).rejects.toBe(held);
+
+      expect(assertFilesFree).toHaveBeenCalledWith(SERVER_ID);
+      expect(processes.spawnCalls).toEqual([]);
+      expect(row().status).toBe('stopped');
+      guarded.close();
+    });
+
     it('can start again from failed', async () => {
       setRow({ status: 'failed' });
       expect((await service.start(SERVER_ID)).status).toBe('starting');

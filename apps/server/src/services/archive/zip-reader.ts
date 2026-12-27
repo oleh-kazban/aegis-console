@@ -1,7 +1,8 @@
 import { createReadStream } from 'node:fs';
 import { type FileHandle, open } from 'node:fs/promises';
 import { PassThrough, Readable } from 'node:stream';
-import { createInflateRaw } from 'node:zlib';
+import { pipeline } from 'node:stream/promises';
+import { crc32, createInflateRaw } from 'node:zlib';
 
 /** fflate writes no ZIP64 records. The margin below 4 GiB covers headers and deflate expansion. */
 export const ZIP32_MAX_BYTES = 0xffff_ffff - 64 * 1024 * 1024;
@@ -134,4 +135,42 @@ export async function openZipEntry(
         : createReadStream(archivePath, { start, end: start + entry.compressedSize - 1 }),
     inflate: entry.method === METHOD_DEFLATE ? createInflateRaw() : new PassThrough(),
   };
+}
+
+/** Inflates one entry into a new file at `targetPath`, checking its size and checksum. */
+export async function extractZipEntry(
+  archive: FileHandle,
+  archivePath: string,
+  entry: ZipEntryInfo,
+  { targetPath, onChunk }: { targetPath: string; onChunk?: (chunk: Buffer) => void },
+): Promise<void> {
+  const out = await open(targetPath, 'wx');
+  try {
+    // Opened after the target, so a failed open leaves no stream holding the archive.
+    const { source, inflate } = await openZipEntry(archive, archivePath, entry);
+    let size = 0;
+    let checksum = 0;
+    await pipeline(source, inflate, async (chunks: AsyncIterable<Buffer>) => {
+      for await (const chunk of chunks) {
+        size += chunk.length;
+        if (size > entry.size) {
+          throw new ZipArchiveInvalidError();
+        }
+        checksum = crc32(chunk, checksum);
+        onChunk?.(chunk);
+        await out.writeFile(chunk);
+      }
+    });
+    if (size !== entry.size || checksum !== entry.crc32) {
+      throw new ZipArchiveInvalidError();
+    }
+    await out.sync();
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code?.startsWith('Z_')) {
+      throw new ZipArchiveInvalidError();
+    }
+    throw err;
+  } finally {
+    await out.close();
+  }
 }

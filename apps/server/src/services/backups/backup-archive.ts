@@ -3,6 +3,7 @@ import { createReadStream } from 'node:fs';
 import { open } from 'node:fs/promises';
 import { pipeline } from 'node:stream/promises';
 import { crc32 } from 'node:zlib';
+import { z } from 'zod';
 
 import { openZipEntry, readZipEntries } from '../archive/zip-reader';
 import { writeZip, type ZipSource } from '../archive/zip-writer';
@@ -24,6 +25,25 @@ export interface BackupManifest {
   directories: string[];
   files: { name: string; size: number; sha256: string }[];
 }
+
+/** A manifest read back from an archive is untrusted input. */
+export const backupManifestSchema: z.ZodType<BackupManifest> = z.object({
+  formatVersion: z.number(),
+  serverId: z.string(),
+  serverName: z.string(),
+  mission: z.string(),
+  missions: z.array(z.string()),
+  profiles: z.string(),
+  createdAt: z.string(),
+  directories: z.array(z.string()),
+  files: z.array(
+    z.object({
+      name: z.string(),
+      size: z.number().int().nonnegative(),
+      sha256: z.string().regex(/^[0-9a-f]{64}$/),
+    }),
+  ),
+});
 
 export type BackupManifestHeader = Omit<
   BackupManifest,

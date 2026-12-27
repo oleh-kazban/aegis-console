@@ -135,6 +135,7 @@ describe('module routes gate', () => {
     await setState('on');
     let release: () => void = () => undefined;
     app.taskRegistry.startBackupTask({
+      kind: 'server_backup',
       serverId: SERVER_ID,
       lockedServerIds: [SERVER_ID],
       label: 'Backup',
