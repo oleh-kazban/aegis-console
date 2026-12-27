@@ -19,6 +19,7 @@ const backup = {
   createdAt: '2026-12-23T10:15:00.123Z',
   sizeBytes: 2048,
   fileCount: 7,
+  reason: 'manual' as const,
 };
 const task: BackgroundTaskDto = {
   id: '22222222-2222-4222-8222-222222222222',
@@ -99,7 +100,9 @@ describe('BackupsView', () => {
 
     expect(await screen.findByText('7')).toBeInTheDocument();
     expect(screen.getByText('Unreadable')).toBeInTheDocument();
-    expect(screen.getByText('Stop the server before backing it up.')).toBeInTheDocument();
+    expect(
+      screen.getByText('Stop the server before backing it up or restoring a backup.'),
+    ).toBeInTheDocument();
     expect(await createButton()).toBeDisabled();
   });
 
@@ -193,5 +196,136 @@ describe('BackupsView', () => {
 
     await waitFor(() => expect(notify).toHaveBeenCalledWith(failure, 'Could not delete'));
     await waitFor(() => expect(list).toHaveBeenCalledTimes(2));
+  });
+
+  const restoreRow = () => screen.findByRole('button', { name: /^Restore the backup of/ });
+  const confirmRestore = () => screen.getByRole('button', { name: 'Restore' });
+  const typeKeyword = (value: string) =>
+    fireEvent.change(screen.getByRole('textbox'), { target: { value } });
+  const listOne = () =>
+    vi.spyOn(apiClient.backups, 'list').mockResolvedValue({ backups: [backup] });
+
+  it('names the server and date and states what a restore does', async () => {
+    listOne();
+    view();
+
+    fireEvent.click(await restoreRow());
+
+    const dialog = screen.getByRole('alertdialog');
+    const date = new Date(backup.createdAt).toLocaleString(document.documentElement.lang);
+    expect(dialog).toHaveTextContent(`Restore Chernarus to the backup of ${date}?`);
+    expect(dialog).toHaveTextContent(
+      'The server files are replaced, including serverDZ.cfg, so passwords, ports and the mission may change.',
+    );
+    expect(dialog).toHaveTextContent('Files added since the backup are removed.');
+    expect(dialog).toHaveTextContent('A safety backup of the current files is taken first.');
+  });
+
+  it('restores only after the exact keyword and sends nothing on cancel', async () => {
+    listOne();
+    const restore = vi.spyOn(apiClient.backups, 'restore');
+    view();
+
+    fireEvent.click(await restoreRow());
+    for (const value of ['', 'confirm_restore', 'CONFIRM_WIPE']) {
+      typeKeyword(value);
+      expect(confirmRestore()).toBeDisabled();
+      fireEvent.keyDown(screen.getByRole('textbox'), { key: 'Enter' });
+    }
+    typeKeyword('CONFIRM_RESTORE');
+    expect(confirmRestore()).toBeEnabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(restore).not.toHaveBeenCalled();
+  });
+
+  it('starts a restore with a toast and focuses the Cancel of its progress', async () => {
+    listOne();
+    const running = { ...task, kind: 'server_restore' as const };
+    const restore = vi.spyOn(apiClient.backups, 'restore').mockResolvedValue({ task: running });
+    view();
+    fireEvent.click(await restoreRow());
+    typeKeyword('CONFIRM_RESTORE');
+    vi.spyOn(apiClient.tasks, 'list').mockResolvedValue({ tasks: [running] });
+
+    fireEvent.click(confirmRestore());
+
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+    expect(restore).toHaveBeenCalledWith(serverId, backup.id);
+    expect(showToast.success).toHaveBeenCalledWith(
+      'Restore started',
+      'The server cannot be started or changed until it finishes.',
+      undefined,
+    );
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Cancel' })).toHaveFocus());
+  });
+
+  it('closes the dialog and reports a refused restore', async () => {
+    listOne();
+    const failure = new Error('gone');
+    vi.spyOn(apiClient.backups, 'restore').mockRejectedValue(failure);
+    const notify = vi.spyOn(core, 'notifyApiError').mockImplementation(() => '');
+    view();
+    fireEvent.click(await restoreRow());
+    typeKeyword('CONFIRM_RESTORE');
+
+    fireEvent.click(confirmRestore());
+
+    await waitFor(() =>
+      expect(notify).toHaveBeenCalledWith(failure, 'Could not start the restore'),
+    );
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+  });
+
+  it('labels manual and safety backups', async () => {
+    vi.spyOn(apiClient.backups, 'list').mockResolvedValue({
+      backups: [
+        backup,
+        { ...backup, id: 'b', reason: 'pre_restore' },
+        { ...backup, id: 'c', reason: 'pre_wipe' },
+      ],
+    });
+    view();
+
+    expect(await screen.findByText('Manual')).toBeInTheDocument();
+    expect(screen.getByText('Before restore')).toBeInTheDocument();
+    expect(screen.getByText('Before wipe')).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: /^Restore the backup of/ })).toHaveLength(3);
+  });
+
+  it('disables Restore with a visible reason while the server runs, but not Delete', async () => {
+    mockServer('running');
+    listOne();
+    view();
+
+    const button = await restoreRow();
+
+    expect(button).toBeDisabled();
+    expect(button).toHaveAccessibleDescription(
+      'Stop the server before backing it up or restoring a backup.',
+    );
+    expect(screen.getByRole('button', { name: /^Delete the backup of/ })).toBeEnabled();
+  });
+
+  it.each([
+    ['server_restore', 'starting', 'Restoring the backup'],
+    ['server_wipe', 'starting', 'Wiping the world'],
+    ['server_restore', 'unpacking', 'Unpacking the backup'],
+    ['server_restore', 'replacing', 'Replacing server files'],
+    ['server_wipe', 'deleting', 'Deleting the world'],
+  ] as const)('shows the %s progress in the %s phase', async (kind, phase, title) => {
+    listOne();
+    vi.spyOn(apiClient.tasks, 'list').mockResolvedValue({
+      tasks: [{ ...task, kind, progress: { percent: null, phase } }],
+    });
+    view();
+
+    expect(await screen.findByRole('progressbar', { name: title })).toBeInTheDocument();
+    expect(await restoreRow()).toBeDisabled();
+    expect(await createButton()).toBeDisabled();
+    expect(screen.getByText('Wait for the restore or wipe to finish.')).toBeInTheDocument();
+    const committed = phase === 'replacing' || phase === 'deleting';
+    expect(Boolean(screen.queryByRole('button', { name: 'Cancel' }))).toBe(!committed);
   });
 });

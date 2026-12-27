@@ -363,3 +363,42 @@ describe('RunningTasksIndicator', () => {
     });
   });
 });
+
+describe('RunningTasksIndicator cancel in committed phases', () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it.each([
+    ['unpacking', true],
+    ['replacing', false],
+    ['deleting', false],
+  ])('in the %s phase offers Cancel: %s', async (phase, offered) => {
+    vi.spyOn(apiClient.tasks, 'list').mockResolvedValue({
+      tasks: [makeTask({ kind: 'server_restore', progress: { percent: null, phase } })],
+    });
+    renderIndicator();
+
+    fireEvent.click(await screen.findByRole('button', { name: PILL_NAME }));
+
+    expect(Boolean(screen.queryByRole('button', { name: 'Cancel' }))).toBe(offered);
+  });
+
+  it('keeps focus on the task row when Cancel disappears under it', async () => {
+    vi.spyOn(apiClient.tasks, 'list').mockResolvedValue({ tasks: [makeTask()] });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <RunningTasksIndicator />
+      </QueryClientProvider>,
+    );
+    fireEvent.click(await screen.findByRole('button', { name: PILL_NAME }));
+    screen.getByRole('button', { name: 'Cancel' }).focus();
+
+    client.setQueryData(['tasks'], {
+      tasks: [makeTask({ progress: { percent: null, phase: 'replacing' } })],
+    });
+
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Cancel' })).toBeNull());
+    expect(document.activeElement).not.toBe(document.body);
+    expect(document.activeElement).toHaveTextContent('Downloading CF');
+  });
+});

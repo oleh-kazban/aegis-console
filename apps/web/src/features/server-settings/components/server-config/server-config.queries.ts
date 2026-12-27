@@ -3,15 +3,9 @@ import { queryOptions } from '@tanstack/react-query';
 import { apiClient } from '@aegis/api-client';
 import { i18n, notifyApiError } from '@aegis/web/core';
 
-export const serverConfigQueryKeys = {
-  all: ['server-config'] as const,
-  server: (serverId: string) => [...serverConfigQueryKeys.all, serverId] as const,
-  serverDz: (serverId: string) => [...serverConfigQueryKeys.server(serverId), 'server-dz'] as const,
-  revisions: (serverId: string) =>
-    [...serverConfigQueryKeys.server(serverId), 'revisions'] as const,
-  revision: (serverId: string, revisionId: string) =>
-    [...serverConfigQueryKeys.server(serverId), 'revision', revisionId] as const,
-};
+import { serverConfigQueryKeys } from '../../../../core/server/server-config.keys';
+
+export { serverConfigQueryKeys };
 
 export const serverConfigQueries = {
   serverDz: (serverId: string, getSessionToken: () => string) =>
