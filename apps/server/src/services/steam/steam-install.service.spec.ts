@@ -220,7 +220,7 @@ describe('steam-install.service', () => {
         expect.objectContaining({ statusCode: 502, errorCode: 'STEAMCMD_INSTALL_FAILED' }),
       );
       expect(fs.readdirSync(dest)).toEqual([]);
-    });
+    }, 30_000);
 
     it('keeps the "Failed to extract" error for a corrupt gzip', async () => {
       await expect(

@@ -28,33 +28,27 @@ export function PasswordStrengthBar({ password = '', className = '' }: PasswordS
     { label: t('profile.strength.rules.noSpaces'), valid: hasNoWhitespace },
   ];
 
-  const metCount = [hasLength, hasNumber, hasSymbol, hasUpper, hasLower, hasNoWhitespace].filter(
-    Boolean,
-  ).length;
+  // An empty password has no spaces, but nothing is met yet.
+  const metCount = password ? checklist.filter(item => item.valid).length : 0;
 
-  let score = 0;
   let label = t('profile.strength.empty');
   let barColorClass = 'bg-[var(--color-border-subtle)]';
   let labelColorClass = 'text-[var(--color-text-muted)]';
 
   if (password.length > 0) {
     if (metCount <= 2) {
-      score = 1;
       label = t('profile.strength.weak');
       barColorClass = 'bg-[var(--color-status-danger)]';
       labelColorClass = 'text-[var(--color-status-danger)]';
     } else if (metCount <= 4) {
-      score = 2;
       label = t('profile.strength.fair');
       barColorClass = 'bg-[var(--color-status-warning)]';
       labelColorClass = 'text-[var(--color-status-warning)]';
     } else if (metCount === 5) {
-      score = 3;
       label = t('profile.strength.good');
       barColorClass = 'bg-[var(--color-primary)]';
       labelColorClass = 'text-[var(--color-primary)]';
     } else {
-      score = 4;
       label = t('profile.strength.strong');
       barColorClass = 'bg-[var(--color-status-success)]';
       labelColorClass = 'text-[var(--color-status-success)]';
@@ -62,19 +56,19 @@ export function PasswordStrengthBar({ password = '', className = '' }: PasswordS
   }
 
   return (
-    <div className={`space-y-2 mt-2 ${className}`.trim()}>
+    <div className={`@container space-y-2 mt-2 ${className}`.trim()}>
       <div className="flex items-center justify-between text-xs">
         <span className="text-[var(--color-text-muted)]">{t('profile.strength.label')}</span>
         <span className={`font-semibold transition-colors ${labelColorClass}`}>{label}</span>
       </div>
 
-      {/* 4 Segmented Strength Blocks */}
-      <div className="grid grid-cols-4 gap-1.5 h-1.5 w-full">
-        {[0, 1, 2, 3].map(index => {
-          const isFilled = index < score;
+      {/* One segment per rule */}
+      <div className="grid grid-cols-6 gap-1.5 h-1.5 w-full">
+        {checklist.map((item, index) => {
+          const isFilled = index < metCount;
           return (
             <div
-              key={index}
+              key={item.label}
               className={`h-full rounded-full transition-colors duration-200 ${
                 isFilled ? barColorClass : 'bg-[var(--color-border-subtle)]'
               }`}
@@ -83,12 +77,12 @@ export function PasswordStrengthBar({ password = '', className = '' }: PasswordS
         })}
       </div>
 
-      {/* Fluid Wrapping Rows: tight natural flow without artificial column gutters */}
-      <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1.5 pt-1">
+      {/* Columns follow the checker width, not the window: it sits in form columns. */}
+      <div className="grid grid-cols-1 @3xs:grid-cols-2 @2xs:grid-cols-3 items-center gap-x-2 gap-y-1.5 pt-1">
         {checklist.map(item => (
           <div
             key={item.label}
-            className={`flex items-center gap-1.5 text-xs font-medium whitespace-nowrap transition-colors ${
+            className={`flex items-center gap-1.5 text-xs font-medium transition-colors ${
               item.valid ? 'text-[var(--color-success)]' : 'text-[var(--color-text-muted)]'
             }`}
           >
