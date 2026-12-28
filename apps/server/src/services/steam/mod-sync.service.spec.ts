@@ -36,6 +36,9 @@ vi.mock('node:child_process', async importOriginal => ({
 }));
 vi.mock('./steamcmd-log-tail', () => ({ startSteamCmdLogTail: () => vi.fn() }));
 
+// Slow CI runners need more than the 1 s vi.waitFor default.
+const TASK_WAIT = { timeout: 10_000 };
+
 describe('ModSyncService', () => {
   let tmpDir: string;
   let installPath: string;
@@ -336,7 +339,10 @@ describe('ModSyncService', () => {
             modIds: mods.map(m => m.id),
           });
         }
-        await vi.waitFor(() => expect(taskRegistry.get(task.id)?.state).not.toBe('running'));
+        await vi.waitFor(
+          () => expect(taskRegistry.get(task.id)?.state).not.toBe('running'),
+          TASK_WAIT,
+        );
         return taskRegistry.get(task.id);
       } finally {
         dbInst.close();
@@ -700,7 +706,10 @@ describe('ModSyncService', () => {
         mount('@Mod4');
 
         const task = await service.downloadBatch(server, { scope: 'missing_and_outdated' });
-        await vi.waitFor(() => expect(taskRegistry.get(task.id)?.state).not.toBe('running'));
+        await vi.waitFor(
+          () => expect(taskRegistry.get(task.id)?.state).not.toBe('running'),
+          TASK_WAIT,
+        );
 
         expect(sessions).toHaveLength(1);
         expect(
@@ -721,7 +730,10 @@ describe('ModSyncService', () => {
         mount('@Mod2');
 
         const task = await service.downloadBatch(server, { scope: 'missing_and_outdated' });
-        await vi.waitFor(() => expect(taskRegistry.get(task.id)?.state).not.toBe('running'));
+        await vi.waitFor(
+          () => expect(taskRegistry.get(task.id)?.state).not.toBe('running'),
+          TASK_WAIT,
+        );
 
         expect(
           sessions[0].commands.filter((_, i) => i % 3 === 2).sort((a, b) => a.localeCompare(b)),
@@ -808,7 +820,10 @@ describe('ModSyncService', () => {
       const { dbInst, server, addMod, service, taskRegistry } = harness();
       try {
         const task = await service.downloadMod(server, addMod(1));
-        await vi.waitFor(() => expect(taskRegistry.get(task.id)?.state).not.toBe('running'));
+        await vi.waitFor(
+          () => expect(taskRegistry.get(task.id)?.state).not.toBe('running'),
+          TASK_WAIT,
+        );
 
         const row = dbInst.db
           .select()
@@ -832,7 +847,10 @@ describe('ModSyncService', () => {
         });
 
         const task = await service.downloadMod(server, mod);
-        await vi.waitFor(() => expect(taskRegistry.get(task.id)?.state).not.toBe('running'));
+        await vi.waitFor(
+          () => expect(taskRegistry.get(task.id)?.state).not.toBe('running'),
+          TASK_WAIT,
+        );
 
         const done = taskRegistry.get(task.id);
         expect(done).toMatchObject({ state: 'failed', errorCode: 'STEAM_WORKSHOP_API_ERROR' });
@@ -869,7 +887,10 @@ describe('ModSyncService', () => {
                   scope: 'selected',
                   modIds: [linked.id, unlinked.id],
                 });
-          await vi.waitFor(() => expect(taskRegistry.get(task.id)?.state).not.toBe('running'));
+          await vi.waitFor(
+            () => expect(taskRegistry.get(task.id)?.state).not.toBe('running'),
+            TASK_WAIT,
+          );
 
           const done = taskRegistry.get(task.id);
           const past = action === 'verify' ? 'verified' : 'installed';
@@ -930,7 +951,10 @@ describe('ModSyncService', () => {
             scope: 'selected',
             modIds: mods.map(m => m.id),
           });
-          await vi.waitFor(() => expect(h.taskRegistry.get(started.id)?.state).not.toBe('running'));
+          await vi.waitFor(
+            () => expect(h.taskRegistry.get(started.id)?.state).not.toBe('running'),
+            TASK_WAIT,
+          );
           const rows = h.dbInst.db.select().from(serverMods).all();
           return { ...h, started, task: h.taskRegistry.get(started.id), mods, rows };
         } finally {
@@ -1047,8 +1071,9 @@ describe('ModSyncService', () => {
             });
 
             const started = await h.service.verifyMods(h.server, { modId: mod.id });
-            await vi.waitFor(() =>
-              expect(h.taskRegistry.get(started.id)?.state).not.toBe('running'),
+            await vi.waitFor(
+              () => expect(h.taskRegistry.get(started.id)?.state).not.toBe('running'),
+              TASK_WAIT,
             );
 
             expect(h.fetchMetadata).toHaveBeenCalledWith(['100']);
@@ -1318,8 +1343,9 @@ describe('ModSyncService', () => {
                     scope: 'selected',
                     modIds: mods.map(m => m.id),
                   });
-            await vi.waitFor(() =>
-              expect(h.taskRegistry.get(started.id)?.state).not.toBe('running'),
+            await vi.waitFor(
+              () => expect(h.taskRegistry.get(started.id)?.state).not.toBe('running'),
+              TASK_WAIT,
             );
             return { snaps, task: h.taskRegistry.get(started.id), mods };
           } finally {
@@ -1470,8 +1496,9 @@ describe('ModSyncService', () => {
               scope: 'selected',
               modIds: [modId(1), modId(2)],
             });
-            await vi.waitFor(() =>
-              expect(h.taskRegistry.get(started.id)?.state).not.toBe('running'),
+            await vi.waitFor(
+              () => expect(h.taskRegistry.get(started.id)?.state).not.toBe('running'),
+              TASK_WAIT,
             );
           } finally {
             vi.restoreAllMocks();
@@ -1552,8 +1579,9 @@ describe('ModSyncService', () => {
                     scope: 'selected',
                     modIds: [modId(1), modId(2)],
                   });
-            await vi.waitFor(() =>
-              expect(h.taskRegistry.get(started.id)?.state).not.toBe('running'),
+            await vi.waitFor(
+              () => expect(h.taskRegistry.get(started.id)?.state).not.toBe('running'),
+              TASK_WAIT,
             );
             return { started, task: h.taskRegistry.get(started.id), totals };
           } finally {
@@ -1965,7 +1993,10 @@ describe('ModSyncService', () => {
             return { code: 0, output: '', cancelled: false, stalled: false };
           });
           const task = await service.downloadMod(server, mod);
-          await vi.waitFor(() => expect(taskRegistry.get(task.id)?.state).not.toBe('running'));
+          await vi.waitFor(
+            () => expect(taskRegistry.get(task.id)?.state).not.toBe('running'),
+            TASK_WAIT,
+          );
           return taskRegistry.get(task.id);
         } finally {
           dbInst.close();
