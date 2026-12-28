@@ -43,17 +43,16 @@ export function copyDatabase(dbPath: string, dir: string, stateId: string): stri
       if (TEMP_NAME.test(name)) removeQuietly(path.join(dir, name));
     }
     // VACUUM INTO accepts an empty file, so the copy is never readable beyond its owner.
-    fs.closeSync(fs.openSync(temp, 'wx', 0o600));
-    // VACUUM cannot run inside the caller's transaction, hence a second connection.
-    const reader = new Database(dbPath, { fileMustExist: true, timeout: 5000 });
+    const handle = fs.openSync(temp, 'wx', 0o600);
     try {
-      reader.prepare('VACUUM INTO ?').run(temp);
-    } finally {
-      reader.close();
-    }
-    // SQLite does not sync the output of VACUUM INTO.
-    const handle = fs.openSync(temp, 'r+');
-    try {
+      // VACUUM cannot run inside the caller's transaction, hence a second connection.
+      const reader = new Database(dbPath, { fileMustExist: true, timeout: 5000 });
+      try {
+        reader.prepare('VACUUM INTO ?').run(temp);
+      } finally {
+        reader.close();
+      }
+      // SQLite does not sync the output of VACUUM INTO.
       fs.fsyncSync(handle);
     } finally {
       fs.closeSync(handle);
