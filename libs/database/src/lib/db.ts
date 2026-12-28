@@ -3,7 +3,7 @@ import { type BetterSQLite3Database, drizzle } from 'drizzle-orm/better-sqlite3'
 import fs from 'node:fs';
 import path from 'node:path';
 
-import { type MigrationResult, runMigrations } from './migrations';
+import { type MigrationResult, runMigrations, type SchemaState, schemaState } from './migrations';
 import * as schema from './schema';
 
 export interface DatabaseOptions {
@@ -56,4 +56,19 @@ export function initDatabase(options: DatabaseOptions): DatabaseInstance {
   const db = drizzle(sqlite, { schema });
 
   return { db, sqlite, close: () => sqlite.close(), backup: migrated.backup };
+}
+
+/** Opens a database that must already exist: no folder, file or migration is created. */
+export function openExistingDatabase(dbPath: string): DatabaseInstance & { schema: SchemaState } {
+  const sqlite = new Database(dbPath, { fileMustExist: true, timeout: 5000 });
+  try {
+    sqlite.pragma('foreign_keys = ON');
+    sqlite.pragma('synchronous = NORMAL');
+    const state = schemaState(sqlite);
+    const db = drizzle(sqlite, { schema });
+    return { db, sqlite, close: () => sqlite.close(), schema: state };
+  } catch (error) {
+    sqlite.close();
+    throw error;
+  }
 }

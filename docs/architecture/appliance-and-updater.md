@@ -24,7 +24,7 @@ This is the plan for how Aegis is shipped, installed, updated and backed up on s
 
 - **Production serving.** One Fastify process serves the built web app and `/api/v1` on one port, same origin. An optional reverse proxy adds HTTPS and must not buffer SSE ([overview](overview.md#decided)). The static-file serving is done in `DSM-00409`.
 - **Node.js.** The latest LTS, pinned, and bundled with the appliance.
-- **First run.** An empty database opens a setup screen that creates the `root` account. A host command resets a lost root password (`DSM-00275`).
+- **First run.** An empty database opens a setup screen that creates the `root` account. A host command, `aegis reset-password <username>`, resets a lost root password (`DSM-00275`). It runs from a local shell only: no HTTP route triggers it and it opens no port.
 - **Game servers outlive Aegis.** Stopping or updating Aegis never stops DayZ. Aegis finds the running server again at boot (`reconcile`, see the [backend](backend.md#1-startup-and-shutdown)).
 
 ## 3. Undecided
@@ -54,7 +54,7 @@ Reasons the design gives for a directory and not a single executable:
 - **Small updates.** The updater can replace `app/` alone while the Node version stays the same.
 - **Safe state.** Replacing code cannot delete the database or the backups.
 
-The launcher is a script, `bin/aegis.cmd` or `bin/aegis.sh`, not a native `aegis.exe`. It takes no arguments, runs Aegis in the foreground and sets `NODE_ENV=production`, `AEGIS_PACKAGE=1` and, if unset, `DSM_DATA_DIR`. The CLI commands of `DSM-00275` are not built; use the name `aegis`, not `dsm`.
+The launcher is a script, `bin/aegis.cmd` or `bin/aegis.sh`, not a native `aegis.exe`. Without arguments it runs Aegis in the foreground. Arguments are a command (`reset-password <username>`, `help`), handled in `apps/server/src/cli/`. It sets `NODE_ENV=production`, `AEGIS_PACKAGE=1` and, if unset, `DSM_DATA_DIR`. The service commands are not built; use the name `aegis`, not `dsm`.
 
 How the package is made:
 
@@ -69,7 +69,7 @@ Not verified: a clean Windows without the Visual C++ runtime (the native binarie
 
 - **Windows:** the service is managed with WinSW. WinSW must not end child processes when the service stops, and the DSM process must be stopped alone: `taskkill /T` on it would end DayZ too, because DayZ is a descendant by parent pid even when detached (`DSM-00162` verified this).
 - **Linux:** a generated systemd unit with `KillMode=process`, so a restart leaves the DayZ process running.
-- **CLI:** run in the background, install and remove the service (`DSM-00273`, `DSM-00274`), and reset a password without the web app (`DSM-00275`).
+- **CLI:** run in the background, and install and remove the service (`DSM-00273`, `DSM-00274`).
 
 ## 5. Self-updater
 

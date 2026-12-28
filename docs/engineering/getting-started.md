@@ -192,7 +192,31 @@ Open `http://localhost:5000`. The first-time credentials are in `manager-data/se
 
 **Stop** with Ctrl+C, or on Linux with `SIGTERM` to the process. A DayZ server that Aegis started keeps running. On Windows, `cmd` then asks "Terminate batch job?": either answer is fine, Aegis has already closed.
 
-**Variables.** Set them in the shell or the service environment, for example `PORT=8080 ./bin/aegis.sh` on Linux. On Windows, set the variable first and then run `.\bin\aegis.cmd`: `set PORT=8080` in `cmd`, `$env:PORT = '8080'` in PowerShell. The launcher takes no arguments and reads no env file. The "Configuration" table applies, with these differences: `DSM_DATA_DIR` defaults to the package's `manager-data`, and `NODE_ENV` is always `production`. A relative `DSM_DATA_DIR` resolves against the working directory. The launcher sets `AEGIS_PACKAGE`: do not set it yourself.
+**Variables.** Set them in the shell or the service environment, for example `PORT=8080 ./bin/aegis.sh` on Linux. On Windows, set the variable first and then run `.\bin\aegis.cmd`: `set PORT=8080` in `cmd`, `$env:PORT = '8080'` in PowerShell. The launcher reads no env file. The "Configuration" table applies, with these differences: `DSM_DATA_DIR` defaults to the package's `manager-data`, and `NODE_ENV` is always `production`. A relative `DSM_DATA_DIR` resolves against the working directory. The launcher sets `AEGIS_PACKAGE`: do not set it yourself.
+
+### Reset a password
+
+A lost password of a `root` or `admin` account is reset from a shell on the Aegis host. From the package folder, on Linux:
+
+```bash
+./bin/aegis.sh reset-password <username>
+```
+
+On Windows:
+
+```bat
+.\bin\aegis.cmd reset-password <username>
+```
+
+The command prints a temporary password once and ends all sessions of the account. Open event streams close within 15 seconds. Sign in with the temporary password and choose a new one. A disabled account stays disabled: root has to enable it.
+
+- Run it as the account that owns the data folder, on Linux above all.
+- Set the same `DSM_DATA_DIR` as the server uses. The command only works on an existing database.
+- Give the username only. The command takes no password, so nothing secret goes on the command line.
+- It works with Aegis running or stopped. After an upgrade, start Aegis once first: the command does not change the database layout.
+- The delay after failed sign-ins is not cleared. It is held in the server's memory and lasts at most 30 seconds.
+
+`.\bin\aegis.cmd help` or `./bin/aegis.sh help` lists the commands. A source checkout has no such command.
 
 **Move a source install into a package.**
 

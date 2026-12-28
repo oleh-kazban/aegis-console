@@ -198,7 +198,7 @@ Following the [testing](../engineering/testing.md) strategy:
 ## 7. Out of scope
 
 - The operators page (create, disable and delete admins, reset passwords, revoke sessions). It is a separate feature.
-- The host command that resets the root password. It belongs to the appliance epic `DSM-00144`. Until then, recovery from a lost root password means editing the database by hand, as the vision document already says.
+- The host command that resets the root password. It is delivered separately (`DSM-00275`): `aegis reset-password <username>` in a package ([getting started](../engineering/getting-started.md#reset-a-password)).
 - TLS. Aegis does not terminate TLS or manage certificates.
 - The other sign-in and session findings of roadmap package R1. They are delivered as a separate "auth hardening" package after this one.
 - A per-account disabled flag. Locking an account uses an unusable password hash, which is enough for this package.

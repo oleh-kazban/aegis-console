@@ -102,9 +102,8 @@ Done. The packages ran in the order R1, R2 to R6, R9, R8, R10 to R15.
 
 Nothing in this list is a package yet. Each item needs the product owner's choice before work starts.
 
-| Item                                  | What                                                                | Next step                                                              |
-| :------------------------------------ | :------------------------------------------------------------------ | :--------------------------------------------------------------------- |
-| `TD-LIB-003`                          | The RCON client sends no acknowledgement and no keep-alive          | Built with the player list; test on a real server                      |
-| `TD-17`                               | The kit tests run in child processes                                | When the lint spec crash is gone, or the spec moves to its own project |
-| Operators page (from R7)              | Create, disable and delete admins, reset passwords, revoke sessions | A new backlog item, not written yet                                    |
-| Root password reset command (from R7) | A host command for a lost root password                             | Belongs to the appliance epic `DSM-00144`                              |
+| Item                     | What                                                                | Next step                                                              |
+| :----------------------- | :------------------------------------------------------------------ | :--------------------------------------------------------------------- |
+| `TD-LIB-003`             | The RCON client sends no acknowledgement and no keep-alive          | Built with the player list; test on a real server                      |
+| `TD-17`                  | The kit tests run in child processes                                | When the lint spec crash is gone, or the spec moves to its own project |
+| Operators page (from R7) | Create, disable and delete admins, reset passwords, revoke sessions | A new backlog item, not written yet                                    |
