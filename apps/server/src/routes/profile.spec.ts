@@ -1,13 +1,20 @@
 import type { FastifyInstance } from 'fastify';
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { apiErrorResponseSchema } from '@aegis/api-contracts';
+import * as database from '@aegis/database';
 import { type DatabaseInstance, initDatabase, sessions, verifyPassword } from '@aegis/database';
 
 import { signSession } from '../__fixtures__/session-token';
 import { DEFAULT_TEST_PASSWORD, insertUser } from '../__fixtures__/users';
 import { buildApp } from '../app/app';
 import { loadEnv } from '../config/env';
+
+// Passes through; one test changes the database between the password check and the update.
+vi.mock('@aegis/database', async importOriginal => {
+  const actual = await importOriginal<typeof database>();
+  return { ...actual, hashPassword: vi.fn(actual.hashPassword) };
+});
 
 describe('Profile Routes (/api/v1/profile & /api/v1/auth/profile)', () => {
   let app: FastifyInstance;
@@ -662,5 +669,27 @@ describe('Change of a temporary password (operator accounts AC-10)', () => {
     const res = await change(TEMPORARY, TEMPORARY);
 
     expect(res.json().fieldErrors.newPassword.code).toBe('AUTH_PASSWORD_UNCHANGED');
+  });
+
+  it('loses to a reset that lands between the password check and the update (SR-2)', async () => {
+    const newer = database.hashPassword('Host-Reset-9!');
+    const own = database.hashPassword(OWN);
+    // The route hashes the new password after the check and before the update.
+    vi.mocked(database.hashPassword).mockImplementationOnce(() => {
+      dbi.sqlite.prepare('UPDATE users SET password_hash = ?').run(newer);
+      return own;
+    });
+    const before = dbi.db.select().from(sessions).all();
+
+    const res = await change(TEMPORARY, OWN);
+
+    expect(res.statusCode).toBe(401);
+    expect(res.json().errorCode).toBe('AUTH_SESSION_INVALID');
+    const stored = dbi.sqlite
+      .prepare('SELECT password_hash, must_change_password FROM users')
+      .all();
+    expect(stored).toEqual([{ password_hash: newer, must_change_password: 1 }]);
+    expect(before.map(s => s.id)).toContain(otherSid);
+    expect(dbi.db.select().from(sessions).all()).toEqual(before);
   });
 });
