@@ -10,6 +10,7 @@ import {
 } from '@aegis/api-contracts';
 
 import { decryptVaultSecret, encryptVaultSecret, resolveVaultKey, verifyVaultKey } from './crypto';
+import { copyDatabase, newestUsableCopy, pruneCopies } from './db-backup';
 import { migrateSteamSettingsNullablePaths } from './steam-settings-paths';
 import { ensureUserEmailIndex } from './user-email-index';
 
@@ -17,6 +18,12 @@ export interface MigrationOptions {
   vaultKeyDir?: string;
   /** Set by `runMigrations` when no migration was applied before; callers leave it out. */
   freshDatabase?: boolean;
+  /** Folder for the copy taken before an upgrade; without it no copy is made. */
+  backupDir?: string;
+}
+
+export interface MigrationResult {
+  backup?: { path: string; warnings: string[] };
 }
 
 export interface DsmMigration {
@@ -744,7 +751,23 @@ export const migrations: DsmMigration[] = [
   },
 ];
 
-export function runMigrations(sqlite: Database.Database, options?: MigrationOptions): void {
+function newerDatabaseError(dbPath: string, backupDir: string | undefined): Error {
+  const prefix = `The database ${dbPath} was upgraded by a newer Aegis. This version cannot open it.`;
+  if (!backupDir) {
+    return new Error(`${prefix} Update Aegis, or restore a copy made before the upgrade.`);
+  }
+  const copy = newestUsableCopy(backupDir, new Set(migrations.map(m => m.id)));
+  return new Error(
+    copy
+      ? `${prefix} Update Aegis, or restore the copy made before the upgrade: ${copy}.`
+      : `${prefix} Update Aegis, or restore a copy made before the upgrade. No usable copy was found in ${backupDir}.`,
+  );
+}
+
+export function runMigrations(
+  sqlite: Database.Database,
+  options?: MigrationOptions,
+): MigrationResult {
   sqlite.exec(`
     CREATE TABLE IF NOT EXISTS _dsm_migrations (
       id TEXT PRIMARY KEY,
@@ -753,22 +776,50 @@ export function runMigrations(sqlite: Database.Database, options?: MigrationOpti
     );
   `);
 
+  let running: string | undefined;
+  let copy: string | undefined;
+
   // Wrap migration discovery and execution in an IMMEDIATE transaction
   // to acquire SQLite write lock upfront and serialize concurrent process startup.
   const executeMigrations = sqlite.transaction(() => {
     const appliedRows = sqlite.prepare('SELECT id FROM _dsm_migrations').all() as { id: string }[];
     const appliedIds = new Set(appliedRows.map(r => r.id));
     const runOptions = { ...options, freshDatabase: appliedIds.size === 0 };
+    const knownIds = new Set(migrations.map(m => m.id));
+    if (appliedRows.some(row => !knownIds.has(row.id))) {
+      throw newerDatabaseError(sqlite.name, options?.backupDir);
+    }
 
-    for (const migration of migrations) {
-      if (!appliedIds.has(migration.id)) {
-        migration.up(sqlite, runOptions);
-        sqlite
-          .prepare('INSERT INTO _dsm_migrations (id, name, applied_at) VALUES (?, ?, ?)')
-          .run(migration.id, migration.name, Date.now());
-      }
+    const pending = migrations.filter(migration => !appliedIds.has(migration.id));
+    const newestApplied = [...appliedIds].sort().at(-1);
+    if (options?.backupDir && !sqlite.memory && newestApplied && pending.length > 0) {
+      copy = copyDatabase(sqlite.name, options.backupDir, newestApplied);
+    }
+
+    for (const migration of pending) {
+      running = migration.id;
+      migration.up(sqlite, runOptions);
+      sqlite
+        .prepare('INSERT INTO _dsm_migrations (id, name, applied_at) VALUES (?, ?, ?)')
+        .run(migration.id, migration.name, Date.now());
     }
   });
 
-  executeMigrations.immediate();
+  try {
+    executeMigrations.immediate();
+  } catch (cause) {
+    if (!running) throw cause;
+    const reason = cause instanceof Error ? cause.message : String(cause);
+    const advice = copy
+      ? ` A copy of the database is at ${copy}. Start the previous Aegis version again and report this error.`
+      : '';
+    throw new Error(
+      `Database migration ${running} failed: ${reason}. No migration of this start was applied.${advice}`,
+      { cause },
+    );
+  }
+
+  // Only after the commit: a failing upgrade removes no earlier copy.
+  if (!copy || !options?.backupDir) return {};
+  return { backup: { path: copy, warnings: pruneCopies(options.backupDir, copy) } };
 }
