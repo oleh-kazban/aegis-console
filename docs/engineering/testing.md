@@ -25,7 +25,7 @@ Run tests through Nx: `pnpm nx run <project>:test` and `pnpm test:coverage`.
 
 The `modules` project checks every module in `modules/`, the listed modules in `modules-external/` and the module tooling in `scripts/`. A web test in a module sets `// @vitest-environment jsdom`. Module tests use the kits `@aegis/module-api/server/testing` and `@aegis/module-api/web/testing`, not core imports. The fixture module in `modules/fixture/` is not in the core list; build or run it with `AEGIS_MODULES_FILE=modules/fixture/build-list.json`.
 
-**Release package.** `pnpm build:package`, then `pnpm smoke:package`, on each operating system (CI: `package.yaml`). The smoke test starts a copy of the package from a path with spaces, parentheses and `&`, without a system Node. It checks the health route, the web app, the data folder, a port conflict, on Linux the shutdown on `SIGTERM`, and on Windows the terminal module. Ctrl+C is checked by hand.
+**Release package.** `pnpm build:package`, then `pnpm smoke:package`, on each operating system (CI: `package.yaml`). The smoke test starts a copy of the package from a path with spaces, parentheses and `&`, without a system Node. It checks the health route and its version, the notices file, the web app, the data folder, a port conflict, on Linux the shutdown on `SIGTERM`, and on Windows the terminal module. Ctrl+C is checked by hand.
 
 ## 3. Coverage policy
 

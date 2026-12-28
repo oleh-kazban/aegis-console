@@ -72,6 +72,23 @@ Migration, recording, retention, tests.
 
 ---
 
+## [DSM-00416] Release version and third-party notices
+
+- **Type**: `Task`
+- **Priority**: `P0 (Critical)`
+- **Status**: `DONE`
+- **Dependencies**: `DSM-00271`
+
+### Summary
+
+A release has one version, shown in the app and returned by the health route, and ships the license notices of what it bundles.
+
+### Delivered Capabilities
+
+Versioning, notices file, release checks.
+
+---
+
 ## [DSM-00411] Back up the database before migrations
 
 - **Type**: `Story`

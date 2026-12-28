@@ -165,7 +165,9 @@ A package is one folder that runs Aegis on a machine without Node.js, pnpm or a 
 aegis-<version>-<windows|linux>-x64/
 ├── bin/             # aegis.cmd or aegis.sh, and the bundled Node.js
 ├── app/             # server, web app, production node_modules
-└── manager-data/    # your data; empty in a new package
+├── manager-data/    # your data; empty in a new package
+├── LICENSE
+└── THIRD-PARTY-NOTICES.txt  # third-party licenses
 ```
 
 **Supported:** Windows x64, and x86_64 Linux with glibc: Ubuntu 22.04 or later. Other distributions and musl (Alpine) are not verified. A clean Windows without the Visual C++ runtime is not verified.

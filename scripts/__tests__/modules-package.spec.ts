@@ -27,6 +27,7 @@ import {
   packageDir,
   targetFor,
 } from '../package';
+import { checkNotices, checkVersion } from '../smoke-package';
 
 const workspace = fileURLToPath(new URL('../..', import.meta.url));
 const windows = process.platform === 'win32';
@@ -382,6 +383,43 @@ for (const file of ${JSON.stringify(files)}) {
     expect(has(`${out}/manager-data/database/manager.sqlite`)).toBe(true);
     expect(has('nx-record.json')).toBe(false);
     expect(has('release/.stage')).toBe(false);
+  });
+});
+
+describe('smoke check of the notices file', () => {
+  const MESSAGE = 'The notices file THIRD-PARTY-NOTICES.txt is missing or empty.';
+
+  it('accepts a notices file with content', async () => {
+    await put('THIRD-PARTY-NOTICES.txt', 'Third-party notices');
+
+    expect(() => checkNotices(root)).not.toThrow();
+  });
+
+  it('fails without the file', () => {
+    expect(() => checkNotices(root)).toThrow(MESSAGE);
+  });
+
+  it.each(['', ' \n\n'])('fails on the file content %j', async content => {
+    await put('THIRD-PARTY-NOTICES.txt', content);
+
+    expect(() => checkNotices(root)).toThrow(MESSAGE);
+  });
+});
+
+describe('smoke check of the health version', () => {
+  it('accepts the version of package.json', () => {
+    expect(() => checkVersion({ status: 'ok', version: '1.2.3' }, '1.2.3')).not.toThrow();
+  });
+
+  it.each([
+    [{ version: '1.2.2' }, '1.2.2'],
+    [{ version: 'v1.2.3' }, 'v1.2.3'],
+    [{}, 'undefined'],
+    [null, 'undefined'],
+  ])('fails on the health answer %j and names both versions', (body, seen) => {
+    expect(() => checkVersion(body, '1.2.3')).toThrow(
+      `Health reports version ${seen}, package.json has 1.2.3.`,
+    );
   });
 });
 

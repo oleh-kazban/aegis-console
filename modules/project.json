@@ -16,7 +16,7 @@
       "executor": "nx:run-commands",
       "inputs": ["default", "^production", "moduleSet", "{workspaceRoot}/scripts/**/*"],
       "options": {
-        "command": "eslint modules modules-external scripts/modules.ts scripts/package.ts scripts/smoke-package.ts scripts/eslint \"scripts/__tests__/module*.spec.ts\" --max-warnings 0 --no-warn-ignored --no-error-on-unmatched-pattern"
+        "command": "eslint modules modules-external scripts/modules.ts scripts/notices.ts scripts/package.ts scripts/smoke-package.ts scripts/eslint \"scripts/__tests__/module*.spec.ts\" --max-warnings 0 --no-warn-ignored --no-error-on-unmatched-pattern"
       }
     },
     "typecheck": {

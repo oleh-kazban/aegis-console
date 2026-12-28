@@ -3,7 +3,7 @@
 // Run by plain `node`: erasable TypeScript only, no path aliases.
 import { type ChildProcess, spawn, spawnSync } from 'node:child_process';
 import { once } from 'node:events';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { cp, mkdir, mkdtemp, readdir, rm, symlink } from 'node:fs/promises';
 import { connect, createServer } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -98,13 +98,29 @@ async function stop({ child, exit }: Server): Promise<void> {
   await within(exit, 'the server to stop');
 }
 
-async function waitForHealth(server: Server, base: string): Promise<void> {
+export function checkNotices(packageDir: string): void {
+  const file = path.join(packageDir, 'THIRD-PARTY-NOTICES.txt');
+  check(
+    existsSync(file) && readFileSync(file, 'utf8').trim() !== '',
+    'The notices file THIRD-PARTY-NOTICES.txt is missing or empty.',
+  );
+}
+
+export function checkVersion(healthBody: unknown, expected: string): void {
+  const version = (healthBody as { version?: unknown } | null)?.version;
+  check(
+    version === expected,
+    `Health reports version ${String(version)}, package.json has ${expected}.`,
+  );
+}
+
+async function waitForHealth(server: Server, base: string): Promise<unknown> {
   const deadline = Date.now() + TIMEOUT_MS;
   while (Date.now() < deadline) {
     check(server.child.exitCode === null, 'Aegis exited during the start.');
     try {
       const response = await fetch(`${base}/api/v1/health`, { signal: AbortSignal.timeout(5_000) });
-      if (response.status === 200) return;
+      if (response.status === 200) return await response.json();
     } catch {
       // Not listening yet.
     }
@@ -143,11 +159,14 @@ async function smoke(source: string, tmp: string, servers: Server[]): Promise<vo
   const env = { ...(await reducedEnv(tmp)), PORT: String(port), HOST: '127.0.0.1' };
   const base = `http://127.0.0.1:${port}`;
 
+  checkNotices(copy);
   if (WINDOWS) checkPty(copy, env);
 
   const server = launch(copy, cwd, env);
   servers.push(server);
-  await waitForHealth(server, base);
+  const health = await waitForHealth(server, base);
+  const manifest = path.resolve(import.meta.dirname, '../package.json');
+  checkVersion(health, (JSON.parse(readFileSync(manifest, 'utf8')) as { version: string }).version);
   const page = await fetch(base, { signal: AbortSignal.timeout(5_000) });
   check(page.status === 200 && (await page.text()).includes('<title>Aegis'), 'No web app at /.');
   for (const file of ['database/manager.sqlite', 'setup-credentials.txt']) {

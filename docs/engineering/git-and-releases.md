@@ -65,7 +65,7 @@ The shared setup lives in `.github/actions/setup-workspace` (Node and pnpm).
 
 ## 7. Versions and releases
 
-[release-please](https://github.com/googleapis/release-please) sets the version. The repository has one version, in the root `package.json`; the web app shows it.
+[release-please](https://github.com/googleapis/release-please) sets the version. The repository has one version, in the root `package.json`; the web app shows it, and `GET /api/v1/health` returns it.
 
 - After a merge with a `feat`, `fix`, `perf` or `revert` title, or a breaking change, it opens or updates a release pull request with the next version and the release notes.
 - Merging that pull request updates `package.json`, creates the tag `vX.Y.Z` and publishes the GitHub release. Nothing is released until then.
@@ -87,6 +87,8 @@ Repository setup, once:
 - Server runtime packages take their version from the `catalog` of `pnpm-workspace.yaml`, which the root `package.json` and `apps/server/package.json` share. A new server dependency goes into both.
 - The release package runs no install script. `better-sqlite3` and `node-pty` must keep shipping their prebuilt binaries: the package build checks for them.
 - The Node.js of the release packages is pinned in `scripts/node-runtime.json`, and Dependabot does not update it. To bump it, take the newest release of the major in `.nvmrc`, copy the `win-x64.zip` and `linux-x64.tar.xz` hashes from `https://nodejs.org/dist/v<version>/SHASUMS256.txt`, and check `SHASUMS256.txt.asc` against the [Node.js release keys](https://github.com/nodejs/release-keys).
+- A release package lists its third-party software in `THIRD-PARTY-NOTICES.txt`. The build fails when a component ships no license file (`No license text for: ...`). Copy the text from the component's upstream project into `scripts/licenses/<name>.txt` (scoped: `@scope__name.txt`).
+- Keep `BUILD_EMITTED` (`scripts/notices.ts`) current: it lists packages whose code or CSS the web and server builds emit without a module id. Keep `scripts/licenses/` current too, and check the embedded list (winpty, ConPTY, SQLite) when a native dependency changes.
 - Dependabot opens updates. Check each one against Nx, the type checker and the native `better-sqlite3` build before merging.
 - Holds recorded on 2026-11-10 (re-verify before changing):
   - `typescript` stays on 5.9.x. TypeScript 7 removed the JavaScript compiler API that Nx project-graph creation uses and conflicts with the `typescript-eslint` peer range.
