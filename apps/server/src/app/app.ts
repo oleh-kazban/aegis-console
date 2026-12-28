@@ -135,7 +135,17 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
   const webDir = resolveWebDir(options.config, paths.dataDir);
   configureVaultKeyDir(paths.dataDir);
   const dbInstance =
-    options.db ?? initDatabase({ dbPath: paths.database, vaultKeyDir: paths.dataDir });
+    options.db ??
+    initDatabase({
+      dbPath: paths.database,
+      vaultKeyDir: paths.dataDir,
+      backupDir: paths.databaseBackups,
+    });
+  if (dbInstance.backup) {
+    // Not the logger: a rollback needs this path, whatever LOG_LEVEL is.
+    process.stdout.write(`Database copied before the upgrade: ${dbInstance.backup.path}\n`);
+    for (const warning of dbInstance.backup.warnings) app.log.warn(warning);
+  }
   app.decorate('dataPaths', paths);
   const logCleanup = new ServerLogCleanupService(dbInstance.db, paths.logArchives);
   const logCleanupScheduler = new ServerLogCleanupScheduler({

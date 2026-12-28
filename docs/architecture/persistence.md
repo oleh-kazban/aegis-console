@@ -28,6 +28,11 @@ Aegis stores its own state in one SQLite file. Game files stay on disk in their 
 - Migrations are written by hand in `migrations.ts`, in an ordered array. Each has an id (`0001_initial_users` ... `0030_audit_log`), a name and an `up` function. Drizzle's own migrator and `drizzle-kit` are not used.
 - Applied ids are recorded in `_dsm_migrations` (`id`, `name`, `applied_at`).
 - `runMigrations` runs all pending migrations inside one `IMMEDIATE` transaction, so two processes that start together do not apply them twice.
+- **Copy before an upgrade.** When the database already has applied migrations and the build has more, Aegis first copies it to `backups/database/before-<newest applied id>.sqlite` in the data folder, with `VACUUM INTO` from a second connection while the migration transaction holds the write lock (`db-backup.ts`). The copy includes data still in the write-ahead log. A new copy from the same state replaces the earlier one, so retries of a failing upgrade use one slot. After a successful upgrade the 5 newest copies are kept (by file modification time); files with other names are neither counted nor removed. A copy that cannot be removed is a warning, not an error. A fresh database and a start with no pending migration make no copy.
+- **A failed copy or migration stops the start** with exit code 1. No migration of that start is applied. There is no switch that skips the copy.
+- **A newer database is refused.** If `_dsm_migrations` holds an id that the build does not know, the start stops before any change and names the newest copy the build can open. Aegis 0.3.0 and older have no such check and open a newer database without a warning.
+- **A shipped migration id is never renamed or removed.** Either would make an existing database look newer.
+- A migration error message is printed at start, so a migration must not put row content into it.
 - The existing migrations are idempotent: they use `CREATE TABLE IF NOT EXISTS` and check `table_info` before `ALTER TABLE`. A new migration follows the same pattern, gets the next number, and updates `schema.ts` in the same change.
 - Migrations may move data. `0006` encrypts legacy RCON passwords, `0008` normalizes roles and profile paths, `0009` converts free-text launch parameters into structured options.
 
@@ -52,6 +57,8 @@ Application tables.
 | `audit_log`                | Who did what, to which server and when; failed sign-ins                                |
 
 ### Relations
+
+The "an older build ignores ..." notes below apply only to builds without the newer-database check (0.3.0 and older). Newer builds refuse such a database: restore the copy made before the upgrade (see [getting started](../engineering/getting-started.md#upgrade-and-roll-back)).
 
 - `sessions.user_id` references `users` with `ON DELETE CASCADE`.
 - `sessions` also holds `refresh_jti` (the current refresh token id), `previous_refresh_jti` and `refresh_rotated_at` (ms, the time of the last rotation). Migration 0013 adds them and deletes sessions without a refresh token id. Rows whose `expires_at` has passed are deleted at start and on each sign-in.
@@ -88,7 +95,8 @@ Application tables.
 ## 5. Backups
 
 - **Config files** get a backup before each atomic write (see the [overview](overview.md#configuration-files)). Revisions of `serverDZ.cfg` are also kept in `server_config_revisions`.
-- **The database itself** has no backup job today. The old design called for the SQLite online backup API and 14 daily snapshots. It is not implemented. Until it is, back up `manager-data/` while Aegis is stopped.
+- **The database** is copied before a start upgrades it (section 2). The copies are in `backups/database/` in the data folder, the last 5 are kept, and no route serves them. They hold password hashes, sessions and encrypted secrets; on Linux a copy has mode `0600`, on Windows it inherits the permissions of the data folder. They do not include the key files (`.vault.key`, `.session.key`).
+- **There is no scheduled or manual database backup.** The old design called for the SQLite online backup API and 14 daily snapshots. It is not implemented. To keep your own backup, copy `manager-data/` while Aegis is stopped.
 
 ## 6. Planned and undecided
 

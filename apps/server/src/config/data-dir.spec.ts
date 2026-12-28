@@ -17,6 +17,10 @@ describe('dataPaths', () => {
     expect(dataPaths(dataDir).configBackups).toBe(path.join(dataDir, 'backups', 'configs'));
   });
 
+  it('puts the database copies under backups/database', () => {
+    expect(dataPaths(dataDir).databaseBackups).toBe(path.join(dataDir, 'backups', 'database'));
+  });
+
   it('puts the log archives under archives/logs', () => {
     expect(dataPaths(dataDir).logArchives).toBe(path.join(dataDir, 'archives', 'logs'));
   });
