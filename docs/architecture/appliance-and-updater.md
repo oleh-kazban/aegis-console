@@ -42,7 +42,9 @@ Built (`DSM-00271`, `DSM-00272`): `pnpm build:package` makes `release/aegis-<ver
 <install root>/
 ├── bin/                # aegis.cmd or aegis.sh, and the bundled Node runtime
 ├── app/                # the application: server bundle, built web app, production node_modules
-└── manager-data/       # database, backups, logs (later update staging); kept across updates
+├── manager-data/       # database, backups, logs (later update staging); kept across updates
+├── LICENSE             # the Aegis license
+└── THIRD-PARTY-NOTICES.txt  # licenses of the third-party software in the package
 ```
 
 Reasons the design gives for a directory and not a single executable:
@@ -58,6 +60,7 @@ How the package is made:
 
 - Node is one exact version, pinned with its SHA-256 values in `scripts/node-runtime.json`.
 - Server dependencies are those of `apps/server/package.json`, installed with `pnpm deploy` from the lockfile without install scripts. `node-pty` is in the Windows package only.
+- `THIRD-PARTY-NOTICES.txt` is generated for each package (`scripts/notices.ts`): from `app/node_modules`, from the packages in the web bundle, and from a fixed list of code that the build emits or that ships inside another package. The build fails if a component has no license text.
 - CI builds and smoke-tests both packages (`package.yaml`) and uploads nothing.
 
 Not verified: a clean Windows without the Visual C++ runtime (the native binaries name no `vcruntime` or `msvcp` DLL), DayZ surviving a closed console window, Steam Guard through the packaged `node-pty`, and antivirus or SmartScreen reactions.
@@ -84,7 +87,7 @@ Windows and Linux differ because Windows locks files that are in use. Windows ne
 
 Facts about the code that this plan must take into account:
 
-- **The health endpoint has no version.** `GET /api/v1/health` returns `status`, `uptime` and `timestamp`. The reload handshake needs a `version` field (a contract change in `libs/api-contracts`). The web app knows its own version as `APP_VERSION`.
+- **The health endpoint returns the version.** `GET /api/v1/health` returns `status`, `uptime`, `timestamp` and `version` (bare, for example `0.5.0`). The web app knows its own version as `APP_VERSION`, with a `v` prefix.
 - **Migrations are not all additive.** The design says migrations must only add, so a rollback stays possible. Existing migrations already change data (`0008` normalizes roles and paths) and drop a column (`0009` drops `launch_parameters`). A rollback therefore relies on restoring the snapshot, not on the old code reading the new schema.
 - **A copy of the database is made before a start upgrades it** (`DSM-00411`). There is no scheduled or on-demand database backup. See [persistence](persistence.md#5-backups).
 
@@ -114,5 +117,5 @@ The epics depend on each other:
 
 1. The packaging items (`DSM-00271`, `DSM-00272`) are done, on top of the static serving (`DSM-00409`). The services and the password reset CLI follow.
 2. The first-run root setup needs the role change and belongs with the CLI, because the reset command and the setup screen both create or change the root account.
-3. The updater needs the appliance layout, the health `version` field and the database snapshot.
+3. The updater needs the appliance layout and the database snapshot. The health `version` field is built.
 4. Backups, the install wizard and the port checks are independent of the packaging and can go in any order.
