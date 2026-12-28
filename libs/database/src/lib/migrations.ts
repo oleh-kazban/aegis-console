@@ -791,7 +791,7 @@ export function runMigrations(
     }
 
     const pending = migrations.filter(migration => !appliedIds.has(migration.id));
-    const newestApplied = [...appliedIds].sort().at(-1);
+    const newestApplied = [...appliedIds].sort((a, b) => a.localeCompare(b)).at(-1);
     if (options?.backupDir && !sqlite.memory && newestApplied && pending.length > 0) {
       copy = copyDatabase(sqlite.name, options.backupDir, newestApplied);
     }
