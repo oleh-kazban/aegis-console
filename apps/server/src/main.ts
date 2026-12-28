@@ -1,4 +1,5 @@
 import { buildApp } from './app/app';
+import { runCli } from './cli/run-cli';
 import { loadEnv } from './config/env';
 import { nativeModuleLoadMessage } from './config/native-module';
 import { prepareIdentity } from './services/identity/startup';
@@ -62,4 +63,7 @@ async function bootstrap() {
   }
 }
 
-void bootstrap();
+const args = process.argv.slice(2);
+// `exitCode`, not `exit`, so piped output is flushed.
+if (args.length > 0) process.exitCode = runCli(args);
+else void bootstrap();

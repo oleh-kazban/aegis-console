@@ -197,11 +197,15 @@ export const registerProfileRoutes: FastifyPluginAsync = async fastify => {
 
       // Update password hash
       const newPasswordHash = hashPassword(newPassword);
-      fastify.db
+      // Conditional on the verified hash: a reset from the host, in another process, wins.
+      const { changes } = fastify.db
         .update(users)
         .set({ passwordHash: newPasswordHash, mustChangePassword: false })
-        .where(eq(users.id, user.id))
+        .where(and(eq(users.id, user.id), eq(users.passwordHash, user.passwordHash)))
         .run();
+      if (changes === 0) {
+        return sendApiError(reply, 401, 'AUTH_SESSION_INVALID', 'Session is invalid or expired');
+      }
 
       // Auto-revoke all other sessions for this user (R-01)
       revokeSessions(

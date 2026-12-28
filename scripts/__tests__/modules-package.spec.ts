@@ -497,19 +497,20 @@ process.exit(7);
     await rm(base, { recursive: true, force: true, maxRetries: 5 });
   });
 
-  function launch(set: Record<string, string> = {}) {
+  function launch(set: Record<string, string> = {}, args: string[] = []) {
     const inherited = Object.entries(process.env).filter(
       ([name]) => !/^(DSM_|NODE_|AEGIS_|PORT$|HOST$)/i.test(name),
     );
     const env = { ...Object.fromEntries(inherited), ...set };
     const launcher = path.join(pkg, 'bin', LAUNCHER);
     const options = { cwd: elsewhere, env, encoding: 'utf8', timeout: 20_000 } as const;
+    const quoted = [launcher, ...args].map(word => `"${word}"`).join(' ');
     return windows
-      ? spawnSync(process.env.ComSpec ?? 'cmd.exe', ['/d', '/s', '/c', `""${launcher}""`], {
+      ? spawnSync(process.env.ComSpec ?? 'cmd.exe', ['/d', '/s', '/c', `"${quoted}"`], {
           ...options,
           windowsVerbatimArguments: true,
         })
-      : spawnSync(launcher, [], options);
+      : spawnSync(launcher, args, options);
   }
 
   function report(set: Record<string, string> = {}) {
@@ -523,6 +524,15 @@ process.exit(7);
 
     expect(path.resolve(seen.execPath)).toBe(path.join(pkg, NODE));
     expect(seen).toMatchObject({ NODE_ENV: 'production', AEGIS_PACKAGE: '1', args: [] });
+  });
+
+  it('forwards its arguments unchanged and returns the exit code', () => {
+    const args = ['reset-password', 'two words', '--help', 'a&b(c)'];
+
+    const result = launch({}, args);
+
+    expect(result.status, result.stderr).toBe(7);
+    expect(JSON.parse(result.stdout)).toMatchObject({ args });
   });
 
   it('keeps the data in the package and does not change the working directory', async () => {
