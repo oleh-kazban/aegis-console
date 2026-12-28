@@ -72,6 +72,23 @@ Migration, recording, retention, tests.
 
 ---
 
+## [DSM-00411] Back up the database before migrations
+
+- **Type**: `Story`
+- **Priority**: `P0 (Critical)`
+- **Status**: `DONE`
+- **Dependencies**: `None`
+
+### Summary
+
+Before a start applies a migration, Aegis saves a copy of the database. A failed migration leaves a usable copy and a clear message. The manual upgrade steps are documented and tested.
+
+### Delivered Capabilities
+
+Snapshot, retention of the copies, upgrade and rollback steps, tests.
+
+---
+
 ## [DSM-00410] Content-Security-Policy and HTTPS proxy setup
 
 - **Type**: `Task`

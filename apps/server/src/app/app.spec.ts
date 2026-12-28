@@ -1,4 +1,12 @@
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import fs, {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  utimesSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
@@ -106,6 +114,7 @@ describe('Fastify App', () => {
         expect(app.dataPaths).toEqual({
           dataDir: root,
           database: path.join(root, 'database', 'manager.sqlite'),
+          databaseBackups: path.join(root, 'backups', 'database'),
           configBackups: path.join(root, 'backups', 'configs'),
           serverBackups: path.join(root, 'backups', 'servers'),
           logArchives: path.join(root, 'archives', 'logs'),
@@ -115,6 +124,81 @@ describe('Fastify App', () => {
         await app.close();
         app.closeDb();
       }
+    });
+
+    /** A database one migration behind this build, with no real or fake migration added. */
+    const leaveAuditLogPending = async () => {
+      const app = buildApp({ config: configFor(root, { SESSION_SECRET: 'x'.repeat(40) }) });
+      app.sqlite.prepare("DELETE FROM _dsm_migrations WHERE id = '0030_audit_log'").run();
+      await app.close();
+      app.closeDb();
+    };
+
+    const startWithLogs = async () => {
+      const lines: string[] = [];
+      const app = buildApp({
+        config: configFor(root, { SESSION_SECRET: 'x'.repeat(40), LOG_LEVEL: 'info' }),
+        logStream: { write: line => lines.push(line) },
+      });
+      await app.close();
+      app.closeDb();
+      return lines.map(line => JSON.parse(line) as { level: number; msg: string });
+    };
+
+    const copyDir = () => path.join(root, 'backups', 'database');
+
+    it('copies the database before an upgrade and prints the path at any LOG_LEVEL', async () => {
+      await leaveAuditLogPending();
+      const stdout = vi.spyOn(process.stdout, 'write').mockReturnValue(true);
+
+      const app = buildApp({
+        config: configFor(root, { SESSION_SECRET: 'x'.repeat(40), LOG_LEVEL: 'fatal' }),
+      });
+      await app.close();
+      app.closeDb();
+
+      const copy = path.join(copyDir(), 'before-0029_user_disabled.sqlite');
+      const printed = stdout.mock.calls
+        .map(([chunk]) => String(chunk))
+        .filter(chunk => chunk.includes('Database copied'));
+      expect(printed).toEqual([`Database copied before the upgrade: ${copy}\n`]);
+      expect(existsSync(copy)).toBe(true);
+    });
+
+    it('logs a warning that names an old copy it cannot remove', async () => {
+      await leaveAuditLogPending();
+      mkdirSync(copyDir(), { recursive: true });
+      const names = [1, 2, 3, 4, 5].map(n => `before-000${n}_old.sqlite`);
+      names.forEach((name, i) => {
+        const file = path.join(copyDir(), name);
+        writeFileSync(file, '');
+        utimesSync(file, i + 1, i + 1);
+      });
+      vi.spyOn(fs, 'unlinkSync').mockImplementation(() => {
+        throw new Error('EBUSY: resource busy');
+      });
+
+      const logs = await startWithLogs();
+
+      expect(logs).toContainEqual(
+        expect.objectContaining({
+          level: 40,
+          msg: expect.stringContaining(path.join(copyDir(), names[0])),
+        }),
+      );
+    });
+
+    it('refuses to build on a database from a newer Aegis', async () => {
+      const app = buildApp({ config: configFor(root, { SESSION_SECRET: 'x'.repeat(40) }) });
+      app.sqlite
+        .prepare("INSERT INTO _dsm_migrations (id, name, applied_at) VALUES ('9999_new', 'new', 1)")
+        .run();
+      await app.close();
+      app.closeDb();
+
+      expect(() =>
+        buildApp({ config: configFor(root, { SESSION_SECRET: 'x'.repeat(40) }) }),
+      ).toThrow(`No usable copy was found in ${copyDir()}.`);
     });
 
     it('opens the database file below the data directory', async () => {
@@ -237,7 +321,9 @@ describe('request body errors (PBI-2)', () => {
     [413, 'application/json', JSON.stringify({ text: 'x'.repeat(2_000_000) })],
     [415, 'application/xml', '<a/>'],
   ])('answers %i with the standard error body', async (status, contentType, payload) => {
-    const app = buildApp({ config: loadEnv({ NODE_ENV: 'test' }) });
+    const dataDir = mkdtempSync(path.join(tmpdir(), 'aegis-app-body-'));
+    onTestFinished(() => rmSync(dataDir, { recursive: true, force: true }));
+    const app = buildApp({ config: loadEnv({ NODE_ENV: 'test', DSM_DATA_DIR: dataDir }) });
     app.post('/api/v1/echo', async () => ({}));
 
     const response = await app.inject({
