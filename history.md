@@ -1296,6 +1296,40 @@ Validation, field errors, tests.
 
 ---
 
+## [DSM-00272] Build a self-contained Linux appliance
+
+- **Type**: `Story`
+- **Priority**: `P1 (High)`
+- **Status**: `DONE`
+- **Dependencies**: `DSM-00271`
+
+### Summary
+
+The same appliance layout and launcher for Linux x64.
+
+### Delivered Capabilities
+
+Bundling, launcher, smoke test.
+
+---
+
+## [DSM-00271] Build a self-contained Windows appliance
+
+- **Type**: `Story`
+- **Priority**: `P0 (Critical)`
+- **Status**: `DONE`
+- **Dependencies**: `None`
+
+### Summary
+
+A build produces `bin/`, `app/` and `manager-data/` with a bundled Node runtime, the server, the built SPA and native `better-sqlite3` for Windows x64; the `bin` launcher runs DSM in the foreground on a machine without Node installed.
+
+### Delivered Capabilities
+
+Bundling script, launcher, smoke test on a clean environment.
+
+---
+
 ## [DSM-00242] Countdown warnings before scheduled restarts
 
 - **Type**: `Story`

@@ -2,7 +2,7 @@
 
 > **Project Acronym:** `DSM`
 > **Last Updated:** `2026-12-27`
-> **Next Available ID:** `DSM-00430`
+> **Next Available ID:** `DSM-00431`
 
 ---
 
@@ -126,8 +126,8 @@
 | `DSM-00244` | Back up persistence before each scheduled restart                                        | `Story` | `P2 (Medium)`   | `BACKLOG`   | `DSM-00241`, `DSM-00214`                                        |
 | `DSM-00245` | Lock the server to new joins during maintenance                                          | `Story` | `P2 (Medium)`   | `BACKLOG`   | `DSM-00165`                                                     |
 | `DSM-00246` | Emergency kill that preserves diagnostics                                                | `Story` | `P3 (Low)`      | `BACKLOG`   | `DSM-00170`                                                     |
-| `DSM-00271` | Build a self-contained Windows appliance                                                 | `Story` | `P0 (Critical)` | `BACKLOG`   | `None`                                                          |
-| `DSM-00272` | Build a self-contained Linux appliance                                                   | `Story` | `P1 (High)`     | `BACKLOG`   | `DSM-00271`                                                     |
+| `DSM-00271` | Build a self-contained Windows appliance                                                 | `Story` | `P0 (Critical)` | `DONE`      | `None`                                                          |
+| `DSM-00272` | Build a self-contained Linux appliance                                                   | `Story` | `P1 (High)`     | `DONE`      | `DSM-00271`                                                     |
 | `DSM-00273` | Install and remove DSM as a Windows service                                              | `Story` | `P0 (Critical)` | `BACKLOG`   | `DSM-00271`                                                     |
 | `DSM-00274` | Install and remove DSM as a systemd service                                              | `Story` | `P1 (High)`     | `BACKLOG`   | `DSM-00272`                                                     |
 | `DSM-00275` | Reset an operator password from the CLI                                                  | `Story` | `P1 (High)`     | `BACKLOG`   | `DSM-00271`                                                     |
@@ -266,6 +266,7 @@
 | `DSM-00427` | An absolute profile path is accepted but its logs cannot be read                         | `Bug`   | `P3 (Low)`      | `BACKLOG`   | `None`                                                          |
 | `DSM-00428` | Copy buttons report success over plain HTTP although nothing is copied                   | `Bug`   | `P1 (High)`     | `BACKLOG`   | `None`                                                          |
 | `DSM-00429` | Automatic versioning and releases with release-please                                    | `Task`  | `P0 (Critical)` | `DONE`      | `None`                                                          |
+| `DSM-00430` | Show the Mods launch parameters like the compiled command                                | `Task`  | `P2 (Medium)`   | `BACKLOG`   | `None`                                                          |
 
 ---
 
@@ -2238,7 +2239,7 @@
 
 - **Priority**: `P0 (Critical)`
 - **Type**: `Story`
-- **Status**: `BACKLOG`
+- **Status**: `DONE`
 - **Parent**: `DSM-00144`
 - **Depends On**: `None`
 - **High-Level Requirements**:
@@ -2253,7 +2254,7 @@
 
 - **Priority**: `P1 (High)`
 - **Type**: `Story`
-- **Status**: `BACKLOG`
+- **Status**: `DONE`
 - **Parent**: `DSM-00144`
 - **Depends On**: `DSM-00271`
 - **High-Level Requirements**:
@@ -4312,3 +4313,18 @@
 - **Scope Boundaries**:
   - **Included**: The release-please workflow and configuration, a pull request title check, maintainer documentation.
   - **Excluded / Deferred**: The version in the health route and license notices (`DSM-00416`), release archives (`DSM-00276`).
+
+---
+
+### [DSM-00430] Show the Mods launch parameters like the compiled command
+
+- **Priority**: `P2 (Medium)`
+- **Type**: `Task`
+- **Status**: `BACKLOG`
+- **Parent**: `None`
+- **Depends On**: `None`
+- **High-Level Requirements**:
+  The Launch Parameter Preview card on the Mods page shows `-mod=` and `-serverMod=` in one full-width box, one tagged and wrapped row each, as the compiled command in Server settings does. The whole load order is readable without sideways scrolling. Each flag keeps its copy button, and the card keeps "Copy Combined Flags".
+- **Scope Boundaries**:
+  - **Included**: One shared argument row used by both pages. The preview stays visible when the server cannot launch.
+  - **Excluded / Deferred**: Copy over plain HTTP (`DSM-00428`).

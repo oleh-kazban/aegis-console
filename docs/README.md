@@ -27,7 +27,7 @@ Every document starts with a status block. Documents describe what the code does
 | [Overview](architecture/overview.md)                           | Stack, repository layout, runtime, decisions      |
 | [Backend](architecture/backend.md)                             | Daemon, API, errors, realtime, services           |
 | [Frontend](architecture/frontend.md)                           | Providers, routing, state, realtime, forms        |
-| [Appliance and updater](architecture/appliance-and-updater.md) | Packaging, services, updater, backups (planned)   |
+| [Appliance and updater](architecture/appliance-and-updater.md) | Packaging (done); services, CLI, updater, backups |
 | [Steam](architecture/steam.md)                                 | Steam settings, SteamCMD sign-in, Workshop API    |
 | [DayZ domain](architecture/dayz-domain.md)                     | Config, launch command, mods, BattlEye and RCON   |
 | [Player identity](architecture/player-identity.md)             | Steam64 and DayZ IDs of players: source and rules |

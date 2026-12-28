@@ -1,19 +1,19 @@
 # Appliance, Updater and Backups
 
-|              |                                                                                                                                        |
-| :----------- | :------------------------------------------------------------------------------------------------------------------------------------- |
-| **Status**   | _Planned_. Nothing in this document is implemented except static serving (`DSM-00409`)                                                 |
-| **Verified** | Against commit `4118d1e`: the code has no packaging, service, CLI or updater code; the only database copy is the one before an upgrade |
-| **Source**   | The backlog epics below and the earlier design (RFC-002), compared with the code and the decisions                                     |
-| **Audience** | Maintainers and AI agents                                                                                                              |
+|              |                                                                                                                                           |
+| :----------- | :---------------------------------------------------------------------------------------------------------------------------------------- |
+| **Status**   | _Partly implemented_: static serving (`DSM-00409`) and the package (`DSM-00271`, `DSM-00272`)                                             |
+| **Verified** | Against commit `64be3bd3` plus the packaging change: no service, CLI or updater code; the only database copy is the one before an upgrade |
+| **Source**   | The backlog epics below and the earlier design (RFC-002), compared with the code and the decisions                                        |
+| **Audience** | Maintainers and AI agents                                                                                                                 |
 
-This is the plan for how Aegis is shipped, installed, updated and backed up on someone's server. Every statement describes the target, not the current state. Where the earlier design, the backlog and the decisions disagree, the section says so.
+This is the plan for how Aegis is shipped, installed, updated and backed up on someone's server. Unless a section says it is built, a statement describes the target, not the current state. Where the earlier design, the backlog and the decisions disagree, the section says so.
 
 ## 1. Backlog map
 
 | Epic                                                     | Items                                 | State   |
 | :------------------------------------------------------- | :------------------------------------ | :------ |
-| `DSM-00144` Appliance packaging, services, CLI (P0)      | `DSM-00271` to `DSM-00276`            | Backlog |
+| `DSM-00144` Appliance packaging, services, CLI (P0)      | `DSM-00271` to `DSM-00276`            | Partial |
 | `DSM-00145` Self-updater with reconnection               | `DSM-00277` to `DSM-00284`            | Backlog |
 | `DSM-00118` Backups, snapshots, controlled wipe          | `DSM-00214` to `DSM-00220` (and more) | Backlog |
 | `DSM-00146` Clean-install wizard                         | `DSM-00285` to `DSM-00287`            | Backlog |
@@ -29,30 +29,38 @@ This is the plan for how Aegis is shipped, installed, updated and backed up on s
 
 ## 3. Undecided
 
-- **Distribution format.** The backlog and the earlier design describe an archive with a bundled Node runtime (an "appliance directory"). A Docker image and a source install were also named. The choice is open.
+- **Release archives.** The package is a folder ([section 4](#4-appliance-layout)). How it is archived and published (`DSM-00276`) is open, and so is a Docker image.
 - **Exposure and TLS.** Whether Aegis listens on the LAN only or on the internet, the default `HOST`, the default port, and whether Aegis terminates TLS itself.
 - **Backup scopes.** The earlier design names four scopes (economy files, persistence storage, configuration, full install and database). The backlog names three (profiles, configs, full install, `DSM-00218`). They differ.
 - **Update signing.** Archives are checksummed (SHA-256) and signed (`DSM-00276`, `DSM-00279`). The signature scheme and key handling are not chosen.
 
 ## 4. Appliance layout
 
-The shape in the backlog and the earlier design: the code is disposable and the data is kept.
+Built (`DSM-00271`, `DSM-00272`): `pnpm build:package` makes `release/aegis-<version>-<windows|linux>-x64/` for the host operating system (`scripts/package.ts`). There is no cross-build and no archive. The code is disposable and the data is kept. Operator steps are in [getting started](../engineering/getting-started.md#package-install-run-stop-variables).
 
 ```text
 <install root>/
-├── bin/                # launcher and bundled Node runtime (the CLI: aegis / aegis.exe)
+├── bin/                # aegis.cmd or aegis.sh, and the bundled Node runtime
 ├── app/                # the application: server bundle, built web app, production node_modules
-└── manager-data/       # database, backups, logs, update staging; kept across updates
+└── manager-data/       # database, backups, logs (later update staging); kept across updates
 ```
 
 Reasons the design gives for a directory and not a single executable:
 
 - **`noexec` temp folders.** Hardened Linux hosts mount `/tmp` with `noexec`, and self-extracting executables unpack there.
 - **Native module.** `better-sqlite3` is a compiled `.node` file that the loader needs as a real file.
-- **Small updates.** Only `app/` (a few megabytes) is replaced, not the Node runtime.
+- **Small updates.** The updater can replace `app/` alone while the Node version stays the same.
 - **Safe state.** Replacing code cannot delete the database or the backups.
 
-The CLI is named `aegis` in the backlog (`bin/aegis`, `aegis.exe`). The earlier design called it `dsm`; use `aegis`.
+The launcher is a script, `bin/aegis.cmd` or `bin/aegis.sh`, not a native `aegis.exe`. It takes no arguments, runs Aegis in the foreground and sets `NODE_ENV=production`, `AEGIS_PACKAGE=1` and, if unset, `DSM_DATA_DIR`. The CLI commands of `DSM-00275` are not built; use the name `aegis`, not `dsm`.
+
+How the package is made:
+
+- Node is one exact version, pinned with its SHA-256 values in `scripts/node-runtime.json`.
+- Server dependencies are those of `apps/server/package.json`, installed with `pnpm deploy` from the lockfile without install scripts. `node-pty` is in the Windows package only.
+- CI builds and smoke-tests both packages (`package.yaml`) and uploads nothing.
+
+Not verified: a clean Windows without the Visual C++ runtime (the native binaries name no `vcruntime` or `msvcp` DLL), DayZ surviving a closed console window, Steam Guard through the packaged `node-pty`, and antivirus or SmartScreen reactions.
 
 ### Services
 
@@ -104,7 +112,7 @@ Backup archives live in `manager-data/backups`. The old design listed the folder
 
 The epics depend on each other:
 
-1. The packaging items (`DSM-00271`, `DSM-00272`), on top of the static serving (`DSM-00409`), make a runnable product. The services and the password reset CLI follow.
+1. The packaging items (`DSM-00271`, `DSM-00272`) are done, on top of the static serving (`DSM-00409`). The services and the password reset CLI follow.
 2. The first-run root setup needs the role change and belongs with the CLI, because the reset command and the setup screen both create or change the root account.
 3. The updater needs the appliance layout, the health `version` field and the database snapshot.
 4. Backups, the install wizard and the port checks are independent of the packaging and can go in any order.
