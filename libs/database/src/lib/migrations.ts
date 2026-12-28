@@ -715,6 +715,33 @@ export const migrations: DsmMigration[] = [
       }
     },
   },
+  {
+    id: '0030_audit_log',
+    name: 'Add the audit log',
+    up: (sqlite: Database.Database) => {
+      // No foreign keys: records outlive the accounts and servers they name.
+      sqlite.exec(`
+        CREATE TABLE IF NOT EXISTS audit_log (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          at INTEGER NOT NULL,
+          first_at INTEGER NOT NULL,
+          action TEXT NOT NULL,
+          actor_type TEXT NOT NULL CHECK (actor_type IN ('user','system','none')),
+          actor TEXT,
+          server_id TEXT,
+          server_name TEXT,
+          target TEXT,
+          client_address TEXT,
+          attempts INTEGER NOT NULL DEFAULT 1,
+          details TEXT
+        );
+        CREATE INDEX IF NOT EXISTS idx_audit_log_at ON audit_log (at DESC, id DESC);
+        CREATE INDEX IF NOT EXISTS idx_audit_log_actor ON audit_log (actor_type, actor, at DESC);
+        CREATE INDEX IF NOT EXISTS idx_audit_log_server ON audit_log (server_id, at DESC);
+        CREATE INDEX IF NOT EXISTS idx_audit_log_action ON audit_log (action, at DESC);
+      `);
+    },
+  },
 ];
 
 export function runMigrations(sqlite: Database.Database, options?: MigrationOptions): void {
