@@ -1,9 +1,10 @@
-import type { FastifyReply, FastifyRequest, preHandlerAsyncHookHandler } from 'fastify';
+import type { FastifyReply, preHandlerAsyncHookHandler } from 'fastify';
 
-import type { UserRole } from '@aegis/api-contracts';
+import type { AuditAction, AuditDetailsDto, UserRole } from '@aegis/api-contracts';
 import type { DatabaseInstance, DsmDatabase } from '@aegis/database';
 
 import type { DataPaths } from '../config/data-dir';
+import type { AuditLog } from '../services/audit/audit-log.service';
 import type { ServerBackupService } from '../services/backups/server-backup.service';
 import type { LoginAttemptGuard } from '../services/identity/attempt-guard';
 import type { ServerLogCleanupService } from '../services/logs/server-log-cleanup';
@@ -31,7 +32,28 @@ import type { SteamSettingsService } from '../services/steam/steam-settings.serv
 import type { BackgroundTaskRegistry } from '../services/tasks/task-registry.service';
 import type { ServerTelemetryService } from '../services/telemetry/server-telemetry.service';
 declare module 'fastify' {
+  interface FastifyContextConfig {
+    /** The audit record an accepted request writes; `false` for none. */
+    audit?: AuditAction | false;
+  }
+  interface FastifyRequest {
+    /** The server of a `/servers/:id` request, read before the handler ran. */
+    auditServer?: { id: string; name: string };
+    /** What the handler adds to the audit record. Never secrets. */
+    auditNote?: {
+      /** Overrides the route's action; `false` for no record. */
+      action?: AuditAction | false;
+      /** Something was changed although the answer is an error: record it anyway. */
+      partial?: boolean;
+      actor?: string;
+      server?: { id: string; name: string };
+      target?: string;
+      clientAddress?: string;
+      details?: AuditDetailsDto;
+    };
+  }
   interface FastifyInstance {
+    auditLog: AuditLog;
     moduleState: ModuleStateService;
     authenticate: (request: FastifyRequest, reply: FastifyReply) => Promise<void>;
     /** Like `authenticate`, but does not require the session row to exist (sign-out). */

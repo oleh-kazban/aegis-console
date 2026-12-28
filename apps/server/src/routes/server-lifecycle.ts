@@ -26,7 +26,7 @@ export const registerServerLifecycleRoutes: FastifyPluginAsync = async fastify =
   // POST /api/v1/servers/:id/start - Start the DayZ server process (DSM-00162)
   fastify.post<IdParams>(
     '/:id/start',
-    { onRequest: [fastify.authenticate, requireAdmin] },
+    { onRequest: [fastify.authenticate, requireAdmin], config: { audit: 'serverStart' } },
     async (request, reply) => {
       const server = resolveServerByIdOrSendError(fastify, request.params, reply);
       if (!server) {
@@ -44,7 +44,7 @@ export const registerServerLifecycleRoutes: FastifyPluginAsync = async fastify =
   // optionally after a delay with an in-game warning (DSM-00167). The body is optional.
   fastify.post<IdParams & { Body: unknown }>(
     '/:id/stop',
-    { onRequest: [fastify.authenticate, requireAdmin] },
+    { onRequest: [fastify.authenticate, requireAdmin], config: { audit: 'serverStop' } },
     async (request, reply) => {
       const server = resolveServerByIdOrSendError(fastify, request.params, reply);
       if (!server) {
@@ -52,6 +52,7 @@ export const registerServerLifecycleRoutes: FastifyPluginAsync = async fastify =
       }
       const body = parseOrSend(reply, stopServerRequestSchema, request.body ?? {});
       if (!body) return;
+      if (body.delaySec) request.auditNote = { details: { delaySec: body.delaySec } };
       try {
         return sendServerDetail(reply, await fastify.lifecycle.gracefulStop(server.id, body));
       } catch (error) {
@@ -64,7 +65,7 @@ export const registerServerLifecycleRoutes: FastifyPluginAsync = async fastify =
   // Returns once the stop is requested; the start runs when the process has exited.
   fastify.post<IdParams & { Body: unknown }>(
     '/:id/restart',
-    { onRequest: [fastify.authenticate, requireAdmin] },
+    { onRequest: [fastify.authenticate, requireAdmin], config: { audit: 'serverRestart' } },
     async (request, reply) => {
       const server = resolveServerByIdOrSendError(fastify, request.params, reply);
       if (!server) {
@@ -72,6 +73,7 @@ export const registerServerLifecycleRoutes: FastifyPluginAsync = async fastify =
       }
       const body = parseOrSend(reply, restartServerRequestSchema, request.body ?? {});
       if (!body) return;
+      if (body.delaySec) request.auditNote = { details: { delaySec: body.delaySec } };
       try {
         return sendServerDetail(reply, await fastify.lifecycle.restart(server.id, body));
       } catch (error) {
@@ -83,7 +85,7 @@ export const registerServerLifecycleRoutes: FastifyPluginAsync = async fastify =
   // POST /api/v1/servers/:id/stop/cancel - Cancel a pending delayed stop (DSM-00167)
   fastify.post<IdParams>(
     '/:id/stop/cancel',
-    { onRequest: [fastify.authenticate, requireAdmin] },
+    { onRequest: [fastify.authenticate, requireAdmin], config: { audit: 'serverStopCancel' } },
     async (request, reply) => {
       const server = resolveServerByIdOrSendError(fastify, request.params, reply);
       if (!server) {
@@ -100,7 +102,7 @@ export const registerServerLifecycleRoutes: FastifyPluginAsync = async fastify =
   // POST /api/v1/servers/:id/force-stop - Kill the process tree without RCON shutdown (DSM-00162)
   fastify.post<IdParams>(
     '/:id/force-stop',
-    { onRequest: [fastify.authenticate, requireAdmin] },
+    { onRequest: [fastify.authenticate, requireAdmin], config: { audit: 'serverForceStop' } },
     async (request, reply) => {
       const server = resolveServerByIdOrSendError(fastify, request.params, reply);
       if (!server) {

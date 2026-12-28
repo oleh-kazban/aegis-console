@@ -24,6 +24,7 @@ import { listenWarning } from '../config/network';
 import { resolveSessionSecret } from '../config/session-secret';
 import { resolveWebDir } from '../config/web-dir';
 import { modules as builtModules } from '../modules.generated';
+import { registerAuditRoutes } from '../routes/audit';
 import { registerAuthRoutes } from '../routes/auth';
 import { registerHealthRoutes } from '../routes/health';
 import { registerLaunchCommandRoutes } from '../routes/launch-command';
@@ -48,6 +49,7 @@ import { registerSetupRoutes } from '../routes/setup';
 import { registerSteamRoutes } from '../routes/steam';
 import { registerTaskRoutes } from '../routes/tasks';
 import { registerWorkshopRoutes } from '../routes/workshop';
+import { AuditLog } from '../services/audit/audit-log.service';
 import { ServerBackupService } from '../services/backups/server-backup.service';
 import { LoginAttemptGuard } from '../services/identity/attempt-guard';
 import { findLiveSession, touchSession } from '../services/identity/sessions';
@@ -80,6 +82,7 @@ import { ServerTelemetryService } from '../services/telemetry/server-telemetry.s
 import { sendApiError, sendServiceFailure } from '../utils/api-error';
 import { serializeRequest } from '../utils/log-redaction';
 
+import { registerAudit } from './audit';
 import { registerLogMonitor } from './log-monitor';
 import { registerModuleRoutes } from './module-routes';
 import { registerPlayerServices } from './player-services';
@@ -144,6 +147,11 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
   app.decorate('db', dbInstance.db);
   app.decorate('sqlite', dbInstance.sqlite);
   app.decorate('closeDb', () => dbInstance.close());
+  app.decorate(
+    'auditLog',
+    new AuditLog({ db: dbInstance.db, sqlite: dbInstance.sqlite, logger: app.log }),
+  );
+  registerAudit(app);
   app.decorate('sseHub', sseHub);
   sseHub.setSessionCheck(
     sid => findLiveSession(dbInstance.db, sid) !== undefined,
@@ -534,6 +542,7 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
   });
 
   app.register(registerHealthRoutes);
+  app.register(registerAuditRoutes, { prefix: '/api/v1/audit' });
   app.register(registerAuthRoutes, { prefix: '/api/v1/auth' });
   app.register(registerProfileRoutes, { prefix: '/api/v1/profile' });
   app.register(registerProfileRoutes, { prefix: '/api/v1/auth/profile' });

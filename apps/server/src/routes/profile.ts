@@ -82,6 +82,7 @@ export const registerProfileRoutes: FastifyPluginAsync = async fastify => {
     '/',
     {
       onRequest: [fastify.authenticate],
+      config: { audit: 'profileEdit' },
     },
     async (request, reply) => {
       const parsed = parseOrSend(reply, updateProfileSchema, request.body, {
@@ -162,6 +163,7 @@ export const registerProfileRoutes: FastifyPluginAsync = async fastify => {
     '/change-password',
     {
       onRequest: [fastify.authenticate, fastify.changePasswordLimit],
+      config: { audit: 'passwordChange' },
     },
     async (request, reply) => {
       const parsed = parseOrSend(reply, changePasswordSchema, request.body, {

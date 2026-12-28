@@ -23,6 +23,7 @@ export const registerSessionsRoutes: FastifyPluginAsync = async fastify => {
     '/:id',
     {
       onRequest: [fastify.authenticate],
+      config: { audit: 'sessionEnd' },
     },
     async (request, reply) => {
       const sessionId = (request.params as { id: string }).id;
@@ -48,6 +49,7 @@ export const registerSessionsRoutes: FastifyPluginAsync = async fastify => {
     '/revoke-others',
     {
       onRequest: [fastify.authenticate],
+      config: { audit: 'sessionsEndOthers' },
     },
     async (request, reply) => {
       const revoked = revokeSessions(
@@ -55,6 +57,7 @@ export const registerSessionsRoutes: FastifyPluginAsync = async fastify => {
         { userId: request.user.sub, exceptSid: request.user.sid },
       );
       const count = revoked.length;
+      request.auditNote = { details: { count } };
 
       return reply.send({
         revokedCount: count,

@@ -14,8 +14,13 @@ import { findLoginAccount } from './login-name';
 
 export type LoginCheck =
   | { kind: 'ok'; user: typeof users.$inferSelect; rehash: 'none' | 'done' | 'failed' }
-  | { kind: 'invalid'; reason: 'wrong_password' | 'unknown_user' | 'disabled' }
-  | { kind: 'delayed'; retryAfterSeconds: number };
+  | {
+      kind: 'invalid';
+      reason: 'wrong_password' | 'unknown_user' | 'disabled';
+      /** The matched account's stored username; never the typed value. */
+      account: string | null;
+    }
+  | { kind: 'delayed'; retryAfterSeconds: number; account: string | null };
 
 export interface LoginCheckDeps {
   db: DsmDatabase;
@@ -60,13 +65,16 @@ export function checkLogin(
   const key = user ? `u:${user.id}` : `l:${createHash('sha256').update(loginKey).digest('hex')}`;
 
   const state = guard.check(key);
-  if (!state.allowed) return { kind: 'delayed', retryAfterSeconds: state.retryAfterSeconds };
+  const account = user?.username ?? null;
+  if (!state.allowed) {
+    return { kind: 'delayed', retryAfterSeconds: state.retryAfterSeconds, account };
+  }
 
   // `verify` stays first: a disabled account costs the same work and counts towards the delay.
   if (!verify(input.password, user?.passwordHash) || !user || user.disabled) {
     guard.recordFailure(key);
-    if (!user) return { kind: 'invalid', reason: 'unknown_user' };
-    return { kind: 'invalid', reason: user.disabled ? 'disabled' : 'wrong_password' };
+    if (!user) return { kind: 'invalid', reason: 'unknown_user', account };
+    return { kind: 'invalid', reason: user.disabled ? 'disabled' : 'wrong_password', account };
   }
   guard.recordSuccess(key);
   return { kind: 'ok', user, rehash: upgradeHash(db, user, input.password, rehash) };

@@ -329,4 +329,64 @@ describe('RestartSchedulerService (DSM-00241, DSM-00242)', () => {
     await vi.advanceTimersByTimeAsync(10_000);
     expect(restartCalls).toHaveLength(1);
   });
+
+  describe('onTriggered (audit AC-3)', () => {
+    function createWith(onTriggered: ReturnType<typeof vi.fn>) {
+      return new RestartSchedulerService({
+        db: dbInstance.db,
+        lifecycle: executor,
+        logger,
+        clock: () => now,
+        onTriggered,
+      });
+    }
+    async function runThroughSlot(scheduler: RestartSchedulerService) {
+      for (const [hour, minute] of [
+        [11, 30],
+        [11, 35],
+        [12, 1],
+      ]) {
+        now = localTime(hour, minute);
+        await scheduler.tick();
+      }
+    }
+
+    it('reports an accepted restart once, with its server and schedule', async () => {
+      seedServer({ playerWarningMinutes: [30] });
+      seedSchedule();
+      const onTriggered = vi.fn();
+
+      await runThroughSlot(createWith(onTriggered));
+
+      expect(onTriggered.mock.calls).toEqual([
+        [{ serverId, scheduleId, timeOfDay: '12:00', delaySec: 1800 }],
+      ]);
+    });
+
+    it('reports nothing for a skipped restart', async () => {
+      seedServer({ status: SERVER_STATUS.STOPPED, playerWarningMinutes: [30] });
+      seedSchedule();
+      const onTriggered = vi.fn();
+
+      await runThroughSlot(createWith(onTriggered));
+
+      expect(onTriggered).not.toHaveBeenCalled();
+    });
+
+    it('reports nothing when the restart is refused', async () => {
+      seedServer({ playerWarningMinutes: [30] });
+      seedSchedule();
+      executor = {
+        restart: vi.fn(async () => {
+          throw new LifecycleError('SERVER_TRANSITION_IN_PROGRESS', 'busy');
+        }),
+      };
+      const onTriggered = vi.fn();
+
+      await runThroughSlot(createWith(onTriggered));
+
+      expect(executor.restart).toHaveBeenCalled();
+      expect(onTriggered).not.toHaveBeenCalled();
+    });
+  });
 });

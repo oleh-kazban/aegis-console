@@ -27,6 +27,13 @@ export interface RestartSchedulerOptions {
   /** Event sink for failed scheduled restarts (`server.restart.failed`). */
   broadcast?: (event: string, data: ServerRestartFailedEventDto) => void;
   logger?: SchedulerLogger;
+  /** Called once a scheduled restart has been accepted. */
+  onTriggered?: (restart: {
+    serverId: string;
+    scheduleId: string;
+    timeOfDay: string;
+    delaySec: number;
+  }) => void;
   clock?: () => number;
   /** @default 10_000 */
   intervalMs?: number;
@@ -257,7 +264,10 @@ export class RestartSchedulerService {
         errorCode,
         message,
       });
+      return;
     }
+    // Outside the try: a failing listener must not release the run and restart twice.
+    this.options.onTriggered?.({ ...context, delaySec });
   }
 
   private setHandledAt(scheduleId: string, lastHandledAt: Date | null): void {

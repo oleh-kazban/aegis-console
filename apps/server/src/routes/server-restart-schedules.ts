@@ -60,7 +60,7 @@ export const registerServerRestartSchedulesRoutes: FastifyPluginAsync = async fa
 
   fastify.post<{ Params: { id: string } }>(
     '/:id/restart-schedules',
-    { onRequest: [fastify.authenticate, requireAdmin] },
+    { onRequest: [fastify.authenticate, requireAdmin], config: { audit: 'scheduleAdd' } },
     async (request, reply) => {
       const server = resolveServerByIdOrSendError(fastify, request.params, reply);
       if (!server) return;
@@ -69,9 +69,9 @@ export const registerServerRestartSchedulesRoutes: FastifyPluginAsync = async fa
       if (!data) return;
 
       try {
-        return reply
-          .status(201)
-          .send(toRestartScheduleDto(restartScheduleService.create(server, data)));
+        const created = restartScheduleService.create(server, data);
+        request.auditNote = { target: created.timeOfDay };
+        return reply.status(201).send(toRestartScheduleDto(created));
       } catch (err) {
         return sendServiceFailure(reply, err);
       }
@@ -80,7 +80,7 @@ export const registerServerRestartSchedulesRoutes: FastifyPluginAsync = async fa
 
   fastify.patch<{ Params: { id: string; scheduleId: string } }>(
     '/:id/restart-schedules/:scheduleId',
-    { onRequest: [fastify.authenticate, requireAdmin] },
+    { onRequest: [fastify.authenticate, requireAdmin], config: { audit: 'scheduleEdit' } },
     async (request, reply) => {
       const resolved = resolveServerAndScheduleOrSendError(fastify, request.params, reply);
       if (!resolved) return;
@@ -94,6 +94,7 @@ export const registerServerRestartSchedulesRoutes: FastifyPluginAsync = async fa
           resolved.schedule,
           data,
         );
+        request.auditNote = { target: updated.timeOfDay };
         return reply.send(toRestartScheduleDto(updated));
       } catch (err) {
         return sendServiceFailure(reply, err);
@@ -103,12 +104,13 @@ export const registerServerRestartSchedulesRoutes: FastifyPluginAsync = async fa
 
   fastify.delete<{ Params: { id: string; scheduleId: string } }>(
     '/:id/restart-schedules/:scheduleId',
-    { onRequest: [fastify.authenticate, requireAdmin] },
+    { onRequest: [fastify.authenticate, requireAdmin], config: { audit: 'scheduleDelete' } },
     async (request, reply) => {
       const resolved = resolveServerAndScheduleOrSendError(fastify, request.params, reply);
       if (!resolved) return;
 
       try {
+        request.auditNote = { target: resolved.schedule.timeOfDay };
         await restartScheduleService.remove(resolved.schedule);
         return reply.send({ success: true });
       } catch (err) {
