@@ -1313,6 +1313,23 @@ Validation, field errors, tests.
 
 ---
 
+## [DSM-00275] Reset an operator password from the CLI
+
+- **Type**: `Story`
+- **Priority**: `P1 (High)`
+- **Status**: `DONE`
+- **Dependencies**: `DSM-00271`
+
+### Summary
+
+`aegis reset-password <username>` on the host sets a new password and revokes that user's sessions; it requires local shell access and is never exposed over HTTP.
+
+### Delivered Capabilities
+
+CLI command, session revocation, tests.
+
+---
+
 ## [DSM-00272] Build a self-contained Linux appliance
 
 - **Type**: `Story`
