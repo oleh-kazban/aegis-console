@@ -372,6 +372,8 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
       }
     });
   }
+  // Before the server waits for open responses.
+  app.addHook('preClose', async () => sseHub.closeAll());
   // Only timers stop; DayZ processes keep running across DSM restarts (DSM-00160 D1).
   app.addHook('onClose', async () => {
     sseHub.setSessionCheck(null);

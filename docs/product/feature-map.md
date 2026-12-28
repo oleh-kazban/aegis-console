@@ -88,15 +88,15 @@ This map answers one question: what works today, and what does not. Statuses com
 
 ## Integrations and appliance
 
-| Capability                                | PBI         | Status      | Notes           |
-| :---------------------------------------- | :---------- | :---------- | :-------------- |
-| Packaging, services (WinSW, systemd), CLI | `DSM-00144` | Planned     |                 |
-| In-app self-update                        | `DSM-00145` | Planned     |                 |
-| Application settings page                 | -           | Placeholder | `/settings/app` |
+| Capability                                | PBI         | Status      | Notes                                                                                             |
+| :---------------------------------------- | :---------- | :---------- | :------------------------------------------------------------------------------------------------ |
+| Packaging, services (WinSW, systemd), CLI | `DSM-00144` | Partial     | Windows and Linux packages are built (`DSM-00271`, `DSM-00272`). Services and the CLI are planned |
+| In-app self-update                        | `DSM-00145` | Planned     |                                                                                                   |
+| Application settings page                 | -           | Placeholder | `/settings/app`                                                                                   |
 
 ## Totals
 
-The backlog holds 252 items: 136 `DONE`, 3 `TODO`, 1 `CANCELLED`, and 112 `BACKLOG`. Several epics and stories that are built, such as the log pages, are still marked `BACKLOG` there.
+The backlog holds 257 items: 144 `DONE`, 3 `TODO`, 1 `CANCELLED`, and 109 `BACKLOG`. Several epics and stories that are built, such as the log pages, are still marked `BACKLOG` there.
 
 ## Open questions
 

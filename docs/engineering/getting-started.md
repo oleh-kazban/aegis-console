@@ -157,16 +157,69 @@ Aegis finds the web build next to the server build, so the working directory doe
 
 Put HTTPS in front of Aegis with a reverse proxy that you provide. Aegis does not manage certificates. See [HTTPS with Caddy](#https-with-caddy). Leave `SESSION_SECRET` empty to let Aegis generate a key once and keep it in `manager-data/.session.key`. It signs the login tokens. Set it only if the data directory is not kept between starts (every start would then create a new key and sign everyone out), or if the key must come from your own secret store. If the key file is invalid, the start fails and names the file: fix it, delete it (this signs everyone out), or set `SESSION_SECRET`. The data directory must support hard links (NTFS, ext4 and xfs do; FAT, exFAT and some network shares do not). On such a directory, set `SESSION_SECRET` instead.
 
+## Package: install, run, stop, variables
+
+A package is one folder that runs Aegis on a machine without Node.js, pnpm or a source checkout:
+
+```text
+aegis-<version>-<windows|linux>-x64/
+├── bin/             # aegis.cmd or aegis.sh, and the bundled Node.js
+├── app/             # server, web app, production node_modules
+└── manager-data/    # your data; empty in a new package
+```
+
+**Supported:** Windows x64, and x86_64 Linux with glibc: Ubuntu 22.04 or later. Other distributions and musl (Alpine) are not verified. A clean Windows without the Visual C++ runtime is not verified.
+
+**Build.** No release publishes packages yet (`DSM-00276`). On a source checkout with the prerequisites above, run `pnpm build:package` on the operating system you want the package for. It prints the folder under `release/`. It contains the core modules only. It downloads Node.js from nodejs.org and checks it against the SHA-256 in `scripts/node-runtime.json`. Stop `pnpm start` first: the build removes `dist/`.
+
+**Install.** Copy the folder to where Aegis should live, outside `release/`. On Linux keep the file modes (`cp -a`). No administrator or root rights are needed. Restrict the folder to the account that runs Aegis: on Windows, key files and database copies in `manager-data` inherit its permissions.
+
+**Start** from a terminal, so that a failed start stays readable. Run the command from the package folder. On Linux:
+
+```bash
+./bin/aegis.sh
+```
+
+On Windows (`cmd` or PowerShell):
+
+```bat
+.\bin\aegis.cmd
+```
+
+Open `http://localhost:5000`. The first-time credentials are in `manager-data/setup-credentials.txt`, as described under "Install and run". Aegis listens on `0.0.0.0` by default: put HTTPS in front of it (see [HTTPS with Caddy](#https-with-caddy)).
+
+**Stop** with Ctrl+C, or on Linux with `SIGTERM` to the process. A DayZ server that Aegis started keeps running. On Windows, `cmd` then asks "Terminate batch job?": either answer is fine, Aegis has already closed.
+
+**Variables.** Set them in the shell or the service environment, for example `PORT=8080 ./bin/aegis.sh` on Linux. On Windows, set the variable first and then run `.\bin\aegis.cmd`: `set PORT=8080` in `cmd`, `$env:PORT = '8080'` in PowerShell. The launcher takes no arguments and reads no env file. The "Configuration" table applies, with these differences: `DSM_DATA_DIR` defaults to the package's `manager-data`, and `NODE_ENV` is always `production`. A relative `DSM_DATA_DIR` resolves against the working directory. The launcher sets `AEGIS_PACKAGE`: do not set it yourself.
+
+**Move a source install into a package.**
+
+1. Stop Aegis, both the source install and the package.
+2. Delete everything inside the package's `manager-data/`. A package that was started holds its own database, and after a forced stop also `database/manager.sqlite-wal` and `manager.sqlite-shm`. A leftover `-wal` file replaces the database you copy in: Aegis shows the first-time setup instead of your accounts, with no error.
+3. Copy the whole content of the source install's data folder into the package's `manager-data/`, including the hidden key files `.vault.key` and `.session.key`. Without `.vault.key`, stored secrets cannot be read.
+4. Set the variables you used before (for example `STEAM_VAULT_KEY`) for the package too: it does not read `.env.local`.
+5. Start the package and sign in with your existing account.
+
 ## Upgrade and roll back
 
-These steps are for a source install. `manager-data/` below is the folder `DSM_DATA_DIR`.
+`manager-data/` below is the folder `DSM_DATA_DIR`.
 
-**Upgrade**
+**Upgrade a package**
+
+1. Stop Aegis.
+2. Delete `bin/` and `app/`, then copy `bin/` and `app/` of the new package in their place. Do not copy the new files over the old ones. Keep `manager-data/`.
+3. Start Aegis.
+
+To roll back a package, follow "Roll back after a successful upgrade", but replace its step 4 with: delete `bin/` and `app/`, then copy `bin/` and `app/` of the previous package in their place. Keep that package until you trust the new one.
+
+**Upgrade a source install**
 
 1. Stop Aegis.
 2. Check out the new release (for example `git fetch --tags`, then `git checkout v<version>`).
 3. Run `pnpm install`. For a production setup, also run `pnpm build`.
 4. Start Aegis.
+
+The rest of this section applies to both kinds of install.
 
 If the new release changes the database, the start first copies it to `manager-data/backups/database/before-<id>.sqlite` and prints the path. Aegis keeps the last 5 copies. The copies do not include the key files `manager-data/.vault.key` and `manager-data/.session.key`: keep those in place, and include them in your own backups. A copy holds password hashes and encrypted secrets, so protect it like the database.
 
@@ -203,6 +256,8 @@ Prefer `pnpm nx` for tasks, so Nx caching and the project graph apply.
 | `pnpm format:check`, `pnpm format` | Prettier                                                          |
 | `pnpm check:cycles`                | Circular dependency check (Madge)                                 |
 | `pnpm build`                       | Production build of the apps                                      |
+| `pnpm build:package`               | Release package for this operating system, under `release/`       |
+| `pnpm smoke:package`               | Starts a copy of the built package and checks it                  |
 | `pnpm storybook`                   | Storybook for `@aegis/ui` on `http://localhost:6006`              |
 | `pnpm docs:sync`                   | Regenerate `history.md` and copy FAQ and history into the web app |
 | `pnpm graph`                       | Nx project graph                                                  |

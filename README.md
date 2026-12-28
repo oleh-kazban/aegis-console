@@ -166,7 +166,7 @@ Below 1024 px the sidebar moves into a menu.
 These are planned. Some pages exist in the console as placeholders.
 
 - Restore of a server from a backup, backup download and server wipe
-- Installer packages, services (Windows and systemd), and in-app updates
+- Downloadable releases, installers, services (Windows and systemd), and in-app updates. You can [build a self-contained package](docs/engineering/getting-started.md#package-install-run-stop-variables) for Windows or Linux yourself
 - More languages (Polish, German, Italian and French)
 
 The full list, with status, is the [feature map](docs/product/feature-map.md). Finished work is listed in the [release history](history.md).
@@ -300,6 +300,7 @@ Settings, environment variables and Windows notes are in [getting started](docs/
 | `pnpm clean:modules`   | Removes the generated module files and `dist/`                                |
 | `pnpm docs:sync`       | Regenerates the release history and copies it and the FAQs into the app       |
 | `pnpm build`           | Cleans, then compiles production builds for all applications and packages     |
+| `pnpm build:package`   | Builds a self-contained package for this operating system                     |
 | `pnpm typecheck`       | Runs project-wide TypeScript verification (`tsc --noEmit`)                    |
 | `pnpm lint`            | Runs ESLint Flat Config with module boundary and import order checks          |
 | `pnpm lint:fix`        | Automatically fixes linting and import sorting violations                     |

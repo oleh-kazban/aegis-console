@@ -50,6 +50,7 @@ The body follows the template in `.github/pull_request_template.md` and these se
 | `sonar.yaml`            | push, pull request         | SonarQube Cloud analysis and quality gate (coverage and duplication)                                       |
 | `pr-title.yaml`         | pull request               | Checks that the title is a Conventional Commit subject                                                     |
 | `release-please.yaml`   | push to `master`           | Keeps the release pull request open (see "Versions and releases")                                          |
+| `package.yaml`          | push, pull request         | Builds and smoke-tests the Windows and Linux packages. Uploads nothing                                     |
 | `codeql.yaml`           | push, pull request, weekly | CodeQL security analysis                                                                                   |
 | `deploy-storybook.yaml` | push to `master`           | Publishes Storybook to GitHub Pages                                                                        |
 | `auto-pr-summary.yaml`  | pull request               | Generates a pull request summary                                                                           |
@@ -83,8 +84,10 @@ Repository setup, once:
 
 - All versions are pinned exactly in `package.json` (no `^` or `~`).
 - `pnpm-workspace.yaml` overrides a transitive `undici` to a patched version.
+- Server runtime packages take their version from the `catalog` of `pnpm-workspace.yaml`, which the root `package.json` and `apps/server/package.json` share. A new server dependency goes into both.
+- The release package runs no install script. `better-sqlite3` and `node-pty` must keep shipping their prebuilt binaries: the package build checks for them.
+- The Node.js of the release packages is pinned in `scripts/node-runtime.json`, and Dependabot does not update it. To bump it, take the newest release of the major in `.nvmrc`, copy the `win-x64.zip` and `linux-x64.tar.xz` hashes from `https://nodejs.org/dist/v<version>/SHASUMS256.txt`, and check `SHASUMS256.txt.asc` against the [Node.js release keys](https://github.com/nodejs/release-keys).
 - Dependabot opens updates. Check each one against Nx, the type checker and the native `better-sqlite3` build before merging.
 - Holds recorded on 2026-11-10 (re-verify before changing):
   - `typescript` stays on 5.9.x. TypeScript 7 removed the JavaScript compiler API that Nx project-graph creation uses and conflicts with the `typescript-eslint` peer range.
-  - `better-sqlite3` stays on 12.x. Version 13 prebuilds crashed on the Node version used then.
   - `@types/dompurify` stays on 3.0.5. Later releases are deprecated stubs, because `dompurify` ships its own types.

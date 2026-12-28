@@ -13,6 +13,7 @@
 *.yaml text eol=lf
 *.yml text eol=lf
 *.svg text eol=lf
+*.sh text eol=lf
 
 # Windows command / batch scripts require CRLF
 *.bat text eol=crlf

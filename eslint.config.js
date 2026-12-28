@@ -131,6 +131,7 @@ export default tseslint.config(
   {
     ignores: [
       'dist/**',
+      'release/**',
       'node_modules/**',
       '.nx/**',
       'tmp/**',
