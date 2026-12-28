@@ -145,6 +145,7 @@ describe('HttpClient', () => {
       status: 'ok',
       uptime: 123.45,
       timestamp: new Date().toISOString(),
+      version: '0.5.0',
     };
     vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
       new Response(JSON.stringify(healthPayload), {
@@ -158,6 +159,7 @@ describe('HttpClient', () => {
 
     expect(health.status).toBe('ok');
     expect(health.uptime).toBe(123.45);
+    expect(health.version).toBe('0.5.0');
   });
 
   it('extracts apiMessage, errorCode, params, and fieldErrors from structured ApiError data object', () => {
