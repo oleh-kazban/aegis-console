@@ -12,6 +12,8 @@ pnpm-debug.log*
 # Build & Monorepo Tooling
 # ==============================================================================
 dist/
+# Release packages (pnpm build:package)
+release/
 tmp/
 .nx/
 *.tsbuildinfo

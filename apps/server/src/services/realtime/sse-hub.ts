@@ -156,6 +156,11 @@ export class SseHub {
       clearInterval(this.heartbeatInterval);
       this.heartbeatInterval = null;
     }
+    this.closeAll();
+  }
+
+  /** Ends every stream. A server shutdown waits for open responses, and streams never end. */
+  public closeAll(): void {
     for (const client of this.clients.values()) {
       try {
         client.close();

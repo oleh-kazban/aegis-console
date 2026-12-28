@@ -1,0 +1,19 @@
+{
+  "name": "aegis-server",
+  "private": true,
+  "dependencies": {
+    "@fastify/cors": "catalog:",
+    "@fastify/jwt": "catalog:",
+    "@fastify/rate-limit": "catalog:",
+    "@fastify/sensible": "catalog:",
+    "@fastify/static": "catalog:",
+    "better-sqlite3": "catalog:",
+    "drizzle-orm": "catalog:",
+    "fastify": "catalog:",
+    "fflate": "catalog:",
+    "zod": "catalog:"
+  },
+  "optionalDependencies": {
+    "node-pty": "catalog:"
+  }
+}

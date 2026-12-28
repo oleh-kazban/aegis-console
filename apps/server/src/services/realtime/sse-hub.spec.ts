@@ -474,6 +474,49 @@ describe('SseHub (apps/server/src/services/realtime)', () => {
     });
   });
 
+  describe('closeAll (shutdown)', () => {
+    it('ends subscribed and tracked streams and forgets them', () => {
+      const raw = createMockRawResponse();
+      const id = hub.subscribe(createMockReply(raw), IDENTITY);
+      const tracked = vi.fn();
+      hub.track({ userId: 'user-2', sid: 'sid-2' }, tracked);
+
+      hub.closeAll();
+
+      expect(raw.end).toHaveBeenCalledTimes(1);
+      expect(tracked).toHaveBeenCalledTimes(1);
+      expect(hub.sendTo(id, 'e', {})).toBe(false);
+      expect(hub.closeSession('sid-2')).toBe(0);
+    });
+
+    it('ends the other streams when one close throws', () => {
+      const good = vi.fn();
+      hub.track(IDENTITY, () => {
+        throw new Error('already ended');
+      });
+      hub.track(IDENTITY, good);
+
+      expect(() => hub.closeAll()).not.toThrow();
+
+      expect(good).toHaveBeenCalledTimes(1);
+    });
+
+    it('does nothing without streams', () => {
+      expect(() => hub.closeAll()).not.toThrow();
+    });
+
+    it('leaves the heartbeat running for later streams', async () => {
+      hub.closeAll();
+      const raw = createMockRawResponse();
+      hub.subscribe(createMockReply(raw), IDENTITY);
+      raw.write.mockClear();
+
+      await vi.advanceTimersByTimeAsync(15_000);
+
+      expect(raw.write).toHaveBeenCalledWith(': ping\n\n');
+    });
+  });
+
   describe('close', () => {
     it('clears heartbeat interval and closes all active client connections', () => {
       const raw1 = createMockRawResponse();
