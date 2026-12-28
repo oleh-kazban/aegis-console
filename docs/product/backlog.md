@@ -4099,7 +4099,7 @@
 - **Parent**: `None`
 - **Depends On**: `DSM-00414`
 - **High-Level Requirements**:
-  The README describes the released product: no early development warning, correct clone address, a current list of what is not built, a new description and new screenshots. It says that Aegis relies on DayZ Expansion and TerjeMods, and which features need which.
+  The README describes the released product: no early development warning, correct clone address, a current list of what is not built, a new description and new screenshots. It says that Aegis relies on DayZ Expansion and TerjeMods, and which features need which. It states what is needed to run Aegis: release packages bundle Node.js and need none, a source checkout needs Node.js 26 and pnpm.
 - **Scope Boundaries**:
   - **Included**: README and screenshots.
   - **Excluded / Deferred**: License terms.
