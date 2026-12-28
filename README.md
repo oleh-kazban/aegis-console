@@ -165,7 +165,6 @@ Below 1024 px the sidebar moves into a menu.
 
 These are planned. Some pages exist in the console as placeholders.
 
-- Operator accounts and the audit log
 - Restore of a server from a backup, backup download and server wipe
 - Installer packages, services (Windows and systemd), and in-app updates
 - More languages (Polish, German, Italian and French)

@@ -40,7 +40,7 @@ Three things look like the leaving features and stay:
 - The removal of Discord webhook addresses from log exports.
 - The ADM line parser, which the logs and the map both use.
 
-The other placeholder pages (audit, operators, application settings, automation) stay. They are not in the list of leaving features.
+The other placeholder pages (application settings, automation) stay. They are not in the list of leaving features.
 
 Code already published on `master` stays in the public history. The split applies from this change on.
 

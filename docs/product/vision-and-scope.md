@@ -85,7 +85,7 @@ These need a product decision. The old specs assumed answers that conflict with 
 
 1. **Server groups and fleet view.** The old spec had server groups, an all-servers view and per-server permissions. The code supports several servers but has no groups. Keep groups in scope, or drop them?
 2. **Server FPS.** The old spec made server FPS depend on a separately installed DSM DayZ telemetry mod. Is that mod planned, or does server FPS come from logs and RCON only?
-3. **Audit integrity.** The old spec asked for tamper-evident audit logs (hash chaining). Keep that requirement or use a plain append-only table?
+3. **Audit integrity.** Decided for 1.0: a plain table that no route edits or deletes from, with no tamper evidence (see [release 1.0](release-1.0.md)).
 4. **Multi-factor authentication.** The old spec listed MFA as planned. In scope?
 5. **Support access.** The old spec had a temporary, audited access role for support. With two fixed roles, drop it?
 6. **Multi-host.** The old spec left multi-host management and remote agents undecided. Confirm that single host is the scope for now.

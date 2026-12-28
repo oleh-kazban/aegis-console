@@ -258,8 +258,8 @@
 | `DSM-00419` | Hide the placeholder pages                                                               | `Task`  | `P1 (High)`     | `BACKLOG`   | `DSM-00404`, `DSM-00423`                                        |
 | `DSM-00420` | Close the known SteamCMD limits                                                          | `Task`  | `P1 (High)`     | `BACKLOG`   | `None`                                                          |
 | `DSM-00421` | A server closed outside Aegis does not read as crashed                                   | `Bug`   | `P1 (High)`     | `BACKLOG`   | `None`                                                          |
-| `DSM-00422` | Record administrative actions                                                            | `Story` | `P1 (High)`     | `BACKLOG`   | `None`                                                          |
-| `DSM-00423` | Show the audit log                                                                       | `Story` | `P1 (High)`     | `BACKLOG`   | `DSM-00422`                                                     |
+| `DSM-00422` | Record administrative actions                                                            | `Story` | `P1 (High)`     | `DONE`      | `None`                                                          |
+| `DSM-00423` | Show the audit log                                                                       | `Story` | `P1 (High)`     | `DONE`      | `DSM-00422`                                                     |
 | `DSM-00424` | Show password strength on the root setup screen                                          | `Task`  | `P1 (High)`     | `BACKLOG`   | `None`                                                          |
 | `DSM-00425` | The "Invalid Config Path" message hides the real cause                                   | `Bug`   | `P1 (High)`     | `BACKLOG`   | `None`                                                          |
 | `DSM-00426` | Server settings page crashes over plain HTTP on a LAN address                            | `Bug`   | `P0 (Critical)` | `DONE`      | `None`                                                          |
@@ -4199,11 +4199,11 @@
 
 - **Priority**: `P1 (High)`
 - **Type**: `Story`
-- **Status**: `BACKLOG`
+- **Status**: `DONE`
 - **Parent**: `None`
 - **Depends On**: `None`
 - **High-Level Requirements**:
-  Aegis stores who did what, to which server and when: lifecycle actions, configuration saves, mod changes, backups, restore, wipe, kicks, bans and operator changes. Records store the username as text, so they keep it after the account is deleted. No secrets are stored.
+  Aegis stores who did what, to which server and when: every accepted admin change (lifecycle actions, configuration saves, mod changes, backups, restore, wipe, kicks, bans, operator changes and the rest), scheduled restarts, sign-ins, failed sign-ins and own account changes. Records store names as text, so they keep them after the account or server is deleted. No secrets are stored. Records are kept for 180 days.
 - **Scope Boundaries**:
   - **Included**: Migration, recording, retention, tests.
   - **Excluded / Deferred**: Export, tamper evidence.
@@ -4214,11 +4214,11 @@
 
 - **Priority**: `P1 (High)`
 - **Type**: `Story`
-- **Status**: `BACKLOG`
+- **Status**: `DONE`
 - **Parent**: `None`
 - **Depends On**: `DSM-00422`
 - **High-Level Requirements**:
-  `/audit` lists the recorded actions, newest first, with filters by operator and server.
+  `/audit` (root only) lists the recorded actions, newest first and paged, with filters by operator and server and a switch for failed sign-ins.
 - **Scope Boundaries**:
   - **Included**: Route, page, tests, a browser check.
   - **Excluded / Deferred**: Export.

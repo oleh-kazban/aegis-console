@@ -20,7 +20,7 @@ An operator who has no development tools can, on Windows x64 or Linux x64:
 
 - Operator management is part of 1.0.
 - Windows and Linux ship in 1.0.
-- The audit log is small: who, what, which server and when. No export, no tamper evidence.
+- The audit log is small: who, what, which server and when. Root reads it, records are kept 180 days. No export, no tamper evidence.
 - The self-updater is not part of 1.0. An upgrade is manual.
 
 ## 3. P0: blocks the release

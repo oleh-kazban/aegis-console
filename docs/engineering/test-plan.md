@@ -6,7 +6,7 @@
 | **Audience** | Maintainers and AI agents                                                           |
 | **Related**  | [Testing](testing.md) (test types and modes), [Tech debt register](../tech-debt.md) |
 
-One pass over everything that is built, on the full build (`pnpm start:full`): the core plus the modules of `modules-external/build-lists/full.json`. The audit trail is not built, so "who did what" is out of scope.
+One pass over everything that is built, on the full build (`pnpm start:full`): the core plus the modules of `modules-external/build-lists/full.json`.
 
 ## 1. Isolated setup
 
@@ -52,11 +52,12 @@ Each row is checked on the success path and, for each mutation, on one failure p
 | F9  | Maintenance           | Backup create, restore and delete, world wipe, log rotation, archives, restart times, updates card               |
 | F10 | Steam settings        | Paths, validation, diagnostics, "not configured" states                                                          |
 | F11 | Modules and shell     | Modules page, menu, header menus, search, FAQ, notifications, running tasks, not-found page                      |
-| F12 | Placeholders          | `/audit`, `/settings/app`, `/settings/automation` show a planned-feature view                                    |
+| F12 | Placeholders          | `/settings/app`, `/settings/automation` show a planned-feature view                                              |
 | F13 | Module pages          | Each module page from the Expansion menu: detected, switched off and on, missing data, both themes and languages |
 | F14 | Operators             | Root creates, disables, enables, resets and deletes an admin; admin sees no entry; copy over plain HTTP          |
 | F15 | Temporary password    | Forced change at first sign-in and after reload, every address, wrong and unchanged password, sign-out           |
 | F16 | Operator sessions     | Root lists and ends one and all sessions of an admin; the open browser returns to sign-in; keyboard only         |
+| F17 | Audit log             | Root sees actions and sign-ins, filters and pages; admin sees no entry; no secret or unknown username is shown   |
 
 ## 3. Visual matrix
 

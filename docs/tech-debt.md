@@ -813,7 +813,7 @@ The audit read the daemon's source (36 files, about 10,300 lines), ran its tests
 - **Code:** a wrong password, an unknown user and a `429` leave no log line. An operator cannot see that someone is guessing passwords.
 - **Recommendation:** log failed sign-ins (user name, IP, reason) at `warn`, and later write them to the audit trail.
 - **Decision:** no.
-- **Resolved (R9).** A failed sign-in and a rate-limit hit write a `warn` line (event, address, reason; the typed name is cut at 100 characters). No password, token or hash is logged.
+- **Resolved (R9).** A failed sign-in and a rate-limit hit write a `warn` line (event, address, reason; the typed name is cut at 100 characters). No password, token or hash is logged. Since `DSM-00422` failed sign-ins are also in the audit log. Rate-limit hits are only in the server log.
 
 #### TD-SRV-011 · Dependency advisories in `fast-uri` (resolved) · Low
 

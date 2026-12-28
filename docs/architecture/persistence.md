@@ -25,7 +25,7 @@ Aegis stores its own state in one SQLite file. Game files stay on disk in their 
 
 ## 2. Migrations
 
-- Migrations are written by hand in `migrations.ts`, in an ordered array. Each has an id (`0001_initial_users` ... `0029_user_disabled`), a name and an `up` function. Drizzle's own migrator and `drizzle-kit` are not used.
+- Migrations are written by hand in `migrations.ts`, in an ordered array. Each has an id (`0001_initial_users` ... `0030_audit_log`), a name and an `up` function. Drizzle's own migrator and `drizzle-kit` are not used.
 - Applied ids are recorded in `_dsm_migrations` (`id`, `name`, `applied_at`).
 - `runMigrations` runs all pending migrations inside one `IMMEDIATE` transaction, so two processes that start together do not apply them twice.
 - The existing migrations are idempotent: they use `CREATE TABLE IF NOT EXISTS` and check `table_info` before `ALTER TABLE`. A new migration follows the same pattern, gets the next number, and updates `schema.ts` in the same change.
@@ -49,6 +49,7 @@ Application tables.
 | `server_players`           | Seen players per server: BattlEye GUID, Steam64, last name and IP, first and last seen |
 | `server_rpt_cursors`       | How far each RPT log of a server has been read                                         |
 | `server_module_settings`   | Module On / Off override per server; no row means Auto                                 |
+| `audit_log`                | Who did what, to which server and when; failed sign-ins                                |
 
 ### Relations
 
@@ -59,6 +60,7 @@ Application tables.
 - `config_edit_locks.user_id` cascades with the user. `server_config_revisions.user_id` is set to `NULL` when the user is deleted, so the history stays.
 - `users.must_change_password` (migration `0028`) and `users.disabled` (migration `0029`) default to 0, so existing accounts are unchanged. An older build ignores both: it lets a disabled account sign in and drops the forced change. Delete or reset such accounts before a downgrade.
 - `server_module_settings` (migration `0027`) has the primary key `(server_id, module_id)`; `state` is `on` or `off`. An older build ignores the table.
+- `audit_log` (migration `0030`) has no foreign keys: names are copied in as text, so a record outlives its account and server. `at` and `first_at` are in ms; `first_at` differs only on a failed sign-in that collects repeated attempts. `details` is JSON. **Retention:** records older than 180 days are deleted, at start and then daily; at most 1,000 failed sign-in records are kept. An older build ignores the table; to remove it, drop it and delete its id from `_dsm_migrations`.
 - `config_edit_locks` has the primary key `(server_id, file_kind)`. `server_config_revisions` has an index on `(server_id, file_kind, created_at DESC)`. `server_mods` has unique indexes on `(server_id, workshop_id)` and `(server_id, folder_name)`. `server_restart_schedules` has a unique index on `(server_id, time_of_day)`. `server_mod_keys` has a unique index on `(server_id, mod_id, key_file_name_lower)` and an index on `(server_id, key_file_name_lower)`.
 
 ### Notes on columns
@@ -95,7 +97,6 @@ The earlier design described ten tables. The ones below are not implemented, and
 | Old table           | Would hold                                  | Related open question                                         |
 | :------------------ | :------------------------------------------ | :------------------------------------------------------------ |
 | `tasks`             | Asynchronous job queue with progress        | Task orchestration ([vision](../product/vision-and-scope.md)) |
-| `audit_events`      | Immutable record of operator actions        | Audit trail and hash chaining                                 |
 | `telemetry_samples` | Downsampled CPU, RAM, FPS and player counts | Telemetry history (`DSM-00181`)                               |
 | `scheduled_tasks`   | Cron-style restarts, backups, mod updates   | Automation page                                               |
 | `backups`           | Registry of persistence and config backups  | Backup feature in the [backlog](../product/backlog.md)        |
