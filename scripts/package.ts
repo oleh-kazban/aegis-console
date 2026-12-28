@@ -8,6 +8,7 @@ import { chmod, cp, mkdir, readdir, rename, rm, writeFile } from 'node:fs/promis
 import path from 'node:path';
 
 import { clean } from './clean.ts';
+import { writeNotices } from './notices.ts';
 import { upperDrive } from './start.ts';
 
 export type Target = 'windows-x64' | 'linux-x64';
@@ -252,6 +253,8 @@ async function assemble(root: string, stage: string, target: Target): Promise<st
   await cp(path.join(root, 'dist/apps/server/main.js'), path.join(app, 'server/main.js'));
   await cp(path.join(root, 'dist/apps/web'), path.join(app, 'web'), { recursive: true });
   await cp(path.join(root, 'LICENSE'), path.join(pkg, 'LICENSE'));
+  const node = readJson<NodeRuntime>(path.join(repoRoot, 'scripts/node-runtime.json'));
+  await writeNotices({ root, pkg, version: manifest.version, nodeVersion: node.version });
   return pkg;
 }
 

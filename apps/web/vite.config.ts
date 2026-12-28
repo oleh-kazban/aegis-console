@@ -5,6 +5,7 @@ import { fileURLToPath } from 'url';
 import { defineConfig } from 'vite';
 
 import { readEdition } from '../../scripts/modules.ts';
+import { bundledPackagesPlugin } from '../../scripts/notices.ts';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const workspaceRoot = path.resolve(__dirname, '../..');
@@ -13,7 +14,12 @@ process.env.VITE_AEGIS_EDITION = readEdition(workspaceRoot);
 
 export default defineConfig({
   root: __dirname,
-  plugins: [react(), tailwindcss()],
+  plugins: [
+    react(),
+    tailwindcss(),
+    // Outside `outDir`: the list holds local paths and must not be served or packaged.
+    bundledPackagesPlugin(path.resolve(workspaceRoot, 'dist/apps/web-packages.json')),
+  ],
   build: {
     outDir: path.resolve(workspaceRoot, 'dist/apps/web'),
     emptyOutDir: true,
