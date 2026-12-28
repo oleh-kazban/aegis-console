@@ -119,6 +119,7 @@ describe('Migration 0016_steam_settings_nullable_paths', () => {
       '0027_server_module_settings',
       '0028_user_temporary_password',
       '0029_user_disabled',
+      '0030_audit_log',
     ]);
     expect(migrations.at(-1)?.name).toBeTruthy();
   });

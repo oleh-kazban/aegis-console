@@ -73,22 +73,27 @@ export const registerServersRoutes: FastifyPluginAsync = async fastify => {
   );
 
   // POST /api/v1/servers - Create new server
-  fastify.post('/', { onRequest: [fastify.authenticate, requireAdmin] }, async (request, reply) => {
-    const data = parseOrSend(reply, createServerSchema, request.body);
-    if (!data) return;
+  fastify.post(
+    '/',
+    { onRequest: [fastify.authenticate, requireAdmin], config: { audit: 'serverAdd' } },
+    async (request, reply) => {
+      const data = parseOrSend(reply, createServerSchema, request.body);
+      if (!data) return;
 
-    try {
-      const { server, warnings } = fastify.serverService.create(data, request.log);
-      return sendServerDetail(reply, server, 201, warnings);
-    } catch (err) {
-      return sendServiceFailure(reply, err);
-    }
-  });
+      try {
+        const { server, warnings } = fastify.serverService.create(data, request.log);
+        request.auditNote = { server: { id: server.id, name: server.name } };
+        return sendServerDetail(reply, server, 201, warnings);
+      } catch (err) {
+        return sendServiceFailure(reply, err);
+      }
+    },
+  );
 
   // PATCH /api/v1/servers/:id - Update server
   fastify.patch<{ Params: { id: string } }>(
     '/:id',
-    { onRequest: [fastify.authenticate, requireAdmin] },
+    { onRequest: [fastify.authenticate, requireAdmin], config: { audit: 'serverEdit' } },
     async (request, reply) => {
       const existing = resolveServerByIdOrSendError(fastify, request.params, reply);
       if (!existing) {
@@ -99,7 +104,10 @@ export const registerServersRoutes: FastifyPluginAsync = async fastify => {
       if (!data) return;
 
       try {
-        return sendServerDetail(reply, fastify.serverService.update(existing, data, request.log));
+        const previousName = existing.name;
+        const updated = fastify.serverService.update(existing, data, request.log);
+        if (updated.name !== previousName) request.auditNote = { target: updated.name };
+        return sendServerDetail(reply, updated);
       } catch (err) {
         return sendServiceFailure(reply, err);
       }
@@ -109,7 +117,7 @@ export const registerServersRoutes: FastifyPluginAsync = async fastify => {
   // DELETE /api/v1/servers/:id - Delete server
   fastify.delete<{ Params: { id: string } }>(
     '/:id',
-    { onRequest: [fastify.authenticate, requireAdmin] },
+    { onRequest: [fastify.authenticate, requireAdmin], config: { audit: 'serverDelete' } },
     async (request, reply) => {
       const existing = resolveServerByIdOrSendError(fastify, request.params, reply);
       if (!existing) {
@@ -140,7 +148,7 @@ export const registerServersRoutes: FastifyPluginAsync = async fastify => {
   // POST /api/v1/servers/:id/validate-paths - Non-mutating filesystem validation & mission discovery
   fastify.post<{ Params: { id: string } }>(
     '/:id/validate-paths',
-    { onRequest: [fastify.authenticate, requireAdmin] },
+    { onRequest: [fastify.authenticate, requireAdmin], config: { audit: false } },
     async (request, reply) => {
       const existing = resolveServerByIdOrSendError(fastify, request.params, reply);
       if (!existing) {

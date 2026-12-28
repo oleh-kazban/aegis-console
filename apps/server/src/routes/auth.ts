@@ -28,6 +28,7 @@ export const registerAuthRoutes: FastifyPluginAsync = async fastify => {
           max: 10,
           timeWindow: '1 minute',
         },
+        audit: 'signIn',
       },
       schema: {
         body: {
@@ -89,6 +90,11 @@ export const registerAuthRoutes: FastifyPluginAsync = async fastify => {
           },
           'Sign-in failed',
         );
+        fastify.auditLog.recordFailedSignIn({
+          username: result.account,
+          clientAddress: clientAddress(request.ip),
+          reason,
+        });
       }
       if (result.kind === 'delayed') {
         const seconds = result.retryAfterSeconds;
@@ -125,6 +131,7 @@ export const registerAuthRoutes: FastifyPluginAsync = async fastify => {
         ctx,
       );
 
+      request.auditNote = { actor: user.username, clientAddress: ctx.ipAddress };
       return reply.send(response);
     },
   );
@@ -137,6 +144,7 @@ export const registerAuthRoutes: FastifyPluginAsync = async fastify => {
           max: 30,
           timeWindow: '1 minute',
         },
+        audit: false,
       },
       schema: {
         body: {
@@ -253,7 +261,7 @@ export const registerAuthRoutes: FastifyPluginAsync = async fastify => {
 
   fastify.post(
     '/logout',
-    { onRequest: [fastify.authenticateIgnoringSession] },
+    { onRequest: [fastify.authenticateIgnoringSession], config: { audit: false } },
     async (request, reply) => {
       const { sid, sub } = request.user;
       // Only the owner's row: a token's sid must not end another user's session

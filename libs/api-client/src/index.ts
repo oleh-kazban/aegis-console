@@ -1,3 +1,4 @@
+import { createAuditEndpoint } from './lib/endpoints/audit';
 import { createAuthEndpoint } from './lib/endpoints/auth';
 import { createBackupsEndpoint } from './lib/endpoints/backups';
 import { createHealthEndpoint } from './lib/endpoints/health';
@@ -15,6 +16,7 @@ import { createSteamEndpoint } from './lib/endpoints/steam';
 import { createTasksEndpoint } from './lib/endpoints/tasks';
 import { HttpClient, type HttpClientConfig } from './lib/http-client';
 
+export * from './lib/endpoints/audit';
 export * from './lib/endpoints/auth';
 export * from './lib/endpoints/backups';
 export * from './lib/endpoints/health';
@@ -37,6 +39,7 @@ export function createApiClient(config: HttpClientConfig = {}) {
 
   return {
     client,
+    audit: createAuditEndpoint(client),
     auth: createAuthEndpoint(client),
     backups: createBackupsEndpoint(client),
     health: createHealthEndpoint(client),

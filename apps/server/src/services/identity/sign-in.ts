@@ -35,7 +35,9 @@ export interface SignInContext {
 
 export function clientAddress(ip: string | undefined): string {
   if (!ip) return '127.0.0.1';
-  return isIP(ip) === 0 ? 'unknown' : ip;
+  // An IPv6 zone id is free text of any length, and isIP accepts it.
+  const [address] = ip.split('%');
+  return isIP(address) === 0 ? 'unknown' : address;
 }
 
 /** Client address and agent of a sign-in request. */

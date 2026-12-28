@@ -81,7 +81,7 @@ describe('checkLogin', () => {
       const result = attempt('locked', RIGHT);
 
       expect(verify).toHaveBeenCalledTimes(1);
-      expect(result).toEqual({ kind: 'invalid', reason: 'wrong_password' });
+      expect(result).toEqual({ kind: 'invalid', reason: 'wrong_password', account: 'locked' });
     });
 
     it('verifies once for an email held by two accounts', () => {
@@ -111,7 +111,11 @@ describe('checkLogin', () => {
     it('refuses the right password and still verifies exactly once', () => {
       insertDisabled();
 
-      expect(attempt('gone', RIGHT)).toEqual({ kind: 'invalid', reason: 'disabled' });
+      expect(attempt('gone', RIGHT)).toEqual({
+        kind: 'invalid',
+        reason: 'disabled',
+        account: 'gone',
+      });
       expect(verify).toHaveBeenCalledTimes(1);
       expect(verify).toHaveBeenCalledWith(RIGHT, expect.stringMatching(/^scrypt\$/));
     });
@@ -122,6 +126,24 @@ describe('checkLogin', () => {
       failTimes('gone', 5);
 
       expect(attempt('gone', RIGHT)).toMatchObject({ kind: 'delayed' });
+    });
+  });
+
+  describe('matched account of a refused sign-in (audit AC-6, AC-7)', () => {
+    it('is the stored username, not the typed email, for invalid and delayed results', () => {
+      insertUser(dbi, { username: 'admin', email: 'admin@dsm.local' });
+
+      expect(attempt(' ADMIN@dsm.local ')).toMatchObject({ kind: 'invalid', account: 'admin' });
+      failTimes('admin', 4);
+
+      expect(attempt('Admin@DSM.local')).toMatchObject({ kind: 'delayed', account: 'admin' });
+    });
+
+    it('is null, never the typed value, when nothing matches', () => {
+      expect(attempt('typed-secret')).toMatchObject({ kind: 'invalid', account: null });
+      failTimes('typed-secret', 4);
+
+      expect(attempt('typed-secret')).toMatchObject({ kind: 'delayed', account: null });
     });
   });
 
@@ -151,14 +173,22 @@ describe('checkLogin', () => {
       name => {
         insertUser(dbi, { username: 'admin', email: 'admin@dsm.local' });
 
-        expect(attempt(name, RIGHT)).toEqual({ kind: 'invalid', reason: 'unknown_user' });
+        expect(attempt(name, RIGHT)).toEqual({
+          kind: 'invalid',
+          reason: 'unknown_user',
+          account: null,
+        });
       },
     );
 
     it('returns invalid for a wrong password', () => {
       insertUser(dbi, { username: 'admin' });
 
-      expect(attempt('admin')).toEqual({ kind: 'invalid', reason: 'wrong_password' });
+      expect(attempt('admin')).toEqual({
+        kind: 'invalid',
+        reason: 'wrong_password',
+        account: 'admin',
+      });
     });
 
     it('refuses an email held by two accounts even with the right password (AC-3)', () => {
@@ -167,7 +197,11 @@ describe('checkLogin', () => {
       insertUser(dbi, { username: 'first', email: 'x@y.com' });
       insertUser(dbi, { username: 'second', email: 'x@y.com' });
 
-      expect(attempt('x@y.com', RIGHT)).toEqual({ kind: 'invalid', reason: 'unknown_user' });
+      expect(attempt('x@y.com', RIGHT)).toEqual({
+        kind: 'invalid',
+        reason: 'unknown_user',
+        account: null,
+      });
     });
 
     it('still signs in each account of a shared email by its username (AC-3)', () => {
@@ -234,7 +268,11 @@ describe('checkLogin', () => {
     it('leaves the hash unchanged after a wrong password', () => {
       const { id, legacy } = legacyUser();
 
-      expect(realAttempt('admin', 'wrong')).toEqual({ kind: 'invalid', reason: 'wrong_password' });
+      expect(realAttempt('admin', 'wrong')).toEqual({
+        kind: 'invalid',
+        reason: 'wrong_password',
+        account: 'admin',
+      });
 
       expect(storedHash(id)).toBe(legacy);
     });
@@ -242,7 +280,11 @@ describe('checkLogin', () => {
     it('leaves every hash unchanged for an unknown user', () => {
       const { id, legacy } = legacyUser();
 
-      expect(realAttempt('ghost', RIGHT)).toEqual({ kind: 'invalid', reason: 'unknown_user' });
+      expect(realAttempt('ghost', RIGHT)).toEqual({
+        kind: 'invalid',
+        reason: 'unknown_user',
+        account: null,
+      });
 
       expect(storedHash(id)).toBe(legacy);
     });
@@ -297,7 +339,11 @@ describe('checkLogin', () => {
       insertUser(dbi, { username: 'admin' });
 
       for (let i = 0; i < 5; i++)
-        expect(attempt('admin')).toEqual({ kind: 'invalid', reason: 'wrong_password' });
+        expect(attempt('admin')).toEqual({
+          kind: 'invalid',
+          reason: 'wrong_password',
+          account: 'admin',
+        });
     });
 
     it('delays the sixth attempt without any password work', () => {
@@ -305,7 +351,7 @@ describe('checkLogin', () => {
       failTimes('admin', 5);
       verify.mockClear();
 
-      expect(attempt('admin')).toEqual({ kind: 'delayed', retryAfterSeconds: 1 });
+      expect(attempt('admin')).toMatchObject({ kind: 'delayed', retryAfterSeconds: 1 });
       expect(verify).not.toHaveBeenCalled();
     });
 
@@ -314,7 +360,7 @@ describe('checkLogin', () => {
       failTimes('admin', 5);
       verify.mockClear();
 
-      expect(attempt('admin', RIGHT)).toEqual({ kind: 'delayed', retryAfterSeconds: 1 });
+      expect(attempt('admin', RIGHT)).toMatchObject({ kind: 'delayed', retryAfterSeconds: 1 });
       expect(verify).not.toHaveBeenCalled();
     });
 
@@ -342,8 +388,12 @@ describe('checkLogin', () => {
 
       clock.now = T0 + 1000;
 
-      expect(attempt('admin')).toEqual({ kind: 'invalid', reason: 'wrong_password' });
-      expect(attempt('admin')).toEqual({ kind: 'delayed', retryAfterSeconds: 2 });
+      expect(attempt('admin')).toEqual({
+        kind: 'invalid',
+        reason: 'wrong_password',
+        account: 'admin',
+      });
+      expect(attempt('admin')).toMatchObject({ kind: 'delayed', retryAfterSeconds: 2 });
     });
 
     it('accepts the right password once the delay has passed', () => {
@@ -364,7 +414,11 @@ describe('checkLogin', () => {
       attempt('admin', RIGHT);
       failTimes('admin', 4);
 
-      expect(attempt('admin')).toEqual({ kind: 'invalid', reason: 'wrong_password' });
+      expect(attempt('admin')).toEqual({
+        kind: 'invalid',
+        reason: 'wrong_password',
+        account: 'admin',
+      });
     });
 
     it('starts counting again after 15 minutes without a failure', () => {
@@ -374,7 +428,11 @@ describe('checkLogin', () => {
       clock.now = T0 + 15 * 60_000;
       failTimes('admin', 4);
 
-      expect(attempt('admin')).toEqual({ kind: 'invalid', reason: 'wrong_password' });
+      expect(attempt('admin')).toEqual({
+        kind: 'invalid',
+        reason: 'wrong_password',
+        account: 'admin',
+      });
     });
   });
 
@@ -383,19 +441,19 @@ describe('checkLogin', () => {
       failTimes('ghost', 5);
       verify.mockClear();
 
-      expect(attempt('ghost')).toEqual({ kind: 'delayed', retryAfterSeconds: 1 });
+      expect(attempt('ghost')).toMatchObject({ kind: 'delayed', retryAfterSeconds: 1 });
       expect(verify).not.toHaveBeenCalled();
     });
 
     it.each(['admin', 'ghost'])('gives %j the delay of 1 then 2 seconds', name => {
       insertUser(dbi, { username: 'admin' });
       failTimes(name, 5);
-      expect(attempt(name)).toEqual({ kind: 'delayed', retryAfterSeconds: 1 });
+      expect(attempt(name)).toMatchObject({ kind: 'delayed', retryAfterSeconds: 1 });
 
       clock.now = T0 + 1000;
       attempt(name);
 
-      expect(attempt(name)).toEqual({ kind: 'delayed', retryAfterSeconds: 2 });
+      expect(attempt(name)).toMatchObject({ kind: 'delayed', retryAfterSeconds: 2 });
     });
 
     it('counts every case of an unknown username as one login (TD-SRV-018)', () => {
@@ -429,7 +487,11 @@ describe('checkLogin', () => {
     it('keeps separate counters for different unknown names', () => {
       failTimes('ghost', 5);
 
-      expect(attempt('phantom')).toEqual({ kind: 'invalid', reason: 'unknown_user' });
+      expect(attempt('phantom')).toEqual({
+        kind: 'invalid',
+        reason: 'unknown_user',
+        account: null,
+      });
     });
 
     it('keeps one table entry for repeated failures of one unknown name', () => {
@@ -446,7 +508,7 @@ describe('checkLogin', () => {
       insertUser(dbi, { username: 'second', email: 'x@y.com' });
       failTimes('x@y.com', 5);
 
-      expect(attempt('x@y.com')).toEqual({ kind: 'delayed', retryAfterSeconds: 1 });
+      expect(attempt('x@y.com')).toMatchObject({ kind: 'delayed', retryAfterSeconds: 1 });
       expect(attempt('first', RIGHT)).toMatchObject({ kind: 'ok' });
     });
   });

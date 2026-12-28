@@ -37,7 +37,7 @@ export const registerServerUpdateRoutes: FastifyPluginAsync = async fastify => {
   // POST /api/v1/servers/:id/update (DSM-00378)
   fastify.post<{ Params: { id: string } }>(
     '/:id/update',
-    { onRequest: [fastify.authenticate, requireAdmin] },
+    { onRequest: [fastify.authenticate, requireAdmin], config: { audit: 'serverUpdate' } },
     async (request, reply) => {
       const server = resolveServerByIdOrSendError(fastify, request.params, reply);
       if (!server) return;

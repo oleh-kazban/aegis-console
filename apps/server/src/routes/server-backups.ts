@@ -7,6 +7,7 @@ import {
   serverWipeRequestSchema,
 } from '@aegis/api-contracts';
 
+import { auditItems } from '../app/audit';
 import { requireAdmin } from '../app/role-guards';
 import { ConfigStorageError } from '../services/server/config-atomic-writer';
 import { sendApiError, sendServiceFailure } from '../utils/api-error';
@@ -39,7 +40,7 @@ export const registerServerBackupRoutes: FastifyPluginAsync = async fastify => {
 
   fastify.post<{ Params: { id: string } }>(
     '/:id/backups',
-    { onRequest: [fastify.authenticate, requireAdmin] },
+    { onRequest: [fastify.authenticate, requireAdmin], config: { audit: 'backupCreate' } },
     async (request, reply) => {
       const server = resolveServerByIdOrSendError(fastify, request.params, reply);
       if (!server) return;
@@ -54,13 +55,14 @@ export const registerServerBackupRoutes: FastifyPluginAsync = async fastify => {
 
   fastify.post<{ Params: { id: string; backupId: string } }>(
     '/:id/backups/:backupId/restore',
-    { onRequest: [fastify.authenticate, requireAdmin] },
+    { onRequest: [fastify.authenticate, requireAdmin], config: { audit: 'backupRestore' } },
     async (request, reply) => {
       const server = resolveServerByIdOrSendError(fastify, request.params, reply);
       if (!server) return;
       const id = parseOrSend(reply, serverBackupSchema.shape.id, request.params.backupId);
       if (!id || !parseOrSend(reply, serverRestoreRequestSchema, request.body)) return;
 
+      request.auditNote = { target: id };
       try {
         return reply.status(202).send({ task: await fastify.serverBackups.restore(server, id) });
       } catch (err) {
@@ -71,7 +73,7 @@ export const registerServerBackupRoutes: FastifyPluginAsync = async fastify => {
 
   fastify.post<{ Params: { id: string } }>(
     '/:id/wipe',
-    { onRequest: [fastify.authenticate, requireAdmin] },
+    { onRequest: [fastify.authenticate, requireAdmin], config: { audit: 'serverWipe' } },
     async (request, reply) => {
       const server = resolveServerByIdOrSendError(fastify, request.params, reply);
       if (!server) return;
@@ -87,18 +89,23 @@ export const registerServerBackupRoutes: FastifyPluginAsync = async fastify => {
 
   fastify.post<{ Params: { id: string } }>(
     '/:id/backups/delete',
-    { onRequest: [fastify.authenticate, requireAdmin] },
+    { onRequest: [fastify.authenticate, requireAdmin], config: { audit: 'backupDelete' } },
     async (request, reply) => {
       const server = resolveServerByIdOrSendError(fastify, request.params, reply);
       if (!server) return;
       const body = parseOrSend(reply, serverBackupDeleteRequestSchema, request.body);
       if (!body) return;
 
+      request.auditNote = auditItems(body.ids);
+      const gone: string[] = [];
       try {
-        return reply.send({
-          deleted: await fastify.serverBackups.remove(server.id, body.ids),
-        });
+        const deleted = await fastify.serverBackups.remove(server.id, body.ids, id =>
+          gone.push(id),
+        );
+        return reply.send({ deleted });
       } catch (err) {
+        // A delete that fails partway has still removed files: record those.
+        if (gone.length) request.auditNote = { ...auditItems(gone), partial: true };
         return sendServiceFailure(reply, err);
       }
     },

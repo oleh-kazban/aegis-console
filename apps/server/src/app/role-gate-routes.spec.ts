@@ -91,6 +91,8 @@ const ADMIN_GUARDED_ROUTES = [
 const ROOT_GUARDED_ROUTES = [
   'DELETE /api/v1/operators/:id',
   'DELETE /api/v1/operators/:id/sessions/:sessionId',
+  'GET /api/v1/audit',
+  'GET /api/v1/audit/filters',
   'GET /api/v1/operators/:id/sessions',
   'GET /api/v1/operators',
   'PATCH /api/v1/operators/:id',

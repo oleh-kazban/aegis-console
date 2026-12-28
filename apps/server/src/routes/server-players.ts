@@ -1,4 +1,5 @@
-import type { FastifyPluginAsync, FastifyReply } from 'fastify';
+import { and, eq } from 'drizzle-orm';
+import type { FastifyInstance, FastifyPluginAsync, FastifyReply } from 'fastify';
 
 import {
   addWhitelistEntriesRequestSchema,
@@ -9,7 +10,9 @@ import {
   removeServerBanParamsSchema,
   removeWhitelistEntryParamsSchema,
 } from '@aegis/api-contracts';
+import { serverPlayers } from '@aegis/database';
 
+import { auditItems } from '../app/audit';
 import { requireAdmin } from '../app/role-guards';
 import { PlayerModerationError } from '../services/players/player-moderation.service';
 import { buildPlayersResponse } from '../services/players/player-rows';
@@ -28,6 +31,16 @@ function sendModerationError(reply: FastifyReply, err: unknown) {
     return sendApiError(reply, statusCode, err.errorCode, { message: err.message });
   }
   return sendServiceFailure(reply, err);
+}
+
+/** The last name Aegis saw for this player, else the GUID. */
+function playerName(fastify: FastifyInstance, serverId: string, guid: string): string {
+  const player = fastify.db
+    .select({ name: serverPlayers.lastName })
+    .from(serverPlayers)
+    .where(and(eq(serverPlayers.serverId, serverId), eq(serverPlayers.guid, guid)))
+    .get();
+  return player?.name || guid;
 }
 
 export const registerServerPlayersRoutes: FastifyPluginAsync = async fastify => {
@@ -52,7 +65,7 @@ export const registerServerPlayersRoutes: FastifyPluginAsync = async fastify => 
   // POST /api/v1/servers/:id/players/:slot/kick - Kick a connected player (DSM-00197)
   fastify.post<{ Params: { id: string; slot: string } }>(
     '/:id/players/:slot/kick',
-    { onRequest: [fastify.authenticate, requireAdmin] },
+    { onRequest: [fastify.authenticate, requireAdmin], config: { audit: 'playerKick' } },
     async (request, reply) => {
       const params = parseOrSend(reply, playerSlotParamsSchema, request.params);
       if (!params) return;
@@ -61,6 +74,11 @@ export const registerServerPlayersRoutes: FastifyPluginAsync = async fastify => 
 
       const server = resolveServerByIdOrSendError(fastify, { id: params.id }, reply);
       if (!server) return;
+
+      request.auditNote = {
+        target: playerName(fastify, server.id, body.guid),
+        details: { reason: body.reason.trim() },
+      };
 
       try {
         return reply.send(
@@ -79,7 +97,7 @@ export const registerServerPlayersRoutes: FastifyPluginAsync = async fastify => 
   // POST /api/v1/servers/:id/players/:slot/ban - Ban a connected player (DSM-00198)
   fastify.post<{ Params: { id: string; slot: string } }>(
     '/:id/players/:slot/ban',
-    { onRequest: [fastify.authenticate, requireAdmin] },
+    { onRequest: [fastify.authenticate, requireAdmin], config: { audit: 'playerBan' } },
     async (request, reply) => {
       const params = parseOrSend(reply, playerSlotParamsSchema, request.params);
       if (!params) return;
@@ -88,6 +106,11 @@ export const registerServerPlayersRoutes: FastifyPluginAsync = async fastify => 
 
       const server = resolveServerByIdOrSendError(fastify, { id: params.id }, reply);
       if (!server) return;
+
+      request.auditNote = {
+        target: playerName(fastify, server.id, body.guid),
+        details: { reason: body.reason.trim(), durationMinutes: body.durationMinutes },
+      };
 
       try {
         return reply.send(
@@ -107,7 +130,7 @@ export const registerServerPlayersRoutes: FastifyPluginAsync = async fastify => 
   // POST /api/v1/servers/:id/bans - Add an offline ban to bans.txt (DSM-00199)
   fastify.post<{ Params: { id: string } }>(
     '/:id/bans',
-    { onRequest: [fastify.authenticate, requireAdmin] },
+    { onRequest: [fastify.authenticate, requireAdmin], config: { audit: 'playerBan' } },
     async (request, reply) => {
       const server = resolveServerByIdOrSendError(fastify, request.params, reply);
       if (!server) return;
@@ -116,6 +139,10 @@ export const registerServerPlayersRoutes: FastifyPluginAsync = async fastify => 
 
       try {
         const result = await fastify.playerModeration.addBan(server, body);
+        request.auditNote = {
+          target: result.ban.target,
+          details: { reason: result.ban.reason, durationMinutes: body.durationMinutes },
+        };
         return reply.status(201).send(result);
       } catch (err) {
         return sendModerationError(reply, err);
@@ -126,7 +153,7 @@ export const registerServerPlayersRoutes: FastifyPluginAsync = async fastify => 
   // DELETE /api/v1/servers/:id/bans/:target - Lift a ban from bans.txt (DSM-00199)
   fastify.delete<{ Params: { id: string; target: string } }>(
     '/:id/bans/:target',
-    { onRequest: [fastify.authenticate, requireAdmin] },
+    { onRequest: [fastify.authenticate, requireAdmin], config: { audit: 'playerUnban' } },
     async (request, reply) => {
       const params = parseOrSend(reply, removeServerBanParamsSchema, request.params);
       if (!params) return;
@@ -135,7 +162,9 @@ export const registerServerPlayersRoutes: FastifyPluginAsync = async fastify => 
       if (!server) return;
 
       try {
-        return reply.send(await fastify.playerModeration.removeBan(server, params.target));
+        const result = await fastify.playerModeration.removeBan(server, params.target);
+        request.auditNote = { target: result.target };
+        return reply.send(result);
       } catch (err) {
         return sendModerationError(reply, err);
       }
@@ -145,7 +174,7 @@ export const registerServerPlayersRoutes: FastifyPluginAsync = async fastify => 
   // POST /api/v1/servers/:id/whitelist - Add one or more whitelist.txt entries (DSM-00204)
   fastify.post<{ Params: { id: string } }>(
     '/:id/whitelist',
-    { onRequest: [fastify.authenticate, requireAdmin] },
+    { onRequest: [fastify.authenticate, requireAdmin], config: { audit: 'whitelistAdd' } },
     async (request, reply) => {
       const server = resolveServerByIdOrSendError(fastify, request.params, reply);
       if (!server) return;
@@ -153,7 +182,9 @@ export const registerServerPlayersRoutes: FastifyPluginAsync = async fastify => 
       if (!body) return;
 
       try {
-        return reply.status(201).send(fastify.playerWhitelist.addEntries(server, body));
+        const result = fastify.playerWhitelist.addEntries(server, body);
+        request.auditNote = auditItems(result.added.map(entry => entry.id));
+        return reply.status(201).send(result);
       } catch (err) {
         return sendModerationError(reply, err);
       }
@@ -163,7 +194,7 @@ export const registerServerPlayersRoutes: FastifyPluginAsync = async fastify => 
   // DELETE /api/v1/servers/:id/whitelist/:playerId - Remove an entry from whitelist.txt (DSM-00204)
   fastify.delete<{ Params: { id: string; playerId: string } }>(
     '/:id/whitelist/:playerId',
-    { onRequest: [fastify.authenticate, requireAdmin] },
+    { onRequest: [fastify.authenticate, requireAdmin], config: { audit: 'whitelistRemove' } },
     async (request, reply) => {
       const params = parseOrSend(reply, removeWhitelistEntryParamsSchema, request.params);
       if (!params) return;
@@ -172,6 +203,7 @@ export const registerServerPlayersRoutes: FastifyPluginAsync = async fastify => 
       if (!server) return;
 
       try {
+        request.auditNote = auditItems([params.playerId]);
         return reply.send(fastify.playerWhitelist.removeEntry(server, params.playerId));
       } catch (err) {
         return sendModerationError(reply, err);

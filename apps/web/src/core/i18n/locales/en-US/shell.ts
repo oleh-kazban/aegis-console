@@ -161,11 +161,6 @@ export const shellEnUS = {
   placeholder: {
     badge: 'Planned Feature',
     pages: {
-      audit: {
-        title: 'Audit Event Stream',
-        description:
-          'Full-text searchable audit log capturing operator interventions, logins, and automated background tasks.',
-      },
       logsRpt: {
         title: 'Server RPT Logs',
         description:

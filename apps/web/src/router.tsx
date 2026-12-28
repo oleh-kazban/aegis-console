@@ -16,6 +16,7 @@ import {
   RouteErrorFallback,
 } from '@aegis/web/components';
 
+import { AuditView } from './features/audit';
 import { type AuthContextValue, ChangeTemporaryPassword, Setup, SignIn } from './features/auth';
 import { BackupsView } from './features/backups';
 import { Dashboard } from './features/dashboard';
@@ -209,7 +210,12 @@ const auditRoute = createRoute({
   getParentRoute: () => authedRoute,
   path: '/audit',
   staticData: { breadcrumb: ROUTE_BREADCRUMBS['/audit'], scope: 'appliance' },
-  component: () => <PlannedPage page="audit" />,
+  beforeLoad: ({ context }) => {
+    if (context?.auth?.user?.role !== 'root') {
+      throw redirect({ to: '/dashboard' });
+    }
+  },
+  component: AuditView,
 });
 
 // Logs Subsystem
