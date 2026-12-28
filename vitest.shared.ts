@@ -29,6 +29,8 @@ export const sharedVitestConfig = defineConfig({
     pool: 'threads',
     globals: true,
     environment: 'node',
+    // Keeps specs away from the real `manager-data` folder.
+    setupFiles: [path.join(workspaceRoot, 'test-setup.ts')],
     include: ['src/**/*.{test,spec}.ts'],
     coverage: {
       provider: 'v8',
