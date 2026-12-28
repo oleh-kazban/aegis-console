@@ -215,6 +215,7 @@ describe('Navigation & Breadcrumb Manifest (ARCH-01 Zero Drift)', () => {
       'shell.nav.economyTypes',
       'shell.nav.economySpawnableTypes',
       'shell.nav.settingsDiscord',
+      'shell.placeholder.pages.audit',
       'shell.placeholder.pages.system',
       'shell.placeholder.pages.economyTypes',
       'shell.placeholder.pages.economySpawnableTypes',
@@ -225,6 +226,14 @@ describe('Navigation & Breadcrumb Manifest (ARCH-01 Zero Drift)', () => {
     // Guards the check above against a wrong key format.
     expect(i18n.exists('shell.nav.dashboard')).toBe(true);
     await i18n.changeLanguage('en-US');
+  });
+
+  it('marks operators and the audit log as root only (audit AC-14)', () => {
+    const rootOnly = APPLIANCE_NAVIGATION_SECTIONS.flatMap(section => section.items)
+      .filter(item => item.rootOnly)
+      .map(item => item.to);
+
+    expect(rootOnly).toEqual(['/settings/operators', '/audit']);
   });
 
   it('has no feature flag for a removed page', () => {

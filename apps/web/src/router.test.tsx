@@ -119,7 +119,6 @@ describe('Router Topology & Navigation', () => {
   });
 
   it.each([
-    ['/audit', 'Audit Event Stream'],
     ['/settings/app', 'Aegis Appliance Settings'],
     ['/settings/automation', 'Automation & Watchdog'],
   ])('still opens the placeholder page at %s', async (path, title) => {
@@ -161,6 +160,33 @@ describe('Router Topology & Navigation', () => {
     await waitFor(() => {
       expect(screen.getByRole('heading', { name: 'Steam CMD & Workshop' })).toBeInTheDocument();
     });
+  });
+
+  it('opens the audit log for root (audit AC-11)', async () => {
+    vi.spyOn(apiClient.audit, 'list').mockResolvedValue({
+      entries: [],
+      total: 0,
+      page: 1,
+      pageSize: 25,
+    });
+    vi.spyOn(apiClient.audit, 'filters').mockResolvedValue({ operators: [], servers: [] });
+    vi.spyOn(apiClient.servers, 'list').mockResolvedValue([]);
+
+    renderRoute('/audit', {
+      ...mockAdminAuth,
+      user: { id: 'usr-root', username: 'owner', email: '', role: 'root' },
+    });
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Audit log' })).toBeInTheDocument();
+  });
+
+  it('sends an admin from /audit to the dashboard (audit AC-14)', async () => {
+    const list = vi.spyOn(apiClient.audit, 'list');
+    const { history } = renderRoute('/audit', mockAdminAuth);
+
+    expect(await screen.findByRole('heading', { name: 'Dashboard' })).toBeInTheDocument();
+    expect(history.location.pathname).toBe('/dashboard');
+    expect(list).not.toHaveBeenCalled();
   });
 
   it('sends an admin from /settings/operators to the dashboard (AC-2)', async () => {
@@ -264,11 +290,13 @@ describe('Router Topology & Navigation', () => {
       'titles %s with its breadcrumb label and the active server',
       async (path, label) => {
         vi.spyOn(apiClient.servers, 'list').mockResolvedValue([server]);
-        // The operators page opens for root only.
+        // The operators and audit pages open for root only.
         const root = { id: 'usr-root', username: 'owner', email: '', role: 'root' as const };
         renderRoute(
           path,
-          path === '/settings/operators' ? { ...mockAdminAuth, user: root } : mockAdminAuth,
+          path === '/settings/operators' || path === '/audit'
+            ? { ...mockAdminAuth, user: root }
+            : mockAdminAuth,
         );
 
         // ROUTE_BREADCRUMBS holds dictionary keys; the title shows the English text.
