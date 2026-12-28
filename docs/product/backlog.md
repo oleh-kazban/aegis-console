@@ -4099,7 +4099,7 @@
 - **Parent**: `None`
 - **Depends On**: `DSM-00414`
 - **High-Level Requirements**:
-  The README describes the released product: no early development warning, correct clone address, and a current list of what is not built.
+  The README describes the released product: no early development warning, correct clone address, a current list of what is not built, a new description and new screenshots. It says that Aegis relies on DayZ Expansion and TerjeMods, and which features need which.
 - **Scope Boundaries**:
   - **Included**: README and screenshots.
   - **Excluded / Deferred**: License terms.
