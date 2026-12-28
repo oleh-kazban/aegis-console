@@ -247,7 +247,7 @@
 | `DSM-00408` | Root deletes an admin                                                                    | `Story` | `P0 (Critical)` | `BACKLOG`   | `DSM-00404`                                                     |
 | `DSM-00409` | Serve the web app from the server                                                        | `Task`  | `P0 (Critical)` | `DONE`      | `None`                                                          |
 | `DSM-00410` | Content-Security-Policy and HTTPS proxy setup                                            | `Task`  | `P0 (Critical)` | `DONE`      | `DSM-00409`                                                     |
-| `DSM-00411` | Back up the database before migrations                                                   | `Story` | `P0 (Critical)` | `BACKLOG`   | `None`                                                          |
+| `DSM-00411` | Back up the database before migrations                                                   | `Story` | `P0 (Critical)` | `DONE`      | `None`                                                          |
 | `DSM-00412` | Release verification on a real Windows host                                              | `Task`  | `P0 (Critical)` | `BACKLOG`   | `None`                                                          |
 | `DSM-00413` | Release verification on Linux                                                            | `Task`  | `P0 (Critical)` | `BACKLOG`   | `DSM-00272`, `DSM-00274`                                        |
 | `DSM-00414` | Operator documentation for install, upgrade and recovery                                 | `Task`  | `P0 (Critical)` | `BACKLOG`   | `DSM-00273`, `DSM-00274`, `DSM-00275`, `DSM-00411`              |
@@ -4034,7 +4034,7 @@
 
 - **Priority**: `P0 (Critical)`
 - **Type**: `Story`
-- **Status**: `BACKLOG`
+- **Status**: `DONE`
 - **Parent**: `None`
 - **Depends On**: `None`
 - **High-Level Requirements**:

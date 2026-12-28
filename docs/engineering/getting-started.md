@@ -38,8 +38,6 @@ On first start the daemon creates the database with no account. It then creates 
 
 The file has mode `0600` where the platform supports it. On Windows the mode bits have no effect, so Aegis restricts the file with `icacls` to the current user and Administrators and removes inherited permissions. If it cannot do this (for example on a non-NTFS volume), the start fails. `manager-data/.vault.key` still inherits the ACL of the data directory: restrict that directory to the account that runs Aegis. The file is replaced with a rename, so the data directory needs no hard link support for it.
 
-**Upgrading.** The first start of this version changes the session secret handling, so every session ends and operators sign in again. An `admin` account that still has the default password `admin` is locked at start and removed when the root account is created. Other accounts are not changed.
-
 ## Configuration
 
 Copy `.env.example` to `.env.local`. The daemon validates its environment with Zod at startup (`apps/server/src/config/env.ts`) and refuses to start on invalid values.
@@ -52,7 +50,7 @@ Copy `.env.example` to `.env.local`. The daemon validates its environment with Z
 | `CORS_ORIGIN`                      | `http://localhost:4200,http://127.0.0.1:4200` | Allowed browser origins, comma-separated                                                   |
 | `LOG_LEVEL`                        | `info`                                        | Pino level                                                                                 |
 | `SESSION_SECRET`                   | none                                          | Optional, at least 32 characters. Empty: Aegis keeps a key in `manager-data/.session.key`  |
-| `DSM_DATA_DIR`                     | `manager-data`                                | Folder for the database, keys, setup file and config backups. The log prints it at start   |
+| `DSM_DATA_DIR`                     | `manager-data`                                | Folder for the database, its copies, keys, setup file and config backups. Printed at start |
 | `DSM_WEB_DIR`                      | none                                          | Folder of the built web app. Empty: `dist/apps/web` in `production`, otherwise not served  |
 | `TRUST_PROXY`                      | off                                           | Reverse proxy to trust: an address or CIDR list, or `true`. See "Behind a reverse proxy"   |
 | `DSM_SERVER_READY_POLL_MS`         | `2000`                                        | Pause between readiness checks of a starting server                                        |
@@ -158,6 +156,37 @@ The built server reads no env file: only the Nx commands read `.env*`, so `.env.
 Aegis finds the web build next to the server build, so the working directory does not matter for it. `DSM_DATA_DIR` still resolves against the working directory. Set `DSM_WEB_DIR` only if the web build is somewhere else. A production start without a web build fails and names the folder. Restart Aegis after a new build: it serves the files it found at start.
 
 Put HTTPS in front of Aegis with a reverse proxy that you provide. Aegis does not manage certificates. See [HTTPS with Caddy](#https-with-caddy). Leave `SESSION_SECRET` empty to let Aegis generate a key once and keep it in `manager-data/.session.key`. It signs the login tokens. Set it only if the data directory is not kept between starts (every start would then create a new key and sign everyone out), or if the key must come from your own secret store. If the key file is invalid, the start fails and names the file: fix it, delete it (this signs everyone out), or set `SESSION_SECRET`. The data directory must support hard links (NTFS, ext4 and xfs do; FAT, exFAT and some network shares do not). On such a directory, set `SESSION_SECRET` instead.
+
+## Upgrade and roll back
+
+These steps are for a source install. `manager-data/` below is the folder `DSM_DATA_DIR`.
+
+**Upgrade**
+
+1. Stop Aegis.
+2. Check out the new release (for example `git fetch --tags`, then `git checkout v<version>`).
+3. Run `pnpm install`. For a production setup, also run `pnpm build`.
+4. Start Aegis.
+
+If the new release changes the database, the start first copies it to `manager-data/backups/database/before-<id>.sqlite` and prints the path. Aegis keeps the last 5 copies. The copies do not include the key files `manager-data/.vault.key` and `manager-data/.session.key`: keep those in place, and include them in your own backups. A copy holds password hashes and encrypted secrets, so protect it like the database.
+
+If the copy or a database change fails, the start stops, the message says why, and the database is unchanged. Start the previous release again; there is nothing to restore.
+
+**Roll back after a successful upgrade**
+
+If no start of the new release printed "Database copied before the upgrade", the database did not change: keep it, skip steps 2 and 3, and only go back to the previous release. Do not restore an older copy.
+
+Otherwise, a rollback loses everything written after the upgrade. It also brings back what was there before it: accounts deleted or disabled since then, old passwords and old sessions. Check the accounts afterwards.
+
+1. Stop Aegis.
+2. In `manager-data/database/`, delete `manager.sqlite`, `manager.sqlite-wal` and `manager.sqlite-shm` (the last two may not exist).
+3. Copy (do not move) the `before-*.sqlite` file from `manager-data/backups/database/` to `manager-data/database/manager.sqlite`. Restore only the copy that this upgrade printed, or the one that an error message names.
+4. Check out the previous release, run `pnpm install` and, for a production setup, `pnpm build`.
+5. Start Aegis.
+
+A release after 0.3.0 refuses a database that a newer release upgraded, and names the copy to restore. Releases 0.3.0 and older do not check this: they open a newer database without a warning, so if the upgrade printed a copy path, always restore that copy before you start one of them.
+
+**Upgrading from a release before 0.2.0.** The session secret handling changed, so every session ends and operators sign in again. An `admin` account that still has the default password `admin` is locked at start and removed when the root account is created. Other accounts are not changed.
 
 ## Commands
 

@@ -1,11 +1,11 @@
 # Appliance, Updater and Backups
 
-|              |                                                                                                    |
-| :----------- | :------------------------------------------------------------------------------------------------- |
-| **Status**   | _Planned_. Nothing in this document is implemented except static serving (`DSM-00409`)             |
-| **Verified** | Against commit `4118d1e`: the code has no packaging, service, CLI, updater or backup code          |
-| **Source**   | The backlog epics below and the earlier design (RFC-002), compared with the code and the decisions |
-| **Audience** | Maintainers and AI agents                                                                          |
+|              |                                                                                                                                        |
+| :----------- | :------------------------------------------------------------------------------------------------------------------------------------- |
+| **Status**   | _Planned_. Nothing in this document is implemented except static serving (`DSM-00409`)                                                 |
+| **Verified** | Against commit `4118d1e`: the code has no packaging, service, CLI or updater code; the only database copy is the one before an upgrade |
+| **Source**   | The backlog epics below and the earlier design (RFC-002), compared with the code and the decisions                                     |
+| **Audience** | Maintainers and AI agents                                                                                                              |
 
 This is the plan for how Aegis is shipped, installed, updated and backed up on someone's server. Every statement describes the target, not the current state. Where the earlier design, the backlog and the decisions disagree, the section says so.
 
@@ -78,7 +78,7 @@ Facts about the code that this plan must take into account:
 
 - **The health endpoint has no version.** `GET /api/v1/health` returns `status`, `uptime` and `timestamp`. The reload handshake needs a `version` field (a contract change in `libs/api-contracts`). The web app knows its own version as `APP_VERSION`.
 - **Migrations are not all additive.** The design says migrations must only add, so a rollback stays possible. Existing migrations already change data (`0008` normalizes roles and paths) and drop a column (`0009` drops `launch_parameters`). A rollback therefore relies on restoring the snapshot, not on the old code reading the new schema.
-- **Database backup does not exist.** See [persistence](persistence.md#5-backups).
+- **A copy of the database is made before a start upgrades it** (`DSM-00411`). There is no scheduled or on-demand database backup. See [persistence](persistence.md#5-backups).
 
 ## 6. Backups
 
