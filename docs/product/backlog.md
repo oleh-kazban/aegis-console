@@ -130,7 +130,7 @@
 | `DSM-00272` | Build a self-contained Linux appliance                                                   | `Story` | `P1 (High)`     | `DONE`      | `DSM-00271`                                                     |
 | `DSM-00273` | Install and remove DSM as a Windows service                                              | `Story` | `P0 (Critical)` | `BACKLOG`   | `DSM-00271`                                                     |
 | `DSM-00274` | Install and remove DSM as a systemd service                                              | `Story` | `P1 (High)`     | `BACKLOG`   | `DSM-00272`                                                     |
-| `DSM-00275` | Reset an operator password from the CLI                                                  | `Story` | `P1 (High)`     | `BACKLOG`   | `DSM-00271`                                                     |
+| `DSM-00275` | Reset an operator password from the CLI                                                  | `Story` | `P1 (High)`     | `DONE`      | `DSM-00271`                                                     |
 | `DSM-00276` | Publish signed appliance archives to GitHub Releases                                     | `Story` | `P1 (High)`     | `BACKLOG`   | `DSM-00271`, `DSM-00272`                                        |
 | `DSM-00277` | Show whether a newer release is available                                                | `Story` | `P2 (Medium)`   | `BACKLOG`   | `DSM-00276`                                                     |
 | `DSM-00278` | Download and checksum-verify an update bundle                                            | `Story` | `P1 (High)`     | `BACKLOG`   | `DSM-00277`                                                     |
@@ -2299,7 +2299,7 @@
 
 - **Priority**: `P1 (High)`
 - **Type**: `Story`
-- **Status**: `BACKLOG`
+- **Status**: `DONE`
 - **Parent**: `DSM-00144`
 - **Depends On**: `DSM-00271`
 - **High-Level Requirements**:

@@ -1,5 +1,5 @@
 @echo off
-rem Starts Aegis with the Node.js in this package. Data is in ..\manager-data unless DSM_DATA_DIR is set.
+rem Starts Aegis, or runs the command given as arguments, with the Node.js in this package. Data is in ..\manager-data unless DSM_DATA_DIR is set.
 rem No parenthesised blocks: a path with parentheses would break them.
 setlocal DisableDelayedExpansion
 set "AEGIS_ROOT=%~dp0.."
@@ -12,7 +12,7 @@ if not exist "%AEGIS_ROOT%\app\web\index.html" goto :incomplete
 set "NODE_ENV=production"
 set "AEGIS_PACKAGE=1"
 if not defined DSM_DATA_DIR set "DSM_DATA_DIR=%AEGIS_ROOT%\manager-data"
-"%AEGIS_ROOT%\bin\node.exe" "%AEGIS_ROOT%\app\server\main.js"
+"%AEGIS_ROOT%\bin\node.exe" "%AEGIS_ROOT%\app\server\main.js" %*
 exit /b %ERRORLEVEL%
 
 :incomplete

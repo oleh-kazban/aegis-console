@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { userRoleSchema } from '@aegis/api-contracts';
 
 import { insertTestUser } from './__fixtures__/users';
-import { initDatabase } from './db';
+import { initDatabase, openExistingDatabase } from './db';
 import { runMigrations } from './migrations';
 import { serverMods, servers, sessions, steamSettings, users } from './schema';
 
@@ -582,5 +582,105 @@ describe('users.role column (role model)', () => {
     } finally {
       instance.close();
     }
+  });
+});
+
+describe('openExistingDatabase', () => {
+  let dir: string;
+  let file: string;
+
+  beforeEach(() => {
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'aegis-db-existing-'));
+    file = path.join(dir, 'manager.sqlite');
+  });
+
+  afterEach(() => {
+    fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5 });
+  });
+
+  const create = () => initDatabase({ dbPath: file, vaultKeyDir: dir }).close();
+  const alter = (sql: string) => {
+    const sqlite = new Database(file);
+    sqlite.exec(sql);
+    sqlite.close();
+  };
+  const openState = () => {
+    const instance = openExistingDatabase(file);
+    try {
+      return {
+        schema: instance.schema,
+        applied: instance.sqlite.prepare('SELECT id FROM _dsm_migrations ORDER BY id').all(),
+      };
+    } finally {
+      instance.close();
+    }
+  };
+
+  it('opens a database of this build as current, with foreign keys on and a 5 second wait', () => {
+    create();
+
+    const instance = openExistingDatabase(file);
+    try {
+      expect(instance.schema).toBe('current');
+      expect(instance.db.select().from(users).all()).toEqual([]);
+      expect(instance.sqlite.pragma('foreign_keys', { simple: true })).toBe(1);
+      expect(instance.sqlite.pragma('busy_timeout', { simple: true })).toBe(5000);
+      expect(instance.sqlite.pragma('journal_mode', { simple: true })).toBe('wal');
+    } finally {
+      instance.close();
+    }
+  });
+
+  it('creates neither a file nor a folder for a missing database', () => {
+    expect(() => openExistingDatabase(file)).toThrow();
+    expect(() => openExistingDatabase(path.join(dir, 'no', 'manager.sqlite'))).toThrow();
+    expect(fs.readdirSync(dir)).toEqual([]);
+  });
+
+  it('reports a database with a missing migration as older and does not apply it', () => {
+    create();
+    alter('DELETE FROM _dsm_migrations WHERE id = (SELECT MAX(id) FROM _dsm_migrations)');
+
+    const state = openState();
+
+    expect(state.schema).toBe('older');
+    expect(state.applied).toHaveLength(29);
+  });
+
+  it('reports a database without a migration table as older and leaves it empty', () => {
+    alter('CREATE TABLE other (id TEXT)');
+
+    const instance = openExistingDatabase(file);
+    try {
+      expect(instance.schema).toBe('older');
+      expect(instance.sqlite.prepare('SELECT name FROM sqlite_master').all()).toEqual([
+        { name: 'other' },
+      ]);
+    } finally {
+      instance.close();
+    }
+  });
+
+  it.each([
+    ['an extra unknown migration', ''],
+    [
+      'an unknown migration and a missing one',
+      'DELETE FROM _dsm_migrations WHERE id = (SELECT MIN(id) FROM _dsm_migrations);',
+    ],
+  ])('reports newer for %s', (_name, first) => {
+    create();
+    alter(
+      `${first} INSERT INTO _dsm_migrations (id, name, applied_at) VALUES ('9999_future', 'x', 1)`,
+    );
+
+    expect(openState().schema).toBe('newer');
+  });
+
+  it('closes the handle when the file is not a database', () => {
+    fs.writeFileSync(file, 'not a database '.repeat(100));
+
+    expect(() => openExistingDatabase(file)).toThrow(/not a database/);
+    // An open handle would make this fail on Windows.
+    fs.rmSync(file);
   });
 });

@@ -68,15 +68,18 @@ async function reducedEnv(tmp: string): Promise<NodeJS.ProcessEnv> {
   return env;
 }
 
-function launch(copy: string, cwd: string, env: NodeJS.ProcessEnv): Server {
+function launch(copy: string, cwd: string, env: NodeJS.ProcessEnv, args: string[] = []): Server {
   // `/s` strips the outer quotes, so the quoted path survives `&` and parentheses.
+  // The arguments are fixed words of this script, so they need no quoting.
+  const launcher = `"${path.join(copy, 'bin', 'aegis.cmd')}"`;
+  const commandLine = [launcher, ...args].join(' ');
   const child = WINDOWS
-    ? spawn(
-        env.ComSpec ?? 'cmd.exe',
-        ['/d', '/s', '/c', `""${path.join(copy, 'bin', 'aegis.cmd')}""`],
-        { cwd, env, windowsVerbatimArguments: true },
-      )
-    : spawn(path.join(copy, 'bin', 'aegis.sh'), [], { cwd, env });
+    ? spawn(env.ComSpec ?? 'cmd.exe', ['/d', '/s', '/c', `"${commandLine}"`], {
+        cwd,
+        env,
+        windowsVerbatimArguments: true,
+      })
+    : spawn(path.join(copy, 'bin', 'aegis.sh'), args, { cwd, env });
   let output = '';
   const append = (chunk: Buffer) => (output += chunk.toString());
   child.stdout?.on('data', append);
@@ -147,6 +150,25 @@ function checkPty(copy: string, env: NodeJS.ProcessEnv): void {
   check(result.status === 0, `node-pty did not work: ${result.stderr || result.error?.message}`);
 }
 
+type Run = (args: string[]) => Promise<{ code: number | null; output: string }>;
+
+/** The launcher commands, on a package that has never started. */
+async function checkCommands(run: Run, data: string): Promise<void> {
+  const help = await run(['help']);
+  check(help.code === 0 && help.output.includes('Usage: aegis'), `help failed: ${help.output}`);
+  const unknown = await run(['frobnicate', 'aegis-marker']);
+  check(
+    unknown.code !== 0 && !unknown.output.includes('aegis-marker'),
+    `An unknown command was accepted or echoed: ${unknown.output}`,
+  );
+  const reset = await run(['reset-password', 'nobody']);
+  check(
+    reset.code !== 0 && reset.output.includes(data),
+    `reset-password without a database did not name ${data}: ${reset.output}`,
+  );
+  check((await readdir(data)).length === 0, 'A command wrote into manager-data.');
+}
+
 async function smoke(source: string, tmp: string, servers: Server[]): Promise<void> {
   const copy = path.join(tmp, 'aegis pkg (x86) & test');
   const cwd = path.join(tmp, 'cwd');
@@ -162,6 +184,14 @@ async function smoke(source: string, tmp: string, servers: Server[]): Promise<vo
   checkNotices(copy);
   if (WINDOWS) checkPty(copy, env);
 
+  const run: Run = async args => {
+    const command = launch(copy, cwd, env, args);
+    servers.push(command);
+    const code = await within(command.exit, `aegis ${args[0]}`);
+    return { code, output: command.output() };
+  };
+  await checkCommands(run, path.join(copy, 'manager-data'));
+
   const server = launch(copy, cwd, env);
   servers.push(server);
   const health = await waitForHealth(server, base);
@@ -173,6 +203,13 @@ async function smoke(source: string, tmp: string, servers: Server[]): Promise<vo
     check(existsSync(path.join(copy, 'manager-data', file)), `manager-data/${file} is missing.`);
   }
   check((await readdir(cwd)).length === 0, 'The start wrote into the working folder.');
+
+  // Against the live database: the packaged command loads SQLite and reads it.
+  const reset = await run(['reset-password', 'nobody']);
+  check(
+    reset.code !== 0 && reset.output.includes('First-time setup is not finished.'),
+    `reset-password on a running Aegis failed: ${reset.output}`,
+  );
 
   const second = launch(copy, cwd, env);
   servers.push(second);

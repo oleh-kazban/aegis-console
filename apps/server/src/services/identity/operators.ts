@@ -3,11 +3,18 @@ import { eq, inArray, sql } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 
 import type { OperatorDto, SessionDto } from '@aegis/api-contracts';
-import { type DsmDatabase, hashPassword, type User, users } from '@aegis/database';
+import {
+  type DsmDatabase,
+  hashPassword,
+  UNUSABLE_PASSWORD_HASH,
+  type User,
+  users,
+} from '@aegis/database';
 
 import type { SseHub } from '../realtime/sse-hub';
 
 import type { LoginAttemptGuard } from './attempt-guard';
+import { findLoginAccount } from './login-name';
 import { listSessions, revokeOwnedSession, revokeSessions } from './sessions';
 import { generateTemporaryPassword } from './temporary-password';
 
@@ -119,6 +126,46 @@ export function resetOperatorPassword(
     .immediate();
   if (result.kind === 'ok') guard.recordSuccess(`u:${id}`);
   return result;
+}
+
+/**
+ * Recovery from a shell on the host: unlike the web reset it also covers root. A running server
+ * ends the event streams of the deleted sessions itself, on its next heartbeat.
+ */
+export function resetPasswordFromHost(
+  { db, sqlite }: Pick<OperatorDeps, 'db' | 'sqlite'>,
+  username: string,
+):
+  | { kind: 'ok'; username: string; disabled: boolean; temporaryPassword: string }
+  | { kind: 'not-found'; setupPending: boolean } {
+  const temporaryPassword = generateTemporaryPassword();
+  const passwordHash = hashPassword(temporaryPassword);
+
+  return sqlite
+    .transaction(() => {
+      // An `@` would make `findLoginAccount` match by email.
+      const user = username.includes('@') ? undefined : findLoginAccount(db, username).user;
+      if (
+        !user ||
+        (user.role !== 'root' && user.role !== 'admin') ||
+        user.passwordHash === UNUSABLE_PASSWORD_HASH
+      ) {
+        const root = db.select({ id: users.id }).from(users).where(eq(users.role, 'root')).get();
+        return { kind: 'not-found' as const, setupPending: user?.role === 'setup' || !root };
+      }
+      db.update(users)
+        .set({ passwordHash, mustChangePassword: true })
+        .where(eq(users.id, user.id))
+        .run();
+      revokeSessions({ db, hub: { closeSession: () => 0 } }, { userId: user.id });
+      return {
+        kind: 'ok' as const,
+        username: user.username,
+        disabled: user.disabled,
+        temporaryPassword,
+      };
+    })
+    .immediate();
 }
 
 export function listOperatorSessions(

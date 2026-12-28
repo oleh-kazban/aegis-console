@@ -751,6 +751,21 @@ export const migrations: DsmMigration[] = [
   },
 ];
 
+export type SchemaState = 'current' | 'older' | 'newer';
+
+/** How the database compares with this build. Reads only. */
+export function schemaState(sqlite: Database.Database): SchemaState {
+  const table = sqlite
+    .prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = '_dsm_migrations'")
+    .get();
+  if (!table) return 'older';
+  const rows = sqlite.prepare('SELECT id FROM _dsm_migrations').all() as { id: string }[];
+  const applied = new Set(rows.map(row => row.id));
+  const known = new Set(migrations.map(migration => migration.id));
+  if (rows.some(row => !known.has(row.id))) return 'newer';
+  return migrations.some(migration => !applied.has(migration.id)) ? 'older' : 'current';
+}
+
 function newerDatabaseError(dbPath: string, backupDir: string | undefined): Error {
   const prefix = `The database ${dbPath} was upgraded by a newer Aegis. This version cannot open it.`;
   if (!backupDir) {
