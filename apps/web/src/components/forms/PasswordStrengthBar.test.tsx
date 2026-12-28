@@ -72,4 +72,33 @@ describe('PasswordStrengthBar', () => {
     // 8-64 characters is false
     expect(screen.queryByText('Strong')).not.toBeInTheDocument();
   });
+
+  // jsdom has no layout: the container-sized grid is pinned by its classes.
+  it('sizes the caption grid by the checker width and lets captions wrap', () => {
+    render(<PasswordStrengthBar password="" />);
+    const caption = screen.getByText('Lowercase').parentElement;
+    const grid = caption?.parentElement;
+
+    expect(grid?.parentElement).toHaveClass('@container');
+    expect(grid?.children).toHaveLength(6);
+    expect(grid).toHaveClass('grid', 'grid-cols-1', '@3xs:grid-cols-2', '@2xs:grid-cols-3');
+    expect(caption).not.toHaveClass('whitespace-nowrap');
+  });
+
+  it.each([
+    { password: '', filled: 0 },
+    { password: 'short', filled: 2 },
+    { password: 'Str0ng!Pass1', filled: 6 },
+  ])(
+    'fills one of six segments per rule met: "$password" fills $filled',
+    ({ password, filled }) => {
+      render(<PasswordStrengthBar password={password} />);
+      const bar = screen.getByText('Password Strength').parentElement?.nextElementSibling;
+      const segments = Array.from(bar?.children ?? []);
+      const empty = 'bg-[var(--color-border-subtle)]';
+
+      expect(segments).toHaveLength(6);
+      expect(segments.filter(segment => !segment.classList.contains(empty))).toHaveLength(filled);
+    },
+  );
 });
