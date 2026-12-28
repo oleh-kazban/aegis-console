@@ -38,14 +38,14 @@ Older open lists stay where they are, and are linked in [section 3](#3-other-ope
 
 These lists already exist. They are not copied here.
 
-| Document                                                          | Section                                                                                           |
-| :---------------------------------------------------------------- | :------------------------------------------------------------------------------------------------ |
-| [Vision and scope](vision-and-scope.md#6-open-questions)          | Groups, game-side telemetry, audit integrity, MFA, support access, multi-host, task orchestration |
-| [Architecture overview](../architecture/overview.md)              | Open: production deployment, persistence                                                          |
-| [Appliance and updater](../architecture/appliance-and-updater.md) | Undecided: distribution, exposure and TLS, backup scopes, update signing                          |
-| [Persistence](../architecture/persistence.md)                     | Planned and undecided                                                                             |
-| [DayZ domain](../architecture/dayz-domain.md)                     | Planned and undecided                                                                             |
-| [Tech debt register](../tech-debt.md)                             | Findings with a decision still pending                                                            |
+| Document                                                          | Section                                                                          |
+| :---------------------------------------------------------------- | :------------------------------------------------------------------------------- |
+| [Vision and scope](vision-and-scope.md#6-open-questions)          | Groups, game-side telemetry, MFA, support access, multi-host, task orchestration |
+| [Architecture overview](../architecture/overview.md)              | Open: production deployment, persistence                                         |
+| [Appliance and updater](../architecture/appliance-and-updater.md) | Undecided: distribution, exposure and TLS, backup scopes, update signing         |
+| [Persistence](../architecture/persistence.md)                     | Planned and undecided                                                            |
+| [DayZ domain](../architecture/dayz-domain.md)                     | Planned and undecided                                                            |
+| [Tech debt register](../tech-debt.md)                             | Findings with a decision still pending                                           |
 
 ## 4. Engineering questions
 

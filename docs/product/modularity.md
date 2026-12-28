@@ -96,7 +96,7 @@ A build list is a JSON array of ids (lowercase letters, digits and hyphens), or 
 A module uses core only through these imports, `@aegis/ui`, `@aegis/api-contracts`, installed packages and its own files.
 
 - `@aegis/module-api`: Types only: `ModuleManifest`, `LocalizedText`, `ModuleErrorCodes`, `ModuleMessages`, `UkDictionary`.
-- `@aegis/module-api/server`: `ModuleRoutes`, `ModuleContext`, the `servers` table, `requireAdmin`, `ServiceError`, `sendApiError`, `sendServiceFailure`, `parseAdmLine`.
+- `@aegis/module-api/server`: `ModuleRoutes`, `ModuleContext`, the `servers` table, `requireAdmin`, `ServiceError`, `sendApiError`, `sendServiceFailure`, `parseAdmLine`, `setAuditTarget`.
 - `@aegis/module-api/web`: `api`, `ApiError`, `useActiveServer`, `PageContainer`, `EmptyServersState`, toasts, `resolveApiErrorMessage`, `moduleQueryKey`, `defineMessages`, page types.
 - `@aegis/module-api/server/testing`: Test kit for server parts.
 - `@aegis/module-api/web/testing`: Test kit for web parts.
@@ -137,7 +137,7 @@ The schemas of the first two go into `libs/api-contracts` and `libs/api-client`.
 
 ### Server gate
 
-Core registers each module plugin under its own prefix and adds, in this order, `app.authenticate` and the active check for the whole plugin. A module cannot forget either. A module's `server/index.ts` exports `routes`, `appRoutes` or both; a server part with neither stops the start. Each plugin receives `ModuleContext` as its options: the database, the module's data folder and the inactive map layer ids of a server. The module root (`modules/:moduleId`) is reserved for the state `PUT`: a route of `routes` must be below it. Because the prefix of `routes` starts with `/api/v1/servers/:id`, the backup lock also covers its writes. The state `PUT` changes no server file, so it joins the routes that stay open during a backup.
+Core registers each module plugin under its own prefix and adds, in this order, `app.authenticate` and the active check for the whole plugin. A module cannot forget either. A module's `server/index.ts` exports `routes`, `appRoutes` or both; a server part with neither stops the start. Each plugin receives `ModuleContext` as its options: the database, the module's data folder and the inactive map layer ids of a server. The module root (`modules/:moduleId`) is reserved for the state `PUT`: a route of `routes` must be below it. Because the prefix of `routes` starts with `/api/v1/servers/:id`, the backup lock also covers its writes. The state `PUT` changes no server file, so it joins the routes that stay open during a backup. Accepted writes of a module route are recorded in the audit log without any module code; `setAuditTarget` names an item that only the result knows.
 
 `appRoutes` belong to no server and are mounted at `/api/v1/modules/<id>`. They require a session and pass the role gate, with no active check, and the backup lock does not cover them.
 

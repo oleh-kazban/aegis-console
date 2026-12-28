@@ -94,62 +94,77 @@ export const registerServerConfigRoutes: FastifyPluginAsync = async fastify => {
     }
   });
 
-  fastify.post<IdParams>('/:id/config/server-dz/sync', routeOptions, async (request, reply) => {
-    const server = resolveServerByIdOrSendError(fastify, request.params, reply);
-    const body = server && parseOrSend(reply, syncServerDzConfigRequestSchema, request.body ?? {});
-    if (!server || !body) {
-      return;
-    }
-    try {
-      return reply.send(
-        serverDz.sync(server, { userId: request.user.sub, sessionToken: body.sessionToken }),
-      );
-    } catch (err) {
-      return sendServiceError(reply, err);
-    }
-  });
+  fastify.post<IdParams>(
+    '/:id/config/server-dz/sync',
+    { ...routeOptions, config: { audit: false } },
+    async (request, reply) => {
+      const server = resolveServerByIdOrSendError(fastify, request.params, reply);
+      const body =
+        server && parseOrSend(reply, syncServerDzConfigRequestSchema, request.body ?? {});
+      if (!server || !body) {
+        return;
+      }
+      try {
+        return reply.send(
+          serverDz.sync(server, { userId: request.user.sub, sessionToken: body.sessionToken }),
+        );
+      } catch (err) {
+        return sendServiceError(reply, err);
+      }
+    },
+  );
 
-  fastify.post<IdParams>('/:id/config/server-dz/validate', routeOptions, async (request, reply) => {
-    const server = resolveServerByIdOrSendError(fastify, request.params, reply);
-    const body =
-      server &&
-      parseContentBodyOrSendError(validateServerDzConfigRequestSchema, request.body, reply);
-    if (!server || !body) {
-      return;
-    }
-    return reply.send(serverDz.validate(server, body.content));
-  });
+  fastify.post<IdParams>(
+    '/:id/config/server-dz/validate',
+    { ...routeOptions, config: { audit: false } },
+    async (request, reply) => {
+      const server = resolveServerByIdOrSendError(fastify, request.params, reply);
+      const body =
+        server &&
+        parseContentBodyOrSendError(validateServerDzConfigRequestSchema, request.body, reply);
+      if (!server || !body) {
+        return;
+      }
+      return reply.send(serverDz.validate(server, body.content));
+    },
+  );
 
-  fastify.put<IdParams>('/:id/config/server-dz', routeOptions, async (request, reply) => {
-    const server = resolveServerByIdOrSendError(fastify, request.params, reply);
-    const body =
-      server && parseContentBodyOrSendError(saveServerDzConfigRequestSchema, request.body, reply);
-    if (!server || !body) {
-      return;
-    }
-    try {
-      return reply.send(
-        serverDz.save(
-          server,
-          { userId: request.user.sub, sessionToken: body.sessionToken },
-          { baseHash: body.baseHash, content: body.content },
-          request.log,
-        ),
-      );
-    } catch (err) {
-      return sendServiceError(reply, err);
-    }
-  });
+  fastify.put<IdParams>(
+    '/:id/config/server-dz',
+    { ...routeOptions, config: { audit: 'configSave' } },
+    async (request, reply) => {
+      const server = resolveServerByIdOrSendError(fastify, request.params, reply);
+      const body =
+        server && parseContentBodyOrSendError(saveServerDzConfigRequestSchema, request.body, reply);
+      if (!server || !body) {
+        return;
+      }
+      request.auditNote = { target: 'serverDZ.cfg' };
+      try {
+        return reply.send(
+          serverDz.save(
+            server,
+            { userId: request.user.sub, sessionToken: body.sessionToken },
+            { baseHash: body.baseHash, content: body.content },
+            request.log,
+          ),
+        );
+      } catch (err) {
+        return sendServiceError(reply, err);
+      }
+    },
+  );
 
   fastify.post<IdParams>(
     '/:id/config/server-dz/bootstrap',
-    routeOptions,
+    { ...routeOptions, config: { audit: 'configBootstrap' } },
     async (request, reply) => {
       const server = resolveServerByIdOrSendError(fastify, request.params, reply);
       const body = server && parseOrSend(reply, bootstrapServerDzConfigRequestSchema, request.body);
       if (!server || !body) {
         return;
       }
+      request.auditNote = { target: 'serverDZ.cfg' };
       try {
         return reply
           .status(201)
@@ -166,27 +181,31 @@ export const registerServerConfigRoutes: FastifyPluginAsync = async fastify => {
     },
   );
 
-  fastify.post<IdParams>('/:id/config/server-dz/lock', routeOptions, async (request, reply) => {
-    const server = resolveServerByIdOrSendError(fastify, request.params, reply);
-    const body = server && parseOrSend(reply, acquireConfigLockRequestSchema, request.body);
-    if (!server || !body) {
-      return;
-    }
-    const actor = { userId: request.user.sub, sessionToken: body.sessionToken };
-    try {
-      const lock = locks.acquire(server.id, FILE_KIND, actor, {
-        takeover: body.takeover,
-        logger: request.log,
-      });
-      return reply.send(locks.toResponse(lock, actor));
-    } catch (err) {
-      return sendServiceError(reply, err);
-    }
-  });
+  fastify.post<IdParams>(
+    '/:id/config/server-dz/lock',
+    { ...routeOptions, config: { audit: false } },
+    async (request, reply) => {
+      const server = resolveServerByIdOrSendError(fastify, request.params, reply);
+      const body = server && parseOrSend(reply, acquireConfigLockRequestSchema, request.body);
+      if (!server || !body) {
+        return;
+      }
+      const actor = { userId: request.user.sub, sessionToken: body.sessionToken };
+      try {
+        const lock = locks.acquire(server.id, FILE_KIND, actor, {
+          takeover: body.takeover,
+          logger: request.log,
+        });
+        return reply.send(locks.toResponse(lock, actor));
+      } catch (err) {
+        return sendServiceError(reply, err);
+      }
+    },
+  );
 
   fastify.post<IdParams>(
     '/:id/config/server-dz/lock/heartbeat',
-    routeOptions,
+    { ...routeOptions, config: { audit: false } },
     async (request, reply) => {
       const server = resolveServerByIdOrSendError(fastify, request.params, reply);
       const body = server && parseOrSend(reply, configLockSessionRequestSchema, request.body);
@@ -204,7 +223,7 @@ export const registerServerConfigRoutes: FastifyPluginAsync = async fastify => {
 
   fastify.post<IdParams>(
     '/:id/config/server-dz/lock/release',
-    routeOptions,
+    { ...routeOptions, config: { audit: false } },
     async (request, reply) => {
       const server = resolveServerByIdOrSendError(fastify, request.params, reply);
       const body = server && parseOrSend(reply, configLockSessionRequestSchema, request.body);
@@ -246,7 +265,7 @@ export const registerServerConfigRoutes: FastifyPluginAsync = async fastify => {
 
   fastify.post<RevisionParams>(
     '/:id/config/server-dz/revisions/:revisionId/restore',
-    routeOptions,
+    { ...routeOptions, config: { audit: 'configRestore' } },
     async (request, reply) => {
       const params = parseOrSend(reply, configRevisionParamSchema, request.params);
       const server = params && resolveServerByIdOrSendError(fastify, { id: params.id }, reply);
@@ -254,6 +273,7 @@ export const registerServerConfigRoutes: FastifyPluginAsync = async fastify => {
       if (!params || !server || !body) {
         return;
       }
+      request.auditNote = { target: 'serverDZ.cfg' };
       try {
         return reply.send(
           serverDz.restore(
@@ -269,24 +289,28 @@ export const registerServerConfigRoutes: FastifyPluginAsync = async fastify => {
     },
   );
 
-  fastify.post<IdParams>('/:id/config/battleye/sync', routeOptions, async (request, reply) => {
-    const server = resolveServerByIdOrSendError(fastify, request.params, reply);
-    if (!server) {
-      return;
-    }
-    const decrypted = decryptServerSecrets(server);
-    if (!decrypted.ok) {
-      return sendApiError(reply, 500, decrypted.errorCode, decrypted.message);
-    }
-    try {
-      return reply.send(
-        battlEyeConfigService.syncBattlEyeConfig(server, decrypted.secrets.rconPassword, {
-          logger: request.log,
-          backupRootDir: fastify.dataPaths.configBackups,
-        }),
-      );
-    } catch (err) {
-      return sendServiceError(reply, err);
-    }
-  });
+  fastify.post<IdParams>(
+    '/:id/config/battleye/sync',
+    { ...routeOptions, config: { audit: 'battleyeSync' } },
+    async (request, reply) => {
+      const server = resolveServerByIdOrSendError(fastify, request.params, reply);
+      if (!server) {
+        return;
+      }
+      const decrypted = decryptServerSecrets(server);
+      if (!decrypted.ok) {
+        return sendApiError(reply, 500, decrypted.errorCode, decrypted.message);
+      }
+      try {
+        return reply.send(
+          battlEyeConfigService.syncBattlEyeConfig(server, decrypted.secrets.rconPassword, {
+            logger: request.log,
+            backupRootDir: fastify.dataPaths.configBackups,
+          }),
+        );
+      } catch (err) {
+        return sendServiceError(reply, err);
+      }
+    },
+  );
 };

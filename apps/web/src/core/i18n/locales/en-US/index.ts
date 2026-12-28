@@ -5,6 +5,7 @@ import type {
   ServerStatus,
 } from '@aegis/api-contracts';
 
+import { auditEnUS } from './audit';
 import { authEnUS } from './auth';
 import { backupsEnUS } from './backups';
 import { commonEnUS } from './common';
@@ -28,6 +29,7 @@ import { enUSUiTranslations, type UiTranslations } from './ui';
 const appEnUS = {
   common: commonEnUS,
   shell: shellEnUS,
+  audit: auditEnUS,
   auth: authEnUS,
   backups: backupsEnUS,
   dashboard: dashboardEnUS,

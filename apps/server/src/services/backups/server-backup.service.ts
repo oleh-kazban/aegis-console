@@ -677,8 +677,15 @@ export class ServerBackupService {
     return backups;
   }
 
-  /** Deletes finished archives. One that is already gone counts as deleted. */
-  async remove(serverId: string, ids: readonly string[]): Promise<number> {
+  /**
+   * Deletes finished archives. One that is already gone counts as deleted. `onDeleted` hears of each
+   * file as it goes, also when the call ends in an error.
+   */
+  async remove(
+    serverId: string,
+    ids: readonly string[],
+    onDeleted?: (id: string) => void,
+  ): Promise<number> {
     const dir = this.serverDir(serverId);
     const failed: string[] = [];
     const kept: string[] = [];
@@ -695,6 +702,7 @@ export class ServerBackupService {
       try {
         await unlink(path.join(dir, id));
         deleted += 1;
+        onDeleted?.(id);
       } catch (err) {
         if ((err as NodeJS.ErrnoException).code === 'ENOENT') continue;
         this.deps.logger.warn({ err }, 'Could not delete a backup');

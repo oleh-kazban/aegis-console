@@ -22,6 +22,7 @@ export const registerSetupRoutes: FastifyPluginAsync<{ setupFileDir: string }> =
           max: 10,
           timeWindow: '1 minute',
         },
+        audit: 'rootSetup',
       },
       schema: {
         response: {
@@ -116,6 +117,7 @@ export const registerSetupRoutes: FastifyPluginAsync<{ setupFileDir: string }> =
         result.user,
         signInContext(request, false),
       );
+      request.auditNote = { target: username };
       return reply.send(response);
     },
   );

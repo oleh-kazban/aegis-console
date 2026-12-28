@@ -38,6 +38,40 @@ A fallback for the session token, tests, a browser check.
 
 ---
 
+## [DSM-00423] Show the audit log
+
+- **Type**: `Story`
+- **Priority**: `P1 (High)`
+- **Status**: `DONE`
+- **Dependencies**: `DSM-00422`
+
+### Summary
+
+`/audit` (root only) lists the recorded actions, newest first and paged, with filters by operator and server and a switch for failed sign-ins.
+
+### Delivered Capabilities
+
+Route, page, tests, a browser check.
+
+---
+
+## [DSM-00422] Record administrative actions
+
+- **Type**: `Story`
+- **Priority**: `P1 (High)`
+- **Status**: `DONE`
+- **Dependencies**: `None`
+
+### Summary
+
+Aegis stores who did what, to which server and when: every accepted admin change (lifecycle actions, configuration saves, mod changes, backups, restore, wipe, kicks, bans, operator changes and the rest), scheduled restarts, sign-ins, failed sign-ins and own account changes. Records store names as text, so they keep them after the account or server is deleted. No secrets are stored. Records are kept for 180 days.
+
+### Delivered Capabilities
+
+Migration, recording, retention, tests.
+
+---
+
 ## [DSM-00410] Content-Security-Policy and HTTPS proxy setup
 
 - **Type**: `Task`

@@ -228,6 +228,7 @@ export const APPLIANCE_NAVIGATION_SECTIONS: NavigationSectionConfig[] = [
         to: '/audit',
         label: ROUTE_BREADCRUMBS['/audit'],
         icon: ShieldCheck,
+        rootOnly: true,
       },
     ],
   },

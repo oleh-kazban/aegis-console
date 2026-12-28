@@ -71,7 +71,7 @@ export const registerServerLogRetentionRoutes: FastifyPluginAsync = async fastif
   // POST /api/v1/servers/:id/logs/cleanup/preview - Dry-run cleanup plan (DSM-00383)
   fastify.post<{ Params: { id: string } }>(
     '/:id/logs/cleanup/preview',
-    { onRequest: [fastify.authenticate] },
+    { onRequest: [fastify.authenticate], config: { audit: false } },
     async (request, reply) => {
       const server = resolveServerByIdOrSendError(fastify, { id: request.params.id }, reply);
       if (!server) {
@@ -127,7 +127,7 @@ export const registerServerLogRetentionRoutes: FastifyPluginAsync = async fastif
   // PUT /api/v1/servers/:id/logs/retention - Upsert per-server log retention policy (DSM-00384)
   fastify.put<{ Params: { id: string } }>(
     '/:id/logs/retention',
-    { onRequest: [fastify.authenticate] },
+    { onRequest: [fastify.authenticate], config: { audit: 'logRetention' } },
     async (request, reply) => {
       const server = resolveServerByIdOrSendError(fastify, { id: request.params.id }, reply);
       if (!server) {
@@ -145,7 +145,7 @@ export const registerServerLogRetentionRoutes: FastifyPluginAsync = async fastif
   // POST /api/v1/servers/:id/logs/cleanup - Run log archiving & pruning immediately (DSM-00384)
   fastify.post<{ Params: { id: string } }>(
     '/:id/logs/cleanup',
-    { onRequest: [fastify.authenticate] },
+    { onRequest: [fastify.authenticate], config: { audit: 'logCleanup' } },
     async (request, reply) => {
       const server = resolveServerByIdOrSendError(fastify, { id: request.params.id }, reply);
       if (!server) {
@@ -237,7 +237,7 @@ export const registerServerLogRetentionRoutes: FastifyPluginAsync = async fastif
   // POST /api/v1/servers/:id/logs/archives/:fileName/restore - Unpack archive back into profiles/
   fastify.post<{ Params: { id: string; fileName: string } }>(
     '/:id/logs/archives/:fileName/restore',
-    { onRequest: [fastify.authenticate] },
+    { onRequest: [fastify.authenticate], config: { audit: 'logArchiveRestore' } },
     async (request, reply) => {
       const server = resolveServerByIdOrSendError(fastify, { id: request.params.id }, reply);
       if (!server) {
@@ -257,6 +257,7 @@ export const registerServerLogRetentionRoutes: FastifyPluginAsync = async fastif
         return;
       }
 
+      request.auditNote = { target: resolved.fileName };
       const targetProfilesDir = profile.dir ?? path.resolve(server.installPath, server.profilePath);
       try {
         const result = await fastify.logCleanup.restore(server.id, {
@@ -285,7 +286,7 @@ export const registerServerLogRetentionRoutes: FastifyPluginAsync = async fastif
   // DELETE /api/v1/servers/:id/logs/archives/:fileName - Delete one archive (DSM-00385)
   fastify.delete<{ Params: { id: string; fileName: string } }>(
     '/:id/logs/archives/:fileName',
-    { onRequest: [fastify.authenticate] },
+    { onRequest: [fastify.authenticate], config: { audit: 'logArchiveDelete' } },
     async (request, reply) => {
       const server = resolveServerByIdOrSendError(fastify, { id: request.params.id }, reply);
       if (!server) {
@@ -301,6 +302,7 @@ export const registerServerLogRetentionRoutes: FastifyPluginAsync = async fastif
         return;
       }
 
+      request.auditNote = { target: resolved.fileName };
       try {
         await unlink(resolved.path);
       } catch (err) {

@@ -16,7 +16,7 @@ import { parseOrSend } from '../utils/request-parse';
 export const registerWorkshopRoutes: FastifyPluginAsync = async fastify => {
   const adminRoute = { onRequest: [fastify.authenticate, requireAdmin] };
 
-  fastify.post('/lookup', adminRoute, async (request, reply) => {
+  fastify.post('/lookup', { ...adminRoute, config: { audit: false } }, async (request, reply) => {
     const body = parseOrSend(reply, workshopLookupRequestSchema, request.body);
     if (!body) return;
 

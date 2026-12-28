@@ -89,7 +89,7 @@ The restore rules from the earlier design, which still hold:
 1. **Stop the server first.** DayZ writes its persistence on shutdown, so restoring over a running server corrupts it. If the server runs, Aegis stops it through RCON `#shutdown` and waits for the exit.
 2. **Safety copy.** Before extracting, Aegis zips the files it is about to overwrite.
 3. **Atomic extraction** with path-traversal guards in the archive reader.
-4. **Record** who restored what, with the archive checksum (this needs the audit trail, which is an open question in [vision](../product/vision-and-scope.md)).
+4. **Record** who restored what, with the archive checksum (the restore must write to the audit log, see the [backend](backend.md)).
 5. **Broadcast** the result to the connected consoles.
 
 Backup archives live in `manager-data/backups`. The old design listed the folder layout `economy`, `storage`, `configs` and `full`, which depends on the undecided scopes in section 3.

@@ -90,7 +90,7 @@ export const registerServerLogRoutes: FastifyPluginAsync = async fastify => {
   // DELETE /api/v1/servers/:id/logs/alerts - Clear in-memory log alerts for a server (Tier 3)
   fastify.delete<{ Params: { id: string } }>(
     '/:id/logs/alerts',
-    { onRequest: [fastify.authenticate] },
+    { onRequest: [fastify.authenticate], config: { audit: 'logAlertsClear' } },
     async (request, reply) => {
       const server = resolveServerByIdOrSendError(fastify, { id: request.params.id }, reply);
       if (!server) {

@@ -439,7 +439,7 @@ describe('Sidebar', () => {
       expect(backButton).not.toHaveAttribute('data-search');
     });
 
-    it('shows the operators link to root (AC-2)', () => {
+    it('shows the operators and audit log links to root (AC-2, audit AC-14)', () => {
       authStorage.set({ ...adminUser, role: 'root' }, false);
       renderSidebar();
 
@@ -458,6 +458,9 @@ describe('Sidebar', () => {
         'href',
         '/settings/operators',
       );
+      const auditLink = screen.getByRole('link', { name: /audit log/i });
+      expect(auditLink).toHaveAttribute('href', '/audit');
+      expect(auditLink).toHaveAttribute('data-search', '{}');
     });
 
     it('renders the appliance navigation for an admin without the root-only link, with clean search params', () => {
@@ -488,10 +491,7 @@ describe('Sidebar', () => {
       // Root only: the signed-in user here is an admin.
       expect(screen.queryByRole('link', { name: /console operators/i })).not.toBeInTheDocument();
 
-      const auditLink = screen.getByRole('link', { name: /audit log/i });
-      expect(auditLink).toBeInTheDocument();
-      expect(auditLink).toHaveAttribute('href', '/audit');
-      expect(auditLink).toHaveAttribute('data-search', '{}');
+      expect(screen.queryByRole('link', { name: /audit log/i })).not.toBeInTheDocument();
     });
   });
 

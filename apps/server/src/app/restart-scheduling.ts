@@ -20,6 +20,14 @@ export function registerRestartScheduling(
     lifecycle,
     broadcast: (event, data) => sseHub.broadcast(event, data),
     logger: app.log,
+    onTriggered: ({ serverId, timeOfDay }) =>
+      app.auditLog.record({
+        action: 'scheduledRestart',
+        actorType: 'system',
+        serverId,
+        serverName: app.serverService.get(serverId)?.name,
+        target: timeOfDay,
+      }),
   });
   app.decorate('restartScheduler', scheduler);
   app.addHook('onReady', async () => {

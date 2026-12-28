@@ -75,8 +75,8 @@ Routing is code-based with TanStack Router (`router.tsx`). The router context ca
 | `/dashboard`, `/maintenance`, `/profile`, `/settings/server`, `/settings/steam` | Implemented |               |
 | `/mods`                                                                         | Implemented | `modsManager` |
 | `/players`                                                                      | Implemented |               |
-| `/audit`, `/logs/rpt`, `/logs/adm`, `/logs/script`                              | Placeholder |               |
-| `/settings/operators` (root only)                                               | Implemented |               |
+| `/logs/rpt`, `/logs/adm`, `/logs/script`                                        | Placeholder |               |
+| `/settings/operators`, `/audit` (root only)                                     | Implemented |               |
 | `/change-password` (temporary password only)                                    | Implemented |               |
 | `/settings/app`, `/settings/automation`, `/settings/backups`                    | Placeholder |               |
 | `/settings/modules`                                                             | Implemented |               |

@@ -343,3 +343,32 @@ export const serverModKeys = sqliteTable(
 
 export type ServerModKeyRecord = typeof serverModKeys.$inferSelect;
 export type NewServerModKeyRecord = typeof serverModKeys.$inferInsert;
+
+/** Who did what and when. Names are copied in: a record outlives its account and server. */
+export const auditLog = sqliteTable(
+  'audit_log',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    /** Milliseconds; the last attempt of a collapsed failed sign-in. */
+    at: integer('at').notNull(),
+    firstAt: integer('first_at').notNull(),
+    action: text('action').notNull(),
+    actorType: text('actor_type', { enum: ['user', 'system', 'none'] }).notNull(),
+    actor: text('actor'),
+    serverId: text('server_id'),
+    serverName: text('server_name'),
+    target: text('target'),
+    clientAddress: text('client_address'),
+    attempts: integer('attempts').notNull().default(1),
+    /** JSON, `AuditDetailsDto`. */
+    details: text('details'),
+  },
+  table => [
+    index('idx_audit_log_at').on(desc(table.at), desc(table.id)),
+    index('idx_audit_log_actor').on(table.actorType, table.actor, desc(table.at)),
+    index('idx_audit_log_server').on(table.serverId, desc(table.at)),
+    index('idx_audit_log_action').on(table.action, desc(table.at)),
+  ],
+);
+
+export type AuditLogRecord = typeof auditLog.$inferSelect;
