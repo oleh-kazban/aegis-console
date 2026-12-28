@@ -252,7 +252,7 @@
 | `DSM-00413` | Release verification on Linux                                                            | `Task`  | `P0 (Critical)` | `BACKLOG`   | `DSM-00272`, `DSM-00274`                                        |
 | `DSM-00414` | Operator documentation for install, upgrade and recovery                                 | `Task`  | `P0 (Critical)` | `BACKLOG`   | `DSM-00273`, `DSM-00274`, `DSM-00275`, `DSM-00411`              |
 | `DSM-00415` | README for the 1.0 release                                                               | `Task`  | `P0 (Critical)` | `BACKLOG`   | `DSM-00414`                                                     |
-| `DSM-00416` | Release version and third-party notices                                                  | `Task`  | `P0 (Critical)` | `BACKLOG`   | `DSM-00271`                                                     |
+| `DSM-00416` | Release version and third-party notices                                                  | `Task`  | `P0 (Critical)` | `DONE`      | `DSM-00271`                                                     |
 | `DSM-00417` | Start a DayZ server when Aegis starts                                                    | `Story` | `P1 (High)`     | `BACKLOG`   | `None`                                                          |
 | `DSM-00418` | Restart a crashed server, with a crash-loop limit                                        | `Story` | `P1 (High)`     | `BACKLOG`   | `None`                                                          |
 | `DSM-00419` | Hide the placeholder pages                                                               | `Task`  | `P1 (High)`     | `BACKLOG`   | `DSM-00404`, `DSM-00423`                                        |
@@ -4110,7 +4110,7 @@
 
 - **Priority**: `P0 (Critical)`
 - **Type**: `Task`
-- **Status**: `BACKLOG`
+- **Status**: `DONE`
 - **Parent**: `None`
 - **Depends On**: `DSM-00271`
 - **High-Level Requirements**:
