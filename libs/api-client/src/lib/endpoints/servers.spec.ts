@@ -661,4 +661,23 @@ describe('Servers Endpoint', () => {
   it('no longer exposes the removed serverDZ.cfg sync-config call', () => {
     expect(servers).not.toHaveProperty('syncConfig');
   });
+
+  it('posts the installation path in the body and parses the disk query port', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(() =>
+      Promise.resolve(
+        new Response(JSON.stringify({ queryPort: null }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        }),
+      ),
+    );
+
+    const result = await servers.readDiskQueryPort({ installPath: '/opt/dayz' });
+
+    expect(result).toEqual({ queryPort: null });
+    expect(globalThis.fetch).toHaveBeenCalledWith(
+      'https://test-server/api/v1/servers/disk-query-port',
+      expect.objectContaining({ method: 'POST', body: '{"installPath":"/opt/dayz"}' }),
+    );
+  });
 });

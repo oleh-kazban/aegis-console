@@ -361,6 +361,23 @@ Contracts, client, routes guarded by the root check, page, tests, a browser chec
 
 ---
 
+## [DSM-00402] Create server: explain a Steam query port collision
+
+- **Type**: `Bug`
+- **Priority**: `P3 (Low)`
+- **Status**: `DONE`
+- **Dependencies**: `None`
+
+### Summary
+
+The Create server dialog has an optional Steam query port field. Empty keeps the value from `serverDZ.cfg`, or a free port. A value is written to `steamQueryPort` in an existing `serverDZ.cfg`, with a backup. A port that another server uses is shown next to the field, not only in a toast, and says when it comes from `serverDZ.cfg`. Leaving the installation path field fills the empty query port field from that folder's `serverDZ.cfg`. A typed value that would change `serverDZ.cfg` is refused next to the field while another active server record uses the same folder.
+
+### Delivered Capabilities
+
+The field, the write to `serverDZ.cfg`, the inline error, every language, tests.
+
+---
+
 ## [DSM-00400] Community edition cleanup
 
 - **Type**: `Task`

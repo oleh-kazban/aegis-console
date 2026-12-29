@@ -473,6 +473,63 @@ describe('Servers Routes (/api/v1/servers)', () => {
     });
   });
 
+  describe('POST /api/v1/servers/disk-query-port', () => {
+    const lookup = (payload: Record<string, unknown>, token: string | null = adminToken) =>
+      app.inject({
+        method: 'POST',
+        url: '/api/v1/servers/disk-query-port',
+        headers: token ? { authorization: `Bearer ${token}` } : {},
+        payload,
+      });
+    const installWith = (cfg?: string) => {
+      const dir = fs.mkdtempSync(path.join(routeTempRoot, 'lookup-'));
+      if (cfg !== undefined) fs.writeFileSync(path.join(dir, 'serverDZ.cfg'), cfg);
+      return dir;
+    };
+
+    it('returns 401 without a token', async () => {
+      const response = await lookup({ installPath: installWith() }, null);
+      expect(response.statusCode).toBe(401);
+    });
+
+    it('returns 403 for a setup token', async () => {
+      const response = await lookup({ installPath: installWith() }, setupToken);
+      expect(response.statusCode).toBe(403);
+      expect(response.json().errorCode).toBe('AUTH_FORBIDDEN_ADMIN_REQUIRED');
+    });
+
+    it('returns only the port, and leaves the file unchanged', async () => {
+      const cfg = 'hostname = "Secret host";\npasswordAdmin = "x";\nsteamQueryPort = 27021;\n';
+      const dir = installWith(cfg);
+
+      const response = await lookup({ installPath: dir });
+
+      expect(response.statusCode).toBe(200);
+      expect(response.json()).toEqual({ queryPort: 27021 });
+      expect(fs.readFileSync(path.join(dir, 'serverDZ.cfg'), 'utf8')).toBe(cfg);
+    });
+
+    it.each([
+      ['there is no serverDZ.cfg', () => installWith()],
+      ['the file sets no steamQueryPort', () => installWith('hostname = "a";\n')],
+      ['the folder does not exist', () => path.join(routeTempRoot, 'lookup-missing')],
+    ])('returns null when %s', async (_name, makeDir) => {
+      const response = await lookup({ installPath: makeDir() });
+      expect(response.statusCode).toBe(200);
+      expect(response.json()).toEqual({ queryPort: null });
+    });
+
+    it.each([
+      ['a relative path', { installPath: 'relative/install' }],
+      ['directory traversal', { installPath: '/opt/dayz/../../etc' }],
+      ['no path', {}],
+    ])('refuses %s with 400 and an installPath field error', async (_name, payload) => {
+      const response = await lookup(payload);
+      expect(response.statusCode).toBe(400);
+      expect(response.json().fieldErrors?.installPath).toBeDefined();
+    });
+  });
+
   describe('POST /api/v1/servers: install path warnings', () => {
     const EXE = process.platform === 'win32' ? 'DayZServer_x64.exe' : 'DayZServer';
     let nextOffset = 0;
@@ -1505,7 +1562,7 @@ describe('Servers Routes (/api/v1/servers)', () => {
       }
     });
 
-    it('creates with encrypted RCON secret at rest, exposes decrypted rconPassword in detail, writes BattlEye, and never touches serverDZ.cfg', async () => {
+    it('creates with encrypted RCON secret at rest, exposes decrypted rconPassword in detail, writes BattlEye, and adds only steamQueryPort to serverDZ.cfg', async () => {
       const { installDir, cfgPath, bePath } = createInstallFixture();
 
       const response = await create({
@@ -1528,7 +1585,9 @@ describe('Servers Routes (/api/v1/servers)', () => {
       });
       expect(created).not.toHaveProperty('hasAdminPassword');
       expect(created).not.toHaveProperty('hasServerPassword');
-      expect(fs.readFileSync(cfgPath).equals(OPERATOR_CFG)).toBe(true);
+      expect(fs.readFileSync(cfgPath, 'utf8')).toBe(
+        `${OPERATOR_CFG.toString('utf8')}steamQueryPort=28016;\r\n`,
+      );
       expect(fs.readFileSync(bePath, 'utf8')).toBe(
         `RConPassword ${RCON}\nRConPort 2810\nRConIP 127.0.0.1\nRestrictRCon 0\n`,
       );
@@ -1646,7 +1705,7 @@ describe('Servers Routes (/api/v1/servers)', () => {
       );
       expect(selfCollide.statusCode).toBe(409);
       expect(selfCollide.json().errorCode).toBe('SERVER_PORT_COLLISION');
-      expect(selfCollide.json().fieldErrors?.queryPort?.code).toBe('SERVER_PORT_COLLISION');
+      expect(selfCollide.json().fieldErrors?.queryPort?.code).toBe('QUERY_PORT_CFG_NOT_DISTINCT');
     });
 
     it('PATCH keeps serverDZ.cfg byte-identical and regenerates BattlEye only when RCON settings change', async () => {
@@ -1661,13 +1720,14 @@ describe('Servers Routes (/api/v1/servers)', () => {
           rconPassword: RCON,
         })
       ).json().id;
+      const createdCfg = fs.readFileSync(cfgPath);
 
       const expectPatchSync = async (payload: Record<string, unknown>, regenerated: boolean) => {
         fs.rmSync(bePath, { force: true });
         const response = await patch(id, payload);
         expect(response.statusCode, JSON.stringify(payload)).toBe(200);
         expect(fs.existsSync(bePath), JSON.stringify(payload)).toBe(regenerated);
-        expect(fs.readFileSync(cfgPath).equals(OPERATOR_CFG)).toBe(true);
+        expect(fs.readFileSync(cfgPath).equals(createdCfg)).toBe(true);
         return response.json();
       };
 
@@ -1706,7 +1766,7 @@ describe('Servers Routes (/api/v1/servers)', () => {
       const clearedNull = await patch(id, { rconPassword: null });
       expect(clearedNull.statusCode).toBe(200);
       expect(clearedNull.json()).toMatchObject({ rconPassword: null });
-      expect(fs.readFileSync(cfgPath).equals(OPERATOR_CFG)).toBe(true);
+      expect(fs.readFileSync(cfgPath).equals(createdCfg)).toBe(true);
     });
 
     it('reports rconPassword for legacy plaintext RCON rows and refuses GET with 500 VAULT_KEY_UNAVAILABLE if vault fails', async () => {
@@ -1763,6 +1823,7 @@ describe('Servers Routes (/api/v1/servers)', () => {
           rconPassword: RCON,
         })
       ).json().id;
+      const createdCfg = fs.readFileSync(cfgPath);
       dbInstance.db
         .insert(configEditLocks)
         .values({
@@ -1783,7 +1844,7 @@ describe('Servers Routes (/api/v1/servers)', () => {
         description: 'allowed',
       });
       expect(fs.readFileSync(bePath, 'utf8')).toContain('RConPassword Rotated!88');
-      expect(fs.readFileSync(cfgPath).equals(OPERATOR_CFG)).toBe(true);
+      expect(fs.readFileSync(cfgPath).equals(createdCfg)).toBe(true);
     });
 
     it('enforces the running guard on RCON and file-adjacent keys while allowing unchanged values and metadata', async () => {
@@ -2363,7 +2424,7 @@ describe('Servers Routes (/api/v1/servers)', () => {
       expect(response.statusCode).toBe(409);
       expect(response.json().errorCode).toBe('SERVER_PORT_COLLISION');
       expect(response.json().fieldErrors.queryPort).toEqual({
-        code: 'SERVER_PORT_COLLISION',
+        code: 'QUERY_PORT_CFG_COLLISION',
         message: expect.stringContaining('Port 27055 collides'),
         params: { port: 27055, occupiedBy: 'A', occupiedById: ID_A },
       });

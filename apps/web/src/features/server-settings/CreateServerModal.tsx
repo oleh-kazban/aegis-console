@@ -1,7 +1,7 @@
-import { useRef, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Server } from 'lucide-react';
 
 import { apiClient } from '@aegis/api-client';
@@ -49,6 +49,7 @@ interface CreateServerValidationInput {
   installPath: string;
   gamePort: number;
   rconPort: number;
+  queryPort: string;
   rconPassword: string;
 }
 
@@ -73,6 +74,14 @@ function validateCreateServerPorts(
   }
   if (input.gamePort === input.rconPort) {
     errors.gamePort = i18n.t('serverSettings.validation.gameRconPortsDistinct');
+  }
+  if (input.queryPort) {
+    const queryPort = Number(input.queryPort);
+    if (!portSchema.safeParse(queryPort).success) {
+      errors.queryPort = portRangeMessage();
+    } else if (queryPort === input.gamePort || queryPort === input.rconPort) {
+      errors.queryPort = i18n.t('serverSettings.validation.queryPortDistinct');
+    }
   }
 }
 
@@ -107,14 +116,31 @@ function CreateServerDialog({ onClose }: { onClose: () => void }) {
   const invalidateServerList = useInvalidateServerList();
   const { setActiveServerId } = useActiveServer();
   const inFlightRef = useRef(false);
+  const queryPortHintId = useId();
 
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
   const [gamePort, setGamePort] = useState(DEFAULT_GAME_PORT);
   const [rconPort, setRconPort] = useState(DEFAULT_RCON_PORT);
+  // null until the operator types: the field then shows the port read from serverDZ.cfg.
+  const [typedQueryPort, setTypedQueryPort] = useState<string | null>(null);
   const [rconPassword, setRconPassword] = useState('');
   const [installPath, setInstallPath] = useState('C:\\DayZServer');
   const [isDefault, setIsDefault] = useState(false);
+  // Committed on blur, so typing a path does not read the disk on every keystroke.
+  const [lookupPath, setLookupPath] = useState(installPath);
+  const queryPort = typedQueryPort ?? '';
+
+  const diskQueryPort = useQuery({
+    queryKey: ['servers', 'disk-query-port', lookupPath],
+    queryFn: () => apiClient.servers.readDiskQueryPort({ installPath: lookupPath }),
+    enabled: lookupPath !== '',
+    retry: false,
+    gcTime: 0,
+    meta: { suppressErrorToast: true },
+  });
+  // Only shown, never submitted: the server reads the file itself and names it in a collision.
+  const diskPort = installPath.trim() === lookupPath ? diskQueryPort.data?.queryPort : null;
 
   const createMutation = useMutation({
     mutationFn: (dto: CreateServerDto) => apiClient.servers.create(dto),
@@ -148,6 +174,7 @@ function CreateServerDialog({ onClose }: { onClose: () => void }) {
     errors: fieldErrors,
     handleSubmit,
     reportServerErrors,
+    clearServerErrors,
     confirmDiscard,
     releaseUnsavedChanges,
   } = useEditableForm({
@@ -157,6 +184,7 @@ function CreateServerDialog({ onClose }: { onClose: () => void }) {
       installPath,
       gamePort,
       rconPort,
+      queryPort,
       rconPassword,
       isDefault,
     },
@@ -177,6 +205,7 @@ function CreateServerDialog({ onClose }: { onClose: () => void }) {
       installPath: installPath.trim(),
       gamePort: Number(gamePort),
       rconPort: Number(rconPort),
+      queryPort: queryPort ? Number(queryPort) : undefined,
       rconPassword: rconPassword || undefined,
       isDefault,
     });
@@ -244,6 +273,22 @@ function CreateServerDialog({ onClose }: { onClose: () => void }) {
         </div>
 
         <div>
+          <Input
+            label={t('serverSettings.create.queryPort')}
+            type="number"
+            value={typedQueryPort ?? diskPort ?? ''}
+            error={fieldErrors.queryPort}
+            aria-describedby={queryPortHintId}
+            onChange={e => {
+              setTypedQueryPort(e.target.value);
+            }}
+          />
+          <p id={queryPortHintId} className="mt-1 text-xs text-[var(--color-text-muted)]">
+            {t('serverSettings.create.queryPortHint')}
+          </p>
+        </div>
+
+        <div>
           <PasswordInput
             label={t('serverSettings.create.rconPassword')}
             placeholder={t('serverSettings.network.passwordPlaceholder')}
@@ -267,7 +312,11 @@ function CreateServerDialog({ onClose }: { onClose: () => void }) {
             error={fieldErrors.installPath}
             onChange={e => {
               setInstallPath(e.target.value);
+              // A new folder refills an emptied field and outdates its error.
+              setTypedQueryPort(typed => typed || null);
+              clearServerErrors(['queryPort']);
             }}
+            onBlur={() => setLookupPath(installPath.trim())}
           />
         </div>
 

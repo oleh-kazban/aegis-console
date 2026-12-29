@@ -25,6 +25,7 @@ import { DEFAULT_MAX_PLAYERS } from '@aegis/dayz-config';
 import { ServiceError } from '../service-error';
 
 import { battlEyeConfigService, type BattlEyeSyncLogger } from './battleye-config.service';
+import { ConfigStorageError } from './config-atomic-writer';
 import { detectInstallPathWarnings } from './install-path-warnings';
 import { areLaunchOptionsEqual, readLaunchOptions } from './launch-command.service';
 import {
@@ -32,6 +33,7 @@ import {
   DEFAULT_PROFILE_PATH,
   readDiskCreationDefaults,
 } from './server-creation-defaults';
+import { resolveInstallRoot, writeServerDzQueryPort } from './server-dz-config.service';
 import {
   type ServerFsInspectorService,
   serverFsInspectorService,
@@ -110,6 +112,13 @@ export class ServerService {
     return this.deps.db.select().from(servers).where(eq(servers.id, id)).get();
   }
 
+  readDiskQueryPort(installPath: string): number | null {
+    if (!isHostAbsolutePath(installPath.trim(), this.platform)) {
+      throw relativeInstallPathError();
+    }
+    return readDiskCreationDefaults(installPath, this.platform).explicitQueryPort;
+  }
+
   create(
     data: z.output<typeof createServerSchema>,
     logger: BattlEyeSyncLogger,
@@ -158,6 +167,12 @@ export class ServerService {
         diskQuerySelfCollides,
       );
       if (resolution.conflict) {
+        const { queryPort } = resolution.conflict.fieldErrors;
+        if (queryPort && data.queryPort === undefined && disk.explicitQueryPort !== null) {
+          queryPort.code = diskQuerySelfCollides
+            ? 'QUERY_PORT_CFG_NOT_DISTINCT'
+            : 'QUERY_PORT_CFG_COLLISION';
+        }
         return { ok: false as const, conflict: resolution.conflict };
       }
 
@@ -201,10 +216,30 @@ export class ServerService {
         )
         .run();
 
+      // Last inside the transaction: a failed write rolls the new server back.
+      if (data.queryPort !== undefined) {
+        writeServerDzQueryPort({
+          installPath: data.installPath,
+          port: data.queryPort,
+          serverId,
+          backupRootDir: this.deps.backupRootDir,
+          platform: this.platform,
+          beforeWrite: installReal => this.assertInstallNotInUse(allServers, installReal),
+        });
+      }
+
       return { ok: true as const };
     });
 
-    const outcome = createTransaction.immediate();
+    let outcome: ReturnType<typeof createTransaction>;
+    try {
+      outcome = createTransaction.immediate();
+    } catch (err) {
+      if (!(err instanceof ConfigStorageError)) {
+        throw err;
+      }
+      throw new ServiceError(err.statusCode, err.errorCode, err.message, { params: err.params });
+    }
     if (!outcome.ok) {
       throw this.conflictError(outcome.conflict);
     }
@@ -360,6 +395,28 @@ export class ServerService {
       installPath: overrides.installPath ?? existing.installPath,
       profilePath: overrides.profilePath ?? DEFAULT_PROFILE_PATH,
       missionPath: overrides.missionPath ?? existing.missionPath,
+    });
+  }
+
+  /** A running server must not have its serverDZ.cfg rewritten through a second record. */
+  private assertInstallNotInUse(allServers: Server[], installReal: string): void {
+    const key = (dir: string) => (this.platform === 'win32' ? dir.toLowerCase() : dir);
+    const active = allServers.find(other => {
+      if (!isServerActiveStatus(other.status)) return false;
+      try {
+        return key(resolveInstallRoot(other.installPath, this.platform)) === key(installReal);
+      } catch (err) {
+        if (err instanceof ConfigStorageError) return false;
+        throw err;
+      }
+    });
+    if (!active) return;
+
+    const message = `serverDZ.cfg is in use by "${active.name}" (${active.status})`;
+    const params = { id: active.id, name: active.name, status: active.status };
+    throw new ServiceError(409, 'SERVER_RUNNING_CONFIG_LOCKED', message, {
+      params,
+      fieldErrors: { queryPort: { code: 'QUERY_PORT_CFG_IN_USE', message, params } },
     });
   }
 

@@ -48,6 +48,7 @@ export const serverSettingsEnUS = {
     nameRequired: 'Server name is required.',
     installPathRequired: 'Installation path is required.',
     gameRconPortsDistinct: 'Game port and RCON port must be distinct.',
+    queryPortDistinct: 'Query port must differ from the game port and the RCON port.',
     portsDistinct: 'Game port, query port, and RCON port must all be distinct.',
     cpuCountRange:
       'CPU count must be a whole number between {{min}} and {{max}}, or empty for the engine default.',
@@ -136,6 +137,9 @@ export const serverSettingsEnUS = {
     descriptionPlaceholder: 'Optional summary or notes',
     gamePort: 'Game Port',
     rconPort: 'RCON Port',
+    queryPort: 'Steam query port (optional)',
+    queryPortHint:
+      'Saved to serverDZ.cfg. Leave empty to use the value from serverDZ.cfg, or a free port.',
     rconPassword: 'RCON Password',
     storageHeading: 'Storage & Paths',
     launchHint:
