@@ -1,8 +1,8 @@
 # Product Backlog: DayZ Server Manager (`DSM`)
 
 > **Project Acronym:** `DSM`
-> **Last Updated:** `2026-12-27`
-> **Next Available ID:** `DSM-00431`
+> **Last Updated:** `2026-12-28`
+> **Next Available ID:** `DSM-00432`
 
 ---
 
@@ -240,11 +240,11 @@
 | `DSM-00401` | Restore selected parts of a backup                                                       | `Story` | `P3 (Low)`      | `BACKLOG`   | `DSM-00219`                                                     |
 | `DSM-00402` | Create server: explain a Steam query port collision                                      | `Bug`   | `P3 (Low)`      | `BACKLOG`   | `None`                                                          |
 | `DSM-00403` | Mods table: the Sync Status column changes width and the content jumps                   | `Bug`   | `P3 (Low)`      | `BACKLOG`   | `None`                                                          |
-| `DSM-00404` | Root lists operators and creates an admin                                                | `Story` | `P0 (Critical)` | `BACKLOG`   | `None`                                                          |
-| `DSM-00405` | An admin changes the temporary password at first sign-in                                 | `Story` | `P0 (Critical)` | `BACKLOG`   | `DSM-00404`                                                     |
-| `DSM-00406` | Root disables and enables an admin                                                       | `Story` | `P0 (Critical)` | `BACKLOG`   | `DSM-00404`                                                     |
-| `DSM-00407` | Root resets an admin's password                                                          | `Story` | `P0 (Critical)` | `BACKLOG`   | `DSM-00405`                                                     |
-| `DSM-00408` | Root deletes an admin                                                                    | `Story` | `P0 (Critical)` | `BACKLOG`   | `DSM-00404`                                                     |
+| `DSM-00404` | Root lists operators and creates an admin                                                | `Story` | `P0 (Critical)` | `DONE`      | `None`                                                          |
+| `DSM-00405` | An admin changes the temporary password at first sign-in                                 | `Story` | `P0 (Critical)` | `DONE`      | `DSM-00404`                                                     |
+| `DSM-00406` | Root disables and enables an admin                                                       | `Story` | `P0 (Critical)` | `DONE`      | `DSM-00404`                                                     |
+| `DSM-00407` | Root resets an admin's password                                                          | `Story` | `P0 (Critical)` | `DONE`      | `DSM-00405`                                                     |
+| `DSM-00408` | Root deletes an admin                                                                    | `Story` | `P0 (Critical)` | `DONE`      | `DSM-00404`                                                     |
 | `DSM-00409` | Serve the web app from the server                                                        | `Task`  | `P0 (Critical)` | `DONE`      | `None`                                                          |
 | `DSM-00410` | Content-Security-Policy and HTTPS proxy setup                                            | `Task`  | `P0 (Critical)` | `DONE`      | `DSM-00409`                                                     |
 | `DSM-00411` | Back up the database before migrations                                                   | `Story` | `P0 (Critical)` | `DONE`      | `None`                                                          |
@@ -267,6 +267,7 @@
 | `DSM-00428` | Copy buttons report success over plain HTTP although nothing is copied                   | `Bug`   | `P1 (High)`     | `BACKLOG`   | `None`                                                          |
 | `DSM-00429` | Automatic versioning and releases with release-please                                    | `Task`  | `P0 (Critical)` | `DONE`      | `None`                                                          |
 | `DSM-00430` | Show the Mods launch parameters like the compiled command                                | `Task`  | `P2 (Medium)`   | `BACKLOG`   | `None`                                                          |
+| `DSM-00431` | Tidy the web bundle's version import and unused dependencies                             | `Task`  | `P2 (Medium)`   | `BACKLOG`   | `None`                                                          |
 
 ---
 
@@ -4328,3 +4329,18 @@
 - **Scope Boundaries**:
   - **Included**: One shared argument row used by both pages. The preview stays visible when the server cannot launch.
   - **Excluded / Deferred**: Copy over plain HTTP (`DSM-00428`).
+
+---
+
+### [DSM-00431] Tidy the web bundle's version import and unused dependencies
+
+- **Priority**: `P2 (Medium)`
+- **Type**: `Task`
+- **Status**: `BACKLOG`
+- **Parent**: `None`
+- **Depends On**: `None`
+- **High-Level Requirements**:
+  The public web bundle contains only the version from the root `package.json`. Today `apps/web/src/core/config/app-version.ts` imports the whole file, so the bundle also carries its dev dependencies and scripts. `leaflet` and `@types/leaflet` are declared in the root `package.json`, but nothing in `apps/web/src` or `libs/*/src` imports them. The `world` module in the private repository does import `leaflet`, and [community edition](community-edition.md) keeps module dependencies in the root `package.json`. Decide whether they stay before removing them.
+- **Scope Boundaries**:
+  - **Included**: The version import of the web app, the decision on `leaflet` and `@types/leaflet`.
+  - **Excluded / Deferred**: A separate package file for module dependencies.
