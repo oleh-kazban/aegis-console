@@ -1,5 +1,6 @@
 import { buildApp } from './app/app';
 import { runCli } from './cli/run-cli';
+import { packageEnv, packageRoot } from './config/config-file';
 import { loadEnv } from './config/env';
 import { nativeModuleLoadMessage } from './config/native-module';
 import { prepareIdentity } from './services/identity/startup';
@@ -8,6 +9,10 @@ async function bootstrap() {
   let config: ReturnType<typeof loadEnv>;
   let app: ReturnType<typeof buildApp>;
   try {
+    // Assigned, not passed on: the vault keys are read from `process.env`.
+    if (process.env.AEGIS_PACKAGE === '1') {
+      Object.assign(process.env, packageEnv(process.env, packageRoot()));
+    }
     config = loadEnv();
     app = buildApp({ config });
   } catch (error) {
@@ -65,5 +70,8 @@ async function bootstrap() {
 
 const args = process.argv.slice(2);
 // `exitCode`, not `exit`, so piped output is flushed.
-if (args.length > 0) process.exitCode = runCli(args);
-else void bootstrap();
+if (args.length > 0) {
+  void Promise.resolve(runCli(args)).then(code => {
+    process.exitCode = code;
+  });
+} else void bootstrap();

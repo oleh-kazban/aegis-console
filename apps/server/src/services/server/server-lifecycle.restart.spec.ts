@@ -93,8 +93,8 @@ describe('ServerLifecycleService.restart (DSM-00168)', () => {
     );
   });
 
-  afterEach(() => {
-    service.close();
+  afterEach(async () => {
+    await service.close();
     dbInstance.close();
     vi.useRealTimers();
   });
@@ -103,7 +103,7 @@ describe('ServerLifecycleService.restart (DSM-00168)', () => {
     it('keeps a re-adopted stopping server stopping and restarts it once it exits', async () => {
       const pid = await runningServer();
       await service.restart(SERVER_ID);
-      service.close();
+      await service.close();
       service = new ServerLifecycleService(
         { db: dbInstance.db, sqlite: dbInstance.sqlite, processes, locks, rcon: rcon.factory },
         {
@@ -135,7 +135,7 @@ describe('ServerLifecycleService.restart (DSM-00168)', () => {
       async function adoptStopping(restart = false, factory = rcon.factory): Promise<number> {
         const pid = await runningServer();
         await (restart ? service.restart(SERVER_ID) : service.gracefulStop(SERVER_ID));
-        service.close();
+        await service.close();
         rcon.commands.length = 0;
         service = new ServerLifecycleService(
           { db: dbInstance.db, sqlite: dbInstance.sqlite, processes, locks, rcon: factory },
@@ -216,7 +216,7 @@ describe('ServerLifecycleService.restart (DSM-00168)', () => {
       it.each(failures)('keeps stopping and only warns when %s', async (_case, fail, reason) => {
         const pid = await runningServer();
         await service.gracefulStop(SERVER_ID);
-        service.close();
+        await service.close();
         fail();
         service = new ServerLifecycleService(
           { db: dbInstance.db, sqlite: dbInstance.sqlite, processes, locks, rcon: rcon.factory },
@@ -235,7 +235,7 @@ describe('ServerLifecycleService.restart (DSM-00168)', () => {
       it('keeps stopping and only warns without an RCON password', async () => {
         await runningServer();
         await service.gracefulStop(SERVER_ID);
-        service.close();
+        await service.close();
         setRow({ rconPassword: null });
 
         await service.reconcile();

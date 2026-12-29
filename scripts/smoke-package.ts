@@ -4,7 +4,7 @@
 import { type ChildProcess, spawn, spawnSync } from 'node:child_process';
 import { once } from 'node:events';
 import { existsSync, readFileSync } from 'node:fs';
-import { cp, mkdir, mkdtemp, readdir, rm, symlink } from 'node:fs/promises';
+import { cp, mkdir, mkdtemp, readdir, rm, symlink, writeFile } from 'node:fs/promises';
 import { connect, createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -156,6 +156,13 @@ type Run = (args: string[]) => Promise<{ code: number | null; output: string }>;
 async function checkCommands(run: Run, data: string): Promise<void> {
   const help = await run(['help']);
   check(help.code === 0 && help.output.includes('Usage: aegis'), `help failed: ${help.output}`);
+  check(
+    help.output.includes('service install') && help.output.includes('service uninstall'),
+    `help does not list the service commands: ${help.output}`,
+  );
+  // Never `install` or `uninstall`: CI runners are elevated.
+  const service = await run(['service', 'frobnicate']);
+  check(service.code === 2, `service frobnicate exited with ${service.code}: ${service.output}`);
   const unknown = await run(['frobnicate', 'aegis-marker']);
   check(
     unknown.code !== 0 && !unknown.output.includes('aegis-marker'),
@@ -178,10 +185,20 @@ async function smoke(source: string, tmp: string, servers: Server[]): Promise<vo
   await mkdir(path.join(copy, 'manager-data'));
   await mkdir(cwd);
   const port = await freePort();
-  const env = { ...(await reducedEnv(tmp)), PORT: String(port), HOST: '127.0.0.1' };
+  // From the config file only, so a start that ignores it does not answer on this port.
+  await writeFile(path.join(copy, 'aegis.conf'), `PORT=${port}\nHOST=127.0.0.1\n`);
+  const env = await reducedEnv(tmp);
   const base = `http://127.0.0.1:${port}`;
 
   checkNotices(copy);
+  for (const file of ['aegis-service.exe', 'aegis-service.xml']) {
+    check(
+      existsSync(path.join(copy, 'service', file)) === WINDOWS,
+      `service/${file} belongs in the Windows package only.`,
+    );
+  }
+  const notices = readFileSync(path.join(copy, 'THIRD-PARTY-NOTICES.txt'), 'utf8');
+  check(/^WinSW /m.test(notices) === WINDOWS, 'The notices do not match the WinSW in the package.');
   if (WINDOWS) checkPty(copy, env);
 
   const run: Run = async args => {

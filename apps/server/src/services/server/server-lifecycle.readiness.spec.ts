@@ -52,7 +52,7 @@ describe('ServerLifecycleService readiness (DSM-00365)', () => {
   });
 
   afterEach(async () => {
-    service.close();
+    await service.close();
     dbInstance.close();
     await rm(dir, { recursive: true, force: true });
   });

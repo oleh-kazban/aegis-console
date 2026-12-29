@@ -77,8 +77,8 @@ describe('ServerLifecycleService mod folder names', () => {
     );
   });
 
-  afterEach(() => {
-    service.close();
+  afterEach(async () => {
+    await service.close();
     dbInstance.close();
     fs.rmSync(installPath, { recursive: true, force: true });
   });

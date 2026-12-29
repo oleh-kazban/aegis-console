@@ -22,11 +22,14 @@ export interface ProcessExit {
   signal: NodeJS.Signals | null;
 }
 
-/** A process spawned by this DSM instance. `exited` only settles while DSM is its parent. */
+/**
+ * A process spawned by this DSM instance. `exited` only settles while DSM is its parent, and is
+ * absent when DSM never was (a launcher spawned it).
+ */
 export interface ManagedProcess {
   identity: ProcessIdentity;
   startedAt: Date;
-  exited: Promise<ProcessExit>;
+  exited?: Promise<ProcessExit>;
 }
 
 /** Resource use of one process at one moment (DSM-00177). */

@@ -37,10 +37,14 @@ afterEach(() => {
   fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5 });
 });
 
-function run(args: string[], env: Record<string, string | undefined> = { DSM_DATA_DIR: dir }) {
+function run(
+  args: string[],
+  env: Record<string, string | undefined> = { DSM_DATA_DIR: dir },
+  root?: string,
+) {
   const out: string[] = [];
   const err: string[] = [];
-  const code = runCli(args, { env, out: l => out.push(l), err: l => err.push(l) });
+  const code = runCli(args, { env, root, out: l => out.push(l), err: l => err.push(l) });
   return { code, out: out.join('\n'), err: err.join('\n') };
 }
 
@@ -443,4 +447,128 @@ describe('a database that cannot be written (AC-11)', () => {
       expect(state()).toEqual(before);
     },
   );
+});
+
+describe('the service commands (DSM-00273 AC-3)', () => {
+  const PACKAGE = { AEGIS_PACKAGE: '1' };
+
+  /** A shell without elevation, so a command ends at its first step. */
+  async function service(
+    args: string[],
+    io: { platform?: NodeJS.Platform; env?: Record<string, string | undefined> } = {},
+  ) {
+    const err: string[] = [];
+    const commands: string[] = [];
+    const code = await runCli(args, {
+      platform: io.platform ?? 'win32',
+      env: io.env ?? PACKAGE,
+      out: () => undefined,
+      err: line => err.push(line),
+      host: {
+        run: async command => {
+          commands.push(command);
+          return { code: 1, stdout: '' };
+        },
+      },
+    });
+    return { code, err: err.join('\n'), commands };
+  }
+
+  it('lists both commands in help', () => {
+    const { out } = run(['help']);
+
+    expect(out).toContain('service install');
+    expect(out).toContain('service uninstall');
+  });
+
+  it.each([
+    ['no sub-command', ['service']],
+    ['an unknown sub-command', ['service', 'start']],
+    ['an extra argument', ['service', 'install', 'now']],
+    ['an extra argument to uninstall', ['service', 'uninstall', 'now']],
+  ])('exits 2 with usage for %s', async (_name, args) => {
+    const result = await service(args);
+
+    expect(result.code).toBe(2);
+    expect(result.err).toContain('Usage: aegis');
+    expect(result.commands).toEqual([]);
+  });
+
+  it.each(['install', 'uninstall'])('%s runs in a Windows package', async action => {
+    const result = await service(['service', action]);
+
+    expect(result.code).toBe(1);
+    expect(result.err).toContain('administrator shell');
+    expect(result.commands).toHaveLength(1);
+  });
+
+  it('says it is Windows only in a Linux package', async () => {
+    const result = await service(['service', 'install'], { platform: 'linux' });
+
+    expect(result).toEqual({ code: 1, err: '`service` is a Windows-only command.', commands: [] });
+  });
+
+  it('needs a package', async () => {
+    const result = await service(['service', 'install'], { env: {} });
+
+    expect(result).toEqual({ code: 1, err: '`service` needs the Windows package.', commands: [] });
+  });
+
+  it.runIf(process.platform !== 'win32')('takes the platform of the process by default', () => {
+    expect(run(['service', 'install'], PACKAGE).err).toContain('Windows-only');
+  });
+
+  it.runIf(process.platform === 'win32')('takes the platform of the process by default', () => {
+    expect(run(['service', 'install'], {}).err).toContain('needs the Windows package');
+  });
+});
+
+describe('reset-password in a package (DSM-00273 AC-6)', () => {
+  const conf = (text: string) => fs.writeFileSync(path.join(dir, 'aegis.conf'), text);
+
+  it('finds the data folder that aegis.conf names', () => {
+    conf('DSM_DATA_DIR=data\n');
+
+    const result = run(['reset-password', 'owner'], { AEGIS_PACKAGE: '1' }, dir);
+
+    expect(result.err).toContain(`No Aegis database in ${path.join(dir, 'data')}.`);
+  });
+
+  it('lets the environment override aegis.conf', () => {
+    conf('DSM_DATA_DIR=data\n');
+    seed();
+
+    const result = run(['reset-password', 'owner'], { AEGIS_PACKAGE: '1', DSM_DATA_DIR: dir }, dir);
+
+    expect(result.code).toBe(0);
+  });
+
+  it('uses manager-data of the package without a file', () => {
+    const result = run(['reset-password', 'owner'], { AEGIS_PACKAGE: '1' }, dir);
+
+    expect(result.err).toContain(path.join(dir, 'manager-data'));
+  });
+
+  it('ignores aegis.conf outside a package', () => {
+    conf('DSM_DATA_DIR=data\n');
+    seed();
+
+    expect(run(['reset-password', 'owner'], { DSM_DATA_DIR: dir }, dir).code).toBe(0);
+  });
+
+  it('exits 1 naming the line of a broken file, without its value', () => {
+    conf('PORT=secret-marker\n');
+
+    const result = run(['reset-password', 'owner'], { AEGIS_PACKAGE: '1' }, dir);
+
+    expect(result.code).toBe(1);
+    expect(result.err).toContain('line 1: invalid value for PORT');
+    expect(result.err).not.toContain('secret-marker');
+  });
+
+  it('looks for aegis.conf beside the running package by default', () => {
+    const result = run(['reset-password', 'owner'], { AEGIS_PACKAGE: '1', DSM_DATA_DIR: dir });
+
+    expect(result.err).toContain(`No Aegis database in ${dir}.`);
+  });
 });

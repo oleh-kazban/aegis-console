@@ -1,11 +1,16 @@
 import path from 'node:path';
 
 import { BaseProcessManager, KILL_CONFIRM_TIMEOUT_MS } from './base-process-manager';
+import { childProcessEnv } from './child-env';
+import { spawnOrphan } from './orphan-launcher';
 import {
   type KillResult,
+  type ManagedProcess,
   type ProcessIdentity,
   ProcessKillError,
+  ProcessSpawnError,
   type ProcessUsage,
+  type SpawnSpec,
 } from './process-manager.types';
 import { nodeProcessSystem, type ProcessSystem } from './process-system';
 
@@ -23,6 +28,11 @@ export function windowsSystemTools(systemRoot = process.env['SystemRoot'] ?? 'C:
   };
 }
 
+export interface WindowsProcessOptions {
+  /** Spawn through a launcher that exits at once, so that ending Aegis's tree misses the process. */
+  outliveParent?: boolean;
+}
+
 /**
  * Windows adapter. Processes are not bound to a Job Object, so they survive DSM restarts (D1);
  * trees are terminated with `taskkill /T /F`. Identity is the process creation time read through
@@ -32,8 +42,22 @@ export class WindowsProcessManager extends BaseProcessManager {
   constructor(
     system: ProcessSystem = nodeProcessSystem,
     private readonly tools = windowsSystemTools(),
+    private readonly options: WindowsProcessOptions = {},
   ) {
     super(system);
+  }
+
+  override async spawn(spec: SpawnSpec): Promise<ManagedProcess> {
+    if (!this.options.outliveParent) return super.spawn(spec);
+    const pid = await spawnOrphan(this.system, spec, spec.env ?? childProcessEnv());
+    const startedAt = new Date(this.system.now());
+    // shortcut: a pid reused between the launcher's exit and this read would be taken for DayZ.
+    const identity = await this.readIdentity(pid);
+    if (!identity) {
+      throw new ProcessSpawnError('SPAWN_EXITED_EARLY', `'${spec.executable}' exited immediately.`);
+    }
+    // No `exited`: without a parent there is no exit code; the pid poll detects the exit.
+    return { identity, startedAt };
   }
 
   async readIdentity(pid: number): Promise<ProcessIdentity | null> {

@@ -81,8 +81,8 @@ describe('ServerLifecycleService', () => {
     );
   });
 
-  afterEach(() => {
-    service.close();
+  afterEach(async () => {
+    await service.close();
     dbInstance.close();
     vi.useRealTimers();
   });
@@ -140,7 +140,7 @@ describe('ServerLifecycleService', () => {
       expect(assertFilesFree).toHaveBeenCalledWith(SERVER_ID);
       expect(processes.spawnCalls).toEqual([]);
       expect(row().status).toBe('stopped');
-      guarded.close();
+      await guarded.close();
     });
 
     it('can start again from failed', async () => {
@@ -181,8 +181,8 @@ describe('ServerLifecycleService', () => {
         );
       });
 
-      afterEach(() => {
-        syncedService.close();
+      afterEach(async () => {
+        await syncedService.close();
       });
 
       it('records external changes for the server being started', async () => {
@@ -522,7 +522,7 @@ describe('ServerLifecycleService', () => {
       answers = true;
       await vi.advanceTimersByTimeAsync(WINDOW);
       expect(row().status).toBe('running');
-      waiting.close();
+      await waiting.close();
     });
 
     it('marks a vanished running process as failed/exited_while_offline', async () => {
@@ -556,7 +556,7 @@ describe('ServerLifecycleService', () => {
       await service.reconcile();
       expect(row().status).toBe('running');
 
-      service.close();
+      await service.close();
       processes.isAliveError = 'identity service down' as unknown as Error;
       await service.reconcile();
       expect(logger.warn).toHaveBeenCalledWith(
@@ -598,7 +598,7 @@ describe('ServerLifecycleService', () => {
       const calls = probe.mock.calls.length;
       await vi.advanceTimersByTimeAsync(WINDOW * 5);
       expect(probe.mock.calls).toHaveLength(calls);
-      waiting.close();
+      await waiting.close();
     });
 
     it('treats a failing probe as not ready yet', async () => {
@@ -611,7 +611,7 @@ describe('ServerLifecycleService', () => {
       expect(row().status).toBe('starting');
       await vi.advanceTimersByTimeAsync(WINDOW);
       expect(row().status).toBe('running');
-      waiting.close();
+      await waiting.close();
     });
 
     it('does not promote a server that was stopped while the probe was in flight', async () => {
@@ -627,7 +627,7 @@ describe('ServerLifecycleService', () => {
       await vi.advanceTimersByTimeAsync(WINDOW);
 
       expect(row().status).toBe('stopped');
-      waiting.close();
+      await waiting.close();
     });
 
     it('still reports an exit while the server is starting', async () => {
@@ -639,7 +639,7 @@ describe('ServerLifecycleService', () => {
       await vi.advanceTimersByTimeAsync(WINDOW);
 
       expect(row()).toMatchObject({ status: 'failed', lastExitReason: 'start_failed' });
-      waiting.close();
+      await waiting.close();
     });
   });
 
@@ -654,7 +654,7 @@ describe('ServerLifecycleService', () => {
     expect((await plain.start(SERVER_ID)).status).toBe('starting');
     await vi.advanceTimersByTimeAsync(DEFAULT_READY_POLL_MS);
     expect(row().status).toBe('running');
-    plain.close();
+    await plain.close();
   });
 
   it('maps unknown error codes to HTTP 500', () => {

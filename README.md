@@ -166,7 +166,7 @@ Below 1024 px the sidebar moves into a menu.
 These are planned. Some pages exist in the console as placeholders.
 
 - Restore of a server from a backup, backup download and server wipe
-- Downloadable releases, installers, services (Windows and systemd), and in-app updates. You can [build a self-contained package](docs/engineering/getting-started.md#package-install-run-stop-variables) for Windows or Linux yourself
+- Downloadable releases, installers, a Linux (systemd) service, and in-app updates. You can [build a self-contained package](docs/engineering/getting-started.md#package-install-run-stop-variables) for Windows or Linux yourself. The Windows package can [run as a service](docs/engineering/getting-started.md#windows-service)
 - More languages (Polish, German, Italian and French)
 
 The full list, with status, is the [feature map](docs/product/feature-map.md). Finished work is listed in the [release history](history.md).

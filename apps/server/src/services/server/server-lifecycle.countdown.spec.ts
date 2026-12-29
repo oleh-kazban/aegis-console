@@ -90,8 +90,8 @@ describe('ServerLifecycleService countdown warnings (DSM-00364)', () => {
     );
   });
 
-  afterEach(() => {
-    service.close();
+  afterEach(async () => {
+    await service.close();
     dbInstance.close();
     vi.useRealTimers();
   });

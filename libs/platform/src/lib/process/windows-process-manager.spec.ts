@@ -1,6 +1,9 @@
+import { EventEmitter } from 'node:events';
 import { describe, expect, it } from 'vitest';
 
-import { createFakeSystem, osError } from './__fixtures__/fake-process-system';
+import { createFakeSystem, FakeChild, osError } from './__fixtures__/fake-process-system';
+import { childProcessEnv } from './child-env';
+import { createProcessManager } from './create-process-manager';
 import { ProcessKillError } from './process-manager.types';
 import type { ExecResult } from './process-system';
 import { WindowsProcessManager, windowsSystemTools } from './windows-process-manager';
@@ -156,5 +159,71 @@ describe('WindowsProcessManager.readUsage', () => {
     await expect(new WindowsProcessManager(silent).readUsage(4242)).rejects.toThrow(
       'exit code none',
     );
+  });
+});
+
+describe('WindowsProcessManager.spawn that outlives Aegis (DSM-00273 AC-7)', () => {
+  const SPEC = { executable: 'C:/dayz/DayZServer_x64.exe', args: ['-port=2302'], cwd: 'C:/dayz' };
+
+  /** A launcher that reports pid 4242 and ends. */
+  function launching(identity: string) {
+    return createFakeSystem({
+      execFile: () => ok(identity),
+      spawn: () => {
+        const child = Object.assign(new FakeChild(), {
+          stdin: Object.assign(new EventEmitter(), { end: () => undefined }),
+          stdout: Object.assign(new EventEmitter(), { destroy: () => undefined }),
+        });
+        setImmediate(() => {
+          child.stdout.emit('data', Buffer.from('{"pid":4242}\n'));
+          child.emit('exit', 0);
+        });
+        return child;
+      },
+    });
+  }
+
+  it('spawns through a launcher and reports no exit promise', async () => {
+    const system = launching(`${CREATED}\r\n`);
+    const manager = createProcessManager('win32', system, { outliveParent: true });
+
+    const managed = await manager.spawn(SPEC);
+
+    expect(managed).toEqual({ identity: ID, startedAt: new Date(1_000) });
+    expect(system.spawnCalls).toHaveLength(1);
+    expect(system.spawnCalls[0]?.command).toBe(process.execPath);
+    expect(system.spawnCalls[0]?.options.env).toEqual(childProcessEnv());
+  });
+
+  it('gives the launcher the environment of the spec', async () => {
+    const system = launching(CREATED);
+    const manager = new WindowsProcessManager(system, TOOLS, { outliveParent: true });
+
+    await manager.spawn({ ...SPEC, env: { ONLY: '1' } });
+
+    expect(system.spawnCalls[0]?.options.env).toEqual({ ONLY: '1' });
+  });
+
+  it('reports a process that is gone before its identity is read', async () => {
+    const manager = new WindowsProcessManager(launching(''), TOOLS, { outliveParent: true });
+
+    await expect(manager.spawn(SPEC)).rejects.toMatchObject({ code: 'SPAWN_EXITED_EARLY' });
+  });
+
+  it('spawns DayZ directly, with its exit promise, in a console run', async () => {
+    const system = createFakeSystem({
+      execFile: () => ok(CREATED),
+      spawn: () => {
+        const child = new FakeChild();
+        setImmediate(() => child.emit('spawn'));
+        return child;
+      },
+    });
+    const manager = createProcessManager('win32', system);
+
+    const managed = await manager.spawn(SPEC);
+
+    expect(system.spawnCalls[0]?.command).toBe(SPEC.executable);
+    expect(managed.exited).toBeInstanceOf(Promise);
   });
 });
