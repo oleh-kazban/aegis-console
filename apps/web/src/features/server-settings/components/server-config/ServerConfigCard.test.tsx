@@ -512,6 +512,70 @@ describe('ServerConfigCard', () => {
     expect(screen.getByRole('button', { name: 'Edit' })).toBeDisabled();
   });
 
+  it('unlocks without a reload when a server that was running at load stops', async () => {
+    vi.mocked(apiClient.serverConfig.getServerDzConfig)
+      .mockResolvedValue(buildConfigResponse())
+      .mockResolvedValueOnce(buildConfigResponse({ serverRunning: true }));
+
+    const { rerender } = renderCard(queryClient, { isServerRunning: true });
+    expect(await screen.findByText('Stop the server to edit')).toBeInTheDocument();
+
+    rerender(
+      <QueryClientProvider client={queryClient}>
+        <ServerConfigCard serverId={SERVER_ID} serverName="DayZ Namalsk" isServerRunning={false} />
+      </QueryClientProvider>,
+    );
+
+    // The setup's async timeout equals the test timeout; stay under it so the assertion reports.
+    await waitFor(
+      () => expect(screen.queryByText('Stop the server to edit')).not.toBeInTheDocument(),
+      { timeout: 2000 },
+    );
+    expect(screen.getByRole('button', { name: 'Edit' })).toBeEnabled();
+  });
+
+  it('enables Create from template without a reload when the server stops', async () => {
+    vi.mocked(apiClient.serverConfig.getServerDzConfig).mockResolvedValue(
+      buildConfigResponse({
+        exists: false,
+        content: null,
+        contentHash: null,
+        projection: null,
+        latestRevision: null,
+        serverRunning: true,
+      }),
+    );
+
+    const { rerender } = renderCard(queryClient, { isServerRunning: true });
+    expect(await screen.findByRole('button', { name: 'Create from template' })).toBeDisabled();
+
+    rerender(
+      <QueryClientProvider client={queryClient}>
+        <ServerConfigCard serverId={SERVER_ID} serverName="DayZ Namalsk" isServerRunning={false} />
+      </QueryClientProvider>,
+    );
+
+    await waitFor(
+      () => expect(screen.getByRole('button', { name: 'Create from template' })).toBeEnabled(),
+      { timeout: 2000 },
+    );
+  });
+
+  it('locks an unlocked card when the server becomes active', async () => {
+    const { rerender } = renderCard(queryClient);
+    expect(await screen.findByRole('button', { name: 'Edit' })).toBeEnabled();
+    expect(screen.queryByText('Stop the server to edit')).not.toBeInTheDocument();
+
+    rerender(
+      <QueryClientProvider client={queryClient}>
+        <ServerConfigCard serverId={SERVER_ID} serverName="DayZ Namalsk" isServerRunning />
+      </QueryClientProvider>,
+    );
+
+    expect(screen.getByText('Stop the server to edit')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Edit' })).toBeDisabled();
+  });
+
   it('displays lock holder banner and requires confirmation to take over another admin lock', async () => {
     const lockedResponse = buildConfigResponse({
       lock: {

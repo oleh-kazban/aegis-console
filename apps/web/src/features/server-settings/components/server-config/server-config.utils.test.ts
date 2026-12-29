@@ -79,7 +79,7 @@ describe('server-config.utils', () => {
       });
     });
 
-    it('returns missing mode with effective serverRunning flag when config does not exist', () => {
+    it('returns missing mode with the live serverRunning flag when config does not exist', () => {
       const missing = { ...BASE_CONFIG, exists: false, content: null, contentHash: null };
       expect(deriveEditorMode(missing, { status: 'idle' }, false)).toEqual({
         kind: 'missing',
@@ -93,15 +93,22 @@ describe('server-config.utils', () => {
         deriveEditorMode({ ...missing, serverRunning: true }, { status: 'idle' }, false),
       ).toEqual({
         kind: 'missing',
-        serverRunning: true,
+        serverRunning: false,
       });
     });
 
-    it('returns running mode when server is active either locally or on backend', () => {
+    it('returns running mode when the live status is active, whatever the fetched flag says', () => {
       expect(deriveEditorMode(BASE_CONFIG, { status: 'idle' }, true)).toEqual({ kind: 'running' });
-      expect(
-        deriveEditorMode({ ...BASE_CONFIG, serverRunning: true }, { status: 'idle' }, false),
-      ).toEqual({ kind: 'running' });
+    });
+
+    it('ignores a stale fetched serverRunning flag once the live status is inactive', () => {
+      const stale = { ...BASE_CONFIG, serverRunning: true };
+      expect(deriveEditorMode(stale, { status: 'idle' }, false)).toEqual({ kind: 'viewing' });
+      expect(deriveEditorMode({ ...stale, lock: otherLock }, { status: 'idle' }, false)).toEqual({
+        kind: 'locked-by-other',
+        holderName: 'Operator B',
+        acquiredAt: '2026-11-14T10:00:00.000Z',
+      });
     });
 
     it('returns locked-by-other when another user/session holds the lock and viewing otherwise', () => {

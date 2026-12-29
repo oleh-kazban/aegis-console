@@ -4,6 +4,23 @@ This document records all completed product backlog items and operational featur
 
 ---
 
+## [DSM-00433] The serverDZ.cfg editor stays locked after the server stops
+
+- **Type**: `Bug`
+- **Priority**: `P1 (High)`
+- **Status**: `DONE`
+- **Dependencies**: `None`
+
+### Summary
+
+The serverDZ.cfg card follows the live server status. It unlocks when the server stops or fails, and Create from template becomes available for a missing file, without a page reload. It locks when the server starts.
+
+### Delivered Capabilities
+
+The lock state of the serverDZ.cfg card.
+
+---
+
 ## [DSM-00432] Show the password strength bar wherever a password is chosen
 
 - **Type**: `Task`

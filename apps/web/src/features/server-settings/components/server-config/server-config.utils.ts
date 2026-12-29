@@ -27,11 +27,11 @@ export function deriveEditorMode(
   if (session.status === 'lost') {
     return { kind: 'lock-lost' };
   }
-  const serverRunning = isServerRunning || config.serverRunning;
+  // config.serverRunning is a fetch-time snapshot; only the live status follows start and stop.
   if (!config.exists) {
-    return { kind: 'missing', serverRunning };
+    return { kind: 'missing', serverRunning: isServerRunning };
   }
-  if (serverRunning) {
+  if (isServerRunning) {
     return { kind: 'running' };
   }
   if (config.lock && !config.lock.heldByYou) {
