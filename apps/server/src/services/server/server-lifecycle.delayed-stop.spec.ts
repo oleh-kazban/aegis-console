@@ -111,8 +111,8 @@ describe('ServerLifecycleService delayed stop (DSM-00167)', () => {
     service = createService();
   });
 
-  afterEach(() => {
-    service.close();
+  afterEach(async () => {
+    await service.close();
     dbInstance.close();
     vi.useRealTimers();
   });
@@ -442,7 +442,7 @@ describe('ServerLifecycleService delayed stop (DSM-00167)', () => {
       await runningServer();
       await service.gracefulStop(SERVER_ID, { delaySec: 60 });
 
-      service.close();
+      await service.close();
       await vi.advanceTimersByTimeAsync(60_000);
 
       expect(rcon.commands).not.toContain('#shutdown');

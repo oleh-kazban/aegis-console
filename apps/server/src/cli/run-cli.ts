@@ -2,27 +2,45 @@ import fs from 'node:fs';
 
 import { openExistingDatabase } from '@aegis/database';
 
+import { packageEnv, packageRoot } from '../config/config-file';
 import { dataPaths } from '../config/data-dir';
 import { loadEnv } from '../config/env';
 import { nativeModuleLoadMessage } from '../config/native-module';
 import { AuditLog } from '../services/audit/audit-log.service';
+import {
+  hostServiceDeps,
+  installService,
+  type ServiceDeps,
+  uninstallService,
+} from '../services/host/windows-service';
 import { resetPasswordFromHost } from '../services/identity/operators';
 
 const USAGE = `Usage: aegis [command]
   (no command)               Start Aegis.
   reset-password <username>  Set a temporary password for a root or admin account.
+  service install            Windows package: run Aegis as a service (administrator shell).
+  service uninstall          Windows package: remove the service.
   help, --help               Show this text.`;
 
 interface CliIo {
   env?: Record<string, string | undefined>;
   out?: (line: string) => void;
   err?: (line: string) => void;
+  platform?: NodeJS.Platform;
+  /** The package folder. */
+  root?: string;
+  host?: Partial<ServiceDeps>;
 }
 
 type ExitCode = 0 | 1 | 2;
 
+interface Output {
+  out: (line: string) => void;
+  err: (line: string) => void;
+}
+
 // Argument values are never echoed: one of them may be a password.
-export function runCli(args: string[], io: CliIo = {}): ExitCode {
+export function runCli(args: string[], io: CliIo = {}): ExitCode | Promise<ExitCode> {
   const {
     env = process.env,
     out = (line: string) => void process.stdout.write(`${line}\n`),
@@ -35,6 +53,13 @@ export function runCli(args: string[], io: CliIo = {}): ExitCode {
     return 0;
   }
   if (
+    args.length === 2 &&
+    command === 'service' &&
+    (username === 'install' || username === 'uninstall')
+  ) {
+    return service(username, io, env, { out, err });
+  }
+  if (
     args.length !== 2 ||
     command !== 'reset-password' ||
     username === undefined ||
@@ -43,19 +68,45 @@ export function runCli(args: string[], io: CliIo = {}): ExitCode {
     err(USAGE);
     return 2;
   }
-  return resetPassword(username, env, out, err);
+  return resetPassword(username, env, io.root, { out, err });
+}
+
+function service(
+  action: 'install' | 'uninstall',
+  io: CliIo,
+  env: Record<string, string | undefined>,
+  { out, err }: Output,
+): ExitCode | Promise<ExitCode> {
+  if ((io.platform ?? process.platform) !== 'win32') {
+    err('`service` is a Windows-only command.');
+    return 1;
+  }
+  if (env.AEGIS_PACKAGE !== '1') {
+    err('`service` needs the Windows package.');
+    return 1;
+  }
+  const deps: ServiceDeps = {
+    ...hostServiceDeps(),
+    root: io.root ?? packageRoot(),
+    env,
+    out,
+    err,
+    ...io.host,
+  };
+  return action === 'install' ? installService(deps) : uninstallService(deps);
 }
 
 function resetPassword(
   username: string,
   env: Record<string, string | undefined>,
-  out: (line: string) => void,
-  err: (line: string) => void,
+  root: string | undefined,
+  { out, err }: Output,
 ): ExitCode {
   let dataDir = '';
   let database: ReturnType<typeof openExistingDatabase> | undefined;
   try {
-    dataDir = loadEnv(env).DSM_DATA_DIR;
+    const settings = env.AEGIS_PACKAGE === '1' ? packageEnv(env, root ?? packageRoot()) : env;
+    dataDir = loadEnv(settings).DSM_DATA_DIR;
     const file = dataPaths(dataDir).database;
     if (!fs.existsSync(file)) {
       err(

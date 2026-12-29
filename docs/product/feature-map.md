@@ -88,11 +88,11 @@ This map answers one question: what works today, and what does not. Statuses com
 
 ## Integrations and appliance
 
-| Capability                                | PBI         | Status      | Notes                                                                                             |
-| :---------------------------------------- | :---------- | :---------- | :------------------------------------------------------------------------------------------------ |
-| Packaging, services (WinSW, systemd), CLI | `DSM-00144` | Partial     | Windows and Linux packages are built (`DSM-00271`, `DSM-00272`). Services and the CLI are planned |
-| In-app self-update                        | `DSM-00145` | Planned     |                                                                                                   |
-| Application settings page                 | -           | Placeholder | `/settings/app`                                                                                   |
+| Capability                                | PBI         | Status      | Notes                                                                                                                                                                              |
+| :---------------------------------------- | :---------- | :---------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Packaging, services (WinSW, systemd), CLI | `DSM-00144` | Partial     | Windows and Linux packages are built (`DSM-00271`, `DSM-00272`), with the password reset command (`DSM-00275`) and the Windows service (`DSM-00273`). The Linux service is planned |
+| In-app self-update                        | `DSM-00145` | Planned     |                                                                                                                                                                                    |
+| Application settings page                 | -           | Placeholder | `/settings/app`                                                                                                                                                                    |
 
 ## Totals
 

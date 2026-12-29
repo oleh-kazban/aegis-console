@@ -96,7 +96,7 @@ describe('Interrupted scheduled restart countdown', () => {
     [
       'an exit while Aegis was closed',
       async () => {
-        lifecycle.close();
+        await lifecycle.close();
         processes.alive.delete(pid());
         lifecycle = createLifecycle();
         await lifecycle.reconcile();
@@ -151,9 +151,9 @@ describe('Interrupted scheduled restart countdown', () => {
     expect(row().pendingStopScheduleId).toBe(NOON_ID);
   });
 
-  afterEach(() => {
+  afterEach(async () => {
     scheduler.close();
-    lifecycle.close();
+    await lifecycle.close();
     dbInstance.close();
     vi.useRealTimers();
   });
@@ -224,7 +224,7 @@ describe('Interrupted scheduled restart countdown', () => {
     rcon.loginResult = new Promise(() => undefined) as unknown as typeof login;
     await advanceTo(at(12, 0));
     scheduler.close();
-    lifecycle.close();
+    await lifecycle.close();
     expect(row()).toMatchObject({ pendingStopAt: NOON, pendingStopScheduleId: NOON_ID });
 
     vi.setSystemTime(at(12, 0, 31));

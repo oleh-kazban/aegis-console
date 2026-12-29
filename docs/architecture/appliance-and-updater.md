@@ -1,11 +1,11 @@
 # Appliance, Updater and Backups
 
-|              |                                                                                                                                           |
-| :----------- | :---------------------------------------------------------------------------------------------------------------------------------------- |
-| **Status**   | _Partly implemented_: static serving (`DSM-00409`) and the package (`DSM-00271`, `DSM-00272`)                                             |
-| **Verified** | Against commit `64be3bd3` plus the packaging change: no service, CLI or updater code; the only database copy is the one before an upgrade |
-| **Source**   | The backlog epics below and the earlier design (RFC-002), compared with the code and the decisions                                        |
-| **Audience** | Maintainers and AI agents                                                                                                                 |
+|              |                                                                                                                                                                                                                            |
+| :----------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Status**   | _Partly implemented_: static serving (`DSM-00409`) and the package (`DSM-00271`, `DSM-00272`)                                                                                                                              |
+| **Verified** | Against commit `64be3bd3` plus the packaging change: no updater code; the only database copy is the one before an upgrade. The Windows service (`DSM-00273`) is built and checked live on one Windows 11 host (2026-12-29) |
+| **Source**   | The backlog epics below and the earlier design (RFC-002), compared with the code and the decisions                                                                                                                         |
+| **Audience** | Maintainers and AI agents                                                                                                                                                                                                  |
 
 This is the plan for how Aegis is shipped, installed, updated and backed up on someone's server. Unless a section says it is built, a statement describes the target, not the current state. Where the earlier design, the backlog and the decisions disagree, the section says so.
 
@@ -42,7 +42,10 @@ Built (`DSM-00271`, `DSM-00272`): `pnpm build:package` makes `release/aegis-<ver
 <install root>/
 ├── bin/                # aegis.cmd or aegis.sh, and the bundled Node runtime
 ├── app/                # the application: server bundle, built web app, production node_modules
-├── manager-data/       # database, backups, logs (later update staging); kept across updates
+├── service/            # Windows only: WinSW and its definition
+├── logs/               # service logs; created by `service install`
+├── aegis.conf          # settings, written by the operator
+├── manager-data/       # database, backups, server log archives (later update staging); kept across updates
 ├── LICENSE             # the Aegis license
 └── THIRD-PARTY-NOTICES.txt  # licenses of the third-party software in the package
 ```
@@ -54,7 +57,7 @@ Reasons the design gives for a directory and not a single executable:
 - **Small updates.** The updater can replace `app/` alone while the Node version stays the same.
 - **Safe state.** Replacing code cannot delete the database or the backups.
 
-The launcher is a script, `bin/aegis.cmd` or `bin/aegis.sh`, not a native `aegis.exe`. Without arguments it runs Aegis in the foreground. Arguments are a command (`reset-password <username>`, `help`), handled in `apps/server/src/cli/`. It sets `NODE_ENV=production`, `AEGIS_PACKAGE=1` and, if unset, `DSM_DATA_DIR`. The service commands are not built; use the name `aegis`, not `dsm`.
+The launcher is a script, `bin/aegis.cmd` or `bin/aegis.sh`, not a native `aegis.exe`. Without arguments it runs Aegis in the foreground. Arguments are a command (`reset-password <username>`, `service install|uninstall`, `help`), handled in `apps/server/src/cli/`. It sets `NODE_ENV=production` and `AEGIS_PACKAGE=1`. A package reads `aegis.conf` (`apps/server/src/config/config-file.ts`): environment over file over default, `DSM_DATA_DIR` defaulting to the package's `manager-data`. Use the name `aegis`, not `dsm`.
 
 How the package is made:
 
@@ -67,9 +70,13 @@ Not verified: a clean Windows without the Visual C++ runtime (the native binarie
 
 ### Services
 
-- **Windows:** the service is managed with WinSW. WinSW must not end child processes when the service stops, and the DSM process must be stopped alone: `taskkill /T` on it would end DayZ too, because DayZ is a descendant by parent pid even when detached (`DSM-00162` verified this).
-- **Linux:** a generated systemd unit with `KillMode=process`, so a restart leaves the DayZ process running.
-- **CLI:** run in the background, and install and remove the service (`DSM-00273`, `DSM-00274`).
+**Windows (built, `DSM-00273`; checked live, limits in `TD-SRV-038`).** `aegis service install|uninstall` (`apps/server/src/services/host/windows-service.ts`), operator steps in [getting started](../engineering/getting-started.md#windows-service).
+
+- WinSW 2.15.0, pinned in `scripts/winsw.json`, ships as `service/aegis-service.exe` with a static XML (`scripts/launcher/aegis-service.xml`).
+- The service runs as LocalSystem (owner decision). Install therefore gives the package and data folders to Administrators and SYSTEM only, and refuses a folder that holds a link, because `icacls /T` follows junctions.
+- A stop sends Ctrl+C to Aegis alone (`stopparentprocessfirst`), then WinSW ends the processes it finds by parent pid. A direct child is ended even when detached, so under the service (`AEGIS_SERVICE=1`) Aegis starts DayZ through a `node` launcher that exits at once (`libs/platform/src/lib/process/orphan-launcher.ts`). Such a process has no exit code; the liveness poll detects its end. A console run spawns DayZ directly.
+
+**Linux (not built, `DSM-00274`).** A generated systemd unit with `KillMode=process`, so a restart leaves the DayZ process running.
 
 ## 5. Self-updater
 
@@ -115,7 +122,7 @@ Backup archives live in `manager-data/backups`. The old design listed the folder
 
 The epics depend on each other:
 
-1. The packaging items (`DSM-00271`, `DSM-00272`) are done, on top of the static serving (`DSM-00409`). The services and the password reset CLI follow.
+1. The packaging items (`DSM-00271`, `DSM-00272`) are done, on top of the static serving (`DSM-00409`). The password reset CLI and the Windows service are built; the Linux service follows.
 2. The first-run root setup needs the role change and belongs with the CLI, because the reset command and the setup screen both create or change the root account.
 3. The updater needs the appliance layout and the database snapshot. The health `version` field is built.
 4. Backups, the install wizard and the port checks are independent of the packaging and can go in any order.

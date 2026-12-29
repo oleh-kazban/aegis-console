@@ -69,8 +69,8 @@ describe('ServerLifecycleService while a log check is in flight', () => {
     expect(read).toHaveBeenCalledTimes(1);
   });
 
-  afterEach(() => {
-    service.close();
+  afterEach(async () => {
+    await service.close();
     dbInstance.close();
     vi.useRealTimers();
   });

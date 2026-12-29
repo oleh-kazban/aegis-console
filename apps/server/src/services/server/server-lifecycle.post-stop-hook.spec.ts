@@ -87,8 +87,8 @@ describe('ServerLifecycleService post-stop hook (DSM-00386)', () => {
     service = createService(onServerStopped);
   });
 
-  afterEach(() => {
-    service.close();
+  afterEach(async () => {
+    await service.close();
     dbInstance.close();
     vi.useRealTimers();
   });

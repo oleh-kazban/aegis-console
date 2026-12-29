@@ -113,7 +113,7 @@ aegis.example.com {
 }
 ```
 
-**Aegis settings.** With Caddy on the same machine, set both in the shell or the service environment:
+**Aegis settings.** With Caddy on the same machine, set both in the shell or, for a package, in [`aegis.conf`](#settings-file):
 
 ```text
 HOST=127.0.0.1
@@ -165,6 +165,7 @@ A package is one folder that runs Aegis on a machine without Node.js, pnpm or a 
 aegis-<version>-<windows|linux>-x64/
 ├── bin/             # aegis.cmd or aegis.sh, and the bundled Node.js
 ├── app/             # server, web app, production node_modules
+├── service/         # Windows only: the service wrapper (WinSW) and its definition
 ├── manager-data/    # your data; empty in a new package
 ├── LICENSE
 └── THIRD-PARTY-NOTICES.txt  # third-party licenses
@@ -174,7 +175,7 @@ aegis-<version>-<windows|linux>-x64/
 
 **Build.** No release publishes packages yet (`DSM-00276`). On a source checkout with the prerequisites above, run `pnpm build:package` on the operating system you want the package for. It prints the folder under `release/`. It contains the core modules only. It downloads Node.js from nodejs.org and checks it against the SHA-256 in `scripts/node-runtime.json`. Stop `pnpm start` first: the build removes `dist/`.
 
-**Install.** Copy the folder to where Aegis should live, outside `release/`. On Linux keep the file modes (`cp -a`). No administrator or root rights are needed. Restrict the folder to the account that runs Aegis: on Windows, key files and database copies in `manager-data` inherit its permissions.
+**Install.** Copy the folder to where Aegis should live, outside `release/`. On Linux keep the file modes (`cp -a`). A console start needs no administrator or root rights, until the package is installed as a [Windows service](#windows-service). Restrict the folder to the account that runs Aegis: on Windows, key files and database copies in `manager-data` inherit its permissions.
 
 **Start** from a terminal, so that a failed start stays readable. Run the command from the package folder. On Linux:
 
@@ -192,7 +193,75 @@ Open `http://localhost:5000`. The first-time credentials are in `manager-data/se
 
 **Stop** with Ctrl+C, or on Linux with `SIGTERM` to the process. A DayZ server that Aegis started keeps running. On Windows, `cmd` then asks "Terminate batch job?": either answer is fine, Aegis has already closed.
 
-**Variables.** Set them in the shell or the service environment, for example `PORT=8080 ./bin/aegis.sh` on Linux. On Windows, set the variable first and then run `.\bin\aegis.cmd`: `set PORT=8080` in `cmd`, `$env:PORT = '8080'` in PowerShell. The launcher reads no env file. The "Configuration" table applies, with these differences: `DSM_DATA_DIR` defaults to the package's `manager-data`, and `NODE_ENV` is always `production`. A relative `DSM_DATA_DIR` resolves against the working directory. The launcher sets `AEGIS_PACKAGE`: do not set it yourself.
+**Variables.** Set them in `aegis.conf` (below) or in the shell, for example `PORT=8080 ./bin/aegis.sh` on Linux. On Windows, set the variable first and then run `.\bin\aegis.cmd`: `set PORT=8080` in `cmd`, `$env:PORT = '8080'` in PowerShell. The "Configuration" table applies, with these differences: `DSM_DATA_DIR` defaults to the package's `manager-data`, and `NODE_ENV` is always `production`. The launcher sets `AEGIS_PACKAGE`: do not set it yourself.
+
+### Settings file
+
+`aegis.conf` in the package folder holds settings for every start: the service, a console start and the `aegis` commands. No package ships the file, so an upgrade never overwrites it. A source checkout does not read it.
+
+```text
+# One KEY=value per line.
+PORT=8080
+DSM_DATA_DIR=D:\Aegis data
+```
+
+- Keys: the variables of the "Configuration" table, except `NODE_ENV`, `VITE_API_URL` and `AEGIS_MODULES_FILE`. Any other key stops the start.
+- A value is taken as it is written: no quotes, no comment after it, no `%VAR%`. Lines that start with `#` and empty lines are ignored. An empty value counts as not set.
+- A non-empty variable of the environment overrides the file, and the file overrides the default. A machine-wide variable, such as `PORT`, therefore also overrides the file for the service.
+- A relative `DSM_DATA_DIR` or `DSM_WEB_DIR` in the file resolves against the package folder. In the environment it resolves against the working directory.
+- An unknown key, a malformed line or an invalid value stops the start or the command. The message names the file and the line, never the value.
+- The file may hold vault keys. Protect it like the database.
+
+### Windows service
+
+The Windows package can run as a service that starts with Windows, with nobody signed in. Linux has no service yet. The service is named `Aegis`, one per machine, and runs as **LocalSystem**.
+
+**Before you install**
+
+- **DayZ, its mods and SteamCMD then run with full rights on the machine.** So do the servers that Aegis starts.
+- A normal user who can write to a DayZ server, mod or SteamCMD folder can gain those rights. So can an Aegis admin, who chooses the server paths. Protect those folders, and give Aegis accounts only to people you trust with the machine.
+- Unpack a fresh package into a folder whose parent folders only administrators can change. Install cannot undo a change that someone made before it. The same applies to the parent folders of a `DSM_DATA_DIR` outside the package: whoever can rename one of them can put their own database in its place and run programs as SYSTEM.
+- Give the data folder to Aegis alone: install rewrites the rights of everything in it. Install refuses a data folder that contains the package folder.
+- Install does not protect a `DSM_WEB_DIR` outside the package. Protect it yourself.
+- The package and data folders must hold no links or junctions, such as mod junctions of a DayZ server kept inside them. Install refuses and names the first one.
+- Put every setting that your shell holds, such as `STEAM_VAULT_KEY`, into `aegis.conf`. Install refuses while the shell has a setting that the file does not give. Without the same vault key, stored secrets cannot be read.
+
+**Install and remove**, in an administrator shell in the package folder:
+
+```bat
+.\bin\aegis.cmd service install
+.\bin\aegis.cmd service uninstall
+```
+
+Install makes Administrators the owner of the package folder, and of a data folder outside it, and leaves access to Administrators and SYSTEM only. Normal users lose read access too, because the folder holds keys and the database. If the rights of any item cannot be changed, install fails and registers no service; some rights may already be changed by then. This takes minutes on a large SteamCMD folder. It then registers and starts the service. If the port is in use or Aegis does not answer within 60 seconds, the service stays registered but stopped, and the message names the log folder: fix the cause and run `Start-Service Aegis`.
+
+Uninstall stops Aegis and removes the service. Data, settings, logs and folder rights stay. Run it from the folder that the service belongs to. If that folder is gone, remove the service with `sc.exe delete Aegis`.
+
+**Start, stop, status**, in an administrator PowerShell:
+
+```powershell
+Start-Service Aegis
+Stop-Service Aegis
+Restart-Service Aegis
+Get-Service Aegis
+```
+
+Stopping or restarting the service, and uninstalling it, leaves DayZ servers running. Aegis finds them again at its next start. After a crash of Aegis, Windows starts it again 10 seconds later. After a restart of the computer, DayZ servers are not started again.
+
+- **A stop right after a crash does not stick.** In those 10 seconds Windows has already scheduled the restart, so the service starts in spite of `Stop-Service`. Run `Get-Service Aegis` a few seconds later and stop it again.
+- **Do not run a console Aegis beside the service.** With the port taken, the service fails and Windows restarts it without limit, until the port is free or you stop the service.
+- **Shut down is not a restart.** With Fast Startup, Windows "Shut down" does not end services: the service and the DayZ servers resume at power-on. Only "Restart" gives a fresh boot.
+
+**Good to know**
+
+- Logs are in `logs\` in the package folder. The server output rotates at 10 MB and keeps 3 old files for each of the two streams.
+- After install, the package folder, `reset-password` and a console start need an administrator shell.
+- The DayZ console window is not visible.
+- A DayZ server that ends by itself under the service has no exit code. Aegis notices the exit within the poll interval.
+- A SteamCMD task that runs while the service stops ends with Aegis. Start it again.
+- Mapped drive letters do not exist for a service, and Steam folder detection does not see your user profile. Set the paths by hand.
+- A saved SteamCMD sign-in may not carry over. Sign in to Steam again if Aegis asks.
+- A service shows no firewall prompt. Add inbound rules for the Aegis port and the DayZ ports yourself.
 
 ### Reset a password
 
@@ -211,7 +280,8 @@ On Windows:
 The command prints a temporary password once and ends all sessions of the account. Open event streams close within 15 seconds. Sign in with the temporary password and choose a new one. A disabled account stays disabled: root has to enable it.
 
 - Run it as the account that owns the data folder, on Linux above all.
-- Set the same `DSM_DATA_DIR` as the server uses. The command only works on an existing database.
+- The command uses the same data folder as the server if it is set in `aegis.conf`. A `DSM_DATA_DIR` set only for the server's shell must be set for the command too. The command only works on an existing database.
+- With the Windows service installed, use an administrator shell.
 - Give the username only. The command takes no password, so nothing secret goes on the command line.
 - It works with Aegis running or stopped. After an upgrade, start Aegis once first: the command does not change the database layout.
 - The delay after failed sign-ins is not cleared. It is held in the server's memory and lasts at most 30 seconds.
@@ -223,7 +293,7 @@ The command prints a temporary password once and ends all sessions of the accoun
 1. Stop Aegis, both the source install and the package.
 2. Delete everything inside the package's `manager-data/`. A package that was started holds its own database, and after a forced stop also `database/manager.sqlite-wal` and `manager.sqlite-shm`. A leftover `-wal` file replaces the database you copy in: Aegis shows the first-time setup instead of your accounts, with no error.
 3. Copy the whole content of the source install's data folder into the package's `manager-data/`, including the hidden key files `.vault.key` and `.session.key`. Without `.vault.key`, stored secrets cannot be read.
-4. Set the variables you used before (for example `STEAM_VAULT_KEY`) for the package too: it does not read `.env.local`.
+4. Put the variables you used before (for example `STEAM_VAULT_KEY`) into the package's `aegis.conf`: it does not read `.env.local`.
 5. Start the package and sign in with your existing account.
 
 ## Upgrade and roll back
@@ -232,11 +302,15 @@ The command prints a temporary password once and ends all sessions of the accoun
 
 **Upgrade a package**
 
-1. Stop Aegis.
-2. Delete `bin/` and `app/`, then copy `bin/` and `app/` of the new package in their place. Do not copy the new files over the old ones. Keep `manager-data/`.
-3. Start Aegis.
+1. Stop Aegis. With the Windows service: `Stop-Service Aegis`, in an administrator shell. DayZ servers keep running.
+2. Delete `bin/` and `app/`, then copy `bin/` and `app/` of the new package in their place. Do not copy the new files over the old ones, and do not move them: a moved folder keeps its old permissions. Keep `manager-data/`, `aegis.conf`, `logs/` and `service/`.
+3. Start Aegis. With the Windows service: `Start-Service Aegis`.
 
-To roll back a package, follow "Roll back after a successful upgrade", but replace its step 4 with: delete `bin/` and `app/`, then copy `bin/` and `app/` of the previous package in their place. Keep that package until you trust the new one.
+The service stays installed. A newer service wrapper applies only if you also replace `service/` while the service is stopped.
+
+To roll back a package, follow "Roll back after a successful upgrade", but replace its step 4 with: delete `bin/` and `app/`, then copy `bin/` and `app/` of the previous package in their place (copy, do not move). Keep that package until you trust the new one. With the Windows service, stop it with `Stop-Service Aegis` in step 1 and start it with `Start-Service Aegis` in step 5.
+
+If the previous package is from before the Windows service, run `.\bin\aegis.cmd service uninstall` before you replace anything. That version reads no `aegis.conf` and, under the service, would end the DayZ servers when the service stops.
 
 **Upgrade a source install**
 

@@ -995,6 +995,16 @@ The audit read the daemon's source (36 files, about 10,300 lines), ran its tests
 - **Decision:** no.
 - **Resolved (2026-12-26):** the logic is unchanged, so existing links keep working. The field hint and example now say that SteamCMD downloads into `steamapps/workshop` inside the folder.
 
+#### TD-SRV-038 · Known limits of the Windows service · Low
+
+- **Verified (2026-12-29, one real Windows 11 host, `DSM-00273`):** install as LocalSystem, with only Administrators and SYSTEM left on a file that a normal user had an entry on; DayZ in session 0, joinable from the game; DayZ keeps its pid over stop, start and upgrade and is re-adopted; restart while DayZ is starting and stopping; restart by Windows 10 s after a forced end of `node`; start at a reboot before anyone signs in (the DayZ server then shows as exited while offline); uninstall with DayZ running; re-adoption by a console start; reinstall without a reboot.
+- **A stop within the 10 s after a crash does not stick (verified):** Windows has already scheduled the restart. `stopwait` reports that the service is already stopped, and it starts 10 s later.
+- **A taken port restarts the service without limit (verified):** 74 times in 9 minutes while a console Aegis held port 5000.
+- **SteamCMD under LocalSystem:** only sign-in and a mod link run were seen. No full update was observed.
+- **Code:** a DayZ exit under the service has no exit code. An item with its own entry for a user could still get a link after the second link check of install, and `icacls /T` would follow it. `wrapper.log` of WinSW does not rotate. Install adds no firewall rule.
+- **Recommendation:** check a full SteamCMD update under the service. Consider a limit or a growing delay for the restarts.
+- **Decision:** no.
+
 ## 4. Web app (`apps/web`)
 
 The audit ran the 87 test files (874 tests, 96.12% statement coverage), read the structure and the main flows of the source (147 files, about 16,300 lines), and then drove the running app with Playwright against a scratch database: sign-in (wrong and right password), all 18 routes at 1440 and 390 px, creating and saving a server with good and bad input, the `serverDZ.cfg` editor and its unsaved-changes guard, a mod add with bad and good input and a double click, the profile password form, the Steam settings and diagnostics, the notification bell, the help modal, the theme, sign-out, and a run with the API server stopped. **Verified** means seen in the running app, **Code** means read from the source.

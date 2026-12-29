@@ -1,0 +1,22 @@
+<!-- The WinSW definition of the Aegis service. Without a serviceaccount element it runs as LocalSystem. -->
+<service>
+  <id>Aegis</id>
+  <name>Aegis</name>
+  <description>Aegis, DayZ server manager</description>
+  <executable>%BASE%\..\bin\node.exe</executable>
+  <arguments>"%BASE%\..\app\server\main.js"</arguments>
+  <workingdirectory>%BASE%\..</workingdirectory>
+  <env name="NODE_ENV" value="production"/>
+  <env name="AEGIS_PACKAGE" value="1"/>
+  <env name="AEGIS_SERVICE" value="1"/>
+  <startmode>Automatic</startmode>
+  <stopparentprocessfirst>true</stopparentprocessfirst>
+  <stoptimeout>30 sec</stoptimeout>
+  <onfailure action="restart" delay="10 sec"/>
+  <resetfailure>1 hour</resetfailure>
+  <logpath>%BASE%\..\logs</logpath>
+  <log mode="roll-by-size">
+    <sizeThreshold>10240</sizeThreshold>
+    <keepFiles>3</keepFiles>
+  </log>
+</service>

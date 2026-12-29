@@ -1,7 +1,7 @@
 # Product Backlog: DayZ Server Manager (`DSM`)
 
 > **Project Acronym:** `DSM`
-> **Last Updated:** `2026-12-28`
+> **Last Updated:** `2026-12-29`
 > **Next Available ID:** `DSM-00432`
 
 ---
@@ -128,7 +128,7 @@
 | `DSM-00246` | Emergency kill that preserves diagnostics                                                | `Story` | `P3 (Low)`      | `BACKLOG`   | `DSM-00170`                                                     |
 | `DSM-00271` | Build a self-contained Windows appliance                                                 | `Story` | `P0 (Critical)` | `DONE`      | `None`                                                          |
 | `DSM-00272` | Build a self-contained Linux appliance                                                   | `Story` | `P1 (High)`     | `DONE`      | `DSM-00271`                                                     |
-| `DSM-00273` | Install and remove DSM as a Windows service                                              | `Story` | `P0 (Critical)` | `BACKLOG`   | `DSM-00271`                                                     |
+| `DSM-00273` | Install and remove DSM as a Windows service                                              | `Story` | `P0 (Critical)` | `DONE`      | `DSM-00271`                                                     |
 | `DSM-00274` | Install and remove DSM as a systemd service                                              | `Story` | `P1 (High)`     | `BACKLOG`   | `DSM-00272`                                                     |
 | `DSM-00275` | Reset an operator password from the CLI                                                  | `Story` | `P1 (High)`     | `DONE`      | `DSM-00271`                                                     |
 | `DSM-00276` | Publish signed appliance archives to GitHub Releases                                     | `Story` | `P1 (High)`     | `BACKLOG`   | `DSM-00271`, `DSM-00272`                                        |
@@ -2270,11 +2270,11 @@
 
 - **Priority**: `P0 (Critical)`
 - **Type**: `Story`
-- **Status**: `BACKLOG`
+- **Status**: `DONE`
 - **Parent**: `DSM-00144`
 - **Depends On**: `DSM-00271`
 - **High-Level Requirements**:
-  `aegis service install|uninstall` registers DSM via WinSW to start on boot; stopping the service stops only DSM, and running DayZ servers survive and are re-adopted.
+  `aegis service install|uninstall` registers DSM via WinSW to start on boot; stopping the service stops only DSM, and running DayZ servers survive and are re-adopted. The service runs as LocalSystem, and install closes the package and data folders to everyone but Administrators and SYSTEM.
 - **Scope Boundaries**:
   - **Included**: WinSW wrapper, CLI commands, live verification that game servers survive.
   - **Excluded / Deferred**: Linux (`DSM-00274`).

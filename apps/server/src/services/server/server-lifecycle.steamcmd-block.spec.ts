@@ -87,8 +87,8 @@ describe('ServerLifecycleService start while SteamCMD is running', () => {
     );
   });
 
-  afterEach(() => {
-    service.close();
+  afterEach(async () => {
+    await service.close();
     registry.close();
     dbInstance.close();
     fs.rmSync(installPath, { recursive: true, force: true });
@@ -152,6 +152,6 @@ describe('ServerLifecycleService start while SteamCMD is running', () => {
     startTask(SERVER_ID);
     await plain.start(SERVER_ID);
     expect(processes.spawnCalls).toHaveLength(1);
-    plain.close();
+    await plain.close();
   });
 });

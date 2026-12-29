@@ -1330,6 +1330,23 @@ CLI command, session revocation, tests.
 
 ---
 
+## [DSM-00273] Install and remove DSM as a Windows service
+
+- **Type**: `Story`
+- **Priority**: `P0 (Critical)`
+- **Status**: `DONE`
+- **Dependencies**: `DSM-00271`
+
+### Summary
+
+`aegis service install|uninstall` registers DSM via WinSW to start on boot; stopping the service stops only DSM, and running DayZ servers survive and are re-adopted. The service runs as LocalSystem, and install closes the package and data folders to everyone but Administrators and SYSTEM.
+
+### Delivered Capabilities
+
+WinSW wrapper, CLI commands, live verification that game servers survive.
+
+---
+
 ## [DSM-00272] Build a self-contained Linux appliance
 
 - **Type**: `Story`

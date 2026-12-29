@@ -177,11 +177,14 @@ export async function writeNotices({
   pkg,
   version,
   nodeVersion,
+  winswVersion,
 }: {
   root: string;
   pkg: string;
   version: string;
   nodeVersion: string;
+  /** Set for the Windows package, which holds WinSW in `service/`. */
+  winswVersion?: string;
 }): Promise<void> {
   const components = new Map<string, Component>();
   const missing = new Map<string, string>();
@@ -219,6 +222,15 @@ export async function writeNotices({
     license: 'see bin/NODE-LICENSE',
     texts: ['The full license and copyright text is in bin/NODE-LICENSE.'],
   });
+
+  if (winswVersion !== undefined) {
+    add({
+      name: 'WinSW',
+      version: winswVersion,
+      license: 'MIT',
+      texts: [await readText(path.join(root, 'scripts/licenses/winsw.txt'))],
+    });
+  }
 
   const blocks = [...components.values()]
     .sort((a, b) => compare(a.name, b.name) || compare(a.version, b.version))
