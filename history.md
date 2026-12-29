@@ -4,6 +4,23 @@ This document records all completed product backlog items and operational featur
 
 ---
 
+## [DSM-00436] Add new server in the server selector does nothing on Server settings
+
+- **Type**: `Bug`
+- **Priority**: `P2 (Medium)`
+- **Status**: `DONE`
+- **Dependencies**: `None`
+
+### Summary
+
+"Add new server" in the sidebar server selector opens the new server dialog from any page. The click keeps the current page and the selected server.
+
+### Delivered Capabilities
+
+The selector entry.
+
+---
+
 ## [DSM-00434] A mission that fails to compile leaves the server starting with no alert
 
 - **Type**: `Bug`
