@@ -47,6 +47,9 @@ export const maintenanceUkUA = {
     cancel: 'Скасувати заплановану зупинку',
     errorTitle: 'Не вдалося зупинити',
     failedTitle: 'Запланована зупинка не відбулася',
+    cancelRestartTitle: 'Зупинити «{{name}}» зараз?',
+    cancelRestartDescription:
+      'Запланований перезапуск буде скасовано. Сервер зупиниться негайно, а гравці не отримають зворотного відліку.',
   },
   restart: {
     title: 'Перезапустити сервер',

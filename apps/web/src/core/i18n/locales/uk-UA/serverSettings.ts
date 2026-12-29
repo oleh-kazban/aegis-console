@@ -186,6 +186,8 @@ export const serverSettingsUkUA = {
     workingDirectory: 'Робоча тека: <cwd>{{cwd}}</cwd>',
     notLaunchable: 'З цими налаштуваннями сервер не можна запустити',
     review: 'Перевірте перед запуском',
+    openMods: 'Відкрити сторінку модів',
+    details: 'Показати подробиці',
     sources: {
       managed: 'Aegis',
       mods: 'Моди',

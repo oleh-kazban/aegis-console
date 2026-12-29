@@ -352,11 +352,7 @@ export class ModSyncService {
   private assertNoActiveSibling(server: Server, workshopIds: string[]): void {
     if (workshopIds.length === 0) return;
     const siblingConflicts = this.deps.db
-      .select({
-        serverName: servers.name,
-        status: servers.status,
-        workshopId: serverMods.workshopId,
-      })
+      .select({ serverName: servers.name, status: servers.status })
       .from(serverMods)
       .innerJoin(servers, eq(serverMods.serverId, servers.id))
       .where(and(ne(serverMods.serverId, server.id), inArray(serverMods.workshopId, workshopIds)))
@@ -367,9 +363,9 @@ export class ModSyncService {
       const names = [...new Set(siblingConflicts.map(c => c.serverName))].join(', ');
       throw new ServiceError(
         409,
-        'SERVER_RUNNING_CONFIG_LOCKED',
+        'SERVER_SHARED_MODS_LOCKED',
         `Cannot update shared Workshop mod(s) while another server using them is active (${names}).`,
-        { params: { id: server.id, name: names, status: 'running' } },
+        { params: { id: server.id, name: names } },
       );
     }
   }

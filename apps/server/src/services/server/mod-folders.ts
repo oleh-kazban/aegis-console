@@ -14,8 +14,10 @@ export type FolderedMod = Pick<
 export interface ModFolderResolution<T> {
   /** The given mods, each launched one carrying the folder found on disk. */
   mods: T[];
-  /** Why a launched mod has no usable folder, or `null` when every one has. */
+  /** How many folder problems there are, or `null` when every launched mod has a usable one. */
   problem: string | null;
+  /** One sentence per problem, naming the mods. */
+  details: string[];
 }
 
 interface DiskFolder {
@@ -127,7 +129,7 @@ export function resolveModFolders<T extends FolderedMod>(
 ): ModFolderResolution<T> {
   const folders = path.isAbsolute(installPath) ? listModFolders(installPath) : null;
   if (!folders) {
-    return { mods: [...mods], problem: null };
+    return { mods: [...mods], problem: null, details: [] };
   }
 
   const problems: string[] = [];
@@ -154,11 +156,13 @@ export function resolveModFolders<T extends FolderedMod>(
     if (names.length > 1) problems.push(`${names.join(' and ')} use the same folder.`);
   }
 
+  const noun = problems.length === 1 ? 'problem' : 'problems';
   return {
     mods: resolved,
     problem:
       problems.length > 0
-        ? `Mod folders not resolved: ${problems.join(' ')} Fix the folders in the server folder or the @folder names on the Mods page.`
+        ? `Mod folders not resolved: ${problems.length} ${noun}. Fix the folders in the server folder or the @folder names on the Mods page.`
         : null,
+    details: problems,
   };
 }

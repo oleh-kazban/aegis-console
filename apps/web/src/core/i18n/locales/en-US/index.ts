@@ -284,6 +284,11 @@ export const enUSTranslations: TranslationCatalog = {
       description:
         'Cannot modify server configuration, ports, credentials, or file paths while "{{name}}" is {{status}}.',
     },
+    SERVER_SHARED_MODS_LOCKED: {
+      title: 'Shared Mods Locked',
+      description:
+        'Mods are shared between servers. Stop every active server that uses the same mods first: {{name}}.',
+    },
     SERVER_RUNNING_DELETE_LOCKED: {
       title: 'Deletion Locked',
       description: 'Cannot delete "{{name}}" while it is {{status}}. Stop the server first.',

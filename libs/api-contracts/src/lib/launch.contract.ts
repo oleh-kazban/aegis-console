@@ -106,6 +106,8 @@ export const launchIssueSchema = z.object({
   code: launchIssueCodeSchema,
   message: z.string().min(1),
   field: z.string().optional(),
+  /** One sentence per problem behind `message`. */
+  details: z.array(z.string()).optional(),
 });
 export type LaunchIssueDto = z.infer<typeof launchIssueSchema>;
 

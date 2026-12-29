@@ -92,11 +92,13 @@ export function useGracefulStop(kind: GracefulStopKind, server: ServerSummaryDto
     isInert: blocker !== null || action.isPending,
     isPending: action.isPending,
     ownPending,
+    restartPending: pendingStop !== null && restartRequested,
     remainingMs: ownPending ? Date.parse(ownPending.executeAt) - now : 0,
     failure,
     clearFailure,
     cancel,
     openDialog,
+    submit,
     /** Props of the stop dialog; `null` while it is closed. It closes by itself if the server
      * stops or a stop/restart is scheduled elsewhere. */
     dialogProps:
