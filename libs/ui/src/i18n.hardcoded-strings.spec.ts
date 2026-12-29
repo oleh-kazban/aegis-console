@@ -2,7 +2,7 @@
 import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
 
-// R-LNG-6, D7 (docs/product/translations.md): the kit reads every user-facing text from
+// R-LNG-6, D7 (docs-internal/product/translations.md): the kit reads every user-facing text from
 // UiMessages, so the app dictionary can translate it. This guard parses the kit source and lists
 // English text written straight into the code. The English defaults live in messages/**.
 

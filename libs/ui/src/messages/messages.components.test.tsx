@@ -17,7 +17,7 @@ import { TagSelect } from '../tag-input/TagSelect';
 
 import { type UiMessagesOverride, UiMessagesProvider } from './index';
 
-// R-LNG-6, D7 (docs/product/translations.md): kit text that was hard-coded English now comes
+// R-LNG-6, D7 (docs-internal/product/translations.md): kit text that was hard-coded English now comes
 // from UiMessages. A text prop, where the component has one, still wins over the message.
 
 const UK: UiMessagesOverride = {

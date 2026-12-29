@@ -8,7 +8,7 @@ import {
 
 import { FlavorText } from './FlavorText';
 
-// R-STR-1 (docs/product/translations.md): flavor titles and subtitles come from the dictionary
+// R-STR-1 (docs-internal/product/translations.md): flavor titles and subtitles come from the dictionary
 // (flavor.items.<id>.title / subTitle); flavor-text.data.ts keeps the ids.
 
 const UK_FLAVOR = {

@@ -387,7 +387,7 @@ describe('Autosuggest', () => {
   });
 });
 
-// R-CMP-4 (docs/product/ui-controls-and-data-display.md, TD-UI-033)
+// R-CMP-4 (docs-internal/product/ui-controls-and-data-display.md, TD-UI-033)
 const classesOf = (el: Element): string[] => (el.getAttribute('class') ?? '').split(/\s+/);
 
 const hasMinTarget = (el: Element): boolean => {

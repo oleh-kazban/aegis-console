@@ -15,7 +15,7 @@ import { TableColumnVisibility } from '../table/TableColumnVisibility';
 import { TagInput } from '../tag-input/TagInput';
 import { TagSelect } from '../tag-input/TagSelect';
 
-// R-TOP-7 and R-TOP-8 for the nine components that use usePopup (docs/product/overlays-and-modals.md).
+// R-TOP-7 and R-TOP-8 for the nine components that use usePopup (docs-internal/product/overlays-and-modals.md).
 // `aria-controls` exists only while the popup exists and then equals the popup id.
 
 function AutosuggestHarness() {

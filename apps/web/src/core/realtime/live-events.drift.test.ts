@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 import * as contracts from '@aegis/api-contracts';
 
-// R-GRD-6, TD-11 (docs/product/guardrails.md): every live (SSE) event type the web listens for
+// R-GRD-6, TD-11 (docs-internal/product/guardrails.md): every live (SSE) event type the web listens for
 // must be defined in libs/api-contracts, where event names are exported `*_EVENT` constants.
 // A subscription is either an `addEventListener('<name>'` with a literal name, or a reference to a
 // `*_EVENT` constant. shortcut: literal names are told apart from DOM events by the dot that every

@@ -1,4 +1,4 @@
-// Ukrainian strings for the maintenance area (R13 part C). Terms: docs/product/translations.md section 5.
+// Ukrainian strings for the maintenance area (R13 part C). Terms: docs-internal/product/translations.md section 5.
 export const maintenanceUkUA = {
   page: {
     title: 'Обслуговування й життєвий цикл',

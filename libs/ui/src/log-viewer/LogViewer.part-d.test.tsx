@@ -184,7 +184,7 @@ describe('detectLogSeverity script lines with a clock prefix (CR-1)', () => {
   });
 });
 
-// CR-1, R-LNG-7 (docs/product/translations.md): the unseen counter follows the document language.
+// CR-1, R-LNG-7 (docs-internal/product/translations.md): the unseen counter follows the document language.
 describe('LogViewer unseen counter language (CR-1)', () => {
   afterEach(() => {
     document.documentElement.lang = '';
@@ -203,7 +203,7 @@ describe('LogViewer unseen counter language (CR-1)', () => {
   });
 });
 
-// R-LNG-6 (docs/product/translations.md): the jump button text comes from the dictionary.
+// R-LNG-6 (docs-internal/product/translations.md): the jump button text comes from the dictionary.
 describe('LogViewer jump button messages', () => {
   const messages = {
     logViewer: {

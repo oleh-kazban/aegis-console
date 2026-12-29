@@ -1,4 +1,4 @@
-// Ukrainian strings for the messages area (R13 part C). Terms: docs/product/translations.md section 5.
+// Ukrainian strings for the messages area (R13 part C). Terms: docs-internal/product/translations.md section 5.
 import { errorsUkUA } from './messages/errors';
 import { notificationsUkUA } from './messages/notifications';
 import {

@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
 
-// R-STR-1 (docs/product/translations.md): every user-facing string in apps/web goes through the
+// R-STR-1 (docs-internal/product/translations.md): every user-facing string in apps/web goes through the
 // dictionary. This guard parses the source and lists English text written straight into the code.
 
 const SRC = path.dirname(fileURLToPath(import.meta.url));

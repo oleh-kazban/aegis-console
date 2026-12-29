@@ -38,7 +38,7 @@ export function verifySourcesExist(
     );
   }
 
-  // Check if docs/product/backlog.md exists and is readable
+  // Check if docs-internal/product/backlog.md exists and is readable
   const hasBacklog = fs.existsSync(backlogPath);
   if (hasBacklog) {
     try {
@@ -243,14 +243,17 @@ export function generateReleaseHistory(backlogSource: string, destination: strin
     md += '---\n\n';
   }
 
-  const normalizedMd = `${md.replace(/\r\n/g, '\n').trimEnd()}\n`;
+  // The backlog links to private documents; the public history keeps only the link text.
+  // shortcut: misses brackets in the link text and ")" in the target; use a markdown parser if the backlog needs them.
+  const publicMd = md.replace(/\[([^[\]]*)\]\((?!https?:|#)[^)]*\)/g, '$1');
+  const normalizedMd = `${publicMd.replace(/\r\n/g, '\n').trimEnd()}\n`;
   fs.writeFileSync(destination, normalizedMd, 'utf-8');
 }
 
 export function runSync(options?: { workspaceRoot?: string }): void {
   const root = options?.workspaceRoot ?? process.cwd();
   const faqPath = path.resolve(root, 'faq.md');
-  const backlogPath = path.resolve(root, 'docs/product/backlog.md');
+  const backlogPath = path.resolve(root, 'docs-internal/product/backlog.md');
   const rootHistoryPath = path.resolve(root, 'history.md');
   const targetDir = path.resolve(root, 'apps/web/public/assets/content');
   const targetFaq = path.resolve(targetDir, 'faq.md');

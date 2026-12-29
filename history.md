@@ -234,7 +234,7 @@ Contracts, client, routes guarded by the root check, page, tests, a browser chec
 
 ### Summary
 
-This repository contains the core and the module mechanism only. Requirements and design: the community edition document in docs/product, AC-1 to AC-3.
+This repository contains the core and the module mechanism only.
 
 ### Delivered Capabilities
 
@@ -251,7 +251,7 @@ Empty build list, removal of the placeholder pages and flags of leaving features
 
 ### Summary
 
-Both modules are built from the private module repository. Requirements and design: the community edition document in docs/product, step 3, AC-4 to AC-9.
+Both modules are built from the private module repository.
 
 ### Delivered Capabilities
 
@@ -268,7 +268,7 @@ The private repository, its build list and its checks against a named commit of 
 
 ### Summary
 
-The map is a module with unchanged behaviour. Requirements and design: the community edition document in docs/product, step 2 and AC-4 to AC-7.
+The map is a module with unchanged behaviour.
 
 ### Delivered Capabilities
 
@@ -285,7 +285,7 @@ Map and loot pages, map packs, overlay parsers, routes, contracts and strings.
 
 ### Summary
 
-A module can hold a whole feature. Requirements and design: the community edition document in docs/product, step 1 and AC-8.
+A module can hold a whole feature.
 
 ### Delivered Capabilities
 
@@ -302,7 +302,7 @@ Server and web entry points of `@aegis/module-api`, routes that belong to no ser
 
 ### Summary
 
-Operators switch modules on a settings page. Module menu items are in an Expansion section. Requirements and design: the modularity document in docs/product, AC-6.
+Operators switch modules on a settings page. Module menu items are in an Expansion section.
 
 ### Delivered Capabilities
 
@@ -319,7 +319,7 @@ Operators switch modules on a settings page. Module menu items are in an Expansi
 
 ### Summary
 
-Aegis detects per server whether a module works there, and the operator can override it. Requirements and design: the modularity document in docs/product, AC-1 to AC-5 and AC-7.
+Aegis detects per server whether a module works there, and the operator can override it.
 
 ### Delivered Capabilities
 
@@ -336,7 +336,7 @@ Aegis detects per server whether a module works there, and the operator can over
 
 ### Summary
 
-A build takes an explicit list of modules. Requirements and design: the modularity document in docs/product, AC-8 to AC-10.
+A build takes an explicit list of modules.
 
 ### Delivered Capabilities
 
@@ -1526,7 +1526,7 @@ View, action, states, tests.
 
 ### Summary
 
-`POST /api/v1/servers/:id/backups` archives the mission folder, `profiles/` and configuration of a stopped server ([backups](backups.md)) into `manager-data/backups/servers/<serverId>/` with a timestamped name, and `GET` lists them; a running server is refused with a dedicated error code.
+`POST /api/v1/servers/:id/backups` archives the mission folder, `profiles/` and configuration of a stopped server (backups) into `manager-data/backups/servers/<serverId>/` with a timestamped name, and `GET` lists them; a running server is refused with a dedicated error code.
 
 ### Delivered Capabilities
 
@@ -1594,7 +1594,7 @@ Whitelist file read/write (atomic, preserving comments), whitelist column, filte
 
 ### Summary
 
-Determine how to map BattlEye GUIDs to Steam64 and DayZ (Bohemia) IDs from available sources (ADM connect lines, GUID derivation from Steam64) and how reliable each is. Output: ADR ([player identity](../architecture/player-identity.md)).
+Determine how to map BattlEye GUIDs to Steam64 and DayZ (Bohemia) IDs from available sources (ADM connect lines, GUID derivation from Steam64) and how reliable each is. Output: ADR (player identity).
 
 ### Delivered Capabilities
 

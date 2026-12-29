@@ -5,7 +5,7 @@ import { ApiError } from '@aegis/api-client';
 import { restoreEnglish, switchToUkrainianTestBundle } from './__fixtures__/uk-test-bundle';
 import { resolveApiErrorMessage, resolveNotificationMessage } from './index';
 
-// R-STR-2 (docs/product/translations.md): counts use plural-aware keys, so toasts read
+// R-STR-2 (docs-internal/product/translations.md): counts use plural-aware keys, so toasts read
 // "1 mod" and "2 mods" instead of "mod(s)". Params are the ones the callers pass today.
 
 afterEach(async () => {

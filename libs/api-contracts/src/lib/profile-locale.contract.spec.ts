@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import * as profileContract from './profile.contract';
 
-// R-LNG-1 (docs/product/translations.md): the profile exposes and accepts `locale`.
+// R-LNG-1 (docs-internal/product/translations.md): the profile exposes and accepts `locale`.
 // Read through the namespace so a missing export fails at run time, not at import.
 const { updateProfileSchema, userProfileSchema } = profileContract;
 const contract = profileContract as Record<string, unknown>;

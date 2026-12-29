@@ -1,4 +1,4 @@
-// Ukrainian strings for the ui area (R13 part C). Terms: docs/product/translations.md section 5.
+// Ukrainian strings for the ui area (R13 part C). Terms: docs-internal/product/translations.md section 5.
 export const uiUkUA = {
   loader: { label: 'Завантаження…' },
   toast: { dismiss: 'Закрити сповіщення' },

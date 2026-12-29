@@ -14,7 +14,7 @@ import { authStorage } from '@aegis/web/features/auth/auth.storage';
 
 import { Sidebar } from './Sidebar';
 
-// R-STR-1 (docs/product/translations.md): a language switch re-renders visible app text.
+// R-STR-1 (docs-internal/product/translations.md): a language switch re-renders visible app text.
 // Assumed key: shell.nav.dashboard holds the "Dashboard" navigation label.
 
 const server = { id: '11111111-1111-4111-8111-111111111111', name: 'dayz (local)' };

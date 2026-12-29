@@ -1,4 +1,4 @@
-// Ukrainian strings for the profile area (R13 part C). Terms: docs/product/translations.md section 5.
+// Ukrainian strings for the profile area (R13 part C). Terms: docs-internal/product/translations.md section 5.
 export const profileUkUA = {
   view: {
     title: 'Профіль і параметри оператора',

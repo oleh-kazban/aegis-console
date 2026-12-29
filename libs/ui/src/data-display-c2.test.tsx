@@ -14,7 +14,7 @@ import { TabContent, TabList, Tabs, TabTrigger } from './tabs/Tabs';
 import { useTabsContext } from './tabs/TabsContext';
 import { defaultMessages, UiMessagesProvider } from './messages';
 
-// Part C2 of docs/product/ui-controls-and-data-display.md: R-DSP-5 to R-DSP-8.
+// Part C2 of docs-internal/product/ui-controls-and-data-display.md: R-DSP-5 to R-DSP-8.
 // Assumed names (not in the spec): TableBody `isLoading` and `loadingRows` (default 5),
 // messages.table.loading, messages.table.columnMoved, messages.breadcrumbs.showLess.
 

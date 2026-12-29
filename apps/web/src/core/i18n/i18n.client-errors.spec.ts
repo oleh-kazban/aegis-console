@@ -5,7 +5,7 @@ import { ApiError, ValidationError } from '@aegis/api-client';
 import { restoreEnglish, switchToUkrainianTestBundle } from './__fixtures__/uk-test-bundle';
 import { resolveApiErrorMessage } from './index';
 
-// R-STR-1 (docs/product/translations.md): client-side error toasts and the default
+// R-STR-1 (docs-internal/product/translations.md): client-side error toasts and the default
 // fallback texts come from the dictionary, so they follow the active language.
 
 afterEach(async () => {

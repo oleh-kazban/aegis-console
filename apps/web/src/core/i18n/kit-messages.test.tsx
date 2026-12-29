@@ -7,7 +7,7 @@ import { restoreEnglish, switchToUkrainianTestBundle } from './__fixtures__/uk-t
 import { i18n } from './index';
 import { buildKitMessages, useKitMessages } from './kit-messages';
 
-// R-LNG-6 (docs/product/translations.md): the kit messages come from the dictionary.
+// R-LNG-6 (docs-internal/product/translations.md): the kit messages come from the dictionary.
 // Assumed contract: kit-messages.ts exports buildKitMessages(t) and useKitMessages(); the
 // dictionary keys mirror the UiMessages paths under `ui.` (ui.loader.label, ui.table.columnMoved).
 

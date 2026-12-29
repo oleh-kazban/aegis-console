@@ -7,7 +7,7 @@ import { NotificationMenu } from '../notification-menu/NotificationMenu';
 import { DotsFloatingMenu } from './DotsFloatingMenu';
 import { FloatingMenu } from './FloatingMenu';
 
-// R-MNU-1..3 and R-MNU-5 behavior (docs/product/overlays-and-modals.md, part C).
+// R-MNU-1..3 and R-MNU-5 behavior (docs-internal/product/overlays-and-modals.md, part C).
 
 describe('FloatingMenu', () => {
   const options = [

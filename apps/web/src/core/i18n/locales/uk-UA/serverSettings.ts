@@ -1,4 +1,4 @@
-// Ukrainian strings for the serverSettings area (R13 part C). Terms: docs/product/translations.md section 5.
+// Ukrainian strings for the serverSettings area (R13 part C). Terms: docs-internal/product/translations.md section 5.
 export const serverSettingsUkUA = {
   errors: {
     noActiveServer: 'Не вибрано активний сервер',
