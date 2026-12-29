@@ -1,7 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { Link } from '@tanstack/react-router';
 import { Check, ChevronsUpDown, Plus, Search, Server as ServerIcon } from 'lucide-react';
 
 import type { ServerSummaryDto } from '@aegis/api-contracts';
@@ -11,13 +10,18 @@ import {
   useActiveServer,
 } from '@aegis/web/core';
 
-export function ServerSelector() {
+interface ServerSelectorProps {
+  onAddServer: () => void;
+}
+
+export function ServerSelector({ onAddServer }: ServerSelectorProps) {
   const { t } = useTranslation();
   const { servers, activeServer, setActiveServerId, isLoading, error } = useActiveServer();
 
   const [isOpen, setIsOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const containerRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
   const statusDescriptionId = useId();
 
   // Close popover on click outside
@@ -65,13 +69,14 @@ export function ServerSelector() {
     <div ref={containerRef} className="relative select-none">
       {/* Trigger Button */}
       <button
+        ref={triggerRef}
         type="button"
         aria-label={t('shell.serverSelector.select')}
         aria-haspopup="listbox"
         aria-expanded={isOpen}
         aria-describedby={activeBadge ? statusDescriptionId : undefined}
         onClick={() => setIsOpen(prev => !prev)}
-        className="w-full flex items-center justify-between p-2.5 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-subtle)] hover:border-[var(--color-primary-border)] hover:bg-[var(--color-surface-hover)] transition-colors text-left focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)]"
+        className="w-full flex items-center justify-between p-2.5 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-subtle)] hover:border-[var(--color-primary-border)] hover:bg-[var(--color-surface-hover)] transition-colors text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]"
       >
         <div className="flex items-center gap-2.5 min-w-0">
           <ServerIcon className="w-4.5 h-4.5 text-[var(--color-primary)] shrink-0" />
@@ -175,14 +180,19 @@ export function ServerSelector() {
           </div>
 
           <div className="border-t border-[var(--color-border)] pt-1 px-1">
-            <Link
-              to="/settings/server"
-              onClick={() => setIsOpen(false)}
-              className="flex items-center gap-2 px-2.5 py-1.5 rounded text-xs text-[var(--color-primary)] hover:bg-[var(--color-surface-hover)] transition-colors font-medium"
+            <button
+              type="button"
+              onClick={() => {
+                // The dialog returns focus to what had it on open, and this entry unmounts.
+                triggerRef.current?.focus();
+                setIsOpen(false);
+                onAddServer();
+              }}
+              className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded text-xs text-[var(--color-primary)] hover:bg-[var(--color-surface-hover)] transition-colors font-medium cursor-pointer"
             >
               <Plus className="w-3.5 h-3.5 shrink-0" />
               <span>{t('shell.serverSelector.addServer')}</span>
-            </Link>
+            </button>
           </div>
         </div>
       )}
