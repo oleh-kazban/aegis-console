@@ -1,7 +1,7 @@
 /// <reference types="vite/client" />
 import { describe, expect, it } from 'vitest';
 
-// Source scans for R-BLK-1 to R-BLK-4 (docs/product/ui-foundations.md, part C).
+// Source scans for R-BLK-1 to R-BLK-4 (docs-internal/product/ui-foundations.md, part C).
 // Sources are read with import.meta.glob (libs/ui must not import node:fs).
 
 const kitGlob = import.meta.glob('./**/*.{ts,tsx}', {

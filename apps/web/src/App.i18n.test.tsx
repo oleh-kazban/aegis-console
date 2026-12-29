@@ -6,7 +6,7 @@ import { App } from '@aegis/web/App';
 import { i18n } from '@aegis/web/core/i18n';
 import { authStorage } from '@aegis/web/features/auth/auth.storage';
 
-// R-LNG-6 (docs/product/translations.md): the app feeds the kit messages from the dictionary,
+// R-LNG-6 (docs-internal/product/translations.md): the app feeds the kit messages from the dictionary,
 // so a language switch also changes kit text (here the toast close button).
 // Assumed: dictionary keys mirror UiMessages under `ui.` (ui.toast.dismiss).
 

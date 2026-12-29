@@ -12,7 +12,7 @@ import { useAuth } from './auth.context';
 import { authStorage } from './auth.storage';
 import { AuthProvider } from './AuthProvider';
 
-// R-LNG-4 (docs/product/translations.md): sign-in applies the profile language; sign-out keeps
+// R-LNG-4 (docs-internal/product/translations.md): sign-in applies the profile language; sign-out keeps
 // the browser copy. Assumed: the provider loads the profile through apiClient.profile.get.
 
 const WAIT = { timeout: 1000 };

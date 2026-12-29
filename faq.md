@@ -103,7 +103,7 @@ Backing up a DayZ server does not require archiving tens of gigabytes of static 
 - **Certificates are yours.** Aegis does not manage certificates. The reverse proxy obtains and renews them. Caddy also redirects HTTP to HTTPS. For a host name on your local network only, each device must trust Caddy's own certificate authority.
 - **Restrict direct access.** When the proxy runs on the same machine, set `HOST=127.0.0.1` and `TRUST_PROXY=127.0.0.1`, so only the proxy can reach the daemon and sessions record the client address. With the default `0.0.0.0`, the daemon logs a warning at start.
 - **HSTS belongs in the proxy.** Aegis does not send it.
-- **Full guide.** The configuration and the steps are in `docs/engineering/getting-started.md`.
+- **Full guide.** The configuration and the steps are in the README of the Aegis repository.
 - **Session key.** Leave `SESSION_SECRET` empty and Aegis creates and keeps a key in `manager-data/.session.key`. Back this file up with the rest of `manager-data/`.
 
 ### First start and lost setup credentials

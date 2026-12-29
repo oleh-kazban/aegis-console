@@ -153,7 +153,7 @@ describe('date-formatter utilities', () => {
     });
   });
 
-  // CR-1, R-LNG-7 (docs/product/translations.md): kit defaults follow the document language.
+  // CR-1, R-LNG-7 (docs-internal/product/translations.md): kit defaults follow the document language.
   describe('defaults that follow the document language', () => {
     afterEach(() => {
       document.documentElement.lang = '';

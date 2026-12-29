@@ -7,7 +7,7 @@ import { describeServerExit } from '../server-status/server-status';
 
 import { i18n } from './index';
 
-// R-LNG-7 (docs/product/translations.md): dates and times follow the language in use.
+// R-LNG-7 (docs-internal/product/translations.md): dates and times follow the language in use.
 // The Ukrainian output differs from English (day.month.year, 24h), so it shows the locale passed.
 
 const ISO = '2026-11-17T15:04:05.000Z';

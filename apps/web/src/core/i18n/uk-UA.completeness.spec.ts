@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { enUSTranslations } from './locales/en-US';
 import { ukUATranslations } from './locales/uk-UA';
 
-// R-UK-1 (docs/product/translations.md): the uk-UA dictionary covers every en-US key, app and
+// R-UK-1 (docs-internal/product/translations.md): the uk-UA dictionary covers every en-US key, app and
 // kit, with every plural form Ukrainian needs. Runtime-only: the uk-UA type is a deep partial.
 
 /** CodeMirror phrase overrides: English keeps the built-in text (`{}`), uk-UA may add any key. */

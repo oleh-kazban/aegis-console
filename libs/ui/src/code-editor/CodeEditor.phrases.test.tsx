@@ -9,7 +9,7 @@ import { defaultMessages, type UiMessagesOverride, UiMessagesProvider } from '..
 import { CodeDiffView } from './CodeDiffView';
 import { CodeEditor } from './CodeEditor';
 
-// R-LNG-8 (docs/product/translations.md): CodeMirror built-in phrases come from the kit messages.
+// R-LNG-8 (docs-internal/product/translations.md): CodeMirror built-in phrases come from the kit messages.
 // Assumed contract: UiMessages.codeEditor.phrases is a Record<string, string> (default {}) that
 // CodeEditor and CodeDiffView pass to EditorState.phrases.
 

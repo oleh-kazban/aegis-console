@@ -465,6 +465,29 @@ describe('sync-static-content pipeline', () => {
       expect(content.endsWith('---\n')).toBe(true);
     });
 
+    it('turns relative links into plain text and keeps https and anchor links', () => {
+      const backlogPath = path.join(tempDir, 'BACKLOG.md');
+      const historyDest = path.join(tempDir, 'history.md');
+
+      const backlogContent = `
+### [DSM-00140] See [the title spec](title.md)
+- **Status**: \`DONE\`
+- **High-Level Requirements**: Follows [the spec](backups.md), [debt](../tech-debt.md#td-1), [plan](./plan.md), [site](https://example.com/a) and [below](#dsm-00139).
+- **Scope Boundaries**:
+  - **Included**:
+    - [Feature map](feature-map.md) entry
+`;
+      fs.writeFileSync(backlogPath, backlogContent, 'utf-8');
+      generateReleaseHistory(backlogPath, historyDest);
+
+      const content = fs.readFileSync(historyDest, 'utf-8');
+      expect(content).toContain('## [DSM-00140] See the title spec\n');
+      expect(content).toContain(
+        'Follows the spec, debt, plan, [site](https://example.com/a) and [below](#dsm-00139).',
+      );
+      expect(content).toContain('- Feature map entry\n');
+    });
+
     it('emits header and intro ending with single newline and no dangling separator when zero DONE items exist (REQ-02 refusal)', () => {
       const backlogPath = path.join(tempDir, 'BACKLOG.md');
       const historyDest = path.join(tempDir, 'history.md');
@@ -491,7 +514,7 @@ describe('sync-static-content pipeline', () => {
   describe('runSync (Full Pipeline Execution)', () => {
     it('happy path: generates root history.md and copies both faq.md and history.md into public assets', () => {
       const faqPath = path.join(tempDir, 'faq.md');
-      const backlogDir = path.join(tempDir, 'docs', 'product');
+      const backlogDir = path.join(tempDir, 'docs-internal', 'product');
       const backlogPath = path.join(backlogDir, 'backlog.md');
 
       fs.mkdirSync(backlogDir, { recursive: true });
@@ -542,7 +565,7 @@ describe('sync-static-content pipeline', () => {
         });
       const errorLogSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
 
-      // Temp dir has no faq.md or docs/product/backlog.md
+      // Temp dir has no faq.md or docs-internal/product/backlog.md
       const targetDir = path.join(tempDir, 'apps/web/public/assets/content');
       const rootHistory = path.join(tempDir, 'history.md');
 
@@ -557,7 +580,7 @@ describe('sync-static-content pipeline', () => {
       expect(fs.existsSync(rootHistory)).toBe(false);
     });
 
-    it('CI mode: uses pre-existing root history.md when docs/product/backlog.md is missing', () => {
+    it('CI mode: uses pre-existing root history.md when docs-internal/product/backlog.md is missing', () => {
       const faqPath = path.join(tempDir, 'faq.md');
       const rootHistory = path.join(tempDir, 'history.md');
 
@@ -578,7 +601,7 @@ describe('sync-static-content pipeline', () => {
 
     it('idempotency: consecutive runSync executions produce byte-identical output with multi-line scopes (ARCH-01, REQ-02)', () => {
       const faqPath = path.join(tempDir, 'faq.md');
-      const backlogDir = path.join(tempDir, 'docs', 'product');
+      const backlogDir = path.join(tempDir, 'docs-internal', 'product');
       const backlogPath = path.join(backlogDir, 'backlog.md');
 
       fs.mkdirSync(backlogDir, { recursive: true });

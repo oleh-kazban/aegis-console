@@ -338,7 +338,7 @@ describe('TableColumnVisibility', () => {
   });
 });
 
-// R-LNG-6 (docs/product/translations.md): kit text comes from the dictionary; a prop still wins.
+// R-LNG-6 (docs-internal/product/translations.md): kit text comes from the dictionary; a prop still wins.
 describe('TableColumnVisibility messages', () => {
   const UK_TABLE = {
     table: {

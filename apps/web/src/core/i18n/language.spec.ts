@@ -10,7 +10,7 @@ import {
   resources,
 } from './index';
 
-// R-LNG-2, R-LNG-5 (docs/product/translations.md, part A).
+// R-LNG-2, R-LNG-5 (docs-internal/product/translations.md, part A).
 // Assumed contract: language.ts exports LANGUAGE_STORAGE_KEY, resolveLanguage, readStoredLanguage,
 // applyLanguage and initialLanguage, all re-exported from the i18n index.
 

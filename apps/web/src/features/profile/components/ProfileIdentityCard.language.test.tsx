@@ -12,7 +12,7 @@ import { useProfileQuery } from '../api/profile.queries';
 
 import { ProfileIdentityCard } from './ProfileIdentityCard';
 
-// R-LNG-3, R-LNG-5 (docs/product/translations.md): the language control in Personal Settings.
+// R-LNG-3, R-LNG-5 (docs-internal/product/translations.md): the language control in Personal Settings.
 // Runs the real update mutation; only the HTTP call is mocked.
 
 vi.mock('@aegis/ui', async () => {

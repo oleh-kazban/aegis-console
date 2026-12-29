@@ -9,7 +9,7 @@ import { insertUser } from '../__fixtures__/users';
 import { buildApp } from '../app/app';
 import { loadEnv } from '../config/env';
 
-// R-LNG-1 (docs/product/translations.md): the profile reads and saves the interface language.
+// R-LNG-1 (docs-internal/product/translations.md): the profile reads and saves the interface language.
 
 describe.each(['/api/v1/profile', '/api/v1/auth/profile'])('locale on %s (R-LNG-1)', prefix => {
   let app: FastifyInstance;

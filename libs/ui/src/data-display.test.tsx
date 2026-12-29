@@ -13,7 +13,7 @@ import { StatusTag } from './status-tag/StatusTag';
 import { Tag } from './tag/Tag';
 import { defaultMessages, UiMessagesProvider } from './messages';
 
-// Part C1 of docs/product/ui-controls-and-data-display.md: R-DSP-1 to R-DSP-4.
+// Part C1 of docs-internal/product/ui-controls-and-data-display.md: R-DSP-1 to R-DSP-4.
 
 describe('StatusTag role is opt-in (R-DSP-1)', () => {
   it('renders no live region by default', () => {

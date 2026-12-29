@@ -12,7 +12,7 @@ import { SignInForm } from './components/SignInForm';
 import { authStorage } from './auth.storage';
 import { AuthProvider } from './AuthProvider';
 
-// R-STR-4 (docs/product/translations.md): client-side validation messages shown inline in the
+// R-STR-4 (docs-internal/product/translations.md): client-side validation messages shown inline in the
 // sign-in and setup forms come from the dictionary. Assumed keys under auth.validation.*.
 // Fields are found by id, so the test does not depend on translated labels.
 

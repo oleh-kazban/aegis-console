@@ -1,7 +1,7 @@
 /// <reference types="vite/client" />
 import { describe, expect, it } from 'vitest';
 
-// Source scans for R-BLK-5 to R-BLK-10 (docs/product/ui-foundations.md, part C, round C2).
+// Source scans for R-BLK-5 to R-BLK-10 (docs-internal/product/ui-foundations.md, part C, round C2).
 // Sources are read with import.meta.glob (libs/ui must not import node:fs).
 // File paths and names below are the contract the implementation follows.
 

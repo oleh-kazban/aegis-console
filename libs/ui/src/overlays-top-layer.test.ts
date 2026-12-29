@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import themeCss from './styles/theme.css?raw';
 import themesCss from './styles/themes.css?raw';
 
-// Source scans for R-TOP-1 to R-TOP-7 (docs/product/overlays-and-modals.md, part B).
+// Source scans for R-TOP-1 to R-TOP-7 (docs-internal/product/overlays-and-modals.md, part B).
 // Sources are read with import.meta.glob (libs/ui must not import node:fs).
 
 const kitGlob = import.meta.glob('./**/*.{ts,tsx}', {

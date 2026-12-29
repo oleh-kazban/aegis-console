@@ -1,7 +1,7 @@
 /// <reference types="vite/client" />
 import { describe, expect, it } from 'vitest';
 
-// Source scans for R-MNU-1 to R-MNU-5 (docs/product/overlays-and-modals.md, part C).
+// Source scans for R-MNU-1 to R-MNU-5 (docs-internal/product/overlays-and-modals.md, part C).
 // Sources are read with import.meta.glob (libs/ui must not import node:fs).
 
 const raw = import.meta.glob('./{menu,notification-menu,hooks}/*.{ts,tsx}', {

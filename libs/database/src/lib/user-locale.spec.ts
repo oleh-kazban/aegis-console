@@ -6,7 +6,7 @@ import { initDatabase } from './db';
 import { migrations, runMigrations } from './migrations';
 import { users } from './schema';
 
-// R-LNG-1 (docs/product/translations.md): 0015_user_locale adds a nullable users.locale column.
+// R-LNG-1 (docs-internal/product/translations.md): 0015_user_locale adds a nullable users.locale column.
 
 const MIGRATION_0015_ID = '0015_user_locale';
 

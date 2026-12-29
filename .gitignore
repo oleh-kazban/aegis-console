@@ -93,3 +93,6 @@ apps/server/src/modules.generated.ts
 apps/web/src/modules.generated.ts
 apps/web/src/styles/modules.generated.css
 modules/tsconfig.generated.json
+
+# Private internal documents, a separate repository
+docs-internal/

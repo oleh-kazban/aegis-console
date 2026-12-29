@@ -1,4 +1,4 @@
-// Ukrainian API error toasts (R13 part C). Terms: docs/product/translations.md section 5.
+// Ukrainian API error toasts (R13 part C). Terms: docs-internal/product/translations.md section 5.
 export const errorsUkUA = {
   AUTH_INVALID_CREDENTIALS: {
     title: 'Не вдалося увійти',

@@ -355,7 +355,7 @@ describe('TagSelect', () => {
   });
 });
 
-// R-CMP-1 (docs/product/ui-controls-and-data-display.md, TD-UI-030)
+// R-CMP-1 (docs-internal/product/ui-controls-and-data-display.md, TD-UI-030)
 const classesOf = (el: Element): string[] => (el.getAttribute('class') ?? '').split(/\s+/);
 
 const hasMinTarget = (el: Element): boolean => {

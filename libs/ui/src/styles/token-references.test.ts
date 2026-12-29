@@ -1,7 +1,7 @@
 /// <reference types="vite/client" />
 import { describe, expect, it } from 'vitest';
 
-// R-GRD-5 (docs/product/guardrails.md): every var(--name) in libs/ui and apps/web production
+// R-GRD-5 (docs-internal/product/guardrails.md): every var(--name) in libs/ui and apps/web production
 // code must name a custom property that a stylesheet in libs/ui or apps/web defines.
 // Assumption: a property set inline from code (style={{ '--name': value }}) also counts as
 // defined, because the component that sets it is the one that reads it (Loader).

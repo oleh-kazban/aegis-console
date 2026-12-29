@@ -11,7 +11,7 @@ import { Toaster } from '../toast/Toaster';
 
 import { registerModalHost, useOverlayHost } from './index';
 
-// R-TOP-1, R-TOP-2 (docs/product/overlays-and-modals.md, part B).
+// R-TOP-1, R-TOP-2 (docs-internal/product/overlays-and-modals.md, part B).
 // Contract: `registerModalHost(el)` returns an unregister function; `useOverlayHost()` returns the
 // last registered (topmost) modal dialog, else document.body. `Modal` registers its <dialog> on mount.
 
