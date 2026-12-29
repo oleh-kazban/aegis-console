@@ -283,6 +283,12 @@ export const serverRestartFailedEventSchema = serverStopFailedEventSchema.extend
 });
 export type ServerRestartFailedEventDto = z.infer<typeof serverRestartFailedEventSchema>;
 
+/** `POST /servers/disk-query-port`: `steamQueryPort` of an installation not yet registered. */
+export const diskQueryPortRequestSchema = z.object({ installPath: safePathSchema });
+export type DiskQueryPortRequestDto = z.infer<typeof diskQueryPortRequestSchema>;
+export const diskQueryPortResponseSchema = z.object({ queryPort: z.number().int().nullable() });
+export type DiskQueryPortResponseDto = z.infer<typeof diskQueryPortResponseSchema>;
+
 export const createServerSchema = z
   .object({
     name: serverNameSchema,

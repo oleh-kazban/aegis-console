@@ -318,9 +318,11 @@ export function writeFileAtomically(options: AtomicWriteOptions): AtomicWriteRes
     : null;
 
   const tempPath = `${options.targetPath}.tmp.${process.pid}.${crypto.randomUUID()}`;
-  const targetMode = options.mode ?? 0o644;
 
   try {
+    // A replaced file keeps its mode: a tightened config must not become world-readable.
+    const targetMode =
+      options.mode ?? (exists ? fs.statSync(options.targetPath).mode & 0o777 : 0o644);
     writeExclusiveFile(tempPath, nextBuffer, targetMode, platform);
     assertMutableRegularFile(options.targetPath);
     fs.renameSync(tempPath, options.targetPath);

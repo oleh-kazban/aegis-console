@@ -7,6 +7,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import {
   createServerSchema,
   DEFAULT_LAUNCH_OPTIONS,
+  SERVER_CONFIG_MAX_BYTES,
   updateServerSchema,
   type ValidateServerPathsResponseDto,
 } from '@aegis/api-contracts';
@@ -16,6 +17,18 @@ import { ServiceError } from '../service-error';
 
 import { getBattlEyeConfigFilename } from './battleye-config.service';
 import { ServerService } from './server.service';
+import { resolveInstallRoot, writeServerDzQueryPort } from './server-dz-config.service';
+import { validateLexicalCandidate } from './server-path-safety';
+
+vi.mock('./server-dz-config.service', async importOriginal => {
+  const actual = await importOriginal<typeof import('./server-dz-config.service')>();
+  return { ...actual, resolveInstallRoot: vi.fn(actual.resolveInstallRoot) };
+});
+
+vi.mock('./server-path-safety', async importOriginal => {
+  const actual = await importOriginal<typeof import('./server-path-safety')>();
+  return { ...actual, validateLexicalCandidate: vi.fn(actual.validateLexicalCandidate) };
+});
 
 const VAULT_KEY_HEX = 'a1'.repeat(32);
 const RCON = ['Svc', 'Rcon', '12'].join('!');
@@ -307,7 +320,8 @@ describe('ServerService', () => {
 
       expect(err.statusCode).toBe(409);
       expect(err.errorCode).toBe('SERVER_PORT_COLLISION');
-      expect(err.fieldErrors?.queryPort?.code).toBe('SERVER_PORT_COLLISION');
+      expect(err.fieldErrors?.queryPort?.code).toBe('QUERY_PORT_CFG_NOT_DISTINCT');
+      expect(err.fieldErrors?.queryPort?.params).toEqual({ port: 2402 });
       expect(service.list()).toHaveLength(0);
     });
 
@@ -748,6 +762,318 @@ describe('ServerService', () => {
       service.validatePaths(existing, { installPath: path.join(tempRoot, 'draft') });
 
       expect(rowOf(ID_A)).toEqual(existing);
+    });
+  });
+  describe('typed query port and serverDZ.cfg', () => {
+    const cfgOf = (dir: string) => path.join(dir, 'serverDZ.cfg');
+    const backupsRoot = () => path.join(tempRoot, 'backups');
+    const backupsOf = (serverId: string) => {
+      const dir = path.join(backupsRoot(), serverId);
+      return fs.existsSync(dir)
+        ? fs.readdirSync(dir).map(name => fs.readFileSync(path.join(dir, name)))
+        : [];
+    };
+    const allBackupDirs = () => (fs.existsSync(backupsRoot()) ? fs.readdirSync(backupsRoot()) : []);
+    const createWith = (installPath: string, queryPort: number | undefined, extra = {}) =>
+      service.create(createInput({ installPath, queryPort, ...extra }), logger);
+
+    it.each([
+      [
+        'replaces only the value',
+        'hostname = "a"; // c\r\nsteamQueryPort = 27016; // q\r\nmaxPlayers = 12;\r\n',
+        'hostname = "a"; // c\r\nsteamQueryPort = 27099; // q\r\nmaxPlayers = 12;\r\n',
+      ],
+      [
+        'keeps a UTF-8 BOM and non-ASCII text',
+        '\uFEFFhostname = "Сервер";\nsteamQueryPort=1;\n',
+        '\uFEFFhostname = "Сервер";\nsteamQueryPort=27099;\n',
+      ],
+      [
+        'appends a missing setting with CRLF endings',
+        'hostname = "a";\r\n',
+        'hostname = "a";\r\nsteamQueryPort=27099;\r\n',
+      ],
+      [
+        'appends on a new line when the file has no final newline',
+        'a = 1;\nhostname = "a";',
+        'a = 1;\nhostname = "a";\nsteamQueryPort=27099;\n',
+      ],
+      ['fills an empty file', '', 'steamQueryPort=27099;\n'],
+    ])('%s, backs up the old file and stores the port', (_name, before, after) => {
+      const installDir = makeInstall(before);
+
+      const created = createWith(installDir, 27099);
+
+      expect(fs.readFileSync(cfgOf(installDir))).toEqual(Buffer.from(after, 'utf8'));
+      expect(backupsOf(created.server.id)).toEqual([Buffer.from(before, 'utf8')]);
+      expect(rowOf(created.server.id)?.queryPort).toBe(27099);
+    });
+
+    it('keeps bytes that are not valid UTF-8', () => {
+      const installDir = makeInstall();
+      const before = Buffer.from('hostname = "\xC0\xE9";\nsteamQueryPort=1;\n', 'latin1');
+      fs.writeFileSync(cfgOf(installDir), before);
+
+      createWith(installDir, 27099);
+
+      expect(fs.readFileSync(cfgOf(installDir))).toEqual(
+        Buffer.from('hostname = "\xC0\xE9";\nsteamQueryPort=27099;\n', 'latin1'),
+      );
+    });
+
+    it('does not rewrite or back up a file that already has the port', () => {
+      const installDir = makeInstall('steamQueryPort = 27099;\n');
+
+      const created = createWith(installDir, 27099);
+
+      expect(fs.readFileSync(cfgOf(installDir), 'utf8')).toBe('steamQueryPort = 27099;\n');
+      expect(backupsOf(created.server.id)).toEqual([]);
+    });
+
+    it('leaves serverDZ.cfg alone when no port is typed', () => {
+      const installDir = makeInstall('steamQueryPort = 27077;\n');
+
+      const created = createWith(installDir, undefined);
+
+      expect(rowOf(created.server.id)?.queryPort).toBe(27077);
+      expect(fs.readFileSync(cfgOf(installDir), 'utf8')).toBe('steamQueryPort = 27077;\n');
+    });
+
+    it.each([
+      ['has no serverDZ.cfg', () => makeInstall()],
+      ['does not exist', () => path.join(tempRoot, 'not-installed')],
+    ])('stores the port and creates no file when the folder %s', (_name, makeDir) => {
+      const installDir = makeDir();
+
+      const created = createWith(installDir, 27099);
+
+      expect(rowOf(created.server.id)?.queryPort).toBe(27099);
+      expect(fs.existsSync(cfgOf(installDir))).toBe(false);
+    });
+
+    it('changes nothing when the typed port belongs to another server', () => {
+      seed({ id: ID_A, name: 'A', queryPort: 27099 });
+      const installDir = makeInstall('steamQueryPort = 27050;\n');
+
+      const err = catchServiceError(() => createWith(installDir, 27099));
+
+      expect(err.fieldErrors?.queryPort).toMatchObject({
+        code: 'SERVER_PORT_COLLISION',
+        params: { port: 27099, occupiedBy: 'A' },
+      });
+      expect(fs.readFileSync(cfgOf(installDir), 'utf8')).toBe('steamQueryPort = 27050;\n');
+      expect(service.list()).toHaveLength(1);
+      expect(allBackupDirs()).not.toContain(ID_A);
+    });
+
+    it('names the port, the server and serverDZ.cfg when the file port is taken', () => {
+      seed({ id: ID_A, name: 'A', queryPort: 27055 });
+      const installDir = makeInstall('steamQueryPort = 27055;\n');
+
+      const err = catchServiceError(() => createWith(installDir, undefined));
+
+      expect(err.fieldErrors?.queryPort).toMatchObject({
+        code: 'QUERY_PORT_CFG_COLLISION',
+        params: { port: 27055, occupiedBy: 'A' },
+      });
+      expect(fs.readFileSync(cfgOf(installDir), 'utf8')).toBe('steamQueryPort = 27055;\n');
+    });
+
+    it.each([
+      [
+        'the file cannot be edited safely',
+        () => makeInstall('/* unclosed\n'),
+        'CONFIG_WRITE_FAILED',
+      ],
+      [
+        'serverDZ.cfg is not a regular file',
+        () => {
+          const dir = makeInstall();
+          fs.mkdirSync(cfgOf(dir));
+          return dir;
+        },
+        'CONFIG_PATH_INVALID',
+      ],
+    ])('fails and keeps no server record when %s', (_name, makeDir, errorCode) => {
+      const installDir = makeDir();
+
+      const err = catchServiceError(() => createWith(installDir, 27099));
+
+      expect(err.errorCode).toBe(errorCode);
+      expect(service.list()).toHaveLength(0);
+    });
+
+    const APPENDED = 'steamQueryPort=27099;\n';
+    const commentOf = (bytes: number) => Buffer.from(`//${'x'.repeat(bytes - 3)}\n`);
+
+    it.each([
+      [
+        'is UTF-16LE with a BOM',
+        Buffer.from('\uFEFFhostname = "a";\r\nsteamQueryPort = 27016;\r\n', 'utf16le'),
+        'CONFIG_WRITE_FAILED',
+      ],
+      [
+        'would grow past the size limit',
+        commentOf(SERVER_CONFIG_MAX_BYTES - APPENDED.length + 1),
+        'CONFIG_FILE_TOO_LARGE',
+      ],
+    ])('writes nothing and keeps no record when the file %s', (_name, before, errorCode) => {
+      const installDir = makeInstall();
+      fs.writeFileSync(cfgOf(installDir), before);
+      const backupsBefore = allBackupDirs();
+
+      const err = catchServiceError(() => createWith(installDir, 27099));
+
+      expect(err.errorCode).toBe(errorCode);
+      expect(service.list()).toHaveLength(0);
+      expect(fs.readFileSync(cfgOf(installDir)).equals(before)).toBe(true);
+      expect(allBackupDirs()).toEqual(backupsBefore);
+    });
+
+    it('writes a file that ends up exactly at the size limit', () => {
+      const installDir = makeInstall();
+      fs.writeFileSync(cfgOf(installDir), commentOf(SERVER_CONFIG_MAX_BYTES - APPENDED.length));
+
+      createWith(installDir, 27099);
+
+      expect(fs.statSync(cfgOf(installDir)).size).toBe(SERVER_CONFIG_MAX_BYTES);
+    });
+
+    it('fails and keeps no server record when the backup cannot be written', () => {
+      const blocked = path.join(tempRoot, 'backup-root-is-a-file');
+      fs.writeFileSync(blocked, '');
+      const installDir = makeInstall('steamQueryPort = 1;\n');
+      const broken = new ServerService({
+        db: dbInstance.db,
+        sqlite: dbInstance.sqlite,
+        backupRootDir: blocked,
+        platform: process.platform,
+        inspector: { inspect },
+      });
+
+      const err = catchServiceError(() =>
+        broken.create(createInput({ installPath: installDir, queryPort: 27099 }), logger),
+      );
+
+      expect(err.errorCode).toBe('CONFIG_BACKUP_FAILED');
+      expect(err.statusCode).toBe(500);
+      expect(broken.list()).toHaveLength(0);
+      expect(fs.readFileSync(cfgOf(installDir), 'utf8')).toBe('steamQueryPort = 1;\n');
+    });
+
+    it('does not hide an unexpected error while resolving the folder to write', () => {
+      vi.mocked(validateLexicalCandidate).mockImplementationOnce(() => {
+        throw new TypeError('boom');
+      });
+
+      expect(() =>
+        writeServerDzQueryPort({
+          installPath: tempRoot,
+          port: 27099,
+          serverId: ID_A,
+          backupRootDir: backupsRoot(),
+          platform: process.platform,
+          beforeWrite: () => undefined,
+        }),
+      ).toThrow('boom');
+    });
+
+    describe('while another server uses the same folder', () => {
+      const CFG = 'steamQueryPort = 27050;\n';
+
+      it.each(['running', 'starting'] as const)(
+        'refuses to change serverDZ.cfg of a %s server and writes nothing',
+        status => {
+          const installDir = makeInstall(CFG);
+          seed({ id: ID_A, name: 'A', status, installPath: installDir });
+
+          const err = catchServiceError(() => createWith(installDir, 27099));
+
+          expect(err.statusCode).toBe(409);
+          expect(err.fieldErrors?.queryPort).toMatchObject({
+            code: 'QUERY_PORT_CFG_IN_USE',
+            params: { name: 'A', status },
+          });
+          expect(fs.readFileSync(cfgOf(installDir), 'utf8')).toBe(CFG);
+          expect(service.list()).toHaveLength(1);
+        },
+      );
+
+      it.runIf(process.platform === 'win32')('matches the folder regardless of case', () => {
+        const installDir = makeInstall(CFG);
+        seed({ id: ID_A, name: 'A', status: 'running', installPath: installDir.toUpperCase() });
+
+        const err = catchServiceError(() => createWith(installDir, 27099));
+
+        expect(err.errorCode).toBe('SERVER_RUNNING_CONFIG_LOCKED');
+      });
+
+      it.each([
+        ['no port is typed', undefined],
+        ['the typed port is already in the file', 27050],
+      ])('creates when %s', (_name, queryPort) => {
+        const installDir = makeInstall(CFG);
+        seed({ id: ID_A, name: 'A', status: 'running', queryPort: 27001, installPath: installDir });
+
+        createWith(installDir, queryPort);
+
+        expect(service.list()).toHaveLength(2);
+      });
+
+      it('writes when that server is stopped', () => {
+        const installDir = makeInstall(CFG);
+        seed({ id: ID_A, name: 'A', installPath: installDir });
+
+        createWith(installDir, 27099);
+
+        expect(fs.readFileSync(cfgOf(installDir), 'utf8')).toBe('steamQueryPort = 27099;\n');
+      });
+
+      it('ignores running servers in other or missing folders', () => {
+        const installDir = makeInstall(CFG);
+        seed({ id: ID_A, name: 'A', status: 'running', installPath: makeInstall() });
+        seed({
+          id: ID_B,
+          name: 'B',
+          status: 'running',
+          gamePort: 2502,
+          queryPort: 27030,
+          rconPort: 2510,
+          installPath: path.join(tempRoot, 'gone'),
+        });
+
+        createWith(installDir, 27099);
+
+        expect(service.list()).toHaveLength(3);
+      });
+
+      it('does not hide an unexpected error while comparing folders', () => {
+        const installDir = makeInstall(CFG);
+        const other = path.join(tempRoot, 'unexpected');
+        seed({ id: ID_A, name: 'A', status: 'running', installPath: other });
+        const resolve = vi
+          .mocked(resolveInstallRoot)
+          .getMockImplementation() as typeof resolveInstallRoot;
+        vi.mocked(resolveInstallRoot).mockImplementation((dir, platform) => {
+          if (dir === other) throw new Error('boom');
+          return resolve(dir, platform);
+        });
+
+        expect(() => createWith(installDir, 27099)).toThrow('boom');
+        expect(service.list()).toHaveLength(1);
+        vi.mocked(resolveInstallRoot).mockImplementation(resolve);
+      });
+    });
+  });
+
+  describe('readDiskQueryPort', () => {
+    it('reads steamQueryPort from the folder', () => {
+      expect(service.readDiskQueryPort(makeInstall('steamQueryPort = 27021;\n'))).toBe(27021);
+    });
+
+    it('refuses a relative path', () => {
+      const err = catchServiceError(() => service.readDiskQueryPort('relative/install'));
+      expect(err.statusCode).toBe(400);
     });
   });
 });

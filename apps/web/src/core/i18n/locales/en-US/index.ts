@@ -674,6 +674,12 @@ export const enUSTranslations: TranslationCatalog = {
     PORTS_NOT_DISTINCT: 'Game port, query port, and RCON port must all be distinct.',
     SERVER_NAME_CONFLICT: 'A server named "{{name}}" already exists.',
     SERVER_PORT_COLLISION: 'Port {{port}} is already in use by server "{{occupiedBy}}".',
+    QUERY_PORT_CFG_IN_USE:
+      'Server "{{name}}" is running from this folder and shares its serverDZ.cfg. Stop it, or leave this field empty.',
+    QUERY_PORT_CFG_COLLISION:
+      'serverDZ.cfg sets steamQueryPort {{port}}, which server "{{occupiedBy}}" already uses. Enter another port.',
+    QUERY_PORT_CFG_NOT_DISTINCT:
+      "serverDZ.cfg sets steamQueryPort {{port}}, which is this server's game or RCON port. Enter another port.",
     PATH_TRAVERSAL_FORBIDDEN: 'Path traversal (..) is not permitted.',
     PATH_NULL_BYTES_FORBIDDEN: 'Null bytes are forbidden in paths.',
     PATH_INVALID_CHARS: 'Path contains invalid filesystem characters.',

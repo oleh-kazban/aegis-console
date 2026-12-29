@@ -3,6 +3,7 @@ import { rm } from 'node:fs/promises';
 
 import {
   createServerSchema,
+  diskQueryPortRequestSchema,
   serverIdParamSchema,
   type ServerWarningDto,
   updateServerSchema,
@@ -84,6 +85,24 @@ export const registerServersRoutes: FastifyPluginAsync = async fastify => {
         const { server, warnings } = fastify.serverService.create(data, request.log);
         request.auditNote = { server: { id: server.id, name: server.name } };
         return sendServerDetail(reply, server, 201, warnings);
+      } catch (err) {
+        return sendServiceFailure(reply, err);
+      }
+    },
+  );
+
+  // POST /api/v1/servers/disk-query-port - Read-only; POST keeps the path out of URLs and logs
+  fastify.post(
+    '/disk-query-port',
+    { onRequest: [fastify.authenticate, requireAdmin], config: { audit: false } },
+    async (request, reply) => {
+      const data = parseOrSend(reply, diskQueryPortRequestSchema, request.body);
+      if (!data) return;
+
+      try {
+        return reply.send({
+          queryPort: fastify.serverService.readDiskQueryPort(data.installPath),
+        });
       } catch (err) {
         return sendServiceFailure(reply, err);
       }

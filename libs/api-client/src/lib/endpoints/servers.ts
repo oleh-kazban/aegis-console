@@ -15,6 +15,9 @@ import {
   createServerResponseSchema,
   type DeleteLogArchiveResponseDto,
   deleteLogArchiveResponseSchema,
+  type DiskQueryPortRequestDto,
+  type DiskQueryPortResponseDto,
+  diskQueryPortResponseSchema,
   type KickPlayerRequestDto,
   type KickPlayerResponseDto,
   kickPlayerResponseSchema,
@@ -107,6 +110,9 @@ export function createServersEndpoint(client: HttpClient) {
 
     create: (dto: CreateServerDto): Promise<CreateServerResponseDto> =>
       client.post('/api/v1/servers', createServerResponseSchema, dto),
+
+    readDiskQueryPort: (dto: DiskQueryPortRequestDto): Promise<DiskQueryPortResponseDto> =>
+      client.post('/api/v1/servers/disk-query-port', diskQueryPortResponseSchema, dto),
 
     update: (id: string, dto: UpdateServerDto): Promise<ServerDetailDto> =>
       client.patch(`/api/v1/servers/${id}`, serverDetailSchema, dto),

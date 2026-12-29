@@ -10,6 +10,12 @@ export const validationUkUA = {
   PORTS_NOT_DISTINCT: 'Ігровий порт, порт запитів і порт RCON мають бути різними.',
   SERVER_NAME_CONFLICT: 'Сервер з назвою «{{name}}» уже існує.',
   SERVER_PORT_COLLISION: 'Порт {{port}} уже використовує сервер «{{occupiedBy}}».',
+  QUERY_PORT_CFG_IN_USE:
+    'Сервер «{{name}}» працює з цієї теки й використовує той самий serverDZ.cfg. Зупиніть його або залиште це поле порожнім.',
+  QUERY_PORT_CFG_COLLISION:
+    'serverDZ.cfg задає steamQueryPort {{port}}, який уже використовує сервер «{{occupiedBy}}». Укажіть інший порт.',
+  QUERY_PORT_CFG_NOT_DISTINCT:
+    'serverDZ.cfg задає steamQueryPort {{port}}, а це ігровий порт або порт RCON цього сервера. Укажіть інший порт.',
   PATH_TRAVERSAL_FORBIDDEN: 'Перехід між теками (..) заборонено.',
   PATH_NULL_BYTES_FORBIDDEN: 'Нульові байти в шляхах заборонено.',
   PATH_INVALID_CHARS: 'Шлях містить символи, неприпустимі у файловій системі.',

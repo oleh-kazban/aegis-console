@@ -1,4 +1,4 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryCache, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -10,6 +10,7 @@ import {
   restoreEnglish,
   switchToUkrainianTestBundle,
 } from '@aegis/web/core/i18n/__fixtures__/uk-test-bundle';
+import { createQueryErrorHandler } from '@aegis/web/core/query/query-error-handler';
 
 import { CreateServerModal } from './CreateServerModal';
 
@@ -39,6 +40,7 @@ vi.mock('@aegis/api-client', async importOriginal => {
       servers: {
         ...actual.apiClient.servers,
         create: vi.fn(),
+        readDiskQueryPort: vi.fn(),
       },
     },
   };
@@ -70,6 +72,7 @@ describe('CreateServerModal', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.mocked(apiClient.servers.readDiskQueryPort).mockResolvedValue({ queryPort: null });
     vi.spyOn(showToast, 'success').mockReturnValue('toast-success-id');
     vi.spyOn(showToast, 'error').mockReturnValue('toast-error-id');
     vi.spyOn(showToast, 'warning').mockReturnValue('toast-warning-id');
@@ -131,7 +134,7 @@ describe('CreateServerModal', () => {
     renderModal(true);
 
     expect(screen.getByRole('heading', { name: 'Create DayZ Server' })).toBeInTheDocument();
-    expect(screen.queryByLabelText(/Query Port/i)).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Steam query port (optional)')).toHaveValue(null);
     expect(screen.queryByLabelText(/Max Players/i)).not.toBeInTheDocument();
     expect(screen.queryByLabelText(/Profile Path/i)).not.toBeInTheDocument();
     expect(screen.queryByLabelText(/Mission Path/i)).not.toBeInTheDocument();
@@ -436,37 +439,238 @@ describe('CreateServerModal', () => {
     });
   });
 
-  it('fires a toast when a 409 conflict targets a field the modal does not render (server-derived queryPort)', async () => {
-    vi.mocked(apiClient.servers.create).mockRejectedValueOnce(
-      new ApiError('Port collision', 409, {
+  describe('Steam query port (DSM-00402)', () => {
+    const portField = () => screen.getByLabelText('Steam query port (optional)');
+    const pathField = () => screen.getByLabelText(/Installation Path/i);
+    const create = () => fireEvent.click(screen.getByRole('button', { name: /^Create Server$/i }));
+    const type = (field: HTMLElement, value: string) =>
+      fireEvent.change(field, { target: { value } });
+    const enterPath = (value: string) => {
+      type(pathField(), value);
+      fireEvent.blur(pathField());
+    };
+    const diskPorts = (ports: Record<string, number | null>) =>
+      vi
+        .mocked(apiClient.servers.readDiskQueryPort)
+        .mockImplementation(({ installPath }) =>
+          Promise.resolve({ queryPort: ports[installPath] ?? null }),
+        );
+    const pendingCreate = () =>
+      vi.mocked(apiClient.servers.create).mockReturnValue(new Promise(() => undefined));
+    const sentQueryPort = async () => {
+      await waitFor(() => expect(apiClient.servers.create).toHaveBeenCalled());
+      return vi.mocked(apiClient.servers.create).mock.calls[0][0].queryPort;
+    };
+    const conflict = (code: string, params: Record<string, string | number>) =>
+      new ApiError('Conflict', 409, {
         statusCode: 409,
         error: 'Conflict',
         errorCode: 'SERVER_PORT_COLLISION',
-        message: "Port 27016 collides with existing server 'DayZ Local' (ID: srv-1)",
-        params: { port: 27016, occupiedBy: 'DayZ Local', occupiedById: 'srv-1' },
-        fieldErrors: {
-          queryPort: {
-            code: 'SERVER_PORT_COLLISION',
-            message: "Port 27016 collides with existing server 'DayZ Local' (ID: srv-1)",
-            params: { port: 27016, occupiedBy: 'DayZ Local', occupiedById: 'srv-1' },
-          },
-        },
-      }),
-    );
+        message: 'collision',
+        fieldErrors: { queryPort: { code, message: 'collision', params } },
+      });
 
-    renderModal(true);
+    it('is optional, has a hint and sends no queryPort when left empty', async () => {
+      pendingCreate();
+      renderModal();
+      type(screen.getByLabelText(/Server Name/i), 'Test');
 
-    fireEvent.change(screen.getByLabelText(/Server Name/i), {
-      target: { value: 'Second Server' },
+      expect(portField()).toHaveAccessibleDescription(
+        'Saved to serverDZ.cfg. Leave empty to use the value from serverDZ.cfg, or a free port.',
+      );
+      create();
+
+      expect(await sentQueryPort()).toBeUndefined();
     });
-    fireEvent.click(screen.getByRole('button', { name: /^Create Server$/i }));
 
-    await waitFor(() => {
-      expect(showToast.error).toHaveBeenCalledTimes(1);
+    it('sends a typed port as a number', async () => {
+      pendingCreate();
+      renderModal();
+      type(screen.getByLabelText(/Server Name/i), 'Test');
+      type(portField(), '27099');
+
+      create();
+
+      expect(await sentQueryPort()).toBe(27099);
     });
-    expect(vi.mocked(showToast.error).mock.calls[0][1]).toMatch(/27016/);
-    // Modal stays open so the user can adjust the input
-    expect(screen.getByRole('button', { name: /^Create Server$/i })).toBeInTheDocument();
+
+    it.each([
+      ['1023', 'Port must be between 1024 and 65535.'],
+      ['65536', 'Port must be between 1024 and 65535.'],
+      ['0', 'Port must be between 1024 and 65535.'],
+      ['2302', 'Query port must differ from the game port and the RCON port.'],
+      ['2310', 'Query port must differ from the game port and the RCON port.'],
+    ])('shows an error at the field for %s and does not submit', (value, message) => {
+      renderModal();
+      type(screen.getByLabelText(/Server Name/i), 'Test');
+      type(screen.getByLabelText(/^Game Port$/i), '2302');
+      type(screen.getByLabelText(/RCON Port/i), '2310');
+      type(portField(), value);
+
+      create();
+
+      expect(portField()).toHaveAccessibleDescription(expect.stringContaining(message));
+      expect(portField()).toHaveAttribute('aria-invalid', 'true');
+      expect(apiClient.servers.create).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      [
+        'SERVER_PORT_COLLISION',
+        { port: 27016, occupiedBy: 'DayZ Local' },
+        'Port 27016 is already in use by server "DayZ Local".',
+      ],
+      [
+        'QUERY_PORT_CFG_COLLISION',
+        { port: 27016, occupiedBy: 'DayZ Local' },
+        'serverDZ.cfg sets steamQueryPort 27016, which server "DayZ Local" already uses. Enter another port.',
+      ],
+      [
+        'QUERY_PORT_CFG_NOT_DISTINCT',
+        { port: 2302 },
+        "serverDZ.cfg sets steamQueryPort 2302, which is this server's game or RCON port. Enter another port.",
+      ],
+      [
+        'QUERY_PORT_CFG_IN_USE',
+        { name: 'DayZ Local', status: 'running' },
+        'Server "DayZ Local" is running from this folder and shares its serverDZ.cfg. Stop it, or leave this field empty.',
+      ],
+    ])('shows %s at the field with no error toast', async (code, params, message) => {
+      vi.mocked(apiClient.servers.create).mockRejectedValueOnce(conflict(code, params));
+      renderModal();
+      type(screen.getByLabelText(/Server Name/i), 'Second');
+
+      create();
+
+      await waitFor(() => expect(screen.getByText(message)).toBeInTheDocument());
+      expect(showToast.error).not.toHaveBeenCalled();
+      expect(mockOnClose).not.toHaveBeenCalled();
+    });
+
+    it('fills the field from the folder only after the path is left, without sending it', async () => {
+      pendingCreate();
+      diskPorts({ 'D:\\Two': 27022 });
+      renderModal();
+      type(screen.getByLabelText(/Server Name/i), 'Test');
+      await waitFor(() => expect(apiClient.servers.readDiskQueryPort).toHaveBeenCalledTimes(1));
+
+      type(pathField(), 'D:\\T');
+      type(pathField(), 'D:\\Two');
+      expect(apiClient.servers.readDiskQueryPort).toHaveBeenCalledTimes(1);
+
+      fireEvent.blur(pathField());
+      await waitFor(() => expect(portField()).toHaveValue(27022));
+      expect(apiClient.servers.readDiskQueryPort).toHaveBeenLastCalledWith({
+        installPath: 'D:\\Two',
+      });
+
+      create();
+      expect(await sentQueryPort()).toBeUndefined();
+    });
+
+    it('updates an auto-filled value for another folder and clears it when there is none', async () => {
+      diskPorts({ 'D:\\One': 27021, 'D:\\Two': 27022 });
+      renderModal();
+
+      enterPath('D:\\One');
+      await waitFor(() => expect(portField()).toHaveValue(27021));
+      enterPath('D:\\Two');
+      await waitFor(() => expect(portField()).toHaveValue(27022));
+      enterPath('D:\\None');
+      await waitFor(() => expect(portField()).toHaveValue(null));
+    });
+
+    it('drops the auto-filled value while the path is being changed', async () => {
+      diskPorts({ 'D:\\One': 27021 });
+      renderModal();
+      enterPath('D:\\One');
+      await waitFor(() => expect(portField()).toHaveValue(27021));
+
+      type(pathField(), 'D:\\Oth');
+
+      expect(portField()).toHaveValue(null);
+    });
+
+    it('never overwrites a typed value', async () => {
+      diskPorts({ 'D:\\One': 27021 });
+      renderModal();
+      type(portField(), '27099');
+
+      enterPath('D:\\One');
+
+      await waitFor(() =>
+        expect(apiClient.servers.readDiskQueryPort).toHaveBeenCalledWith({
+          installPath: 'D:\\One',
+        }),
+      );
+      await act(async () => {});
+      expect(portField()).toHaveValue(27099);
+    });
+
+    it('refills an emptied field for another folder', async () => {
+      diskPorts({ 'D:\\One': 27021 });
+      renderModal();
+      type(portField(), '27099');
+      type(portField(), '');
+
+      enterPath('D:\\One');
+
+      await waitFor(() => expect(portField()).toHaveValue(27021));
+    });
+
+    it('clears a server error on the field when the folder changes', async () => {
+      vi.mocked(apiClient.servers.create).mockRejectedValueOnce(
+        conflict('QUERY_PORT_CFG_NOT_DISTINCT', { port: 2302 }),
+      );
+      renderModal();
+      type(screen.getByLabelText(/Server Name/i), 'Test');
+      create();
+      await waitFor(() => expect(portField()).toHaveAttribute('aria-invalid', 'true'));
+
+      type(pathField(), 'D:\\Other');
+
+      expect(screen.queryByText(/serverDZ\.cfg sets steamQueryPort/)).not.toBeInTheDocument();
+    });
+
+    it('does not look up a blank path', async () => {
+      renderModal();
+      await waitFor(() => expect(apiClient.servers.readDiskQueryPort).toHaveBeenCalledTimes(1));
+
+      enterPath('   ');
+      await act(async () => {});
+
+      expect(apiClient.servers.readDiskQueryPort).toHaveBeenCalledTimes(1);
+      expect(portField()).toHaveValue(null);
+    });
+
+    it('stays empty with no toast when the lookup is refused', async () => {
+      const notify = vi.fn();
+      queryClient = new QueryClient({
+        queryCache: new QueryCache({ onError: createQueryErrorHandler({ notify }).onQueryError }),
+      });
+      vi.mocked(apiClient.servers.readDiskQueryPort).mockRejectedValue(
+        new ApiError('Bad path', 400, {
+          statusCode: 400,
+          error: 'Bad Request',
+          errorCode: 'VALIDATION_FAILED',
+          message: 'Bad path',
+        }),
+      );
+      renderModal();
+
+      enterPath('relative');
+
+      await waitFor(() =>
+        expect(
+          queryClient.getQueryCache().find({
+            queryKey: ['servers', 'disk-query-port', 'relative'],
+          })?.state.status,
+        ).toBe('error'),
+      );
+      expect(portField()).toHaveValue(null);
+      expect(notify).not.toHaveBeenCalled();
+      expect(showToast.error).not.toHaveBeenCalled();
+    });
   });
 
   it('keeps Create Server enabled, focuses the first invalid field on submit, and re-validates live (DSM-00137)', () => {
