@@ -54,6 +54,31 @@ describe('LogAlertsPanel (Tier 3)', () => {
     ).toBeInTheDocument();
   });
 
+  it('labels a mission load failure alert', async () => {
+    vi.spyOn(apiClient.servers, 'getLogAlerts').mockResolvedValue({
+      alerts: [
+        {
+          id: 'alert-2',
+          serverId: sampleServer.id,
+          serverName: sampleServer.name,
+          kind: 'script',
+          file: 'script_2026-11-17.log',
+          alertKind: 'diagnostic',
+          severity: 'error',
+          diagnosticCode: 'mission_load_failed',
+          message: "Can't compile mission init script'!",
+          searchHint: "Can't compile mission init script",
+          count: 1,
+          at: '2026-11-17T12:00:00.000Z',
+        },
+      ],
+    });
+
+    renderPanel();
+
+    expect(await screen.findByText('The mission failed to load')).toBeInTheDocument();
+  });
+
   it('renders alerts, navigates to the exact log file on Inspect, and clears alerts', async () => {
     vi.spyOn(apiClient.servers, 'getLogAlerts').mockResolvedValue({
       alerts: [

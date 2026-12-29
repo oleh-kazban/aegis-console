@@ -51,6 +51,14 @@ describe('applyServerLogAlert (Tier 3)', () => {
     );
   });
 
+  it('names a mission load failure in the bell notification title', () => {
+    applyServerLogAlert(queryClient, { ...sampleAlert, diagnosticCode: 'mission_load_failed' });
+
+    expect(notifyBackground).toHaveBeenCalledWith(
+      expect.objectContaining({ title: expect.stringContaining('The mission failed to load') }),
+    );
+  });
+
   it('ignores malformed payloads without modifying cache or notifications', () => {
     applyServerLogAlert(queryClient, { bad: true });
 

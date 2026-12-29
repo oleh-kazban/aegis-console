@@ -162,6 +162,7 @@ export type ServerLogSearchResponseDto = z.infer<typeof serverLogSearchResponseS
 export const LOG_DIAGNOSTIC_CODE_VALUES = [
   'native_crash',
   'script_compile_error',
+  'mission_load_failed',
   'missing_addon',
   'bikey_mismatch',
   'ce_xml_error',

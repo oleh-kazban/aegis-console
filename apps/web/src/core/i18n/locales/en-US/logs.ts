@@ -85,6 +85,7 @@ export const logsEnUS = {
     codes: {
       native_crash: 'Native crash / Access Violation',
       script_compile_error: 'Enforce script compile failure',
+      mission_load_failed: 'The mission failed to load',
       missing_addon: 'Missing mod / addon dependency',
       bikey_mismatch: 'Mod signature (.bikey) mismatch',
       ce_xml_error: 'Central Economy XML error',

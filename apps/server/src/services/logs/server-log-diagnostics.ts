@@ -13,6 +13,10 @@ const regexMatcher =
   (line: string): string | null =>
     pattern.exec(line)?.[0] ?? null;
 
+// Anchored to the engine's own prefixes, so a chat line quoting the message does not match.
+const MISSION_LOAD_FAILURE =
+  /^\s*(?:\d[\d:.]*\s+)?(?:SCRIPT\s+\(E\):\s*)?(Can't compile mission init script|Mission script has no main function)/i;
+
 const CE_XML_SUBJECT = /\b(?:Central Economy|types\.xml|events\.xml|spawnabletypes\.xml)\b/i;
 const CE_XML_FAULT = /\b(?:error|failed|invalid|parse)\b/i;
 
@@ -28,6 +32,11 @@ export const DIAGNOSTIC_RULES: readonly DiagnosticRule[] = [
     code: 'script_compile_error',
     severity: 'error',
     match: regexMatcher(/Can't compile\s+"[^"]+"\s+script module/i),
+  },
+  {
+    code: 'mission_load_failed',
+    severity: 'error',
+    match: line => MISSION_LOAD_FAILURE.exec(line)?.[1] ?? null,
   },
   {
     code: 'missing_addon',
