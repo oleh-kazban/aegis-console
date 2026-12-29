@@ -16,7 +16,7 @@ import { CustomToast } from '../toast/CustomToast';
 
 import { defaultMessages, UiMessagesProvider, useUiMessages } from './index';
 
-// R-BLK-10 (docs/product/ui-foundations.md, part C).
+// R-BLK-10 (docs-internal/product/ui-foundations.md, part C).
 // Contract assumed here (the developer follows it):
 // - libs/ui/src/messages/index.ts exports defaultMessages, UiMessagesProvider, useUiMessages.
 // - Messages are nested by component: defaultMessages.<component>.<key>.
@@ -289,7 +289,7 @@ describe('components read the provider', () => {
   });
 });
 
-// R-STR-2 (docs/product/translations.md): the English kit default uses the singular for one.
+// R-STR-2 (docs-internal/product/translations.md): the English kit default uses the singular for one.
 describe('table.columnsHidden default', () => {
   it('says "1 column hidden" for one column', () => {
     expect(defaultMessages.table.columnsHidden({ count: 1 })).toBe('1 column hidden');
@@ -300,7 +300,7 @@ describe('table.columnsHidden default', () => {
   });
 });
 
-// R-LNG-6 (docs/product/translations.md): texts that were hard-coded now come from the dictionary.
+// R-LNG-6 (docs-internal/product/translations.md): texts that were hard-coded now come from the dictionary.
 describe('components read the new kit messages', () => {
   it('Pagination page status', () => {
     render(<Pagination page={2} totalPages={5} onPageChange={vi.fn()} />, {
@@ -361,7 +361,7 @@ describe('components read the new kit messages', () => {
   });
 });
 
-// R-STR-2 (docs/product/translations.md): count messages use the singular for one.
+// R-STR-2 (docs-internal/product/translations.md): count messages use the singular for one.
 describe('tagInput.maxTags default', () => {
   it('says "Maximum 1 tag allowed" for one tag', () => {
     expect(defaultMessages.tagInput.maxTags({ count: 1 })).toBe('Maximum 1 tag allowed');

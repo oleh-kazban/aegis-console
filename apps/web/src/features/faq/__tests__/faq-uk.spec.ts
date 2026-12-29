@@ -3,7 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
-// R-UK-1 (docs/product/translations.md): the FAQ has a Ukrainian copy, faq.uk-UA.md at the
+// R-UK-1 (docs-internal/product/translations.md): the FAQ has a Ukrainian copy, faq.uk-UA.md at the
 // repository root, with the same sections as the English one. `pnpm docs:sync` copies it to
 // /assets/content/uk-UA/faq.md, where useStaticDoc reads it.
 

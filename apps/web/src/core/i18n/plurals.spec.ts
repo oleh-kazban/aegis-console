@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { restoreEnglish, switchToUkrainianTestBundle } from './__fixtures__/uk-test-bundle';
 import { enUSTranslations, i18n } from './index';
 
-// R-STR-2 (docs/product/translations.md): counts use plural-aware keys.
+// R-STR-2 (docs-internal/product/translations.md): counts use plural-aware keys.
 
 afterEach(async () => {
   await restoreEnglish();

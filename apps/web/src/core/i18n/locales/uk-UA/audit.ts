@@ -1,4 +1,4 @@
-// Ukrainian strings for the audit log. Terms: docs/product/translations.md section 5.
+// Ukrainian strings for the audit log. Terms: docs-internal/product/translations.md section 5.
 import type { AuditAction } from '@aegis/api-contracts';
 
 const actions: Record<AuditAction, string> = {

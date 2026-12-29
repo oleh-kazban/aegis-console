@@ -16,7 +16,7 @@ import {
 } from './__fixtures__/client-routes';
 import { buildApp } from './app';
 
-// R-GRD-6, TD-11 (docs/product/guardrails.md): every method and path the API client calls must be
+// R-GRD-6, TD-11 (docs-internal/product/guardrails.md): every method and path the API client calls must be
 // a route the Fastify server registers. The client side is recorded by running every
 // create*Endpoint factory against a fake HttpClient; the server side is recorded by an onRoute
 // hook while the real app (with its real prefixes) starts. Path params on both sides become

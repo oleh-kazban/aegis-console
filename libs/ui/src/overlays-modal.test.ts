@@ -6,7 +6,7 @@ import keyframesCss from './styles/keyframes.css?raw';
 import themeCss from './styles/theme.css?raw';
 import themesCss from './styles/themes.css?raw';
 
-// Source scans for R-MOD-1 and R-MOD-3 to R-MOD-11 (docs/product/overlays-and-modals.md, part A).
+// Source scans for R-MOD-1 and R-MOD-3 to R-MOD-11 (docs-internal/product/overlays-and-modals.md, part A).
 // Sources are read with import.meta.glob (libs/ui must not import node:fs).
 // File paths and names below are the contract the implementation follows.
 

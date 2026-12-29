@@ -1,4 +1,4 @@
-// Ukrainian strings for the operators area. Terms: docs/product/translations.md section 5.
+// Ukrainian strings for the operators area. Terms: docs-internal/product/translations.md section 5.
 export const operatorsUkUA = {
   view: {
     title: 'Оператори консолі',

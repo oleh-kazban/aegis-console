@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { LANGUAGE_STORAGE_KEY } from './language';
 
-// R-LNG-2, R-LNG-5 (docs/product/translations.md): the language picked when the app loads.
+// R-LNG-2, R-LNG-5 (docs-internal/product/translations.md): the language picked when the app loads.
 // Loads a fresh copy of the i18n module on a fresh i18next instance, so the module-load path
 // runs inside the test (i18next is an external dependency that vi.resetModules does not reload).
 

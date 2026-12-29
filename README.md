@@ -22,6 +22,11 @@ Running a DayZ server usually means juggling batch scripts, editing large config
 - [Aegis Pro](#aegis-pro)
 - [Documentation](#documentation)
 - [How it works](#how-it-works)
+- [Run Aegis](#run-aegis)
+- [Configuration](#configuration)
+- [Windows service](#windows-service)
+- [Upgrade and roll back](#upgrade-and-roll-back)
+- [Reset a password](#reset-a-password)
 - [Technical Stack](#technical-stack)
 - [Getting started (development)](#getting-started-development)
 - [Workspace Commands](#workspace-commands)
@@ -36,23 +41,23 @@ The screenshots come from the running console with demo data, in the default lig
 
 Password sign-in with short-lived tokens, a profile page and password change.
 
-![The sign-in page](docs/screenshots/sign-in.jpg)
+![The sign-in page](screenshots/sign-in.jpg)
 
 Your profile lists your active sessions, and you can revoke any of them.
 
-![The profile page with password change and the list of active sessions](docs/screenshots/sessions.jpg)
+![The profile page with password change and the list of active sessions](screenshots/sessions.jpg)
 
 ### Servers
 
 Register a server, set its ports and BattlEye RCON, check its paths on disk, and pick the active server.
 
-![The Server Settings page with general information, network settings and file paths](docs/screenshots/server-settings.jpg)
+![The Server Settings page with general information, network settings and file paths](screenshots/server-settings.jpg)
 
 ### Server lifecycle and safe shutdown
 
 Start, stop, restart and force-stop the server from the browser, with live status. A stop asks the game to shut down through BattlEye RCON (`#shutdown`) so it can save its world, and only kills the process if it does not exit in time. You can also schedule a delayed stop or restart. If Aegis restarts, a running game server keeps running and Aegis finds it again.
 
-![The Maintenance page with a running server and its lifecycle controls](docs/screenshots/server-lifecycle.jpg)
+![The Maintenance page with a running server and its lifecycle controls](screenshots/server-lifecycle.jpg)
 
 You can also set daily restart times, with countdown warnings sent to players over RCON.
 
@@ -64,49 +69,49 @@ One table of connected and previously seen players, with search and filters. Kic
 
 Read the RPT, ADM, script and crash logs in the browser. Search a whole file, with regular expressions if you need them, filter by warnings and errors, see repeated issues grouped, view admin log lines as structured events, and download a file or an incident report.
 
-![The Server logs page showing an ADM log with connects, chat, hits and a kill](docs/screenshots/server-logs.jpg)
+![The Server logs page showing an ADM log with connects, chat, hits and a kill](screenshots/server-logs.jpg)
 
 ### Log rotation and archiving
 
 Old logs are packed into daily `.zip` archives and excess crash dumps are removed, on demand or automatically after a server stop and once a day. A dry run shows what will happen before anything is deleted. Archives can be downloaded, restored into `profiles/` or deleted. Automatic cleanup is off until you enable it.
 
-![The log rotation card with storage totals, the retention policy, a dry-run preview and the list of archives](docs/screenshots/log-rotation.jpg)
+![The log rotation card with storage totals, the retention policy, a dry-run preview and the list of archives](screenshots/log-rotation.jpg)
 
 ### `serverDZ.cfg` editor
 
 Syntax and value checks while you type, a lock so two operators do not edit at once, atomic saves with a backup, and a history of revisions you can restore.
 
-![The serverDZ.cfg editor with a live check error on maxPlayers](docs/screenshots/serverdz-editor.jpg)
+![The serverDZ.cfg editor with a live check error on maxPlayers](screenshots/serverdz-editor.jpg)
 
 ### Launch command
 
 A preview of the exact command that starts your server, built from your options and mod list. There is no free-text argument field, so a typo cannot add an unsafe argument.
 
-![The engine launch parameters and the compiled launch command](docs/screenshots/launch-command.jpg)
+![The engine launch parameters and the compiled launch command](screenshots/launch-command.jpg)
 
 ### Mods
 
 Add Workshop and local mods, set their load order, search and look up Workshop items and collections, check for updates, and import or export a launcher preset.
 
-![The Mods page with the mod list, load order, sync status and launch flags](docs/screenshots/mods.jpg)
+![The Mods page with the mod list, load order, sync status and launch flags](screenshots/mods.jpg)
 
 ### Steam
 
 Store SteamCMD settings and credentials (encrypted), sign in with Steam Guard, and run a diagnostics check.
 
-![The SteamCMD diagnostics dialog with the check results](docs/screenshots/steam-diagnostics.jpg)
+![The SteamCMD diagnostics dialog with the check results](screenshots/steam-diagnostics.jpg)
 
 ### In-app help
 
 An operator cheatsheet and the release history, available on every page.
 
-![The help window with the operator cheatsheet](docs/screenshots/help.jpg)
+![The help window with the operator cheatsheet](screenshots/help.jpg)
 
 ### Languages
 
 English and Ukrainian. Each operator picks a language in their profile; until then the console follows the browser language.
 
-![The Maintenance page in Ukrainian](docs/screenshots/ukrainian.jpg)
+![The Maintenance page in Ukrainian](screenshots/ukrainian.jpg)
 
 ## Themes
 
@@ -118,8 +123,8 @@ Aegis supports multiple themes, and each operator picks one in their profile. Th
     <th width="50%">Namalsk Night</th>
   </tr>
   <tr>
-    <td><img src="docs/screenshots/mods.jpg" alt="The Mods page in the light Namalsk Day theme"></td>
-    <td><img src="docs/screenshots/mods-dark.jpg" alt="The Mods page in the dark Namalsk Night theme"></td>
+    <td><img src="screenshots/mods.jpg" alt="The Mods page in the light Namalsk Day theme"></td>
+    <td><img src="screenshots/mods-dark.jpg" alt="The Mods page in the dark Namalsk Night theme"></td>
   </tr>
 </table>
 
@@ -140,11 +145,11 @@ The console adapts to the width of the window. Here is the Mods page at four siz
 
 ### Wide (1920 px)
 
-![The Mods page on a wide screen, with the sidebar and all columns visible](docs/screenshots/size-wide.jpg)
+![The Mods page on a wide screen, with the sidebar and all columns visible](screenshots/size-wide.jpg)
 
 ### Narrow (1024 px)
 
-![The Mods page in a narrow window, with the sidebar and wrapped toolbar buttons](docs/screenshots/size-narrow.jpg)
+![The Mods page in a narrow window, with the sidebar and wrapped toolbar buttons](screenshots/size-narrow.jpg)
 
 ### Tablet (768 px) and mobile (390 px)
 
@@ -156,8 +161,8 @@ Below 1024 px the sidebar moves into a menu.
     <th>Mobile</th>
   </tr>
   <tr>
-    <td valign="top"><img src="docs/screenshots/size-tablet.jpg" alt="The Mods page at tablet width" width="520"></td>
-    <td valign="top"><img src="docs/screenshots/size-mobile.jpg" alt="The Mods page at phone width" width="264"></td>
+    <td valign="top"><img src="screenshots/size-tablet.jpg" alt="The Mods page at tablet width" width="520"></td>
+    <td valign="top"><img src="screenshots/size-mobile.jpg" alt="The Mods page at phone width" width="264"></td>
   </tr>
 </table>
 
@@ -165,15 +170,15 @@ Below 1024 px the sidebar moves into a menu.
 
 These are planned. Some pages exist in the console as placeholders.
 
-- Restore of a server from a backup, backup download and server wipe
-- Downloadable releases, installers, a Linux (systemd) service, and in-app updates. You can [build a self-contained package](docs/engineering/getting-started.md#package-install-run-stop-variables) for Windows or Linux yourself. The Windows package can [run as a service](docs/engineering/getting-started.md#windows-service)
+- Backup download
+- Downloadable releases, installers, a Linux (systemd) service, and in-app updates. You can [build a self-contained package](#run-aegis) for Windows or Linux yourself. The Windows package can [run as a service](#windows-service)
 - More languages (Polish, German, Italian and French)
 
-The full list, with status, is the [feature map](docs/product/feature-map.md). Finished work is listed in the [release history](history.md).
+Finished work is listed in the [release history](history.md).
 
 ## Modules
 
-A module adds menu items, pages and API routes at build time. An administrator can switch an installed module on or off for each server. See [modularity](docs/product/modularity.md).
+A module adds menu items, pages and API routes at build time. An administrator can switch an installed module on or off for each server. Modules are compiled into the build. A build from source contains the modules listed in `modules/build-list.json` and in the list that `AEGIS_MODULES_FILE` names. A list is a JSON array of module ids, or `{ "edition": "Lab", "modules": [...] }`. Each id is a folder in `modules/` or in the git-ignored `modules-external/`. `modules/fixture/` is an example.
 
 ## Aegis Pro
 
@@ -188,13 +193,13 @@ Aegis Pro is Aegis CE plus the modules below. Their code is not part of this rep
 
 See where your players are and where they fought, on the terrain of your own server, with the mission's world events and player spawn points as overlays you can switch. Search for a player, measure a distance, or copy the coordinates under the cursor.
 
-![The tactical map of Chernarus with named player positions, a 1 km grid and the player list](docs/screenshots/tactical-map.jpg)
+![The tactical map of Chernarus with named player positions, a 1 km grid and the player list](screenshots/tactical-map.jpg)
 
 ### Loot heatmap
 
 Check your loot economy before your players do. Search for an item to see the buildings where it can spawn, narrow the map by category and usage, list the items that never spawn, and lay the gas zones on top.
 
-![The loot heatmap of Chernarus showing the spawn places of the AKM, with the item finder and filters](docs/screenshots/loot-heatmap.jpg)
+![The loot heatmap of Chernarus showing the spawn places of the AKM, with the item finder and filters](screenshots/loot-heatmap.jpg)
 
 ### Companion tools
 
@@ -210,7 +215,6 @@ Optional standalone repositories that extend Aegis Console without bundling copy
 - **[Operator cheatsheet and FAQ](faq.md):** default ports, why a graceful shutdown matters, how mod signature keys work, and what to back up. Also [in Ukrainian](faq.uk-UA.md).
 - **[Release history](history.md):** completed work, generated from the backlog.
 - **In-app help:** press <kbd>Shift + ?</kbd> anywhere in the console, or use the help icon in the header.
-- **[Project documentation](docs/README.md):** architecture, conventions and the product plan, for people who work on Aegis.
 
 ---
 
@@ -253,6 +257,176 @@ Aegis is a standalone, self-hosted application that runs on the same machine (or
 
 ---
 
+## Run Aegis
+
+Aegis runs from a package: one folder that needs no Node.js, pnpm or source checkout. Packages exist for Windows x64 and x86_64 Linux with glibc (Ubuntu 22.04 or later). Other distributions, Alpine and a clean Windows without the Visual C++ runtime are not verified.
+
+1. **Build.** No release publishes packages yet. On a source checkout with the [prerequisites](#prerequisites), stop `pnpm start` and run `pnpm build:package` on the operating system you want the package for. It prints the folder under `release/`.
+2. **Install.** Copy the folder to where Aegis should live, outside `release/`. On Linux keep the file modes (`cp -a`). Restrict the folder to the account that runs Aegis: it holds `manager-data/` with keys and the database.
+3. **Start** from a terminal in the package folder: `./bin/aegis.sh` on Linux, `.\bin\aegis.cmd` on Windows.
+4. **Sign in** at `http://localhost:5000`. The first start writes the username and password of a temporary setup account to `manager-data/setup-credentials.txt`. They last 60 minutes; restart Aegis for new ones. You then create the root account.
+
+**Stop** with Ctrl+C, or with `SIGTERM` on Linux. A DayZ server that Aegis started keeps running.
+
+Aegis listens on `0.0.0.0` by default: put [HTTPS](#https) in front of it.
+
+To run a source checkout in production instead, run `pnpm build`, set `NODE_ENV=production` and run `node dist/apps/server/main.js`. The built server reads no `.env` file.
+
+---
+
+## Configuration
+
+A package reads `aegis.conf` and the environment. A source checkout reads the environment (the development commands also read `.env.local`). Aegis refuses to start on an invalid value.
+
+| Variable                           | Default                                       | Purpose                                                                                |
+| :--------------------------------- | :-------------------------------------------- | :------------------------------------------------------------------------------------- |
+| `PORT`                             | `5000`                                        | Backend port                                                                           |
+| `HOST`                             | `0.0.0.0`                                     | Bind address                                                                           |
+| `NODE_ENV`                         | `development`                                 | `development`, `production` or `test`. A package is always `production`                |
+| `CORS_ORIGIN`                      | `http://localhost:4200,http://127.0.0.1:4200` | Allowed browser origins, comma-separated                                               |
+| `LOG_LEVEL`                        | `info`                                        | Log level                                                                              |
+| `SESSION_SECRET`                   | none                                          | At least 32 characters. Empty: Aegis keeps a key in `manager-data/.session.key`        |
+| `DSM_DATA_DIR`                     | `manager-data`                                | Data folder: database, keys, setup file and backups                                    |
+| `DSM_WEB_DIR`                      | none                                          | Folder of the built web app, if it is not next to the server build                     |
+| `TRUST_PROXY`                      | off                                           | Reverse proxy to trust: an address or CIDR list, or `true` (trusts every hop)          |
+| `DSM_SERVER_READY_POLL_MS`         | `2000`                                        | Pause between readiness checks of a starting server                                    |
+| `DSM_SERVER_POLL_INTERVAL_MS`      | `5000`                                        | Liveness poll of supervised processes                                                  |
+| `DSM_SERVER_STOP_TIMEOUT_MS`       | `60000`                                       | Time to wait for a graceful stop before force-killing                                  |
+| `STEAM_VAULT_KEY`, `DSM_VAULT_KEY` | none                                          | Key for encrypted secrets. Without one, Aegis keeps a key in `manager-data/.vault.key` |
+| `VITE_API_URL`                     | empty                                         | Development only: API origin of the web app                                            |
+| `AEGIS_MODULES_FILE`               | none                                          | Build and check commands only: extra [module](#modules) list. Set it in the shell      |
+
+### Settings file
+
+`aegis.conf` in the package folder holds settings for every start: the service, a console start and the `aegis` commands. The package ships without it, so create it.
+
+```text
+# One KEY=value per line.
+PORT=8080
+DSM_DATA_DIR=D:\Aegis data
+```
+
+- It takes the variables of the table above, except `NODE_ENV`, `VITE_API_URL` and `AEGIS_MODULES_FILE`. Any other key stops the start.
+- A value is taken as written: no quotes, no trailing comment, no `%VAR%`.
+- A non-empty environment variable overrides the file, also a machine-wide one for the service.
+- A relative folder in the file resolves against the package folder.
+- The file may hold vault keys. Protect it like the database.
+
+### HTTPS
+
+Aegis serves plain HTTP and does not manage certificates. Put a reverse proxy in front of it. [Caddy](https://caddyserver.com/docs/) is the tested one; nginx and Traefik are untested. With Caddy on the same machine, set `HOST=127.0.0.1` and `TRUST_PROXY=127.0.0.1` and use this `Caddyfile` with your host name:
+
+```text
+{
+	log default {
+		format filter {
+			request>uri query {
+				replace ticket REDACTED
+			}
+		}
+	}
+}
+
+aegis.home.arpa {
+	tls internal
+	reverse_proxy 127.0.0.1:5000
+}
+```
+
+- Keep the global `log` block: without it, Caddy can write one-time sign-in tickets of the event streams into its log. Leave access logs off.
+- `tls internal` is for a LAN name. Each device must resolve the name and trust Caddy's root certificate (`pki/authorities/local/root.crt` in Caddy's data folder). Never copy the `.key` files. For a public domain (untested), remove the line and open ports 80 and 443 to the internet.
+- Allow ports 80 and 443 in the firewall, and no inbound rule for port 5000.
+- A proxy on another machine sends passwords and tokens to Aegis as plain HTTP. Use that only on a trusted network, allow port 5000 from the proxy only, remove every other allow rule that covers port 5000 (such as the `node.exe` program rule that Windows creates from its listen prompt), and set `HOST` and `TRUST_PROXY` to match.
+
+---
+
+## Windows service
+
+The Windows package can run as a service that starts with Windows, with nobody signed in. Linux has no service yet. The service is named `Aegis` and runs as **LocalSystem**.
+
+### Before you install
+
+- **DayZ, its mods and SteamCMD then run with full rights on the machine.** A normal user who can write to their folders can gain those rights, and so can an Aegis admin, who chooses the server paths. Protect those folders, and give Aegis accounts only to people you trust with the machine.
+- Unpack a fresh package into a folder whose parent folders only administrators can change. The same applies to the parents of a `DSM_DATA_DIR` outside the package: whoever can rename one can run programs as SYSTEM.
+- Give the data folder to Aegis alone: install rewrites the rights of everything in it. It must not contain the package folder.
+- Install does not protect a `DSM_WEB_DIR` outside the package.
+- The package and data folders must hold no links or junctions.
+- Put every setting that your shell holds, such as `STEAM_VAULT_KEY`, into `aegis.conf`. Without the same vault key, stored secrets cannot be read.
+
+### Install and remove
+
+In an administrator shell in the package folder:
+
+```bat
+.\bin\aegis.cmd service install
+.\bin\aegis.cmd service uninstall
+```
+
+Install makes Administrators the owner of the package and data folders and leaves access to Administrators and SYSTEM only. Normal users lose read access too. It can take minutes. If the port is in use or Aegis does not answer within 60 seconds, the service stays registered but stopped: fix the cause named in the logs and run `Start-Service Aegis`.
+
+Uninstall stops Aegis and removes the service. Data, settings, logs and folder rights stay. If the package folder is gone, run `sc.exe delete Aegis`.
+
+### Run it
+
+Use `Start-Service`, `Stop-Service`, `Restart-Service` and `Get-Service Aegis` in an administrator PowerShell. Stopping or uninstalling the service leaves DayZ servers running. After a crash of Aegis, Windows starts it again in 10 seconds. After a computer restart, DayZ servers are not started again.
+
+- **A stop right after a crash does not stick.** The restart is already scheduled. Check `Get-Service Aegis` a few seconds later and stop it again.
+- **Do not run a console Aegis beside the service.** With the port taken, Windows restarts the service without limit until the port is free or you stop the service.
+- **Shut down is not a restart.** With Fast Startup, Windows "Shut down" does not end services: the service and DayZ servers resume at power-on. Only "Restart" gives a fresh boot.
+- Logs are in `logs\` in the package folder.
+- A console start and `reset-password` now need an administrator shell.
+- The DayZ console window is not visible, and a server that ends by itself has no exit code.
+- A service sees no mapped drives and not your user profile, so set paths by hand. You may have to sign in to Steam again.
+- A service shows no firewall prompt. Add inbound rules for the Aegis port and the DayZ ports yourself.
+
+---
+
+## Upgrade and roll back
+
+**Upgrade a package**
+
+1. Stop Aegis (`Stop-Service Aegis` for the service). DayZ servers keep running.
+2. Keep the previous package: a rollback needs it, and no release publishes packages.
+3. Delete `bin/` and `app/`, then **copy** `bin/` and `app/` of the new package in their place. Do not overwrite or move: a moved folder keeps its old permissions. Keep `manager-data/`, `aegis.conf`, `logs/` and `service/`.
+4. Start Aegis.
+
+For a source checkout: stop Aegis, check out the new release, run `pnpm install` (and `pnpm build` for production), and start it.
+
+If a release changes the database, the start first copies it to `manager-data/backups/database/before-<id>.sqlite` and prints the path. The copy does not include `.vault.key` and `.session.key`: back these up yourself. If the upgrade of the database fails, the database is unchanged: start the previous release again.
+
+**Move a source install into a package**
+
+1. Stop Aegis, both the source install and the package.
+2. Delete everything inside the package's `manager-data/`. A leftover `database/manager.sqlite-wal` replaces the database you copy in: Aegis then shows the first-time setup, with no error.
+3. Copy the whole content of the source install's data folder into it, including the hidden key files `.vault.key` and `.session.key`. Without `.vault.key`, stored secrets cannot be read.
+4. Put the variables you used before (for example `STEAM_VAULT_KEY`) into `aegis.conf`. A package does not read `.env.local`.
+5. Start the package and sign in with your existing account.
+
+**Roll back**
+
+If the new release printed no database copy, only go back to the previous package or release. Otherwise, you lose everything written after the upgrade, and deleted or disabled accounts, old passwords and old sessions come back. Check the accounts afterwards.
+
+1. Stop Aegis.
+2. In `manager-data/database/`, delete `manager.sqlite`, `manager.sqlite-wal` and `manager.sqlite-shm`.
+3. Copy the `before-*.sqlite` file that the upgrade printed to `manager-data/database/manager.sqlite`.
+4. Put the previous release back, as in the upgrade steps. Releases 0.3.0 and older open a newer database without a warning, so never skip step 3 for them. A previous package from before the Windows service needs `service uninstall` first.
+5. Start Aegis.
+
+---
+
+## Reset a password
+
+To reset a lost password of a `root` or `admin` account, run this in the package folder on the Aegis host, as the account that owns the data folder. If `DSM_DATA_DIR` is set only in the server's shell, set the same value for the command:
+
+```text
+./bin/aegis.sh reset-password <username>       # Linux
+.\bin\aegis.cmd reset-password <username>     # Windows
+```
+
+It prints a temporary password once and ends the sessions of the account. A disabled account stays disabled. A source checkout has no such command.
+
+---
+
 ## Getting started (development)
 
 ### Prerequisites
@@ -285,7 +459,9 @@ Aegis is a standalone, self-hosted application that runs on the same machine (or
 
 4. **Sign in.** On the first start the backend creates a temporary setup account and writes its username and password to `manager-data/setup-credentials.txt`. The server log prints where the file is and when it expires. Sign in with these credentials. Aegis then opens the setup screen, where you choose the username and password of the root account. The setup account is deleted when you finish. If the setup credentials are lost or have expired (they last 60 minutes), restart Aegis to create new ones. There is no default account or password.
 
-Settings, environment variables and Windows notes are in [getting started](docs/engineering/getting-started.md).
+The web dev server proxies `/api` to the backend. To start them separately, use `pnpm start:server` and `pnpm start:web`. Settings are in [Configuration](#configuration); copy `.env.example` to `.env.local` to change them.
+
+On Windows, run `start:web` and `start:server` from a path with an uppercase drive letter (`D:\...`). A lowercase drive breaks sign-in.
 
 ---
 
@@ -333,7 +509,7 @@ dayz-server-manager/
 │   └── rcon/         # BattlEye RCON client over UDP
 ├── modules/          # Core module list and the module test fixture
 ├── scripts/          # Module generator, cleanup and start scripts
-├── docs/             # Project documentation
+├── screenshots/      # Images of this README
 ├── faq.md            # Operator cheatsheet
 ├── faq.uk-UA.md      # Operator cheatsheet in Ukrainian
 ├── history.md        # Release history (generated)

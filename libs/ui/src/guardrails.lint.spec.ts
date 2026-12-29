@@ -2,7 +2,7 @@ import { ESLint } from 'eslint';
 import path from 'node:path';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 
-// R-GRD-1, R-GRD-3, R-GRD-4 (docs/product/guardrails.md): the repo's real eslint.config.js must
+// R-GRD-1, R-GRD-3, R-GRD-4 (docs-internal/product/guardrails.md): the repo's real eslint.config.js must
 // reject the patterns below. Each case lints a fake file at a path inside libs/ui or apps/web, so
 // the file globs of the config are tested too. The rule names are the developer's choice; the
 // cases assert on the message text (it must name the class, prop or attribute).

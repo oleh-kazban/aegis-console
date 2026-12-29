@@ -14,7 +14,7 @@ import { Tag } from '../tag/Tag';
 import { TagSelect } from '../tag-input/TagSelect';
 import { Toggle } from '../toggle/Toggle';
 
-// R-BTN-8 (docs/product/ui-foundations.md, part B): icon actions in the kit are icon-only
+// R-BTN-8 (docs-internal/product/ui-foundations.md, part B): icon actions in the kit are icon-only
 // Buttons with a target of at least 24 px, and Toggle and Checkbox get a 24 px minimum target.
 
 const TAG_OPTIONS = [

@@ -6,7 +6,7 @@ import keyframesCss from './keyframes.css?raw';
 import themeCss from './theme.css?raw';
 import themesCss from './themes.css?raw';
 
-// Source-text checks for R-TOK-1..7 (docs/product/ui-foundations.md, part A).
+// Source-text checks for R-TOK-1..7 (docs-internal/product/ui-foundations.md, part A).
 // Sources are read with import.meta.glob (libs/ui must not import node:fs).
 // Token names below are the contract the implementation must use.
 

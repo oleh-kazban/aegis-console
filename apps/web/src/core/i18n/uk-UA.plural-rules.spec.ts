@@ -4,7 +4,7 @@ import { restoreEnglish } from './__fixtures__/uk-test-bundle';
 import { ukUATranslations } from './locales/uk-UA';
 import { i18n } from './index';
 
-// R-UK-1 (docs/product/translations.md): the real uk-UA dictionary picks the Ukrainian plural
+// R-UK-1 (docs-internal/product/translations.md): the real uk-UA dictionary picks the Ukrainian plural
 // form for a count. Expected texts come from the dictionary, so the test does not pin wording.
 
 /** The uk-UA string at a dotted path, or undefined. The uk-UA type has no _few/_many keys. */

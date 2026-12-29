@@ -1,4 +1,4 @@
-// Ukrainian success toasts (R13 part C). Terms: docs/product/translations.md section 5.
+// Ukrainian success toasts (R13 part C). Terms: docs-internal/product/translations.md section 5.
 export const notificationsUkUA = {
   CONNECTION_RESTORED: {
     title: 'З’єднання відновлено',

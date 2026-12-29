@@ -106,7 +106,7 @@ describe('readConfigFile (AC-6)', () => {
 
   it('accepts only settings of the Configuration table (NFR-6)', () => {
     const doc = fs.readFileSync(
-      fileURLToPath(new URL('../../../../docs/engineering/getting-started.md', import.meta.url)),
+      fileURLToPath(new URL('../../../../README.md', import.meta.url)),
       'utf8',
     );
     const table = doc.split('## Configuration')[1]?.split('###')[0] ?? '';

@@ -1,5 +1,5 @@
 // Ukrainian field errors, client errors and server states (R13 part C).
-// Terms: docs/product/translations.md section 5.
+// Terms: docs-internal/product/translations.md section 5.
 export const validationUkUA = {
   REQUIRED: 'Це поле обов’язкове.',
   STRING_TOO_SHORT: 'Мінімальна кількість символів: {{min}}.',

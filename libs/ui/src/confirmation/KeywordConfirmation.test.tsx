@@ -570,7 +570,7 @@ describe('KeywordConfirmation', () => {
     });
   });
 
-  // R-LNG-6 (docs/product/translations.md): kit text comes from the dictionary; a prop still wins.
+  // R-LNG-6 (docs-internal/product/translations.md): kit text comes from the dictionary; a prop still wins.
   describe('messages', () => {
     it('takes the labels, keyword label and hint from the messages provider', () => {
       render(

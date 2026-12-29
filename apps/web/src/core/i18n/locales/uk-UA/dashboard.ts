@@ -1,4 +1,4 @@
-// Ukrainian strings for the dashboard area (R13 part C). Terms: docs/product/translations.md section 5.
+// Ukrainian strings for the dashboard area (R13 part C). Terms: docs-internal/product/translations.md section 5.
 export const dashboardUkUA = {
   title: 'Панель керування',
   welcome: 'З поверненням, <strong>{{name}}</strong>.',

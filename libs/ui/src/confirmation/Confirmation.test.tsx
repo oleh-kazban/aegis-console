@@ -310,7 +310,7 @@ describe('Confirmation', () => {
     expect(handleCancel).not.toHaveBeenCalled();
   });
 
-  // R-LNG-6 (docs/product/translations.md): kit text comes from the dictionary; a prop still wins.
+  // R-LNG-6 (docs-internal/product/translations.md): kit text comes from the dictionary; a prop still wins.
   it('takes the button labels from the messages provider when no prop is passed', () => {
     render(
       <UiMessagesProvider messages={UK_CONFIRMATION}>

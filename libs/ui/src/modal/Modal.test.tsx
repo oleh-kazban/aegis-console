@@ -8,7 +8,7 @@ import { defaultMessages, UiMessagesProvider } from '../messages';
 
 import { Modal } from './Modal';
 
-// R-MOD-1 to R-MOD-6 (docs/product/overlays-and-modals.md, part A).
+// R-MOD-1 to R-MOD-6 (docs-internal/product/overlays-and-modals.md, part A).
 // Contract assumed here (the developer follows it):
 // - <Modal> renders a native <dialog> and calls showModal() when it mounts (guarded by `!open`).
 // - The close button is the first focusable element of the header. The browser's own dialog

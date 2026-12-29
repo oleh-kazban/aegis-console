@@ -334,7 +334,7 @@ describe('TagInput', () => {
   });
 });
 
-// R-CMP-2 (docs/product/ui-controls-and-data-display.md, TD-UI-031)
+// R-CMP-2 (docs-internal/product/ui-controls-and-data-display.md, TD-UI-031)
 const labelledSuggestions = [
   { value: 'hunting', label: 'Hunting' },
   { value: 'police', label: 'Police' },
