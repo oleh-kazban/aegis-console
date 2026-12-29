@@ -4,11 +4,17 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { LaunchCommandDto } from '@aegis/api-contracts';
+import { notifyError } from '@aegis/web/core/notifications/notify';
 
 import { CompiledCommandPanel } from './CompiledCommandPanel';
 
 vi.mock('@tanstack/react-router', () => ({
   Link: ({ to, children }: { to: string; children: ReactNode }) => <a href={to}>{children}</a>,
+}));
+
+vi.mock('@aegis/web/core/notifications/notify', async importOriginal => ({
+  ...(await importOriginal<typeof import('@aegis/web/core/notifications/notify')>()),
+  notifyError: vi.fn(),
 }));
 
 const READY: LaunchCommandDto = {
@@ -37,6 +43,7 @@ describe('CompiledCommandPanel', () => {
 
   beforeEach(() => {
     writeText.mockClear();
+    vi.mocked(notifyError).mockClear();
     Object.defineProperty(navigator, 'clipboard', {
       configurable: true,
       value: { writeText },
@@ -78,6 +85,7 @@ describe('CompiledCommandPanel', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Copy' }));
     });
     expect(writeText).toHaveBeenCalledWith(READY.commandLine);
+    expect(notifyError).not.toHaveBeenCalled();
     expect(screen.getByRole('button', { name: 'Copied' })).toBeInTheDocument();
 
     await act(async () => {
@@ -92,6 +100,30 @@ describe('CompiledCommandPanel', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Copy' }));
     });
     unmount();
+  });
+
+  it('shows an error toast and no copied state when the browser has no clipboard', async () => {
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: undefined });
+    render(<CompiledCommandPanel command={READY} isUnsaved={false} />);
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Copy' }));
+    });
+
+    expect(screen.queryByRole('button', { name: 'Copied' })).not.toBeInTheDocument();
+    expect(notifyError).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows the copy-failed toast and no copied state when the clipboard refuses', async () => {
+    writeText.mockRejectedValueOnce(new Error('denied'));
+    render(<CompiledCommandPanel command={READY} isUnsaved={false} />);
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Copy' }));
+    });
+
+    expect(screen.queryByRole('button', { name: 'Copied' })).not.toBeInTheDocument();
+    expect(notifyError).toHaveBeenCalledWith('Could not copy to the clipboard');
   });
 
   it('shows blocking errors instead of a command when not ready', () => {

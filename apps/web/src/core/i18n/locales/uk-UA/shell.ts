@@ -13,9 +13,7 @@ export const shellUkUA = {
     profile: 'Профіль оператора',
     settingsServer: 'Налаштування',
     settingsSteam: 'SteamCMD і Workshop',
-    settingsApp: 'Налаштування застосунку',
     settingsOperators: 'Оператори консолі',
-    settingsAutomation: 'Автоматизація і watchdog',
     settingsBackups: 'Резервні копії',
     settingsModules: 'Модулі',
   },
@@ -160,35 +158,6 @@ export const shellUkUA = {
     goBack: 'Назад',
     pathLabel: 'Шлях',
     hint: 'Якщо ви ввели адресу вручну, перевірте її та спробуйте ще раз.',
-  },
-  placeholder: {
-    badge: 'Заплановано',
-    pages: {
-      logsRpt: {
-        title: 'Журнали RPT сервера',
-        description: 'Журнали рушія в реальному часі: діагностика та дані про геометрію зіткнень.',
-      },
-      logsAdm: {
-        title: 'Журнали адміністрування',
-        description:
-          'Події боїв гравців у реальному часі, відстеження шкоди, підключення та відключення.',
-      },
-      logsScript: {
-        title: 'Журнали скриптового рушія',
-        description:
-          'Вивід скриптів Enforce у реальному часі, трасування виконання модів і необроблені винятки.',
-      },
-      settingsApp: {
-        title: 'Налаштування застосунку Aegis',
-        description:
-          'Порт вебсервера служби, довіра до зворотного проксі, керування WAL бази даних і перемикачі модулів.',
-      },
-      settingsAutomation: {
-        title: 'Автоматизація і watchdog',
-        description:
-          'Заплановані перезапуски за cron з попередженнями гравцям і трирівневі перевірки стану watchdog.',
-      },
-    },
   },
   forms: {
     noChanges: 'Немає змін для збереження',

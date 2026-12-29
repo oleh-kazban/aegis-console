@@ -196,6 +196,26 @@ describe('KpiCard Component', () => {
     expect(sparklines(container)).toHaveLength(1);
   });
 
+  // jsdom has no layout: this pins the rules that let the sparkline shrink and wrap.
+  it('lets the sparkline shrink up to its width and wrap below a long value', () => {
+    const { container } = render(
+      <KpiCard data-testid="kpi">
+        <KpiCard.Body data-testid="body">
+          <KpiCard.Value>12,345</KpiCard.Value>
+          <KpiCard.Sparkline data={[1, 2, 3]} />
+        </KpiCard.Body>
+      </KpiCard>,
+    );
+    const [svg] = sparklines(container);
+
+    expect(screen.getByTestId('body')).toHaveClass('flex-wrap');
+    expect(svg).toHaveClass('grow', 'basis-12', 'min-w-0');
+    expect(svg).not.toHaveClass('shrink-0');
+    expect(svg).toHaveStyle({ maxWidth: '94px' });
+    expect(svg).toHaveAttribute('preserveAspectRatio', 'none');
+    expect(svg?.querySelector('path')).toHaveAttribute('vector-effect', 'non-scaling-stroke');
+  });
+
   it('uses CSS custom property variables for sparkline strokes across trends', () => {
     const { container, rerender } = render(
       <KpiCard label="FPS" value={60} trend="positive" sparkline={[50, 55, 60]} />,

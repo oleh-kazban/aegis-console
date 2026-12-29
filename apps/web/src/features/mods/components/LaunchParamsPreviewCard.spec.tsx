@@ -1,7 +1,14 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { notifyError } from '@aegis/web/core/notifications/notify';
+
 import { LaunchParamsPreviewCard } from './LaunchParamsPreviewCard';
+
+vi.mock('@aegis/web/core/notifications/notify', async importOriginal => ({
+  ...(await importOriginal<typeof import('@aegis/web/core/notifications/notify')>()),
+  notifyError: vi.fn(),
+}));
 
 describe('LaunchParamsPreviewCard', () => {
   const writeTextMock = vi.fn().mockResolvedValue(undefined);
@@ -44,6 +51,56 @@ describe('LaunchParamsPreviewCard', () => {
       expect(writeTextMock).toHaveBeenCalledWith('-mod=@CF;@COT -serverMod=@ServerTools');
       expect(screen.getByRole('button', { name: 'Copied All Flags' })).toBeInTheDocument();
     });
+    expect(notifyError).not.toHaveBeenCalled();
+  });
+
+  it('shows an error toast and no copied state when the browser has no clipboard', async () => {
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: undefined });
+    render(
+      <LaunchParamsPreviewCard
+        launchPreview={{
+          modFlag: '-mod=@CF',
+          serverModFlag: '',
+          combinedArgs: ['-mod=@CF'],
+          missingFolderCount: 0,
+        }}
+      />,
+    );
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Copy' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Copy Combined Flags' }));
+    });
+
+    expect(screen.queryAllByRole('button', { name: /Copied/ })).toEqual([]);
+    expect(notifyError).toHaveBeenCalledTimes(2);
+  });
+
+  it('shows the copy-failed toast and no copied state when the clipboard refuses', async () => {
+    writeTextMock
+      .mockRejectedValueOnce(new Error('denied'))
+      .mockRejectedValueOnce(new Error('denied'));
+    render(
+      <LaunchParamsPreviewCard
+        launchPreview={{
+          modFlag: '-mod=@CF',
+          serverModFlag: '',
+          combinedArgs: ['-mod=@CF'],
+          missingFolderCount: 0,
+        }}
+      />,
+    );
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Copy' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Copy Combined Flags' }));
+    });
+
+    expect(screen.queryAllByRole('button', { name: /Copied/ })).toEqual([]);
+    expect(vi.mocked(notifyError).mock.calls).toEqual([
+      ['Could not copy to the clipboard'],
+      ['Could not copy to the clipboard'],
+    ]);
   });
 
   it('renders empty fallbacks and missing-folder warning notice when missingFolderCount > 0', () => {

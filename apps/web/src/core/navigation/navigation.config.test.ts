@@ -98,7 +98,6 @@ describe('Navigation & Breadcrumb Manifest (ARCH-01 Zero Drift)', () => {
 
   it('correctly classifies appliance routes and navigation scope', () => {
     expect(isApplianceRoute('/settings/steam')).toBe(true);
-    expect(isApplianceRoute('/settings/app')).toBe(true);
     expect(isApplianceRoute('/settings/operators')).toBe(true);
     expect(isApplianceRoute('/audit')).toBe(true);
     expect(isApplianceRoute('/audit/details')).toBe(true);
@@ -181,6 +180,8 @@ describe('Navigation & Breadcrumb Manifest (ARCH-01 Zero Drift)', () => {
     '/economy/types',
     '/economy/cfgspawnabletypes',
     '/settings/discord',
+    '/settings/app',
+    '/settings/automation',
   ])('does not know the removed address %s, so no ?serverId is added to it', path => {
     expect(isKnownRoute(path)).toBe(false);
   });
@@ -201,7 +202,6 @@ describe('Navigation & Breadcrumb Manifest (ARCH-01 Zero Drift)', () => {
     ]);
     expect(paths(APPLIANCE_NAVIGATION_SECTIONS)).toEqual([
       '/settings/steam',
-      '/settings/app',
       '/settings/operators',
       '/audit',
     ]);
@@ -215,6 +215,9 @@ describe('Navigation & Breadcrumb Manifest (ARCH-01 Zero Drift)', () => {
       'shell.nav.economyTypes',
       'shell.nav.economySpawnableTypes',
       'shell.nav.settingsDiscord',
+      'shell.nav.settingsApp',
+      'shell.nav.settingsAutomation',
+      'shell.placeholder',
       'shell.placeholder.pages.audit',
       'shell.placeholder.pages.system',
       'shell.placeholder.pages.economyTypes',

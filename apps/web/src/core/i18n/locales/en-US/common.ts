@@ -14,6 +14,9 @@ export const commonEnUS = {
     back: 'Back',
     copy: 'Copy',
   },
+  errors: {
+    copyFailed: 'Could not copy to the clipboard',
+  },
   states: {
     loading: 'Loading…',
     saving: 'Saving…',

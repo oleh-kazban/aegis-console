@@ -89,7 +89,6 @@ describe('useNavigationContext', () => {
 
       const appliancePaths = [
         '/settings/steam',
-        '/settings/app',
         '/settings/operators',
         '/audit',
         '/settings/steam/details',
@@ -141,7 +140,6 @@ describe('useNavigationContext', () => {
     it('isApplianceRoute identifies appliance routes and subpaths', () => {
       expect(isApplianceRoute('/settings/steam')).toBe(true);
       expect(isApplianceRoute('/settings/steam/subpage')).toBe(true);
-      expect(isApplianceRoute('/settings/app')).toBe(true);
       expect(isApplianceRoute('/settings/operators')).toBe(true);
       expect(isApplianceRoute('/audit')).toBe(true);
 

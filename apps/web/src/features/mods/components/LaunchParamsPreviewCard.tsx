@@ -5,6 +5,7 @@ import { Check, Copy, Terminal } from 'lucide-react';
 
 import type { LaunchParamsPreviewDto } from '@aegis/api-contracts';
 import { Button, Card, Notice } from '@aegis/ui';
+import { notifyError } from '@aegis/web/core/notifications/notify';
 
 export interface LaunchParamsPreviewCardProps {
   launchPreview: LaunchParamsPreviewDto;
@@ -24,7 +25,13 @@ function CopyableFlagRow({
 
   const handleCopy = async () => {
     if (!value) return;
-    await navigator.clipboard?.writeText(value);
+    try {
+      // navigator.clipboard is missing outside a secure context (plain HTTP): that throws too.
+      await navigator.clipboard.writeText(value);
+    } catch {
+      notifyError(t('common.errors.copyFailed'));
+      return;
+    }
     setCopied(true);
     setTimeout(() => setCopied(false), 1800);
   };
@@ -59,7 +66,13 @@ export function LaunchParamsPreviewCard({ launchPreview }: LaunchParamsPreviewCa
 
   const handleCopyCombined = async () => {
     if (!combinedText) return;
-    await navigator.clipboard?.writeText(combinedText);
+    try {
+      // navigator.clipboard is missing outside a secure context (plain HTTP): that throws too.
+      await navigator.clipboard.writeText(combinedText);
+    } catch {
+      notifyError(t('common.errors.copyFailed'));
+      return;
+    }
     setCopiedAll(true);
     setTimeout(() => setCopiedAll(false), 1800);
   };
