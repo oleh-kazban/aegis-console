@@ -4,6 +4,23 @@ This document records all completed product backlog items and operational featur
 
 ---
 
+## [DSM-00434] A mission that fails to compile leaves the server starting with no alert
+
+- **Type**: `Bug`
+- **Priority**: `P1 (High)`
+- **Status**: `DONE`
+- **Dependencies**: `None`
+
+### Summary
+
+When the mission script does not compile, an alert says that the mission failed to load. It shows in the log health card, the notification bell and the Logs diagnostics. The engine reports `Can't compile mission init script` and `Mission script has no main function, player connect will stay disabled!`. The server status does not change.
+
+### Delivered Capabilities
+
+Detection of both messages and the alert.
+
+---
+
 ## [DSM-00433] The serverDZ.cfg editor stays locked after the server stops
 
 - **Type**: `Bug`

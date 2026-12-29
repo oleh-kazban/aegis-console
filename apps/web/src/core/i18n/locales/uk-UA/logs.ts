@@ -95,6 +95,7 @@ export const logsUkUA = {
     codes: {
       native_crash: 'Критичний збій рушія / Access Violation',
       script_compile_error: 'Помилка компіляції скриптів Enforce',
+      mission_load_failed: 'Не вдалося завантажити місію',
       missing_addon: 'Відсутня залежність моду / аддона',
       bikey_mismatch: 'Невідповідність підпису моду (.bikey)',
       ce_xml_error: 'Помилка XML центральної економіки',
