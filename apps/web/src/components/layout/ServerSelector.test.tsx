@@ -1,5 +1,3 @@
-import type { ReactNode } from 'react';
-
 import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -11,14 +9,6 @@ import { ServerSelector } from './ServerSelector';
 vi.mock('@aegis/web/core', async importOriginal => ({
   ...(await importOriginal<typeof import('@aegis/web/core')>()),
   useActiveServer: vi.fn(),
-}));
-
-vi.mock('@tanstack/react-router', () => ({
-  Link: ({ children, to, onClick }: { children: ReactNode; to: string; onClick?: () => void }) => (
-    <a href={to} onClick={onClick}>
-      {children}
-    </a>
-  ),
 }));
 
 describe('ServerSelector', () => {
@@ -78,6 +68,7 @@ describe('ServerSelector', () => {
   ];
 
   const setActiveServerIdMock = vi.fn();
+  const onAddServerMock = vi.fn();
 
   beforeEach(() => {
     vi.clearAllMocks();
@@ -92,7 +83,7 @@ describe('ServerSelector', () => {
   });
 
   it('renders active server name and localized Running status badge', () => {
-    render(<ServerSelector />);
+    render(<ServerSelector onAddServer={onAddServerMock} />);
 
     expect(screen.getByText('DayZ Chernarus')).toBeInTheDocument();
     expect(screen.getByText('Running')).toBeInTheDocument();
@@ -100,7 +91,7 @@ describe('ServerSelector', () => {
   });
 
   it('describes the status to assistive technology without changing the trigger name', () => {
-    render(<ServerSelector />);
+    render(<ServerSelector onAddServer={onAddServerMock} />);
     const trigger = screen.getByRole('button', { name: 'Select DayZ server instance' });
     expect(trigger).toHaveAccessibleDescription('Status: Running.');
   });
@@ -120,7 +111,7 @@ describe('ServerSelector', () => {
       isLoading: false,
       error: null,
     });
-    render(<ServerSelector />);
+    render(<ServerSelector onAddServer={onAddServerMock} />);
 
     const status = screen.getByText('Failed · Crashed (exit 1)');
     const description = `Crashed (exit 1) at ${new Date(at).toLocaleString()}`;
@@ -144,13 +135,13 @@ describe('ServerSelector', () => {
       isLoading: false,
       error: null,
     });
-    render(<ServerSelector />);
+    render(<ServerSelector onAddServer={onAddServerMock} />);
     expect(screen.getByText('Stopped')).toBeInTheDocument();
     expect(screen.queryByText(/·/)).not.toBeInTheDocument();
   });
 
   it('re-renders with the new status when the server list changes (live updates)', () => {
-    const { rerender } = render(<ServerSelector />);
+    const { rerender } = render(<ServerSelector onAddServer={onAddServerMock} />);
     expect(screen.getByText('Running')).toBeInTheDocument();
 
     const stopping: ServerSummaryDto = { ...mockServers[0], status: 'stopping' };
@@ -162,12 +153,12 @@ describe('ServerSelector', () => {
       isLoading: false,
       error: null,
     });
-    rerender(<ServerSelector />);
+    rerender(<ServerSelector onAddServer={onAddServerMock} />);
     expect(screen.getByText('Stopping')).toBeInTheDocument();
   });
 
   it('toggles dropdown popover on trigger click', () => {
-    render(<ServerSelector />);
+    render(<ServerSelector onAddServer={onAddServerMock} />);
 
     const trigger = screen.getByRole('button', { name: /select dayz server instance/i });
     expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
@@ -182,7 +173,7 @@ describe('ServerSelector', () => {
   });
 
   it('selects another server when clicked in the list', () => {
-    render(<ServerSelector />);
+    render(<ServerSelector onAddServer={onAddServerMock} />);
 
     const trigger = screen.getByRole('button', { name: /select dayz server instance/i });
     fireEvent.click(trigger);
@@ -195,7 +186,7 @@ describe('ServerSelector', () => {
   });
 
   it('filters servers by search query when list has > 3 servers', () => {
-    render(<ServerSelector />);
+    render(<ServerSelector onAddServer={onAddServerMock} />);
 
     const trigger = screen.getByRole('button', { name: /select dayz server instance/i });
     fireEvent.click(trigger);
@@ -208,7 +199,7 @@ describe('ServerSelector', () => {
   });
 
   it('closes popover on Escape key', () => {
-    render(<ServerSelector />);
+    render(<ServerSelector onAddServer={onAddServerMock} />);
 
     const trigger = screen.getByRole('button', { name: /select dayz server instance/i });
     fireEvent.click(trigger);
@@ -223,7 +214,7 @@ describe('ServerSelector', () => {
   });
 
   it('closes popover on click outside', () => {
-    render(<ServerSelector />);
+    render(<ServerSelector onAddServer={onAddServerMock} />);
 
     const trigger = screen.getByRole('button', { name: /select dayz server instance/i });
     fireEvent.click(trigger);
@@ -237,8 +228,8 @@ describe('ServerSelector', () => {
     expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
   });
 
-  it('renders Add new server link unconditionally inside the dropdown', () => {
-    render(<ServerSelector />);
+  it('renders the Add new server entry unconditionally inside the dropdown', () => {
+    render(<ServerSelector onAddServer={onAddServerMock} />);
 
     const trigger = screen.getByRole('button', { name: /select dayz server instance/i });
     fireEvent.click(trigger);
@@ -246,20 +237,23 @@ describe('ServerSelector', () => {
     expect(screen.getByText('Add new server')).toBeInTheDocument();
   });
 
-  it('closes popover when Add new server link is clicked', () => {
-    render(<ServerSelector />);
+  it('asks for a new server, closes the dropdown and focuses the trigger', () => {
+    render(<ServerSelector onAddServer={onAddServerMock} />);
 
     const trigger = screen.getByRole('button', { name: /select dayz server instance/i });
     fireEvent.click(trigger);
+    const entry = screen.getByRole('button', { name: 'Add new server' });
+    entry.focus();
+    fireEvent.click(entry);
 
-    const addServerLink = screen.getByText('Add new server');
-    fireEvent.click(addServerLink);
-
+    expect(onAddServerMock).toHaveBeenCalledTimes(1);
+    expect(setActiveServerIdMock).not.toHaveBeenCalled();
     expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
+    expect(trigger).toHaveFocus();
   });
 
   it('displays "No servers found" when search filter matches nothing', () => {
-    render(<ServerSelector />);
+    render(<ServerSelector onAddServer={onAddServerMock} />);
 
     const trigger = screen.getByRole('button', { name: /select dayz server instance/i });
     fireEvent.click(trigger);
@@ -280,7 +274,7 @@ describe('ServerSelector', () => {
       error: null,
     });
 
-    const { container } = render(<ServerSelector />);
+    const { container } = render(<ServerSelector onAddServer={onAddServerMock} />);
     expect(container.querySelector('.animate-pulse')).toBeInTheDocument();
   });
 
@@ -294,7 +288,7 @@ describe('ServerSelector', () => {
       error: null,
     });
 
-    render(<ServerSelector />);
+    render(<ServerSelector onAddServer={onAddServerMock} />);
     expect(screen.getByText('No server registered')).toBeInTheDocument();
   });
 
@@ -308,7 +302,7 @@ describe('ServerSelector', () => {
       error: new Error('network down'),
     });
 
-    render(<ServerSelector />);
+    render(<ServerSelector onAddServer={onAddServerMock} />);
     expect(screen.getByText('Could not load servers')).toBeInTheDocument();
     expect(screen.queryByText('No server registered')).not.toBeInTheDocument();
   });

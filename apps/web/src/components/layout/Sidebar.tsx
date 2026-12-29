@@ -1,4 +1,4 @@
-import { useContext, useEffect, useId, useRef } from 'react';
+import { useContext, useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { useQuery } from '@tanstack/react-query';
@@ -19,6 +19,8 @@ import {
 import { EDITION } from '../../core/edition';
 import { hasModules, moduleMenuItems } from '../../core/modules/module-registry';
 import { AuthContext } from '../../features/auth/auth.context';
+// Direct path: the feature barrel also exports views that import the components barrel.
+import { CreateServerModal } from '../../features/server-settings/CreateServerModal';
 
 import { Logo } from './Logo';
 import { ServerSelector } from './ServerSelector';
@@ -55,6 +57,7 @@ interface SidebarContentProps {
   linkActiveClasses: string;
   linkInactiveClasses: string;
   onNavigate?: () => void;
+  onAddServer: () => void;
 }
 
 function SidebarContent({
@@ -66,6 +69,7 @@ function SidebarContent({
   linkActiveClasses,
   linkInactiveClasses,
   onNavigate,
+  onAddServer,
 }: SidebarContentProps) {
   const { t } = useTranslation();
   const reasonId = useId();
@@ -108,7 +112,7 @@ function SidebarContent({
             </div>
           </Link>
         ) : (
-          <ServerSelector />
+          <ServerSelector onAddServer={onAddServer} />
         )}
 
         {/* Navigation Sections */}
@@ -189,6 +193,10 @@ export function Sidebar() {
   const { activeServer, isLoading, error } = useActiveServer();
   const { scope, sections } = useNavigationContext();
   const isRoot = useContext(AuthContext)?.user?.role === 'root';
+
+  // Held here: the selector is rendered twice and the drawer can unmount under an open dialog.
+  const [isCreateOpen, setIsCreateOpen] = useState(false);
+  const openCreateServer = () => setIsCreateOpen(true);
 
   const location = useLocation();
   const pathname = location?.pathname;
@@ -344,6 +352,7 @@ export function Sidebar() {
               linkActiveClasses={linkActiveClasses}
               linkInactiveClasses={linkInactiveClasses}
               onNavigate={closeMobileSidebar}
+              onAddServer={openCreateServer}
             />
           </aside>
         </>
@@ -385,8 +394,11 @@ export function Sidebar() {
           linkBaseClasses={linkBaseClasses}
           linkActiveClasses={linkActiveClasses}
           linkInactiveClasses={linkInactiveClasses}
+          onAddServer={openCreateServer}
         />
       </aside>
+
+      <CreateServerModal isOpen={isCreateOpen} onClose={() => setIsCreateOpen(false)} />
     </>
   );
 }
