@@ -140,6 +140,23 @@ The release-please workflow and configuration, a pull request title check, maint
 
 ---
 
+## [DSM-00428] Copy buttons report success over plain HTTP although nothing is copied
+
+- **Type**: `Bug`
+- **Priority**: `P1 (High)`
+- **Status**: `DONE`
+- **Dependencies**: `None`
+
+### Summary
+
+Copying the launch parameters or the compiled command either copies the text or says that it could not. Over plain HTTP on a LAN address `navigator.clipboard` is missing, so the console says that it could not copy.
+
+### Delivered Capabilities
+
+A red toast or a working fallback, tests, a browser check.
+
+---
+
 ## [DSM-00426] Server settings page crashes over plain HTTP on a LAN address
 
 - **Type**: `Bug`
@@ -205,6 +222,23 @@ Aegis stores who did what, to which server and when: every accepted admin change
 ### Delivered Capabilities
 
 Migration, recording, retention, tests.
+
+---
+
+## [DSM-00419] Hide the placeholder pages
+
+- **Type**: `Task`
+- **Priority**: `P1 (High)`
+- **Status**: `DONE`
+- **Dependencies**: `DSM-00404, DSM-00423`
+
+### Summary
+
+No menu item or route leads to a placeholder page.
+
+### Delivered Capabilities
+
+Application settings and automation pages, and any other placeholder left.
 
 ---
 
@@ -358,6 +392,23 @@ On `/settings/operators` root sees all operators and creates an admin with a tem
 ### Delivered Capabilities
 
 Contracts, client, routes guarded by the root check, page, tests, a browser check.
+
+---
+
+## [DSM-00403] Mods table: the Sync Status column changes width and the content jumps
+
+- **Type**: `Bug`
+- **Priority**: `P3 (Low)`
+- **Status**: `DONE`
+- **Dependencies**: `None`
+
+### Summary
+
+Known issue. In Mods Management, a row could show two tags in the Sync Status column, so the column grew and the other columns moved. The cell shows one tag with the most urgent state (a task stage, else a disk problem, else the sync status), the rest in a tooltip, and the column keeps its width.
+
+### Delivered Capabilities
+
+Sync Status cell layout, tests, a browser check.
 
 ---
 
@@ -953,6 +1004,23 @@ Every enabled mod is loaded from a folder that exists in the install directory, 
 ### Delivered Capabilities
 
 Folder match by `meta.cpp` Workshop id or safe name on start and in the launch preview, the safe name suggested for added and imported mods, a visible DayZ console window on Windows, docs, tests.
+
+---
+
+## [DSM-00360] Keep KPI card sparklines inside the card
+
+- **Type**: `Task`
+- **Priority**: `P3 (Low)`
+- **Status**: `DONE`
+- **Dependencies**: `DSM-00185`
+
+### Summary
+
+A KPI card chart has its own place in the card, at a balanced size that is not too small, and never overflows the card, at every dashboard width from a phone to five columns and whatever the length of the number.
+
+### Delivered Capabilities
+
+The `KpiCard` layout in `libs/ui`: chart placement and size at each width.
 
 ---
 
