@@ -806,4 +806,36 @@ describe('CreateServerModal', () => {
       expect(screen.getByText('UK пароль RCON: недопустимі символи')).toBeInTheDocument();
     });
   });
+
+  describe('password strength bar (AC-2)', () => {
+    it('shows an empty bar right under RCON Password and rates what is typed', () => {
+      renderModal(true);
+      const input = screen.getByLabelText(/RCON Password/i);
+      const bar = screen.getByText('Password Strength');
+
+      expect(screen.getByText('Empty')).toBeInTheDocument();
+      expect(input.compareDocumentPosition(bar)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+      expect(bar.compareDocumentPosition(screen.getByLabelText(/Installation Path/i))).toBe(
+        Node.DOCUMENT_POSITION_FOLLOWING,
+      );
+
+      fireEvent.change(input, { target: { value: 'aaaaaa' } });
+      expect(screen.getByText('Weak')).toBeInTheDocument();
+    });
+
+    it('does not block creating a server with a weak RCON password', async () => {
+      vi.mocked(apiClient.servers.create).mockReturnValue(new Promise(() => undefined));
+      renderModal(true);
+      fireEvent.change(screen.getByLabelText(/Server Name/i), { target: { value: 'Test' } });
+      fireEvent.change(screen.getByLabelText(/RCON Password/i), { target: { value: 'aaaaaa' } });
+
+      fireEvent.click(screen.getByRole('button', { name: /^Create Server$/i }));
+
+      await waitFor(() =>
+        expect(apiClient.servers.create).toHaveBeenCalledWith(
+          expect.objectContaining({ rconPassword: 'aaaaaa' }),
+        ),
+      );
+    });
+  });
 });

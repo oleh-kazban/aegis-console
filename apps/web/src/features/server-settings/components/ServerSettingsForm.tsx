@@ -60,6 +60,7 @@ export function ServerSettingsForm(props: ServerSettingsFormProps) {
 
       <NetworkRconCard
         values={values}
+        savedRconPassword={detail.rconPassword ?? ''}
         errors={errors}
         isServerLocked={isServerLocked}
         setField={setField}

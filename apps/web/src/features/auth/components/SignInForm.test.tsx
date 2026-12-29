@@ -276,4 +276,18 @@ describe('SignInForm', () => {
 
     expect(mockNavigate).not.toHaveBeenCalled();
   });
+
+  it('shows no password strength bar while a password is typed (AC-4)', () => {
+    render(
+      <AuthProvider>
+        <SignInForm />
+      </AuthProvider>,
+    );
+
+    fireEvent.change(screen.getByPlaceholderText('Enter your password'), {
+      target: { value: 'abc' },
+    });
+
+    expect(screen.queryByText('Password Strength')).not.toBeInTheDocument();
+  });
 });

@@ -2,11 +2,13 @@ import { useTranslation } from 'react-i18next';
 
 import { Card, Input, PasswordInput } from '@aegis/ui';
 
+import { PasswordStrengthBar } from '../../../components/forms/PasswordStrengthBar';
 import type { SetServerSettingsField } from '../hooks/useServerSettingsForm';
 import type { ServerSettingsValues } from '../server-settings.utils';
 
 interface NetworkRconCardProps {
   values: ServerSettingsValues;
+  savedRconPassword: string;
   errors: Partial<Record<string, string>>;
   isServerLocked: boolean;
   setField: SetServerSettingsField;
@@ -14,6 +16,7 @@ interface NetworkRconCardProps {
 
 export function NetworkRconCard({
   values,
+  savedRconPassword,
   errors,
   isServerLocked,
   setField,
@@ -54,17 +57,22 @@ export function NetworkRconCard({
               setField('rconIp', e.target.value);
             }}
           />
-          <PasswordInput
-            id="server-rcon-password"
-            label={t('serverSettings.network.rconPassword')}
-            placeholder={t('serverSettings.network.passwordPlaceholder')}
-            value={values.rconPassword}
-            disabled={isServerLocked}
-            error={errors.rconPassword}
-            onChange={e => {
-              setField('rconPassword', e.target.value);
-            }}
-          />
+          <div>
+            <PasswordInput
+              id="server-rcon-password"
+              label={t('serverSettings.network.rconPassword')}
+              placeholder={t('serverSettings.network.passwordPlaceholder')}
+              value={values.rconPassword}
+              disabled={isServerLocked}
+              error={errors.rconPassword}
+              onChange={e => {
+                setField('rconPassword', e.target.value);
+              }}
+            />
+            {values.rconPassword !== savedRconPassword && (
+              <PasswordStrengthBar password={values.rconPassword} />
+            )}
+          </div>
         </div>
         <div className="space-y-1.5">
           <Input

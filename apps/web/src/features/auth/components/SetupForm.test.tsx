@@ -512,4 +512,31 @@ describe('SetupForm', () => {
       expect(authStorage.get()).toBeNull();
     });
   });
+
+  describe('password strength bar (AC-1)', () => {
+    const follows = (first: HTMLElement, second: HTMLElement) =>
+      Boolean(first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING);
+
+    it('shows one empty bar between Password and Confirm password', () => {
+      renderForm();
+
+      const bar = screen.getByText('Password Strength');
+      expect(screen.getByText('Empty')).toBeInTheDocument();
+      expect(follows(screen.getByLabelText('Password'), bar)).toBe(true);
+      expect(follows(bar, screen.getByLabelText('Confirm password'))).toBe(true);
+    });
+
+    it('rates what is typed in Password, not in Confirm password', () => {
+      renderForm();
+
+      fill({ confirmPassword: valid.password });
+      expect(screen.getByText('Empty')).toBeInTheDocument();
+
+      fill({ password: 'abc' });
+      expect(screen.getByText('Weak')).toBeInTheDocument();
+
+      fill({ password: valid.password });
+      expect(screen.getByText('Strong')).toBeInTheDocument();
+    });
+  });
 });
