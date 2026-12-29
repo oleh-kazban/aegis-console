@@ -477,7 +477,7 @@ describe('ModSyncService', () => {
     }
   });
 
-  it('refuses to update a shared Workshop mod when another active server uses it', async () => {
+  it('refuses with 409 SERVER_SHARED_MODS_LOCKED naming the other active server that uses the mod', async () => {
     const dbInst = initDatabase({ dbPath: ':memory:', vaultKeyDir: tmpDir });
     try {
       const now = new Date();
@@ -563,7 +563,8 @@ describe('ModSyncService', () => {
 
       await expect(service.downloadMod(stoppedServer, mod)).rejects.toMatchObject({
         statusCode: 409,
-        errorCode: 'SERVER_RUNNING_CONFIG_LOCKED',
+        errorCode: 'SERVER_SHARED_MODS_LOCKED',
+        params: { name: 'Production' },
       });
     } finally {
       dbInst.close();
@@ -794,6 +795,42 @@ describe('ModSyncService', () => {
         await expect(service.downloadMod(server, mod)).rejects.toMatchObject({
           statusCode: 409,
           errorCode: 'SERVER_RUNNING_CONFIG_LOCKED',
+        });
+        expect(runner.runSession).not.toHaveBeenCalled();
+      } finally {
+        dbInst.close();
+      }
+    });
+
+    it('refuses to verify with 409 SERVER_SHARED_MODS_LOCKED while another active server uses the mod', async () => {
+      const { dbInst, server, addMod, service, runner } = harness();
+      try {
+        const mod = addMod(1);
+        dbInst.db
+          .insert(servers)
+          .values({
+            id: '00000000-0000-4000-8000-000000000002',
+            name: 'Sibling',
+            status: 'running',
+            installPath: path.join(tmpDir, 'sibling'),
+            profilePath: 'profiles',
+            missionPath: 'dayzOffline.chernarusplus',
+            gamePort: 2402,
+            queryPort: 27116,
+            rconPort: 2410,
+            createdAt: NOW,
+            updatedAt: NOW,
+          })
+          .run();
+        addMod(2, {
+          serverId: '00000000-0000-4000-8000-000000000002',
+          workshopId: mod.workshopId,
+        });
+
+        await expect(service.verifyMods(server, {})).rejects.toMatchObject({
+          statusCode: 409,
+          errorCode: 'SERVER_SHARED_MODS_LOCKED',
+          params: { name: 'Sibling' },
         });
         expect(runner.runSession).not.toHaveBeenCalled();
       } finally {
@@ -1960,7 +1997,8 @@ describe('ModSyncService', () => {
 
           await expect(service.downloadMod(server, mod)).rejects.toMatchObject({
             statusCode: 409,
-            errorCode: 'SERVER_RUNNING_CONFIG_LOCKED',
+            errorCode: 'SERVER_SHARED_MODS_LOCKED',
+            params: { name: 'Sibling' },
           });
           expect(runner.runSession).not.toHaveBeenCalled();
           expect(taskRegistry.list()).toHaveLength(0);

@@ -113,6 +113,11 @@ export const errorsUkUA = {
     description:
       'Не можна змінювати конфігурацію сервера, порти, облікові дані чи шляхи до файлів, поки «{{name}}» має стан «{{status}}».',
   },
+  SERVER_SHARED_MODS_LOCKED: {
+    title: 'Спільні моди заблоковано',
+    description:
+      'Моди спільні для серверів. Спершу зупиніть усі активні сервери, які використовують ті самі моди: {{name}}.',
+  },
   SERVER_RUNNING_DELETE_LOCKED: {
     title: 'Видалення заблоковано',
     description:
