@@ -271,6 +271,31 @@ describe('LogsView (DSM-00117)', () => {
     ).toBeInTheDocument();
   });
 
+  it('labels a mission load failure in the diagnostics banner', async () => {
+    vi.spyOn(apiClient.servers, 'getLogSummary').mockResolvedValue({
+      kind: 'rpt',
+      file: NEW_RPT,
+      errorCount: 1,
+      warningCount: 0,
+      issues: [],
+      diagnostics: [
+        {
+          code: 'mission_load_failed',
+          severity: 'error',
+          lineNumber: 2,
+          line: 'Mission script has no main function, player connect will stay disabled!',
+          searchHint: 'Mission script has no main function',
+        },
+      ],
+      truncated: false,
+      scannedBytes: 2048,
+    });
+
+    renderLogs('rpt');
+
+    expect(await screen.findByText('The mission failed to load')).toBeInTheDocument();
+  });
+
   it('triggers file download for the currently selected log file', async () => {
     const downloadSpy = vi.spyOn(apiClient.servers, 'downloadLog').mockResolvedValue({
       blob: new Blob(['log content']),
