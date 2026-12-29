@@ -406,4 +406,20 @@ describe('Steam settings with unset paths (AC-4 to AC-7, AC-9)', () => {
       expect(pathBadgeCount()).toBe(2);
     });
   });
+
+  it('shows no password strength bar on any Steam secret field (AC-4)', async () => {
+    vi.mocked(apiClient.steam.getSettings).mockResolvedValue({
+      ...settings,
+      authMode: 'account',
+      branch: 'experimental',
+    });
+    await renderForm();
+    // Steam password, beta branch password, Web API key.
+    const secrets = document.querySelectorAll('input[type="password"]');
+    expect(secrets).toHaveLength(3);
+
+    secrets.forEach(input => fireEvent.change(input, { target: { value: 'abc' } }));
+
+    expect(screen.queryByText('Password Strength')).not.toBeInTheDocument();
+  });
 });

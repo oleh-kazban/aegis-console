@@ -2369,4 +2369,93 @@ describe('ServerSettingsView', () => {
       expect(apiClient.servers.update).not.toHaveBeenCalled();
     });
   });
+
+  describe('RCON password strength bar (AC-3)', () => {
+    const rconInput = () => screen.findByLabelText(/BattlEye RCON Password/i);
+    const type = (input: HTMLElement, value: string) =>
+      fireEvent.change(input, { target: { value } });
+    const bar = () => screen.queryByText('Password Strength');
+    const save = () => fireEvent.click(screen.getByRole('button', { name: /Save changes/i }));
+
+    it('shows no bar for an untouched saved password, even when other fields change', async () => {
+      renderView();
+      await rconInput();
+      expect(bar()).not.toBeInTheDocument();
+
+      type(screen.getByLabelText(/Description/i), 'Other change');
+
+      expect(bar()).not.toBeInTheDocument();
+    });
+
+    it('shows the bar under the field while the password differs from the saved one', async () => {
+      renderView();
+      const input = await rconInput();
+
+      type(input, 'aaaaaa');
+
+      expect(screen.getByText('Weak')).toBeInTheDocument();
+      expect(input.compareDocumentPosition(screen.getByText('Password Strength'))).toBe(
+        Node.DOCUMENT_POSITION_FOLLOWING,
+      );
+
+      type(input, 'current-rcon-secret');
+      expect(bar()).not.toBeInTheDocument();
+    });
+
+    it('shows an empty bar when the saved password is being cleared', async () => {
+      renderView();
+
+      type(await rconInput(), '');
+
+      expect(screen.getByText('Empty')).toBeInTheDocument();
+    });
+
+    it('shows the bar only after typing when no password is saved', async () => {
+      currentDetail = { ...mockServerDetail, rconPassword: null };
+      renderView();
+      const input = await rconInput();
+      expect(bar()).not.toBeInTheDocument();
+
+      type(input, 'a');
+
+      expect(bar()).toBeInTheDocument();
+    });
+
+    it('saves a weak password and hides the bar once it is the saved value', async () => {
+      vi.mocked(apiClient.servers.update).mockImplementationOnce(async () => {
+        currentDetail = { ...mockServerDetail, rconPassword: 'aaaaaa' };
+        return currentDetail;
+      });
+      renderView();
+      type(await rconInput(), 'aaaaaa');
+
+      save();
+
+      await waitFor(() =>
+        expect(apiClient.servers.update).toHaveBeenCalledWith(
+          mockActiveServerSummary.id,
+          expect.objectContaining({ rconPassword: 'aaaaaa' }),
+        ),
+      );
+      await waitFor(() => expect(bar()).not.toBeInTheDocument());
+      expect(screen.getByLabelText(/BattlEye RCON Password/i)).toHaveValue('aaaaaa');
+    });
+
+    it('shows no bar when the saved password changes outside the form', async () => {
+      renderView();
+      await rconInput();
+
+      act(() => {
+        queryClient.setQueryData(serverQueryKeys.detail(mockActiveServerSummary.id), {
+          ...mockServerDetail,
+          rconPassword: 'changed-elsewhere',
+        });
+      });
+
+      await waitFor(() =>
+        expect(screen.getByLabelText(/BattlEye RCON Password/i)).toHaveValue('changed-elsewhere'),
+      );
+      expect(bar()).not.toBeInTheDocument();
+    });
+  });
 });

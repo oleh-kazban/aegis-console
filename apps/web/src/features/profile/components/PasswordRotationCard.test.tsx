@@ -301,4 +301,13 @@ describe('PasswordRotationCard', () => {
     expect(confirmInput).not.toHaveAttribute('aria-invalid', 'true');
     expect(screen.queryByText('Current password is incorrect.')).not.toBeInTheDocument();
   });
+
+  it('shows no strength bar for the current password (AC-4)', () => {
+    render(<PasswordRotationCard />);
+
+    fireEvent.change(screen.getByLabelText('Current Password'), { target: { value: 'abc' } });
+
+    expect(screen.getAllByText('Password Strength')).toHaveLength(1);
+    expect(screen.getByText('Empty')).toBeInTheDocument();
+  });
 });

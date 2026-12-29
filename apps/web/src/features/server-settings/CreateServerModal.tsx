@@ -28,6 +28,8 @@ import {
   useInvalidateServerList,
 } from '@aegis/web/core';
 
+import { PasswordStrengthBar } from '../../components/forms/PasswordStrengthBar';
+
 import { portRangeMessage, translateServerIssue } from './server-validation-messages';
 
 type ServerWarningCode = ServerWarningDto['code'];
@@ -241,15 +243,18 @@ function CreateServerDialog({ onClose }: { onClose: () => void }) {
           />
         </div>
 
-        <PasswordInput
-          label={t('serverSettings.create.rconPassword')}
-          placeholder={t('serverSettings.network.passwordPlaceholder')}
-          value={rconPassword}
-          error={fieldErrors.rconPassword}
-          onChange={e => {
-            setRconPassword(e.target.value);
-          }}
-        />
+        <div>
+          <PasswordInput
+            label={t('serverSettings.create.rconPassword')}
+            placeholder={t('serverSettings.network.passwordPlaceholder')}
+            value={rconPassword}
+            error={fieldErrors.rconPassword}
+            onChange={e => {
+              setRconPassword(e.target.value);
+            }}
+          />
+          <PasswordStrengthBar password={rconPassword} />
+        </div>
 
         <div className="space-y-3 pt-2 border-t border-[var(--color-border)]">
           <h3 className="text-xs font-semibold uppercase tracking-wider text-[var(--color-text-secondary)]">
