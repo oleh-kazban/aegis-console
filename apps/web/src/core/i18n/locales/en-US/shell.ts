@@ -13,9 +13,7 @@ export const shellEnUS = {
     profile: 'Operator profile',
     settingsServer: 'Server settings',
     settingsSteam: 'Steam CMD & Workshop',
-    settingsApp: 'Appliance settings',
     settingsOperators: 'Console operators',
-    settingsAutomation: 'Automation & watchdog',
     settingsBackups: 'Backups',
     settingsModules: 'Modules',
   },
@@ -157,36 +155,6 @@ export const shellEnUS = {
     goBack: 'Go back',
     pathLabel: 'Path',
     hint: 'If you entered the address manually, check it and try again.',
-  },
-  placeholder: {
-    badge: 'Planned Feature',
-    pages: {
-      logsRpt: {
-        title: 'Server RPT Logs',
-        description:
-          'Live streaming runtime engine logs, diagnostics, and collision geometry output.',
-      },
-      logsAdm: {
-        title: 'Administration Logs',
-        description:
-          'Live streaming player combat events, damage tracking, and connection/disconnection activity.',
-      },
-      logsScript: {
-        title: 'Script Engine Logs',
-        description:
-          'Live streaming Enforce script output, mod execution traces, and unhandled exceptions.',
-      },
-      settingsApp: {
-        title: 'Aegis Appliance Settings',
-        description:
-          'Daemon web server port, reverse proxy trust, database WAL management, and module toggles.',
-      },
-      settingsAutomation: {
-        title: 'Automation & Watchdog',
-        description:
-          'Scheduled cron restart pipelines with warning broadcasts, and tri-vector watchdog health checks.',
-      },
-    },
   },
   forms: {
     noChanges: 'No changes to save',

@@ -9,7 +9,6 @@ import { z } from 'zod';
 
 import {
   AuthedLayout,
-  PlannedPage,
   RootErrorFallback,
   RootLayout,
   RootLoader,
@@ -302,13 +301,6 @@ const settingsSteamRoute = createRoute({
   component: SteamSettingsView,
 });
 
-const settingsAppRoute = createRoute({
-  getParentRoute: () => authedRoute,
-  path: '/settings/app',
-  staticData: { breadcrumb: ROUTE_BREADCRUMBS['/settings/app'], scope: 'appliance' },
-  component: () => <PlannedPage page="settingsApp" />,
-});
-
 const settingsOperatorsRoute = createRoute({
   getParentRoute: () => authedRoute,
   path: '/settings/operators',
@@ -319,13 +311,6 @@ const settingsOperatorsRoute = createRoute({
     }
   },
   component: OperatorsView,
-});
-
-const settingsAutomationRoute = createRoute({
-  getParentRoute: () => authedRoute,
-  path: '/settings/automation',
-  staticData: { breadcrumb: ROUTE_BREADCRUMBS['/settings/automation'] },
-  component: () => <PlannedPage page="settingsAutomation" />,
 });
 
 const settingsBackupsRoute = createRoute({
@@ -377,9 +362,7 @@ const routeTree = rootRoute.addChildren([
     settingsIndexRoute,
     settingsServerRoute,
     settingsSteamRoute,
-    settingsAppRoute,
     settingsOperatorsRoute,
-    settingsAutomationRoute,
     settingsBackupsRoute,
     settingsModulesRoute,
     moduleRoute,

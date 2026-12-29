@@ -1,7 +1,6 @@
 import {
   Box,
   CloudDownload,
-  Cpu,
   DatabaseBackup,
   LayoutDashboard,
   type LucideIcon,
@@ -30,10 +29,8 @@ export type AppRoutePath =
   | '/logs/crash'
   | '/profile'
   | '/settings/server'
-  | '/settings/app'
   | '/settings/steam'
   | '/settings/operators'
-  | '/settings/automation'
   | '/settings/backups'
   | '/settings/modules';
 
@@ -41,7 +38,6 @@ export type NavigationScope = 'server' | 'appliance' | 'user';
 
 export const APPLIANCE_ROUTE_PREFIXES: AppRoutePath[] = [
   '/settings/steam',
-  '/settings/app',
   '/settings/operators',
   '/audit',
 ];
@@ -94,9 +90,7 @@ export const ROUTE_BREADCRUMBS = {
   '/profile': 'shell.nav.profile',
   '/settings/server': 'shell.nav.settingsServer',
   '/settings/steam': 'shell.nav.settingsSteam',
-  '/settings/app': 'shell.nav.settingsApp',
   '/settings/operators': 'shell.nav.settingsOperators',
-  '/settings/automation': 'shell.nav.settingsAutomation',
   '/settings/backups': 'shell.nav.settingsBackups',
   '/settings/modules': 'shell.nav.settingsModules',
 } as const satisfies Record<AppRoutePath, `shell.nav.${string}`>;
@@ -213,11 +207,6 @@ export const APPLIANCE_NAVIGATION_SECTIONS: NavigationSectionConfig[] = [
   {
     id: 'appliance',
     items: [
-      {
-        to: '/settings/app',
-        label: ROUTE_BREADCRUMBS['/settings/app'],
-        icon: Cpu,
-      },
       {
         to: '/settings/operators',
         label: ROUTE_BREADCRUMBS['/settings/operators'],
