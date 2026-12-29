@@ -193,6 +193,8 @@ export const serverSettingsEnUS = {
     workingDirectory: 'Working directory: <cwd>{{cwd}}</cwd>',
     notLaunchable: 'The server cannot be launched with these settings',
     review: 'Review before launching',
+    openMods: 'Open the Mods page',
+    details: 'Show details',
     sources: {
       managed: 'Aegis',
       mods: 'Mods',

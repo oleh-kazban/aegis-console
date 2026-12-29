@@ -4,6 +4,40 @@ This document records all completed product backlog items and operational featur
 
 ---
 
+## [DSM-00439] The missing mod folders message is one unreadable paragraph
+
+- **Type**: `Task`
+- **Priority**: `P2 (Medium)`
+- **Status**: `DONE`
+- **Dependencies**: `None`
+
+### Summary
+
+When enabled mods have no folder, the launch command says how many, links to the Mods page and keeps the names in a list that can be expanded. Today every mod is named in one paragraph.
+
+### Delivered Capabilities
+
+The presentation of this launch problem wherever it is shown.
+
+---
+
+## [DSM-00438] Show a scheduled stop or restart on the dashboard
+
+- **Type**: `Task`
+- **Priority**: `P2 (Medium)`
+- **Status**: `DONE`
+- **Dependencies**: `None`
+
+### Summary
+
+While a stop or restart is scheduled, the dashboard shows its time and a cancel button, as Maintenance does. Today Stop and Restart are greyed out and only a tooltip says why. Stop stays enabled while a restart is pending: it asks for confirmation, then cancels the pending restart and stops the server.
+
+### Delivered Capabilities
+
+The dashboard header controls.
+
+---
+
 ## [DSM-00436] Add new server in the server selector does nothing on Server settings
 
 - **Type**: `Bug`
@@ -18,6 +52,23 @@ This document records all completed product backlog items and operational featur
 ### Delivered Capabilities
 
 The selector entry.
+
+---
+
+## [DSM-00435] The mod download refusal does not say that another server shares the mods
+
+- **Type**: `Bug`
+- **Priority**: `P2 (Medium)`
+- **Status**: `DONE`
+- **Dependencies**: `None`
+
+### Summary
+
+Downloading or verifying mods is refused while another running server uses the same Workshop mods. The message names that server and says that the mods are shared. Today the web shows the generic "Configuration Locked" text of `SERVER_RUNNING_CONFIG_LOCKED`.
+
+### Delivered Capabilities
+
+The message of this refusal.
 
 ---
 

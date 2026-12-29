@@ -62,6 +62,7 @@ export function buildLaunchCommandPreview(
             severity: 'error',
             code: 'LAUNCH_MOD_FOLDER_NOT_FOUND',
             message: folders.problem,
+            details: folders.details,
             field: 'mods',
           },
         ],

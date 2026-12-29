@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 
+import { Link } from '@tanstack/react-router';
 import { Check, Copy } from 'lucide-react';
 
 import type { LaunchArgSource, LaunchCommandDto } from '@aegis/api-contracts';
@@ -101,7 +102,29 @@ export function CompiledCommandPanel({ command, isUnsaved }: CompiledCommandPane
         <Notice variant="danger" title={t('serverSettings.command.notLaunchable')}>
           <ul className="list-disc space-y-1 pl-4">
             {errors.map(issue => (
-              <li key={`${issue.code}-${issue.message}`}>{issue.message}</li>
+              <li key={`${issue.code}-${issue.message}`}>
+                {issue.message}
+                {issue.code === 'LAUNCH_MOD_FOLDER_NOT_FOUND' && (
+                  <>
+                    {' '}
+                    <Link to="/mods" search className="font-semibold underline">
+                      {t('serverSettings.command.openMods')}
+                    </Link>
+                  </>
+                )}
+                {issue.details && (
+                  <details className="mt-1">
+                    <summary className="cursor-pointer">
+                      {t('serverSettings.command.details')}
+                    </summary>
+                    <ul className="list-disc space-y-1 pl-4">
+                      {issue.details.map((detail, index) => (
+                        <li key={`${index}-${detail}`}>{detail}</li>
+                      ))}
+                    </ul>
+                  </details>
+                )}
+              </li>
             ))}
           </ul>
         </Notice>
