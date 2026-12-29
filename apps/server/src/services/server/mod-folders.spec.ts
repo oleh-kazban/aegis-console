@@ -69,6 +69,9 @@ describe('resolveModFolders', () => {
     return { folders: result.mods.map(m => m.folderName), problem: result.problem };
   };
 
+  const details = (...mods: FolderedMod[]) =>
+    resolveModFolders(installPath, mods).details.join('\n');
+
   beforeEach(() => {
     installPath = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'aegis-resolve-')));
   });
@@ -128,7 +131,7 @@ describe('resolveModFolders', () => {
       addFolder('@CopyOne', '100');
       addFolder('@CopyTwo', '100');
 
-      const { problem } = resolve(mod('@Alpha Framework', '100'));
+      const problem = details(mod('@Alpha Framework', '100'));
 
       expect(problem).toContain('Alpha Framework');
       expect(problem).toContain('@CopyOne');
@@ -157,15 +160,35 @@ describe('resolveModFolders', () => {
     it('never takes a safe-named folder that belongs to another Workshop item', () => {
       addFolder('@Alpha-Framework', '999');
 
-      expect(resolve(mod('@Alpha Framework', '100')).problem).toContain('Alpha Framework');
+      expect(details(mod('@Alpha Framework', '100'))).toContain('Alpha Framework');
     });
   });
 
   describe('blocked start', () => {
+    it.each([
+      [['@Lost One'], '1 problem.'],
+      [['@Lost One', '@Lost Two'], '2 problems.'],
+    ])(
+      'counts the problems of %j and points to the Mods page without naming mods',
+      (folders, count) => {
+        const result = resolveModFolders(
+          installPath,
+          folders.map((folder, i) => mod(folder, String(i + 1))),
+        );
+
+        expect(result.problem).toContain(count);
+        expect(result.problem).toContain('Mods page');
+        expect(result.problem).not.toContain('Lost');
+        expect(result.details).toEqual(
+          folders.map(folder => expect.stringContaining(`"${folder.slice(1)}"`)),
+        );
+      },
+    );
+
     it('names every enabled mod that has no folder', () => {
       addFolder('@Present', '1');
 
-      const { problem } = resolve(
+      const problem = details(
         mod('@Present', '1'),
         mod('@Lost One', '2'),
         mod('@Lost Two', '3', { loadTarget: 'server_only' }),
@@ -177,19 +200,19 @@ describe('resolveModFolders', () => {
     });
 
     it('blocks an enabled mod saved with an empty folder name and no matching folder', () => {
-      expect(resolve(mod('', '100', { name: '!!!' })).problem).toContain('"!!!"');
+      expect(details(mod('', '100', { name: '!!!' }))).toContain('"!!!"');
     });
 
     it('blocks when a file, not a folder, has the saved name', () => {
       fs.writeFileSync(path.join(installPath, '@Alpha'), '');
 
-      expect(resolve(mod('@Alpha', '100')).problem).toContain('"Alpha"');
+      expect(details(mod('@Alpha', '100'))).toContain('"Alpha"');
     });
 
     it('blocks two enabled mods that would load the same folder', () => {
       addFolder('@Alpha');
 
-      const { problem } = resolve(
+      const problem = details(
         mod('@Alpha', null, { name: 'First' }),
         mod('@Alpha ', null, { name: 'Second' }),
       );
@@ -208,10 +231,16 @@ describe('resolveModFolders', () => {
     });
   });
 
+  it('reports no problem and no details for an install path that cannot be read', () => {
+    const result = resolveModFolders('relative/path', [mod('@Alpha', '100')]);
+
+    expect(result).toMatchObject({ problem: null, details: [] });
+  });
+
   it('does not take a dangling junction or symlink as a mod folder', () => {
     fs.symlinkSync(path.join(installPath, 'gone'), path.join(installPath, '@Alpha'), 'junction');
 
-    expect(resolve(mod('@Alpha', '100')).problem).toContain('"Alpha"');
+    expect(details(mod('@Alpha', '100'))).toContain('"Alpha"');
   });
 
   it('accepts a junction or symlink mod folder and leaves the disk as it was', () => {

@@ -153,12 +153,15 @@ describe('ServerLifecycleService mod folder names', () => {
     expect(savedFolders()).toEqual(['@Alpha Framework', '@Alpha-Framework']);
   });
 
-  it('refuses to start without an enabled mod, names it, and saves nothing', async () => {
+  it('refuses to start without an enabled mod, counts the problem, and saves nothing', async () => {
     addFolder('@Alpha-Framework', '1000000002');
     addMod('@Alpha Framework', '1000000002', 1);
     addMod('@Lost Mod', '1000000004', 2);
 
-    await expect(service.start(SERVER_ID)).rejects.toThrow('"Lost Mod"');
+    await expect(service.start(SERVER_ID)).rejects.toMatchObject({
+      errorCode: 'SERVER_LAUNCH_NOT_READY',
+      message: expect.stringContaining('1 problem.'),
+    });
 
     expect(processes.spawnCalls).toHaveLength(0);
     expect(savedFolders()).toEqual(['@Alpha Framework', '@Lost Mod']);
@@ -185,7 +188,8 @@ describe('ServerLifecycleService mod folder names', () => {
       expect.objectContaining({
         code: 'LAUNCH_MOD_FOLDER_NOT_FOUND',
         severity: 'error',
-        message: expect.stringContaining('"Lost Mod"'),
+        message: expect.not.stringContaining('Lost Mod'),
+        details: [expect.stringContaining('"Lost Mod"')],
       }),
     ]);
   });

@@ -1,9 +1,15 @@
+import type { ReactNode } from 'react';
+
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { LaunchCommandDto } from '@aegis/api-contracts';
 
 import { CompiledCommandPanel } from './CompiledCommandPanel';
+
+vi.mock('@tanstack/react-router', () => ({
+  Link: ({ to, children }: { to: string; children: ReactNode }) => <a href={to}>{children}</a>,
+}));
 
 const READY: LaunchCommandDto = {
   ready: true,
@@ -115,5 +121,46 @@ describe('CompiledCommandPanel', () => {
     ).toBeInTheDocument();
     expect(screen.getByText('Installation path must be absolute.')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Copy' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link')).not.toBeInTheDocument();
+    expect(screen.queryByText('Show details')).not.toBeInTheDocument();
+  });
+
+  it('links a mod folder error to the Mods page and lists its details on request', () => {
+    render(
+      <CompiledCommandPanel
+        command={{
+          ...READY,
+          ready: false,
+          args: [],
+          segments: [],
+          commandLine: '',
+          issues: [
+            {
+              severity: 'error',
+              code: 'LAUNCH_MOD_FOLDER_NOT_FOUND',
+              message: 'Mod folders not resolved: 2 problems.',
+              details: ['"One" has no folder.', '"Two" has no folder.'],
+              field: 'mods',
+            },
+          ],
+        }}
+        isUnsaved={false}
+      />,
+    );
+
+    expect(screen.getByText(/Mod folders not resolved: 2 problems\./)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Open the Mods page' })).toHaveAttribute(
+      'href',
+      '/mods',
+    );
+    // A native summary inside details is focusable and toggles from the keyboard.
+    const summary = screen.getByText('Show details');
+    expect(summary.tagName).toBe('SUMMARY');
+    expect(screen.getByText('"One" has no folder.')).not.toBeVisible();
+
+    fireEvent.click(summary);
+
+    expect(screen.getByText('"One" has no folder.')).toBeVisible();
+    expect(screen.getByText('"Two" has no folder.')).toBeVisible();
   });
 });
