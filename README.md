@@ -10,7 +10,7 @@ Running a DayZ server usually means juggling batch scripts, editing large config
 
 > **This repository is Aegis CE**, the community edition: the core console and the module mechanism, with no feature module. The running app shows the name.
 
-> **Status: early development.** Aegis is not ready for production use. Most of the console is built. A few pages are still placeholders, and some features are planned. This README says which is which.
+> **Status: early development.** Aegis is not ready for production use. Most of the console is built. Some features are planned. This README says which is which.
 
 ## Table of Contents
 
@@ -35,7 +35,7 @@ Running a DayZ server usually means juggling batch scripts, editing large config
 
 ## What works today
 
-The screenshots come from the running console with demo data, in the default light theme, Namalsk Day. Some sidebar entries are placeholder pages, see [What is not built yet](#what-is-not-built-yet).
+The screenshots come from the running console with demo data, in the default light theme, Namalsk Day.
 
 ### Sign-in and sessions
 
@@ -168,7 +168,7 @@ Below 1024 px the sidebar moves into a menu.
 
 ## What is not built yet
 
-These are planned. Some pages exist in the console as placeholders.
+These are planned.
 
 - Backup download
 - Downloadable releases, installers, a Linux (systemd) service, and in-app updates. You can [build a self-contained package](#run-aegis) for Windows or Linux yourself. The Windows package can [run as a service](#windows-service)

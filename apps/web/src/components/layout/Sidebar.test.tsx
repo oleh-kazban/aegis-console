@@ -366,9 +366,9 @@ describe('Sidebar', () => {
       });
       renderSidebar();
 
-      expect(screen.getByRole('link', { name: /appliance settings/i })).toHaveAttribute(
+      expect(screen.getByRole('link', { name: /steam cmd & workshop/i })).toHaveAttribute(
         'href',
-        '/settings/app',
+        '/settings/steam',
       );
       expect(document.querySelector('[aria-disabled="true"]')).toBeNull();
       expect(screen.queryByText(NO_SERVER_REASON)).not.toBeInTheDocument();
@@ -466,9 +466,9 @@ describe('Sidebar', () => {
     it('renders the appliance navigation for an admin without the root-only link, with clean search params', () => {
       renderSidebar();
 
-      // Appliance Sections
+      // The appliance section holds root-only items, so an admin gets no empty heading.
       expect(screen.getByText('Infrastructure')).toBeInTheDocument();
-      expect(screen.getByText('Appliance')).toBeInTheDocument();
+      expect(screen.queryByText('Appliance')).not.toBeInTheDocument();
 
       // Server sections should NOT be rendered
       expect(screen.queryByText('Overview')).not.toBeInTheDocument();
@@ -482,11 +482,6 @@ describe('Sidebar', () => {
       expect(steamLink).toBeInTheDocument();
       expect(steamLink).toHaveAttribute('href', '/settings/steam');
       expect(steamLink).toHaveAttribute('data-search', '{}');
-
-      const appLink = screen.getByRole('link', { name: /appliance settings/i });
-      expect(appLink).toBeInTheDocument();
-      expect(appLink).toHaveAttribute('href', '/settings/app');
-      expect(appLink).toHaveAttribute('data-search', '{}');
 
       // Root only: the signed-in user here is an admin.
       expect(screen.queryByRole('link', { name: /console operators/i })).not.toBeInTheDocument();

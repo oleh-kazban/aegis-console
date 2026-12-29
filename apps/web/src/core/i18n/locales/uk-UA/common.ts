@@ -14,6 +14,9 @@ export const commonUkUA = {
     back: 'Назад',
     copy: 'Копіювати',
   },
+  errors: {
+    copyFailed: 'Не вдалося скопіювати в буфер обміну',
+  },
   states: {
     loading: 'Завантаження…',
     saving: 'Збереження…',

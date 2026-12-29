@@ -209,7 +209,11 @@ describe('syncStatus cell stage tag (UX-5, UX-31)', () => {
     ...extra,
   });
 
-  function renderCell(ctx: { stageItem?: BackgroundTaskItemDto; now?: number }) {
+  function renderCell(ctx: {
+    mod?: ServerModDto;
+    stageItem?: BackgroundTaskItemDto;
+    now?: number;
+  }) {
     return render(
       <>
         {MOD_COLUMN_REGISTRY.syncStatus.renderCell({
@@ -230,6 +234,106 @@ describe('syncStatus cell stage tag (UX-5, UX-31)', () => {
       </>,
     );
   }
+
+  it('shows only the most urgent tag in the cell and the other states in its tooltip', () => {
+    const { container } = renderCell({
+      mod: { ...workshopMod, syncStatus: 'update_available', installStatus: 'broken_link' },
+      stageItem: stageItem(),
+      now: NOW,
+    });
+
+    expect(container.textContent).toBe('Downloading, 1m 20s');
+    act(() => {
+      container.querySelector('button')?.focus();
+    });
+    expect(screen.getByRole('tooltip')).toHaveTextContent('Broken link');
+    expect(screen.getByRole('tooltip')).toHaveTextContent('Update available');
+  });
+
+  const focusTrigger = (container: HTMLElement) => {
+    const trigger = container.querySelector('button') as HTMLButtonElement;
+    act(() => {
+      trigger.focus();
+    });
+    expect(trigger).toHaveFocus();
+    return screen.getByRole('tooltip');
+  };
+  const outdated: ServerModDto = { ...workshopMod, syncStatus: 'update_available' };
+
+  it('puts a failed stage before a disk problem and the sync status', () => {
+    const { container } = renderCell({
+      mod: { ...outdated, installStatus: 'missing' },
+      stageItem: stageItem({ stage: 'failed' }),
+      now: NOW,
+    });
+
+    expect(container.textContent).toBe('Failed');
+    const tooltip = focusTrigger(container);
+    expect(tooltip).toHaveTextContent('Missing on disk');
+    expect(tooltip).toHaveTextContent('Update available');
+    expect(tooltip).toHaveTextContent('Last checked: never');
+  });
+
+  it.each([
+    ['missing', 'Missing on disk'],
+    ['broken_link', 'Broken link'],
+    ['key_missing', 'Missing .bikey'],
+    ['real_folder', 'Real folder'],
+  ] as const)('puts the disk problem %s before the sync status', (installStatus, text) => {
+    const { container } = renderCell({ mod: { ...outdated, installStatus } });
+
+    expect(container.textContent).toBe(text);
+    expect(focusTrigger(container)).toHaveTextContent('Update available');
+  });
+
+  it('explains a shown real folder tag with its hint', () => {
+    renderCell({ mod: { ...workshopMod, installStatus: 'real_folder' } });
+
+    expect(screen.getByText('Real folder').closest('[title]')).toHaveAttribute(
+      'title',
+      'A real folder exists instead of a link to the Workshop download.',
+    );
+  });
+
+  it.each([
+    ['a done stage', stageItem({ stage: 'done' })],
+    ['no stage', undefined],
+  ])('shows the sync status for an installed mod with %s', (_name, item) => {
+    const { container } = renderCell({
+      mod: { ...outdated, installStatus: 'installed' },
+      stageItem: item,
+    });
+
+    expect(container.textContent).toBe('Update available');
+    expect(focusTrigger(container).textContent).toBe('Last checked: never');
+  });
+
+  it('skips a done stage and shows the disk problem', () => {
+    const { container } = renderCell({
+      mod: { ...workshopMod, installStatus: 'broken_link' },
+      stageItem: stageItem({ stage: 'done' }),
+    });
+
+    expect(container.textContent).toBe('Broken link');
+  });
+
+  it('gives a local mod with a disk problem a focusable tooltip with its status', () => {
+    const { container } = renderCell({ mod: { ...localMod, installStatus: 'missing' } });
+
+    expect(container.textContent).toBe('Missing on disk');
+    expect(focusTrigger(container).textContent).toBe('Local');
+  });
+
+  it('keeps the same cell box whatever the state, so the column does not move', () => {
+    const boxClass = (ctx: Parameters<typeof renderCell>[0]) =>
+      (renderCell(ctx).container.firstElementChild as HTMLElement).className;
+
+    const plain = boxClass({ mod: localMod });
+
+    expect(plain).toMatch(/(^| )w-\d+( |$)/);
+    expect(boxClass({ stageItem: stageItem(), now: NOW })).toBe(plain);
+    expect(boxClass({ mod: { ...workshopMod, installStatus: 'key_missing' } })).toBe(plain);
+  });
 
   it('shows no stage tag without a running task item', () => {
     const { container } = renderCell({});

@@ -107,6 +107,8 @@ describe('Router Topology & Navigation', () => {
     '/economy/types',
     '/economy/cfgspawnabletypes',
     '/settings/discord',
+    '/settings/app',
+    '/settings/automation',
   ])('shows the not-found page, without a redirect, at the old address %s', async address => {
     renderRoute('/no-such-page', mockAdminAuth);
     const unknown = (await screen.findAllByRole('heading'))[0].textContent ?? '';
@@ -116,15 +118,6 @@ describe('Router Topology & Navigation', () => {
 
     expect(await screen.findByRole('heading', { name: unknown })).toBeInTheDocument();
     expect(history.location.pathname).toBe(address);
-  });
-
-  it.each([
-    ['/settings/app', 'Aegis Appliance Settings'],
-    ['/settings/automation', 'Automation & Watchdog'],
-  ])('still opens the placeholder page at %s', async (path, title) => {
-    renderRoute(path, mockAdminAuth);
-
-    expect(await screen.findByRole('heading', { name: title })).toBeInTheDocument();
   });
 
   it('renders /settings/operators for root and /settings/steam for operators', async () => {

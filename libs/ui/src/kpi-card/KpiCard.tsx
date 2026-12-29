@@ -41,7 +41,7 @@ export function KpiCardBody({ ref, className = '', children, ...props }: KpiCard
   return (
     <div
       ref={ref}
-      className={`flex items-end justify-between mt-2 gap-2 ${className}`.trim()}
+      className={`flex flex-wrap items-end justify-between mt-2 gap-2 ${className}`.trim()}
       {...props}
     >
       {children}
@@ -97,6 +97,7 @@ export function KpiCardSparkline({
         strokeWidth="2"
         strokeLinecap="round"
         strokeLinejoin="round"
+        vectorEffect="non-scaling-stroke"
       />
     ) : null);
 
@@ -109,7 +110,10 @@ export function KpiCardSparkline({
       width={width}
       height={height}
       viewBox={`0 0 ${width} ${height}`}
-      className={`shrink-0 overflow-visible ${className}`.trim()}
+      // Takes the room the number leaves, up to `width`; with less than 3rem it wraps below.
+      preserveAspectRatio="none"
+      style={{ maxWidth: width }}
+      className={`ml-auto min-w-0 grow basis-12 overflow-visible ${className}`.trim()}
       fill="none"
       {...props}
     >
