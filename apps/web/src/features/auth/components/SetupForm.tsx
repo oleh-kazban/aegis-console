@@ -21,6 +21,7 @@ import {
   useEditableForm,
 } from '@aegis/web/core';
 
+import { PasswordStrengthBar } from '../../../components/forms/PasswordStrengthBar';
 import { useAuth } from '../auth.context';
 import { validateSetupForm } from '../setup.schema';
 
@@ -196,6 +197,7 @@ export function SetupForm() {
             <p id="setup-password-hint" className="text-caption text-[var(--color-text-muted)]">
               {t('auth.setup.passwordHint', { min: PASSWORD_MIN_LENGTH, max: PASSWORD_MAX_LENGTH })}
             </p>
+            <PasswordStrengthBar password={password} />
           </div>
 
           <PasswordInput

@@ -4,6 +4,23 @@ This document records all completed product backlog items and operational featur
 
 ---
 
+## [DSM-00432] Show the password strength bar wherever a password is chosen
+
+- **Type**: `Task`
+- **Priority**: `P2 (Medium)`
+- **Status**: `DONE`
+- **Dependencies**: `None`
+
+### Summary
+
+The password strength bar appears wherever a password is chosen: first-time setup, the new server dialog (RCON Password) and Server settings (RCON password, only while it is being changed), as well as the temporary password and password change forms. The bar is advisory and never blocks saving. This also delivers `DSM-00424` (the setup screen).
+
+### Delivered Capabilities
+
+The three forms that lacked the bar.
+
+---
+
 ## [DSM-00429] Automatic versioning and releases with release-please
 
 - **Type**: `Task`
@@ -35,6 +52,23 @@ The Server settings page (`/settings/server`: ports, paths, config editor, delet
 ### Delivered Capabilities
 
 A fallback for the session token, tests, a browser check.
+
+---
+
+## [DSM-00424] Show password strength on the root setup screen
+
+- **Type**: `Task`
+- **Priority**: `P1 (High)`
+- **Status**: `DONE`
+- **Dependencies**: `None`
+
+### Summary
+
+The setup screen shows the same password strength check as the profile password form. The other screens that set a password (`DSM-00404`, `DSM-00405`, `DSM-00407`) use it too. Delivered together with `DSM-00432`.
+
+### Delivered Capabilities
+
+Sharing the profile strength bar so both features can use it, the setup screen, tests, a browser check.
 
 ---
 

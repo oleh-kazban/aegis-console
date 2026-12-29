@@ -157,4 +157,13 @@ describe('Change temporary password screen (AC-8, AC-10)', () => {
     expect(logout).toHaveBeenCalled();
     expect(authStorage.get()).toBeNull();
   });
+
+  it('shows no strength bar for the temporary (current) password (AC-4)', () => {
+    renderScreen();
+
+    type('Temporary password', TEMPORARY);
+
+    expect(screen.getAllByText('Password Strength')).toHaveLength(1);
+    expect(screen.getByText('Empty')).toBeInTheDocument();
+  });
 });
