@@ -177,6 +177,46 @@ describe('config-atomic-writer', () => {
     expect(fs.existsSync(path.join(tempReal, 'ignored-env-backups'))).toBe(false);
   });
 
+  // Asserts the mode handed to open(): Windows stat cannot show POSIX permission bits.
+  const tempFileModes = () => {
+    const openSpy = vi.spyOn(fs, 'openSync');
+    return () =>
+      openSpy.mock.calls.filter(([file]) => String(file).includes('.tmp.')).map(call => call[2]);
+  };
+
+  it('keeps the mode of the file it replaces when no mode is given', () => {
+    const targetPath = path.join(targetDir, 'serverDZ.cfg');
+    fs.writeFileSync(targetPath, 'old');
+    fs.chmodSync(targetPath, 0o600);
+    // 0o600 on POSIX, 0o666 on Windows: both differ from the 0o644 default.
+    const existingMode = fs.statSync(targetPath).mode & 0o777;
+    const modes = tempFileModes();
+
+    writeFileAtomically({
+      targetPath,
+      content: 'new',
+      serverId,
+      fileName: 'serverDZ.cfg',
+      backupRootDir,
+    });
+
+    expect(modes()).toEqual([existingMode]);
+  });
+
+  it('gives a new file mode 0644 when no mode is given', () => {
+    const modes = tempFileModes();
+
+    writeFileAtomically({
+      targetPath: path.join(targetDir, 'serverDZ.cfg'),
+      content: 'new',
+      serverId,
+      fileName: 'serverDZ.cfg',
+      backupRootDir,
+    });
+
+    expect(modes()).toEqual([0o644]);
+  });
+
   it('prunes backups beyond 15 snapshots while ignoring non-matching files and directories', () => {
     const targetPath = path.join(targetDir, 'serverDZ.cfg');
     const serverBackupDir = path.join(backupRootDir, serverId);

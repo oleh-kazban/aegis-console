@@ -22,6 +22,7 @@ const EXPECTED: Record<string, string | false> = {
   [`PATCH ${S}`]: 'serverEdit',
   [`DELETE ${S}`]: 'serverDelete',
   [`POST ${S}/validate-paths`]: false,
+  'POST /api/v1/servers/disk-query-port': false,
   [`PUT ${S}/config/server-dz`]: 'configSave',
   [`POST ${S}/config/server-dz/bootstrap`]: 'configBootstrap',
   [`POST ${S}/config/server-dz/revisions/:revisionId/restore`]: 'configRestore',

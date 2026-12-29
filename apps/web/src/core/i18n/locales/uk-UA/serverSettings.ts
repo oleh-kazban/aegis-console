@@ -32,6 +32,7 @@ export const serverSettingsUkUA = {
     nameRequired: 'Назва сервера обов’язкова.',
     installPathRequired: 'Шлях встановлення обов’язковий.',
     gameRconPortsDistinct: 'Ігровий порт і порт RCON мають бути різними.',
+    queryPortDistinct: 'Порт запитів має відрізнятися від ігрового порту та порту RCON.',
     portsDistinct: 'Ігровий порт, порт запитів і порт RCON мають бути різними.',
     cpuCountRange:
       'Кількість CPU має бути цілим числом від {{min}} до {{max}} або порожньою для значення рушія за замовчуванням.',
@@ -127,6 +128,9 @@ export const serverSettingsUkUA = {
     descriptionPlaceholder: 'Необов’язковий опис або нотатки',
     gamePort: 'Ігровий порт',
     rconPort: 'Порт RCON',
+    queryPort: 'Порт запитів Steam (необов’язково)',
+    queryPortHint:
+      'Зберігається в serverDZ.cfg. Залиште порожнім, щоб узяти значення із serverDZ.cfg або вільний порт.',
     rconPassword: 'Пароль RCON',
     storageHeading: 'Сховище й шляхи',
     launchHint:

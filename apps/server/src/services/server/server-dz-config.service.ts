@@ -42,6 +42,7 @@ import {
   fromLf,
   isValidMissionTemplate,
   normalizeMissionTemplate,
+  readIntegerSetting,
   renderServerDzTemplate,
   type SourceRange,
   toLf,
@@ -257,6 +258,80 @@ export function readServerDzConfig(
 ): DecodedConfigFile | null {
   const targetPath = resolveExistingTarget(installReal, platform);
   return targetPath ? decodeConfigBuffer(readTarget(targetPath)) : null;
+}
+
+/**
+ * Sets `steamQueryPort` in an existing `serverDZ.cfg`, backing up the previous file. Does nothing
+ * when the installation or the file does not exist.
+ */
+export function writeServerDzQueryPort(options: {
+  installPath: string;
+  port: number;
+  serverId: string;
+  backupRootDir: string;
+  platform: NodeJS.Platform;
+  /** Called only when the file is about to change; throw to refuse. */
+  beforeWrite: (installReal: string) => void;
+}): void {
+  const { installPath, port, serverId, backupRootDir, platform } = options;
+  let installReal: string;
+  try {
+    installReal = resolveInstallRoot(installPath, platform);
+  } catch (err) {
+    if (err instanceof ConfigStorageError) {
+      return;
+    }
+    throw err;
+  }
+  const targetPath = resolveExistingTarget(installReal, platform);
+  if (!targetPath) {
+    return;
+  }
+
+  // latin1 maps one byte to one character, so every byte outside the value survives the write.
+  const raw = readTarget(targetPath).toString('latin1');
+  const bom = raw.startsWith(UTF8_BOM.toString('latin1')) ? UTF8_BOM.toString('latin1') : '';
+  const text = raw.slice(bom.length);
+  // UTF-16 carries NUL bytes; splicing single-byte text into it would corrupt the file.
+  if (text.includes('\0')) {
+    throw new ConfigStorageError(
+      'CONFIG_WRITE_FAILED',
+      'serverDZ.cfg is not a UTF-8 or single-byte text file. Save it as UTF-8 first.',
+    );
+  }
+  const range = findLastAssignment(
+    analyzeServerConfig(text).document.entries,
+    'steamQueryPort',
+  )?.valueRange;
+  const eol = detectTextFormat(text).eol === 'crlf' ? '\r\n' : '\n';
+  const separator = text === '' || text.endsWith('\n') ? '' : eol;
+  const next = range
+    ? `${text.slice(0, range.start)}${port}${text.slice(range.end)}`
+    : `${text}${separator}steamQueryPort=${port};${eol}`;
+
+  // A broken file (e.g. an unclosed comment or class) can swallow the new line.
+  if (readIntegerSetting(analyzeServerConfig(next).document.entries, 'steamQueryPort') !== port) {
+    throw new ConfigStorageError(
+      'CONFIG_WRITE_FAILED',
+      'steamQueryPort could not be set in serverDZ.cfg. Fix the syntax of the file first.',
+    );
+  }
+
+  if (next === text) {
+    return;
+  }
+  if (bom.length + next.length > SERVER_CONFIG_MAX_BYTES) {
+    throw tooLargeError();
+  }
+  options.beforeWrite(installReal);
+  writeFileAtomically({
+    targetPath,
+    content: Buffer.from(bom + next, 'latin1'),
+    serverId,
+    fileName: SERVER_DZ_FILENAME,
+    backupRootDir,
+    platform,
+  });
 }
 
 export class ServerDzConfigService {
