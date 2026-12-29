@@ -208,6 +208,25 @@ async function addNodeRuntime(stage: string, bin: string, target: Target): Promi
   }
 }
 
+/** Puts the pinned WinSW and its definition into `service` and returns the WinSW version. */
+async function addServiceWrapper(pkg: string): Promise<string> {
+  const { version, sha256 } = readJson<{ version: string; sha256: string }>(
+    path.join(repoRoot, 'scripts/winsw.json'),
+  );
+  console.log(`Downloading WinSW ${version}`);
+  const service = path.join(pkg, 'service');
+  await mkdir(service);
+  // WinSW reads the XML that has its own name.
+  await downloadVerified(
+    `https://github.com/winsw/winsw/releases/download/v${version}/WinSW.NET462.exe`,
+    sha256,
+    path.join(service, 'aegis-service.exe'),
+  );
+  const definition = 'aegis-service.xml';
+  await cp(path.join(repoRoot, 'scripts/launcher', definition), path.join(service, definition));
+  return version;
+}
+
 async function assemble(root: string, stage: string, target: Target): Promise<string> {
   const emptyList = path.join(stage, 'no-modules.json');
   await writeFile(emptyList, '[]');
@@ -244,6 +263,7 @@ async function assemble(root: string, stage: string, target: Target): Promise<st
   await checkNodeModules([modules], target, rootOnly);
 
   await addNodeRuntime(stage, bin, target);
+  const winswVersion = target === 'windows-x64' ? await addServiceWrapper(pkg) : undefined;
   const launcher = target === 'windows-x64' ? 'aegis.cmd' : 'aegis.sh';
   await cp(path.join(root, 'scripts/launcher', launcher), path.join(bin, launcher));
   if (target === 'linux-x64') await chmod(path.join(bin, launcher), 0o755);
@@ -254,7 +274,13 @@ async function assemble(root: string, stage: string, target: Target): Promise<st
   await cp(path.join(root, 'dist/apps/web'), path.join(app, 'web'), { recursive: true });
   await cp(path.join(root, 'LICENSE'), path.join(pkg, 'LICENSE'));
   const node = readJson<NodeRuntime>(path.join(repoRoot, 'scripts/node-runtime.json'));
-  await writeNotices({ root, pkg, version: manifest.version, nodeVersion: node.version });
+  await writeNotices({
+    root,
+    pkg,
+    version: manifest.version,
+    nodeVersion: node.version,
+    winswVersion,
+  });
   return pkg;
 }
 

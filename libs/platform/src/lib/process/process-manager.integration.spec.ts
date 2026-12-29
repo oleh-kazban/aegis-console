@@ -5,7 +5,10 @@ import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { createProcessManager } from './create-process-manager';
+import { spawnOrphan } from './orphan-launcher';
 import { type ProcessIdentity, ProcessSpawnError } from './process-manager.types';
+import { nodeProcessSystem } from './process-system';
+import { windowsSystemTools } from './windows-process-manager';
 
 const FIXTURE = path.join(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -83,7 +86,7 @@ describe(`ProcessManager integration (${process.platform})`, () => {
     // Linux reports the terminating signal (code null); Windows taskkill reports an exit code.
     const exit = await managed.exited;
     if (process.platform === 'win32') {
-      expect(exit.code).not.toBeNull();
+      expect(exit?.code).toEqual(expect.any(Number));
     } else {
       expect(exit).toEqual({ code: null, signal: expect.stringMatching(/^SIG(TERM|KILL)$/) });
     }
@@ -92,6 +95,52 @@ describe(`ProcessManager integration (${process.platform})`, () => {
     expect(await manager.readIdentity(pids.parent)).toBeNull();
     expect(await manager.killTree(managed.identity)).toBe('not_running');
     fs.rmSync(tempDir, { recursive: true, force: true });
+  }, 30_000);
+
+  // DSM-00273 AC-7: a service stop ends what it finds by parent pid.
+  it.runIf(process.platform === 'win32')(
+    'starts a process whose parent has exited, when it must outlive Aegis',
+    async () => {
+      const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'dsm-orphan-'));
+      const pidFile = path.join(tempDir, 'pids.json');
+      const orphaning = createProcessManager('win32', nodeProcessSystem, { outliveParent: true });
+
+      const managed = await orphaning.spawn({
+        executable: process.execPath,
+        args: [FIXTURE, pidFile],
+        cwd: tempDir,
+      });
+      const pids = await waitForPids(pidFile);
+      leftovers.push(pids.parent, pids.grandchild);
+      const { stdout } = await nodeProcessSystem.execFile(
+        windowsSystemTools().powershell,
+        [
+          '-NoProfile',
+          '-NonInteractive',
+          '-Command',
+          `(Get-CimInstance Win32_Process -Filter 'ProcessId=${pids.parent}').ParentProcessId`,
+        ],
+        15_000,
+      );
+      const parentPid = Number(stdout.trim());
+
+      expect(managed.identity.pid).toBe(pids.parent);
+      expect(managed.exited).toBeUndefined();
+      expect(parentPid).toBeGreaterThan(0);
+      expect(parentPid).not.toBe(process.pid);
+      expect(orphaning.isPidRunning(parentPid)).toBe(false);
+      expect(await orphaning.killTree(managed.identity)).toBe('killed');
+      fs.rmSync(tempDir, { recursive: true, force: true, maxRetries: 5 });
+    },
+    30_000,
+  );
+
+  it('reports a missing executable through the launcher too', async () => {
+    const executable = path.join(os.tmpdir(), 'dsm-does-not-exist', 'DayZServer');
+
+    await expect(
+      spawnOrphan(nodeProcessSystem, { executable, args: [], cwd: os.tmpdir() }, process.env),
+    ).rejects.toMatchObject({ code: 'SPAWN_FAILED', details: { osCode: 'ENOENT' } });
   }, 30_000);
 
   it('rejects a missing executable with SPAWN_FAILED', async () => {

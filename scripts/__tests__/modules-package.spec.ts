@@ -535,10 +535,10 @@ process.exit(7);
     expect(JSON.parse(result.stdout)).toMatchObject({ args });
   });
 
-  it('keeps the data in the package and does not change the working directory', async () => {
+  it('leaves the data folder to Node and does not change the working directory', async () => {
     const seen = report();
 
-    expect(path.resolve(seen.DSM_DATA_DIR)).toBe(path.join(pkg, 'manager-data'));
+    expect(seen.DSM_DATA_DIR).toBeUndefined();
     expect(path.resolve(seen.cwd)).toBe(path.resolve(elsewhere));
     await expect(readdir(elsewhere)).resolves.toEqual([]);
   });
@@ -551,12 +551,6 @@ process.exit(7);
       PORT: '8123',
       HOST: '127.0.0.1',
     });
-  });
-
-  it('uses the package data folder for an empty DSM_DATA_DIR', () => {
-    const seen = report({ DSM_DATA_DIR: '' });
-
-    expect(path.resolve(seen.DSM_DATA_DIR)).toBe(path.join(pkg, 'manager-data'));
   });
 
   it('overrides NODE_ENV', () => {
@@ -587,4 +581,45 @@ process.exit(7);
       }
     },
   );
+});
+
+describe('the Windows service wrapper', () => {
+  const definition = () => read('scripts/launcher/aegis-service.xml');
+
+  it('pins WinSW 2.15.0 with a SHA-256 (NFR-1)', async () => {
+    const pin = JSON.parse(await read('scripts/winsw.json')) as Record<string, string>;
+
+    expect(pin.version).toBe('2.15.0');
+    expect(pin.sha256).toMatch(/^[0-9a-f]{64}$/);
+  });
+
+  it('runs the package as an automatic LocalSystem service (AC-1)', async () => {
+    const xml = await definition();
+
+    expect(xml).toContain('<id>Aegis</id>');
+    expect(xml).toContain('<startmode>Automatic</startmode>');
+    expect(xml).not.toContain('<serviceaccount');
+    expect(xml).toContain('<env name="NODE_ENV" value="production"/>');
+    expect(xml).toContain('<env name="AEGIS_PACKAGE" value="1"/>');
+    expect(xml).toContain('<env name="AEGIS_SERVICE" value="1"/>');
+  });
+
+  it('stops Aegis before its children, waits 30 s, and restarts it after a crash (AC-7, AC-8)', async () => {
+    const xml = await definition();
+
+    expect(xml).toContain('<stopparentprocessfirst>true</stopparentprocessfirst>');
+    expect(xml).toContain('<stoptimeout>30 sec</stoptimeout>');
+    expect(xml).toContain('<onfailure action="restart" delay="10 sec"/>');
+  });
+
+  it('rotates the logs within 100 MB in total (NFR-3)', async () => {
+    const xml = await definition();
+    const number = (tag: string) => Number(new RegExp(`<${tag}>(\\d+)</${tag}>`).exec(xml)?.[1]);
+    // Out and err, each the current file and the kept ones; the threshold is in KB.
+    const total = 2 * (number('keepFiles') + 1) * number('sizeThreshold') * 1024;
+
+    expect(xml).toContain('<log mode="roll-by-size">');
+    expect(total).toBeGreaterThan(0);
+    expect(total).toBeLessThanOrEqual(100 * 1024 * 1024);
+  });
 });

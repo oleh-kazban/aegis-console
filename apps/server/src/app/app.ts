@@ -294,7 +294,12 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
     rcon: options.playerRconFactory,
   });
 
-  const processManager = options.processManager ?? createProcessManager();
+  // Under the service, a DayZ process must not be a child of Aegis, or a stop would end it.
+  const processManager =
+    options.processManager ??
+    createProcessManager(process.platform, undefined, {
+      outliveParent: process.env.AEGIS_SERVICE === '1',
+    });
   const lifecycle = new ServerLifecycleService(
     {
       db: dbInstance.db,

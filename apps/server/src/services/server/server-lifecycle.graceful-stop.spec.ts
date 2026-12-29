@@ -92,8 +92,8 @@ describe('ServerLifecycleService.gracefulStop (DSM-00163)', () => {
     );
   });
 
-  afterEach(() => {
-    service.close();
+  afterEach(async () => {
+    await service.close();
     dbInstance.close();
     vi.useRealTimers();
   });
@@ -336,7 +336,7 @@ describe('ServerLifecycleService default RCON client', () => {
         errorCode: 'SERVER_RCON_LOGIN_FAILED',
       });
     } finally {
-      service.close();
+      await service.close();
       dbInstance.close();
       await new Promise<void>(resolve => battleye.close(() => resolve()));
     }

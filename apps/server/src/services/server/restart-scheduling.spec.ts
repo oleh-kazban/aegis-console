@@ -140,9 +140,9 @@ describe('Daily restart scheduling with the server lifecycle (DSM-00241)', () =>
     addSchedule(NOON_ID, '12:00');
   });
 
-  afterEach(() => {
+  afterEach(async () => {
     scheduler.close();
-    lifecycle.close();
+    await lifecycle.close();
     dbInstance.close();
     vi.useRealTimers();
   });
@@ -210,7 +210,7 @@ describe('Daily restart scheduling with the server lifecycle (DSM-00241)', () =>
     await boot(at(11, 54));
     scheduler.close();
     await lifecycle.restart(SERVER_ID, { delaySec: 600, scheduleId: scheduleId ?? undefined });
-    lifecycle.close();
+    await lifecycle.close();
 
     vi.setSystemTime(at(15, 0));
     lifecycle = createLifecycle();

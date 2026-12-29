@@ -469,3 +469,35 @@ describe('CSS imports of packages', () => {
     expect([...imported].filter(name => !BUILD_EMITTED.includes(name))).toEqual([]);
   });
 });
+
+describe('writeNotices: WinSW in the Windows package (DSM-00273 NFR-2)', () => {
+  const windows = () =>
+    writeNotices({
+      root,
+      pkg: at('pkg'),
+      version: '9.8.7',
+      nodeVersion: '24.1.0',
+      winswVersion: '2.15.0',
+    });
+
+  it('lists WinSW with its version and the MIT text of the repository', async () => {
+    const text = await readFile(path.join(workspace, 'scripts/licenses/winsw.txt'), 'utf8');
+    await put('scripts/licenses/winsw.txt', text);
+
+    await windows();
+
+    const block = blockOf(await readFile(at(NOTICES), 'utf8'), 'WinSW 2.15.0');
+    expect(block).toContain('MIT');
+    expect(block).toContain('Permission is hereby granted, free of charge');
+  });
+
+  it('fails the build without the license text', async () => {
+    await expect(windows()).rejects.toThrow('winsw.txt');
+
+    expect(existsSync(at(NOTICES))).toBe(false);
+  });
+
+  it('lists no WinSW in another package', async () => {
+    expect(await notices()).not.toContain('WinSW');
+  });
+});

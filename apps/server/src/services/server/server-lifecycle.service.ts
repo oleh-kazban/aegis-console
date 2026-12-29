@@ -272,6 +272,9 @@ export class ServerLifecycleService {
   private readonly executingStops = new Set<string>();
   private pollTimer: ReturnType<typeof setInterval> | null = null;
   private polling = false;
+  /** Starts between the spawn and the stored pid; `close` waits for them. */
+  private readonly pendingStarts = new Set<Promise<Server>>();
+  private closing = false;
   private readonly readyPollMs: number;
   private readonly readinessProbe: ReadinessProbe;
   private readonly stopTimeoutMs: number;
@@ -345,6 +348,10 @@ export class ServerLifecycleService {
     const { server, command } = this.sqlite
       .transaction(() => {
         const current = this.requireServer(serverId);
+        if (this.closing) {
+          const reason = 'Aegis is shutting down.';
+          throw new LifecycleError('SERVER_START_FAILED', reason, { name: current.name, reason });
+        }
         if (current.status === SERVER_STATUS.RUNNING) {
           throw new LifecycleError(
             'SERVER_ALREADY_RUNNING',
@@ -391,6 +398,21 @@ export class ServerLifecycleService {
       })
       .immediate();
 
+    const launch = this.launch(serverId, server, command);
+    this.pendingStarts.add(launch);
+    try {
+      return await launch;
+    } finally {
+      this.pendingStarts.delete(launch);
+    }
+  }
+
+  /** Spawns the process of a server marked `starting` and stores its identity. */
+  private async launch(
+    serverId: string,
+    server: Server,
+    command: { executable: string; args: readonly string[]; cwd: string },
+  ): Promise<Server> {
     let managed;
     try {
       // `server` is the row before the `starting` transition, which the sync would refuse.
@@ -950,7 +972,11 @@ export class ServerLifecycleService {
    * Stops timers only; tracked game servers keep running (DSM-00160 D1) and pending stops stay
    * stored, to be resumed by the next `reconcile` (DSM-00167).
    */
-  close(): void {
+  async close(): Promise<void> {
+    this.closing = true;
+    // Without this, a stop during a start could leave a live DayZ with no stored pid. Nothing
+    // is awaited when no start is in flight, so the timers then stop at once.
+    if (this.pendingStarts.size > 0) await Promise.allSettled(this.pendingStarts);
     for (const serverId of [...this.watched.keys()]) {
       this.unwatch(serverId);
     }
