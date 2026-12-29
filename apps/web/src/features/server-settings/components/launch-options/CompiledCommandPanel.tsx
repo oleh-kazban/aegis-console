@@ -6,6 +6,7 @@ import { Check, Copy } from 'lucide-react';
 
 import type { LaunchArgSource, LaunchCommandDto } from '@aegis/api-contracts';
 import { Button, Notice, Tag } from '@aegis/ui';
+import { notifyError } from '@aegis/web/core/notifications/notify';
 
 export interface CompiledCommandPanelProps {
   command: LaunchCommandDto;
@@ -36,7 +37,13 @@ export function CompiledCommandPanel({ command, isUnsaved }: CompiledCommandPane
   );
 
   const handleCopy = async () => {
-    await navigator.clipboard?.writeText(command.commandLine);
+    try {
+      // navigator.clipboard is missing outside a secure context (plain HTTP): that throws too.
+      await navigator.clipboard.writeText(command.commandLine);
+    } catch {
+      notifyError(t('common.errors.copyFailed'));
+      return;
+    }
     setCopied(true);
     if (resetTimerRef.current) {
       clearTimeout(resetTimerRef.current);
