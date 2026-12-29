@@ -47,6 +47,9 @@ export const maintenanceEnUS = {
     cancel: 'Cancel scheduled stop',
     errorTitle: 'Stop Failed',
     failedTitle: 'The scheduled stop did not run',
+    cancelRestartTitle: 'Stop "{{name}}" now?',
+    cancelRestartDescription:
+      'The pending restart is cancelled. The server stops right away and players get no countdown.',
   },
   restart: {
     title: 'Restart server',
