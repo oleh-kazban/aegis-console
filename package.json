@@ -1,7 +1,7 @@
 {
   "name": "@dayz-server-manager/source",
   "private": true,
-  "version": "0.8.0",
+  "version": "0.8.1",
   "packageManager": "pnpm@12.10.1",
   "engines": {
     "node": ">=26 <27"
