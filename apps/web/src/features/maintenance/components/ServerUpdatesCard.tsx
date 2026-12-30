@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Link } from '@tanstack/react-router';
 import { Download, RefreshCw, ShieldCheck } from 'lucide-react';
 
 import { apiClient } from '@aegis/api-client';
@@ -11,7 +12,16 @@ import {
   type ServerUpdateMode,
   type ServerUpdateStatus,
 } from '@aegis/api-contracts';
-import { Button, Card, Confirmation, Notice, ProgressBar, showToast, Tag } from '@aegis/ui';
+import {
+  Button,
+  Card,
+  Confirmation,
+  Notice,
+  ProgressBar,
+  showToast,
+  Tag,
+  Tooltip,
+} from '@aegis/ui';
 import { notifyApiError } from '@aegis/web/core';
 
 import { TASKS_QUERY_KEY } from '../../../core/realtime/task-progress.realtime';
@@ -30,7 +40,7 @@ export function ServerUpdatesCard({
 }) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
-  const { isReady: isSteamCmdReady } = useSteamCmdHealth();
+  const { health, isReady: isSteamCmdReady } = useSteamCmdHealth();
   const [isVerifyConfirmOpen, setIsVerifyConfirmOpen] = useState(false);
 
   const isRunning = isServerActiveStatus(server.status);
@@ -90,12 +100,23 @@ export function ServerUpdatesCard({
   });
 
   const actionsDisabled = isRunning || !isSteamCmdReady || Boolean(activeUpdateTask);
+  // Only a reported status counts: while it is loading or unknown the buttons are just disabled.
+  const isSteamCmdUnavailable = health !== undefined && !isSteamCmdReady;
+  const unavailableReason = t('steam.health.unavailableTooltip');
+  // `aria-disabled` keeps the button focusable, so the tooltip can say why it does nothing.
+  const buttonState = (disabled: boolean, title?: string) =>
+    isSteamCmdUnavailable ? { 'aria-disabled': true } : { disabled, title };
+  const checkState = buttonState(
+    !isSteamCmdReady || Boolean(activeUpdateTask),
+    !isSteamCmdReady ? unavailableReason : undefined,
+  );
   let disabledTitle: string | undefined;
   if (!isSteamCmdReady) {
-    disabledTitle = t('steam.health.unavailableTooltip');
+    disabledTitle = unavailableReason;
   } else if (isRunning) {
     disabledTitle = t('maintenance.updates.stopRequired');
   }
+  const actionState = buttonState(actionsDisabled, disabledTitle);
 
   return (
     <Card title={t('maintenance.updates.title')} subtitle={t('maintenance.updates.subtitle')}>
@@ -123,36 +144,44 @@ export function ServerUpdatesCard({
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <Button
-              variant="secondary"
-              leftIcon={RefreshCw}
-              isLoading={checkMutation.isPending || isFetching}
-              disabled={!isSteamCmdReady || Boolean(activeUpdateTask)}
-              title={!isSteamCmdReady ? t('steam.health.unavailableTooltip') : undefined}
-              onClick={() => checkMutation.mutate()}
-            >
-              {t('maintenance.updates.checkAction')}
-            </Button>
-            <Button
-              variant="primary"
-              leftIcon={Download}
-              disabled={actionsDisabled}
-              isLoading={triggerMutation.isPending && triggerMutation.variables === 'update'}
-              title={disabledTitle}
-              onClick={() => triggerMutation.mutate('update')}
-            >
-              {t('maintenance.updates.updateAction')}
-            </Button>
-            <Button
-              variant="secondary"
-              leftIcon={ShieldCheck}
-              disabled={actionsDisabled}
-              isLoading={triggerMutation.isPending && triggerMutation.variables === 'verify'}
-              title={disabledTitle}
-              onClick={() => setIsVerifyConfirmOpen(true)}
-            >
-              {t('maintenance.updates.verifyAction')}
-            </Button>
+            <Tooltip content={unavailableReason} disabled={!isSteamCmdUnavailable}>
+              <Button
+                variant="secondary"
+                leftIcon={RefreshCw}
+                isLoading={checkMutation.isPending || isFetching}
+                {...checkState}
+                onClick={isSteamCmdUnavailable ? undefined : () => checkMutation.mutate()}
+              >
+                {t('maintenance.updates.checkAction')}
+              </Button>
+            </Tooltip>
+            <Tooltip content={unavailableReason} disabled={!isSteamCmdUnavailable}>
+              <Button
+                variant="primary"
+                leftIcon={Download}
+                isLoading={triggerMutation.isPending && triggerMutation.variables === 'update'}
+                {...actionState}
+                onClick={isSteamCmdUnavailable ? undefined : () => triggerMutation.mutate('update')}
+              >
+                {t('maintenance.updates.updateAction')}
+              </Button>
+            </Tooltip>
+            <Tooltip content={unavailableReason} disabled={!isSteamCmdUnavailable}>
+              <Button
+                variant="secondary"
+                leftIcon={ShieldCheck}
+                isLoading={triggerMutation.isPending && triggerMutation.variables === 'verify'}
+                {...actionState}
+                onClick={isSteamCmdUnavailable ? undefined : () => setIsVerifyConfirmOpen(true)}
+              >
+                {t('maintenance.updates.verifyAction')}
+              </Button>
+            </Tooltip>
+            {isSteamCmdUnavailable && (
+              <Link to="/settings/steam" className="text-xs text-[var(--color-primary)] underline">
+                {t('steam.health.openSettings')}
+              </Link>
+            )}
           </div>
         </div>
 

@@ -1,7 +1,14 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import type { ReactNode } from 'react';
+
+import { act, fireEvent, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
 import { ModsHeader } from './ModsHeader';
+
+vi.mock('@tanstack/react-router', () => ({
+  Link: ({ children, to }: { children: ReactNode; to: string }) => <a href={to}>{children}</a>,
+}));
 
 type Props = Parameters<typeof ModsHeader>[0];
 
@@ -66,5 +73,72 @@ describe('ModsHeader', () => {
     const exportButton = screen.getByRole('button', { name: 'Export Preset' });
     expect(exportButton).toBeEnabled();
     expect(exportButton).not.toHaveAttribute('title');
+  });
+});
+
+describe('ModsHeader while SteamCMD is not ready', () => {
+  const REASON = 'SteamCMD is not ready';
+  const NAMES = ['Download / Update All', 'Verify Mods'];
+  const unready = (overrides: Partial<Props> = {}) => {
+    const handlers = { onDownloadBatch: vi.fn(), onVerifyAll: vi.fn() };
+    renderHeader({
+      isSteamCmdUnavailable: true,
+      isWorkshopReady: false,
+      steamDisabledReason: REASON,
+      ...handlers,
+      ...overrides,
+    });
+    return handlers;
+  };
+
+  it.each(NAMES)('keeps "%s" focusable, aria-disabled and explained by a tooltip', name => {
+    unready();
+    const action = screen.getByRole('button', { name });
+
+    act(() => action.focus());
+
+    expect(action).toHaveFocus();
+    expect(action).toHaveAttribute('aria-disabled', 'true');
+    expect(screen.getByRole('tooltip')).toHaveTextContent(REASON);
+  });
+
+  it('runs no handler on click or keyboard', async () => {
+    const user = userEvent.setup();
+    const handlers = unready();
+
+    for (const name of NAMES) {
+      const action = screen.getByRole('button', { name });
+      await user.click(action);
+      act(() => action.focus());
+      await user.keyboard('{Enter}');
+      await user.keyboard(' ');
+    }
+
+    expect(handlers.onDownloadBatch).not.toHaveBeenCalled();
+    expect(handlers.onVerifyAll).not.toHaveBeenCalled();
+  });
+
+  it('links to Steam settings', () => {
+    unready();
+
+    expect(screen.getByRole('link', { name: 'Open Steam Settings' })).toHaveAttribute(
+      'href',
+      '/settings/steam',
+    );
+  });
+
+  it('shows no link when there are no SteamCMD actions', () => {
+    unready({ onDownloadBatch: undefined, onVerifyAll: undefined });
+
+    expect(screen.queryByRole('link')).not.toBeInTheDocument();
+  });
+
+  it('keeps a server lock as a plain disabled button without a link', () => {
+    renderHeader({ isServerLocked: true, onDownloadBatch: vi.fn() });
+
+    const action = screen.getByRole('button', { name: 'Download / Update All' });
+    expect(action).toBeDisabled();
+    expect(action).not.toHaveAttribute('aria-disabled');
+    expect(screen.queryByRole('link')).not.toBeInTheDocument();
   });
 });

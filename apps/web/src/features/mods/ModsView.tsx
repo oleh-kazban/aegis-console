@@ -49,7 +49,7 @@ export function ModsView() {
   const [replacingMods, setReplacingMods] = useState<ServerModDto[] | null>(null);
 
   const serverId = activeServerId ?? '';
-  const { isReady: isSteamCmdReady, isWorkshopReady } = useSteamCmdHealth();
+  const { health, isReady: isSteamCmdReady, isWorkshopReady } = useSteamCmdHealth();
   let steamDisabledReason: string | undefined;
   if (!isSteamCmdReady) {
     steamDisabledReason = t('steam.health.unavailableTooltip');
@@ -178,6 +178,7 @@ export function ModsView() {
           isVerifyingMods={verifyMutation.isPending}
           isWorkshopReady={isWorkshopReady}
           steamDisabledReason={steamDisabledReason}
+          isSteamCmdUnavailable={health !== undefined && !isSteamCmdReady}
           hasWorkshopMods={hasWorkshopMods}
           onCheckUpdates={() => checkUpdatesMutation.mutate()}
           onDownloadBatch={() => downloadBatchMutation.mutate()}
