@@ -189,6 +189,8 @@ export const steamUkUA = {
     installSuccessTitle: 'SteamCMD встановлено',
     installSuccessDescription: 'SteamCMD встановлено та налаштовано за шляхом {{path}}.',
     installFailed: 'Не вдалося встановити SteamCMD',
+    foundVersion: 'Знайдено · {{version}}',
+    openSettings: 'Відкрити налаштування Steam',
     unavailableTooltip:
       'SteamCMD не налаштовано або недоступний. Налаштуйте його у параметрах Steam.',
     workshopPathMissingTooltip:

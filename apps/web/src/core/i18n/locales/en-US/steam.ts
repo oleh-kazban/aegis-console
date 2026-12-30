@@ -192,6 +192,8 @@ export const steamEnUS = {
     installSuccessTitle: 'SteamCMD Installed',
     installSuccessDescription: 'SteamCMD was installed and configured at {{path}}.',
     installFailed: 'Failed to Install SteamCMD',
+    foundVersion: 'Found · {{version}}',
+    openSettings: 'Open Steam Settings',
     unavailableTooltip:
       'SteamCMD is not configured or unavailable. Configure it in Steam Settings.',
     workshopPathMissingTooltip:

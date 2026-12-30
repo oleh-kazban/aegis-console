@@ -62,6 +62,7 @@ vi.mock('@aegis/api-client', async importOriginal => {
         respondChallenge: vi.fn(),
         abortChallenge: vi.fn(),
         runDiagnostics: vi.fn(),
+        getHealth: vi.fn(),
       },
     },
   };
@@ -1018,5 +1019,75 @@ describe('SteamSettingsView sign-in failures and working folder (AC-7, AC-8)', (
     await waitFor(() => {
       expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     });
+  });
+});
+
+describe('SteamCMD version after Run Diagnostics', () => {
+  const OTHER_PATH = 'D:\\other\\steamcmd.exe';
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    bus = createBus();
+    vi.spyOn(showToast, 'success').mockReturnValue('s');
+    vi.spyOn(showToast, 'info').mockReturnValue('i');
+    vi.mocked(apiClient.steam.getSettings).mockResolvedValue({ ...mockDefaultSettings });
+    vi.mocked(apiClient.steam.updateSettings).mockImplementation(async dto => ({
+      ...mockDefaultSettings,
+      ...dto,
+    }));
+    vi.mocked(apiClient.steam.getHealth).mockResolvedValue({
+      status: 'ready',
+      configuredPath: mockDefaultSettings.steamCmdPath,
+      resolvedPath: mockDefaultSettings.steamCmdPath,
+      workshopPathConfigured: true,
+      reason: null,
+      checkedAt: new Date().toISOString(),
+    });
+  });
+
+  const open = async () => {
+    renderSteamView(new QueryClient({ defaultOptions: { queries: { retry: false } } }));
+    await screen.findByText('Found');
+  };
+  const run = () => fireEvent.click(screen.getByRole('button', { name: 'Run Diagnostics' }));
+  const savePath = async () => {
+    fireEvent.change(screen.getByLabelText('SteamCMD Binary Path'), {
+      target: { value: OTHER_PATH },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
+    await waitFor(() => expect(apiClient.steam.updateSettings).toHaveBeenCalled());
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Save Changes' })).toHaveAttribute(
+        'aria-disabled',
+        'true',
+      ),
+    );
+  };
+
+  it('shows the version for the checked path, and drops it after another path is saved', async () => {
+    vi.mocked(apiClient.steam.runDiagnostics).mockResolvedValue({ ...mockDiagnosticsResult });
+    await open();
+
+    run();
+    expect(await screen.findByText('Found · 1730000000')).toBeInTheDocument();
+    await savePath();
+
+    expect(screen.queryByText('Found · 1730000000')).not.toBeInTheDocument();
+  });
+
+  it('does not attach a late result to a path saved while diagnostics ran', async () => {
+    let resolve!: (value: SteamDiagnosticsResultDto) => void;
+    vi.mocked(apiClient.steam.runDiagnostics).mockReturnValue(
+      new Promise(done => {
+        resolve = done;
+      }),
+    );
+    await open();
+
+    run();
+    await savePath();
+    await act(async () => resolve({ ...mockDiagnosticsResult }));
+
+    expect(screen.queryByText('Found · 1730000000')).not.toBeInTheDocument();
   });
 });
