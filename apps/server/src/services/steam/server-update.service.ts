@@ -35,6 +35,7 @@ import { assertServerIdleForSteamCmdTask } from './task-start-guard';
 
 const REMOTE_BUILD_CACHE_TTL_MS = 5 * 60_000;
 const REMOTE_BUILD_MIN_REFRESH_MS = 30_000;
+const RESTORED_NOTE = ' serverDZ.cfg was changed by the update and has been restored.';
 
 interface CachedRemoteBuild {
   buildId: string | null;
@@ -263,7 +264,6 @@ export class ServerUpdateService {
 
     const snapshot = this.snapshotServerConfig(server);
     let result: Awaited<ReturnType<SteamRunnerService['runSession']>>;
-    let restored: boolean;
     try {
       result = await this.runner.runSession({
         settings,
@@ -288,10 +288,11 @@ export class ServerUpdateService {
           }
         },
       });
-    } finally {
-      restored = this.restoreServerConfig(server, snapshot);
+    } catch (err) {
+      this.restoreAfterFailure(server, snapshot, err);
+      throw err;
     }
-    const note = restored ? ' serverDZ.cfg was changed by the update and has been restored.' : '';
+    const note = this.restoreServerConfig(server, snapshot) ? RESTORED_NOTE : '';
 
     const pastVerb = mode === 'verify' ? 'Verified' : 'Updated';
     if (result.cancelled) {
@@ -344,6 +345,17 @@ export class ServerUpdateService {
         'INTERNAL_SERVER_ERROR',
         `Cannot back up ${SERVER_DZ_FILENAME} before the update, so SteamCMD was not started: ${reason}`,
       );
+    }
+  }
+
+  /** A failed run also says that the config was restored; the error keeps its code. */
+  private restoreAfterFailure(
+    server: Server,
+    snapshot: { content: Buffer; backupPath: string } | null,
+    err: unknown,
+  ): void {
+    if (this.restoreServerConfig(server, snapshot) && err instanceof Error) {
+      err.message += RESTORED_NOTE;
     }
   }
 
