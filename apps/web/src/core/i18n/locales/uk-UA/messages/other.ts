@@ -68,6 +68,19 @@ export const serverExitReasonUkUA = {
   shutdown_timeout: 'Завершено примусово після тайм-ауту вимкнення',
 };
 
+export const configPathReasonsUkUA = {
+  installPathInvalid: 'Шлях до теки встановлення не є коректним абсолютним шляхом на цьому хості.',
+  installDirMissing: 'Тека встановлення не існує на хості.',
+  profilePathInvalid: 'Шлях профілю має вказувати на теку всередині теки встановлення.',
+  fileNameInvalid: 'Назва файлу конфігурації містить заборонені символи.',
+  notRegularFile: '{{fileName}} має бути звичайним файлом, а не посиланням чи текою.',
+  notDirectory: 'Замість теки профілю або BattlEye там файл чи посилання.',
+  outsideInstall: 'Тека профілю або BattlEye веде за межі теки встановлення.',
+  readFailed: 'Не вдалося прочитати serverDZ.cfg. Перевірте права доступу до файлу.',
+  rconPasswordInvalid: 'Пароль RCON має символи або довжину, які BattlEye не приймає.',
+  rconBindIpInvalid: 'IP-адреса прив’язки RCON не є коректною адресою IPv4.',
+};
+
 export const serverFsIssuesUkUA = {
   PATH_LEXICAL_INVALID:
     'Шлях містить неприпустимі символи, переходи між теками (..) або перевищує допустиму довжину.',

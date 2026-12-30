@@ -9,7 +9,6 @@ import {
   getBattlEyeConfigFilename,
   renderBattlEyeCfg,
 } from './battleye-config.service';
-import { ConfigStorageError } from './config-atomic-writer';
 
 const RCON_SECRET = 'RconSecret!99';
 const LINK_TYPE = process.platform === 'win32' ? 'junction' : 'dir';
@@ -69,10 +68,10 @@ describe('BattlEyeConfigService', () => {
       'RConPassword ValidPass!1\nRConPort 2310\nRConIP 127.0.0.1\nRestrictRCon 0\n',
     );
     expect(() => renderBattlEyeCfg({ rconPort: 2310, rconIp: '127.0.0.1' }, 'bad pass')).toThrow(
-      expect.objectContaining({ errorCode: 'CONFIG_PATH_INVALID' }),
+      expect.objectContaining({ params: { reason: 'rconPasswordInvalid' } }),
     );
     expect(() => renderBattlEyeCfg({ rconPort: 2310, rconIp: 'not-an-ip' }, 'ValidPass!1')).toThrow(
-      expect.objectContaining({ errorCode: 'CONFIG_PATH_INVALID' }),
+      expect.objectContaining({ params: { reason: 'rconBindIpInvalid' } }),
     );
   });
 
@@ -243,10 +242,11 @@ describe('BattlEyeConfigService', () => {
       expect.objectContaining({
         errorCode: 'CONFIG_PATH_INVALID',
         message: expect.stringContaining('IPv4'),
+        params: { reason: 'rconBindIpInvalid' },
       }),
     );
     expect(() => sync({}, 'bad space')).toThrow(
-      expect.objectContaining({ errorCode: 'CONFIG_PATH_INVALID' }),
+      expect.objectContaining({ params: { reason: 'rconPasswordInvalid' } }),
     );
     expect(listTree(installDir)).toEqual([]);
   });
@@ -254,18 +254,18 @@ describe('BattlEyeConfigService', () => {
   it('rejects invalid installation and profile paths without writing', () => {
     const fileInstall = path.join(tempReal, 'install-file');
     fs.writeFileSync(fileInstall, 'nope', 'utf8');
-    const cases: Partial<BattlEyeConfigSource>[] = [
-      { installPath: 'relative/dir' },
-      { installPath: 'C:\\bad|name' },
-      { installPath: path.join(tempReal, 'missing-dir') },
-      { installPath: fileInstall },
-      { profilePath: '/abs/profiles' },
-      { profilePath: '\\abs\\profiles' },
-      { profilePath: '..' },
-      { profilePath: '.' },
+    const cases: [Partial<BattlEyeConfigSource>, string][] = [
+      [{ installPath: 'relative/dir' }, 'installPathInvalid'],
+      [{ installPath: 'C:\\bad|name' }, 'installPathInvalid'],
+      [{ installPath: path.join(tempReal, 'missing-dir') }, 'installDirMissing'],
+      [{ installPath: fileInstall }, 'installDirMissing'],
+      [{ profilePath: '/abs/profiles' }, 'profilePathInvalid'],
+      [{ profilePath: '\\abs\\profiles' }, 'profilePathInvalid'],
+      [{ profilePath: '..' }, 'profilePathInvalid'],
+      [{ profilePath: '.' }, 'profilePathInvalid'],
     ];
-    for (const overrides of cases) {
-      expect(() => sync(overrides)).toThrow(ConfigStorageError);
+    for (const [overrides, reason] of cases) {
+      expect(() => sync(overrides)).toThrow(expect.objectContaining({ params: { reason } }));
     }
     expect(listTree(installDir)).toEqual([]);
   });
@@ -287,6 +287,7 @@ describe('BattlEyeConfigService', () => {
     expect(() => sync()).toThrow(
       expect.objectContaining({
         message: 'Failed to resolve canonical installation directory path.',
+        params: { reason: 'installDirMissing' },
       }),
     );
   });
@@ -294,7 +295,10 @@ describe('BattlEyeConfigService', () => {
   it('rejects profile segments that are files, dangling links, or escape the install directory', () => {
     fs.writeFileSync(path.join(installDir, 'profile-file'), 'file', 'utf8');
     expect(() => sync({ profilePath: 'profile-file' })).toThrow(
-      expect.objectContaining({ message: 'Profile path is not a directory.' }),
+      expect.objectContaining({
+        message: 'Profile path is not a directory.',
+        params: { reason: 'notDirectory' },
+      }),
     );
 
     const outsideDir = path.join(tempReal, 'outside');
@@ -303,6 +307,7 @@ describe('BattlEyeConfigService', () => {
     expect(() => sync({ profilePath: 'escaped-profile' })).toThrow(
       expect.objectContaining({
         message: expect.stringContaining('escapes installation directory'),
+        params: { reason: 'outsideInstall' },
       }),
     );
 
@@ -311,7 +316,10 @@ describe('BattlEyeConfigService', () => {
     fs.symlinkSync(danglingTarget, path.join(installDir, 'dangling-profile'), LINK_TYPE);
     fs.rmSync(danglingTarget, { recursive: true });
     expect(() => sync({ profilePath: 'dangling-profile' })).toThrow(
-      expect.objectContaining({ message: 'Profile path is not a directory.' }),
+      expect.objectContaining({
+        message: 'Profile path is not a directory.',
+        params: { reason: 'notDirectory' },
+      }),
     );
 
     fs.mkdirSync(path.join(installDir, 'unresolvable'));
@@ -325,6 +333,7 @@ describe('BattlEyeConfigService', () => {
     expect(() => sync({ profilePath: 'unresolvable' })).toThrow(
       expect.objectContaining({
         message: expect.stringContaining('escapes installation directory'),
+        params: { reason: 'outsideInstall' },
       }),
     );
     expect(fs.existsSync(path.join(outsideDir, 'BattlEye'))).toBe(false);
@@ -339,13 +348,19 @@ describe('BattlEyeConfigService', () => {
 
     fs.symlinkSync(outsideDir, battleyeDir, LINK_TYPE);
     expect(() => sync()).toThrow(
-      expect.objectContaining({ message: 'BattlEye directory must be a non-symlink directory.' }),
+      expect.objectContaining({
+        message: 'BattlEye directory must be a non-symlink directory.',
+        params: { reason: 'notDirectory' },
+      }),
     );
     fs.rmSync(battleyeDir, { recursive: true, force: true });
 
     fs.writeFileSync(battleyeDir, 'not a dir', 'utf8');
     expect(() => sync()).toThrow(
-      expect.objectContaining({ message: 'BattlEye directory must be a non-symlink directory.' }),
+      expect.objectContaining({
+        message: 'BattlEye directory must be a non-symlink directory.',
+        params: { reason: 'notDirectory' },
+      }),
     );
     fs.rmSync(battleyeDir, { force: true });
 
@@ -355,6 +370,7 @@ describe('BattlEyeConfigService', () => {
     expect(() => sync()).toThrow(
       expect.objectContaining({
         message: expect.stringContaining('must be a regular non-symlink file'),
+        params: { reason: 'notRegularFile', fileName: getBattlEyeConfigFilename(process.platform) },
       }),
     );
     fs.rmSync(path.join(battleyeDir, getBattlEyeConfigFilename(process.platform)), {
@@ -363,7 +379,10 @@ describe('BattlEyeConfigService', () => {
 
     fs.mkdirSync(path.join(battleyeDir, 'BEServer_x64_active_dir.cfg'));
     expect(() => sync()).toThrow(
-      expect.objectContaining({ message: expect.stringContaining('Stale BattlEye active file') }),
+      expect.objectContaining({
+        message: expect.stringContaining('Stale BattlEye active file'),
+        params: { reason: 'notRegularFile', fileName: 'BEServer_x64_active_dir.cfg' },
+      }),
     );
     fs.rmSync(path.join(battleyeDir, 'BEServer_x64_active_dir.cfg'), { recursive: true });
 
@@ -378,7 +397,10 @@ describe('BattlEyeConfigService', () => {
       return realRealpath(p, ...rest);
     }) as typeof fs.realpathSync);
     expect(() => sync()).toThrow(
-      expect.objectContaining({ message: expect.stringContaining('BattlEye directory escapes') }),
+      expect.objectContaining({
+        message: expect.stringContaining('BattlEye directory escapes'),
+        params: { reason: 'outsideInstall' },
+      }),
     );
     realpathSpy.mockImplementation(((p: fs.PathLike, ...rest: []) => {
       if (String(p).endsWith('BattlEye')) {
@@ -387,7 +409,10 @@ describe('BattlEyeConfigService', () => {
       return realRealpath(p, ...rest);
     }) as typeof fs.realpathSync);
     expect(() => sync()).toThrow(
-      expect.objectContaining({ message: expect.stringContaining('BattlEye directory escapes') }),
+      expect.objectContaining({
+        message: expect.stringContaining('BattlEye directory escapes'),
+        params: { reason: 'outsideInstall' },
+      }),
     );
     expect(fs.readdirSync(outsideDir)).toEqual([]);
   });
@@ -415,6 +440,7 @@ describe('BattlEyeConfigService', () => {
     expect(() => sync()).toThrow(
       expect.objectContaining({
         message: 'Target configuration subdirectory must not be a symbolic link.',
+        params: { reason: 'notDirectory' },
       }),
     );
     vi.restoreAllMocks();
@@ -433,6 +459,7 @@ describe('BattlEyeConfigService', () => {
     expect(() => sync()).toThrow(
       expect.objectContaining({
         message: 'Provisioned directory escaped installation directory boundaries.',
+        params: { reason: 'outsideInstall' },
       }),
     );
     fs.rmSync(path.join(installDir, 'profiles', 'BattlEye'), { recursive: true, force: true });
@@ -446,6 +473,7 @@ describe('BattlEyeConfigService', () => {
     expect(() => sync()).toThrow(
       expect.objectContaining({
         message: 'Provisioned directory escaped installation directory boundaries.',
+        params: { reason: 'outsideInstall' },
       }),
     );
     fs.rmSync(path.join(installDir, 'profiles', 'BattlEye'), { recursive: true, force: true });
@@ -462,6 +490,7 @@ describe('BattlEyeConfigService', () => {
     expect(() => sync()).toThrow(
       expect.objectContaining({
         message: 'Provisioned directory escaped installation directory boundaries.',
+        params: { reason: 'outsideInstall' },
       }),
     );
     expect(fs.readdirSync(outsideDir)).toEqual([]);

@@ -8,12 +8,19 @@ import { TONE_PARTS } from '../tone/tone.utils';
 
 export type ToastType = 'success' | 'danger' | 'info' | 'warning';
 
+export interface ToastAction {
+  label: string;
+  onClick: () => void;
+}
+
 export interface CustomToastProps {
   t: Toast;
   title: string;
   description?: string;
   type?: ToastType;
   className?: string;
+  /** One follow-up action; choosing it also dismisses the toast. */
+  action?: ToastAction;
 }
 
 const TOAST_ICONS: Record<ToastType, LucideIcon> = {
@@ -39,6 +46,7 @@ export function CustomToast({
   description,
   type: requestedType = 'info',
   className = '',
+  action,
 }: CustomToastProps) {
   const messages = useUiMessages();
   // Plain JS callers can still pass a name the type no longer allows.
@@ -66,6 +74,18 @@ export function CustomToast({
             <p className="mt-1 whitespace-pre-line text-xs leading-relaxed text-[var(--color-text-secondary)]">
               {description}
             </p>
+          )}
+          {action && (
+            <Button
+              variant="text"
+              className="mt-2"
+              onClick={() => {
+                toast.dismiss(t.id);
+                action.onClick();
+              }}
+            >
+              {action.label}
+            </Button>
           )}
         </div>
         <Button

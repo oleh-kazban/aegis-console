@@ -13,6 +13,13 @@ import {
 import { markConnectionToastShown } from './connection-outage';
 import { type AddNotificationInput, useNotificationStore } from './notification.store';
 
+let openServerSettings: (() => void) | undefined;
+
+/** The app registers the navigation, because the router imports the features that import this file. */
+export function registerServerSettingsNavigation(open: () => void): void {
+  openServerSettings = open;
+}
+
 export function notifySuccess(
   code: NotificationCode | ModuleNotificationCode,
   params?: ApiErrorParams,
@@ -47,7 +54,13 @@ export function notifyApiError(
 ): string {
   if (isConnectionProblem(error)) markConnectionToastShown();
   const { title, description } = resolveApiErrorMessage(error, fallbackTitle, fallbackDescription);
-  return showToast.error(title, description, duration);
+  if ((error as { errorCode?: unknown } | null)?.errorCode !== 'CONFIG_PATH_INVALID') {
+    return showToast.error(title, description, duration);
+  }
+  return showToast.error(title, description, duration, {
+    label: i18n.t('shell.errors.openServerSettings'),
+    onClick: () => openServerSettings?.(),
+  });
 }
 
 /** A bell entry without a toast, for events that arrive while the operator is elsewhere. A repeat id replaces the entry. */

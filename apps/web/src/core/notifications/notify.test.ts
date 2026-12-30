@@ -15,6 +15,7 @@ import {
   notifyInfo,
   notifySuccess,
   notifyWarning,
+  registerServerSettingsNavigation,
 } from './notify';
 
 vi.mock('@aegis/ui', async importOriginal => {
@@ -205,5 +206,47 @@ describe('notifyBackground (R-NTF-2, R-NTF-6)', () => {
     const stored = useNotificationStore.getState().notifications;
     expect(stored).toHaveLength(1);
     expect(stored[0]).toMatchObject({ id: 'server.stop.failed:s1', title: 'Second', read: false });
+  });
+});
+
+describe('notifyApiError for CONFIG_PATH_INVALID', () => {
+  const pathError = new ApiError('bad path', 400, {
+    statusCode: 400,
+    error: 'Bad Request',
+    errorCode: 'CONFIG_PATH_INVALID',
+    message: 'bad path',
+    params: { reason: 'installDirMissing' },
+  });
+  const lastAction = () => vi.mocked(showToast.error).mock.calls.at(-1)?.[3];
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('offers the Server settings action, which does nothing before the app registers it', () => {
+    notifyApiError(pathError);
+
+    expect(lastAction()?.label).toBe('Open Server settings');
+    expect(() => lastAction()?.onClick()).not.toThrow();
+  });
+
+  it('runs the registered navigation when the action is chosen', () => {
+    const open = vi.fn();
+    registerServerSettingsNavigation(open);
+
+    notifyApiError(pathError);
+    expect(open).not.toHaveBeenCalled();
+    lastAction()?.onClick();
+
+    expect(open).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ['another code', new ApiError('x', 500)],
+    ['no error object', null],
+  ])('offers no action for %s', (_name, error) => {
+    notifyApiError(error);
+
+    expect(lastAction()).toBeUndefined();
   });
 });

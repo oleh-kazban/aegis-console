@@ -3,6 +3,7 @@ import { errorsUkUA } from './messages/errors';
 import { notificationsUkUA } from './messages/notifications';
 import {
   clientErrorsUkUA,
+  configPathReasonsUkUA,
   serverExitReasonUkUA,
   serverFsIssuesUkUA,
   serverStatusUkUA,
@@ -17,4 +18,5 @@ export const messagesUkUA = {
   serverStatus: serverStatusUkUA,
   serverExitReason: serverExitReasonUkUA,
   serverFsIssues: serverFsIssuesUkUA,
+  configPathReasons: configPathReasonsUkUA,
 };

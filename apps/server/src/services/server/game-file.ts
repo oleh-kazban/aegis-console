@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 
-import { ConfigStorageError } from './config-atomic-writer';
+import { configPathError } from './config-atomic-writer';
 import { safeLstat } from './server-path-safety';
 
 /**
@@ -13,9 +13,10 @@ export function readGameFile(filePath: string, fileName: string): string | null 
     return null;
   }
   if (lstat.stat.isSymbolicLink() || !lstat.stat.isFile()) {
-    throw new ConfigStorageError(
-      'CONFIG_PATH_INVALID',
+    throw configPathError(
+      'notRegularFile',
       `Target game file '${fileName}' must be a regular non-symlink file.`,
+      fileName,
     );
   }
   return fs.readFileSync(filePath, 'latin1');
