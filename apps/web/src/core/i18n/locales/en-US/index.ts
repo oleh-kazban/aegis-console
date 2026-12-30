@@ -293,6 +293,11 @@ export const enUSTranslations: TranslationCatalog = {
       title: 'Deletion Locked',
       description: 'Cannot delete "{{name}}" while it is {{status}}. Stop the server first.',
     },
+    STEAMCMD_START_FAILED: {
+      title: 'SteamCMD Could Not Start',
+      description:
+        'The system could not start the SteamCMD program. Check the SteamCMD path in Steam Settings or install it again.',
+    },
     INVALID_STEAMCMD_PATH: {
       title: 'Invalid SteamCMD Path',
       description:

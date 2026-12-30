@@ -77,6 +77,7 @@ import { ServerUpdateService } from '../services/steam/server-update.service';
 import { SteamHealthService } from '../services/steam/steam-health.service';
 import { SteamSettingsService } from '../services/steam/steam-settings.service';
 import { steamWorkshopService } from '../services/steam/steam-workshop.service';
+import { setSteamCmdStartLogger } from '../services/steam/steamcmd-signin';
 import { BackgroundTaskRegistry } from '../services/tasks/task-registry.service';
 import { ServerTelemetryService } from '../services/telemetry/server-telemetry.service';
 import { sendApiError, sendServiceFailure } from '../utils/api-error';
@@ -243,6 +244,7 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
     workshop: steamWorkshopService,
   });
   app.decorate('modSync', modSync);
+  setSteamCmdStartLogger(reason => app.log.warn({ reason }, 'SteamCMD could not be started'));
   app.decorate(
     'modReplace',
     new ModReplaceService({ db: dbInstance.db, taskRegistry, modSync, logger: app.log }),

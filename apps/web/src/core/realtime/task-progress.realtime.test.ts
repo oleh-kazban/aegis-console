@@ -301,3 +301,39 @@ describe('restore and wipe task outcomes', () => {
     expect(invalidate).toHaveBeenCalledWith({ queryKey: serverConfigQueryKeys.server('srv-1') });
   });
 });
+
+describe('a server update that could not start SteamCMD', () => {
+  beforeEach(() => {
+    vi.spyOn(showToast, 'error').mockImplementation(() => undefined as never);
+  });
+  afterEach(async () => {
+    vi.restoreAllMocks();
+    await i18n.changeLanguage('en-US');
+  });
+
+  const failed = (errorCode: string) =>
+    task({ kind: 'server_update', state: 'failed', errorCode, message: 'server text' });
+
+  it.each([
+    ['en-US', 'SteamCMD Could Not Start', /could not start the SteamCMD program/],
+    ['uk-UA', 'Не вдалося запустити SteamCMD', /не змогла запустити програму SteamCMD/],
+  ])('shows the translated text in %s', async (language, title, description) => {
+    await i18n.changeLanguage(language);
+
+    applyTaskProgress(new QueryClient(), { task: failed('STEAMCMD_START_FAILED') });
+
+    expect(showToast.error).toHaveBeenCalledExactlyOnceWith(
+      title,
+      expect.stringMatching(description),
+    );
+  });
+
+  it('keeps the server message for another server_update failure', () => {
+    applyTaskProgress(new QueryClient(), { task: failed('INTERNAL_SERVER_ERROR') });
+
+    expect(showToast.error).toHaveBeenCalledExactlyOnceWith(
+      i18n.t('shell.tasks.failedTitle'),
+      'server text',
+    );
+  });
+});

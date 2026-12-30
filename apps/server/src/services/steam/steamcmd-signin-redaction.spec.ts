@@ -26,6 +26,8 @@ function startSignIn(password: string, write = vi.fn()) {
     stdout: new EventEmitter(),
     stderr: new EventEmitter(),
     kill: vi.fn(),
+    // A started process has a pid; 0 keeps killSteamCmd on child.kill, never a real process group.
+    pid: 0 as number | undefined,
   });
   mockSpawn.mockReturnValue(child);
   const logs: string[] = [];

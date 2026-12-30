@@ -435,6 +435,7 @@ export class SteamSettingsService {
   }
 
   private taskFailure(err: unknown, conflictMessage: string): ServiceError {
+    if (err instanceof ServiceError) return err;
     const error = err as CodedError;
     if (error.errorCode === 'TASK_CONCURRENCY_CONFLICT') {
       return new ServiceError(409, 'TASK_CONCURRENCY_CONFLICT', error.message ?? conflictMessage);

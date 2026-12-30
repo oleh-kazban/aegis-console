@@ -123,6 +123,11 @@ export const errorsUkUA = {
     description:
       'Не можна видалити «{{name}}», поки він має стан «{{status}}». Спершу зупиніть сервер.',
   },
+  STEAMCMD_START_FAILED: {
+    title: 'Не вдалося запустити SteamCMD',
+    description:
+      'Система не змогла запустити програму SteamCMD. Перевірте шлях до SteamCMD у параметрах Steam або встановіть його знову.',
+  },
   INVALID_STEAMCMD_PATH: {
     title: 'Неправильний шлях до SteamCMD',
     description: 'Указаний виконуваний файл SteamCMD не існує або не має прав на виконання.',

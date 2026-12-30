@@ -1,16 +1,13 @@
-import { type ChildProcess, spawn } from 'node:child_process';
-import path from 'node:path';
+import type { ChildProcess } from 'node:child_process';
 
 import {
   STEAM_GUARD_TIMEOUT_SECONDS,
   type SteamChallengeType,
   type SteamSignInFailureCode,
 } from '@aegis/api-contracts';
-import { childProcessEnv } from '@aegis/platform';
 
-import { spawnInConsole } from './steamcmd-console';
 import { startSteamCmdLogTail } from './steamcmd-log-tail';
-import { killSteamCmd } from './steamcmd-signin';
+import { killSteamCmd, startSteamCmd } from './steamcmd-signin';
 
 const OTP_PROMPT_REGEX = /(?:Enter your Steam Guard code|Steam Guard code|Two-factor code):/i;
 const MOBILE_PUSH_REGEX = /Please confirm the login in the Steam Mobile app/i;
@@ -82,12 +79,6 @@ function redact(text: string, secrets: readonly string[]): string {
   return secrets.reduce((acc, secret) => acc.split(secret).join('***'), text);
 }
 
-function steamCmdEnv(binaryPath: string): NodeJS.ProcessEnv {
-  const env = childProcessEnv();
-  if (process.platform === 'linux') env.HOME = path.dirname(binaryPath);
-  return env;
-}
-
 function detectChallenge(text: string): SteamChallengeType | null {
   if (OTP_PROMPT_REGEX.test(text)) return 'OTP_CODE';
   if (MOBILE_PUSH_REGEX.test(text)) return 'MOBILE_PUSH';
@@ -134,14 +125,7 @@ export function runSteamCmdSession(options: SteamCmdSessionOptions): SteamCmdSes
 
   let child: ChildProcess;
   try {
-    const start = process.platform === 'win32' ? spawnInConsole : spawn;
-    child = start(binaryPath, args, {
-      windowsHide: true,
-      stdio: ['pipe', 'pipe', 'pipe'],
-      cwd,
-      detached: process.platform !== 'win32',
-      env: steamCmdEnv(binaryPath),
-    });
+    child = startSteamCmd(binaryPath, args, cwd);
   } catch (error) {
     stopLogTail();
     throw error;
