@@ -251,13 +251,19 @@ describe('whitelist.txt path refusals (SR-5)', () => {
   });
 
   it.each([
-    ['a relative install path', 'relative/dayz'],
-    ['a missing install folder', path.join(path.parse(process.cwd()).root, 'aegis-no-such-dir')],
-  ])('refuses %s', async (_label, installPath) => {
+    ['a relative install path', 'relative/dayz', 'installPathInvalid'],
+    [
+      'a missing install folder',
+      path.join(path.parse(process.cwd()).root, 'aegis-no-such-dir'),
+      'installDirMissing',
+    ],
+  ])('refuses %s', async (_label, installPath, reason) => {
     const h = await createHarness();
     h.db.db.update(servers).set({ installPath }).where(eq(servers.id, STOPPED_ID)).run();
 
-    expect(errorOf(await add(h, [{ id: STEAM_BOB }]))).toBe('CONFIG_PATH_INVALID');
+    const refused = await add(h, [{ id: STEAM_BOB }]);
+    expect(errorOf(refused)).toBe('CONFIG_PATH_INVALID');
+    expect(refused.json().params).toEqual({ reason });
     expect((await list(h)).whitelistAvailable).toBe(false);
   });
 });

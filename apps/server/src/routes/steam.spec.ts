@@ -1,5 +1,7 @@
 import { eq } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
+import { spawn } from 'node:child_process';
+import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -8,6 +10,7 @@ import { steamSettingsSchema } from '@aegis/api-contracts';
 import {
   type DatabaseInstance,
   decryptVaultSecret,
+  encryptVaultSecret,
   initDatabase,
   resolveVaultKey,
   steamSettings,
@@ -19,6 +22,16 @@ import { loadEnv } from '../config/env';
 import { ServiceError } from '../services/service-error';
 import { steamPathService } from '../services/steam/steam-path.service';
 import { steamRunnerService } from '../services/steam/steam-runner.service';
+import { SteamSettingsService } from '../services/steam/steam-settings.service';
+import { spawnInConsole } from '../services/steam/steamcmd-console';
+import { startSteamCmd } from '../services/steam/steamcmd-signin';
+
+// The process start is the boundary: Windows starts SteamCMD in a console, Linux with spawn.
+vi.mock('../services/steam/steamcmd-console', () => ({ spawnInConsole: vi.fn() }));
+vi.mock('node:child_process', async importOriginal => {
+  const actual = await importOriginal<typeof import('node:child_process')>();
+  return { ...actual, spawn: vi.fn(actual.spawn) };
+});
 
 // Absolute on every host and never present: the runner is mocked wherever it would run.
 const STEAMCMD = path.join(os.tmpdir(), 'dsm-route-steamcmd', 'steamcmd.exe');
@@ -672,6 +685,78 @@ describe('Steam Routes (/api/v1/settings/steam)', () => {
 
   describe('POST /api/v1/settings/steam/session/login', () => {
     beforeEach(configureSteamCmd);
+
+    it('returns 409 STEAMCMD_START_FAILED without the OS text when SteamCMD cannot be started', async () => {
+      const binaryDir = fs.mkdtempSync(path.join(os.tmpdir(), 'dsm-route-broken-steamcmd-'));
+      const binaryPath = path.join(
+        binaryDir,
+        process.platform === 'win32' ? 'steamcmd.exe' : 'steamcmd.sh',
+      );
+      fs.writeFileSync(binaryPath, 'not a program', { mode: 0o755 });
+      setRow({
+        steamCmdPath: binaryPath,
+        authMode: 'account',
+        steamUsername: 'admin_user',
+        steamPasswordEncrypted: encryptVaultSecret('invented-password', resolveVaultKey()),
+      });
+      const cannotStart = () => {
+        throw new Error('Cannot create process, error code: 216');
+      };
+      vi.mocked(process.platform === 'win32' ? spawnInConsole : spawn).mockImplementationOnce(
+        cannotStart,
+      );
+
+      try {
+        const res = await send('POST', '/session/login');
+
+        expect({ status: res.statusCode, ...res.json() }).toMatchObject({
+          status: 409,
+          errorCode: 'STEAMCMD_START_FAILED',
+        });
+        expect(res.body).not.toContain('Cannot create process');
+        expect(res.body).not.toContain('216');
+        expect(steamRunnerService.isBusy()).toBe(false);
+      } finally {
+        fs.rmSync(binaryDir, { recursive: true, force: true });
+      }
+    });
+
+    it('writes the start error message to the server log, not to the response', async () => {
+      const warn = vi.spyOn(app.log, 'warn');
+      vi.spyOn(steamRunnerService, 'spawnAuthenticatedLogin').mockImplementation(async () => {
+        vi.mocked(spawnInConsole).mockImplementationOnce(() => {
+          throw new Error('error code: 216');
+        });
+        vi.mocked(spawn).mockImplementationOnce(() => {
+          throw new Error('error code: 216');
+        });
+        startSteamCmd(STEAMCMD, []);
+      });
+      setRow({
+        authMode: 'account',
+        steamUsername: 'admin_user',
+        steamPasswordEncrypted: 'mock-encrypted-password',
+      });
+
+      const res = await send('POST', '/session/login');
+
+      expect(res.statusCode).toBe(409);
+      expect(res.body).not.toContain('216');
+      expect(warn).toHaveBeenCalledWith(
+        { reason: 'error code: 216' },
+        'SteamCMD could not be started',
+      );
+      vi.mocked(spawnInConsole).mockReset();
+    });
+
+    it('answers 500 without the thrown value when something that is not an Error is thrown', async () => {
+      vi.spyOn(SteamSettingsService.prototype, 'startLogin').mockRejectedValue('raw-thrown-value');
+
+      const res = await send('POST', '/session/login');
+
+      expect(res.statusCode).toBe(500);
+      expect(res.body).not.toContain('raw-thrown-value');
+    });
 
     it('returns 400 STEAM_USERNAME_REQUIRED if authMode is not account', async () => {
       dbInstance.db

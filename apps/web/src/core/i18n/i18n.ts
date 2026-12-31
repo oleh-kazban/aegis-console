@@ -3,11 +3,12 @@ import { initReactI18next } from 'react-i18next';
 import i18n from 'i18next';
 
 import { ApiError, isConnectionProblem, ValidationError } from '@aegis/api-client';
-import type {
-  ApiErrorCode,
-  ApiErrorParams,
-  ApiFieldErrorsMap,
-  ServerFsDiagnosticIssueDto,
+import {
+  type ApiErrorCode,
+  type ApiErrorParams,
+  type ApiFieldErrorsMap,
+  CONFIG_PATH_INVALID_REASONS,
+  type ServerFsDiagnosticIssueDto,
 } from '@aegis/api-contracts';
 import type { ModuleErrorCode, ModuleNotificationCode } from '@aegis/module-api';
 
@@ -118,9 +119,15 @@ function translateErrorCode(
   if (namespace) return moduleText(namespace, `errors.${errorCode}`, params ?? {});
   const code = errorCode as ApiErrorCode;
   const safeParams = withCount(code, params);
+  const reason =
+    code === 'CONFIG_PATH_INVALID'
+      ? CONFIG_PATH_INVALID_REASONS.find(known => known === safeParams.reason)
+      : undefined;
   return {
     title: i18n.t(`errors.${code}.title`, safeParams),
-    description: i18n.t(`errors.${code}.description`, safeParams),
+    description: reason
+      ? i18n.t(`configPathReasons.${reason}`, safeParams)
+      : i18n.t(`errors.${code}.description`, safeParams),
   };
 }
 

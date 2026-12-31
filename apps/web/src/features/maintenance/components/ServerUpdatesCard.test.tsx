@@ -1,5 +1,7 @@
+import type { ReactNode } from 'react';
+
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -18,6 +20,10 @@ const toast = vi.hoisted(() =>
 vi.mock('@aegis/ui', async importOriginal => ({
   ...(await importOriginal<typeof import('@aegis/ui')>()),
   showToast: toast,
+}));
+
+vi.mock('@tanstack/react-router', () => ({
+  Link: ({ children, to }: { children: ReactNode; to: string }) => <a href={to}>{children}</a>,
 }));
 
 const NOW = '2026-12-20T10:00:00.000Z';
@@ -231,19 +237,67 @@ describe('ServerUpdatesCard', () => {
     ).not.toHaveLength(0);
   });
 
-  it('disables every action and shows the SteamCMD tooltip when SteamCMD is not ready', async () => {
-    vi.spyOn(apiClient.steam, 'getHealth').mockResolvedValue({
-      ...HEALTH_READY,
-      status: 'not_found',
+  describe('when SteamCMD is not ready', () => {
+    const REASON = 'SteamCMD is not configured or unavailable. Configure it in Steam Settings.';
+    const ACTIONS = [/check for updates/i, /update server/i, /verify server files/i];
+
+    const renderUnready = async (status: 'running' | 'stopped' = 'stopped') => {
+      vi.spyOn(apiClient.steam, 'getHealth').mockResolvedValue({
+        ...HEALTH_READY,
+        status: 'not_found',
+      });
+      renderCard(status);
+      await screen.findByText('Update available');
+      await screen.findByRole('link', { name: 'Open Steam Settings' });
+    };
+
+    it.each(['running', 'stopped'] as const)(
+      'keeps every action focusable and aria-disabled while the server is %s',
+      async status => {
+        await renderUnready(status);
+
+        for (const name of ACTIONS) {
+          expect(button(name)).toHaveAttribute('aria-disabled', 'true');
+          expect(button(name)).not.toHaveAttribute('disabled');
+          act(() => button(name).focus());
+          expect(button(name)).toHaveFocus();
+          expect(screen.getByRole('tooltip')).toHaveTextContent(REASON);
+          act(() => button(name).blur());
+        }
+        expect(screen.getByRole('link', { name: 'Open Steam Settings' })).toHaveAttribute(
+          'href',
+          '/settings/steam',
+        );
+      },
+    );
+
+    it('does nothing on click or keyboard', async () => {
+      const user = userEvent.setup();
+      const trigger = vi.spyOn(apiClient.servers, 'triggerUpdate');
+      await renderUnready();
+      const statusCalls = vi.mocked(apiClient.servers.getUpdateStatus).mock.calls.length;
+
+      for (const name of ACTIONS) {
+        await user.click(button(name));
+        act(() => button(name).focus());
+        await user.keyboard('{Enter}');
+        await user.keyboard(' ');
+      }
+
+      expect(trigger).not.toHaveBeenCalled();
+      expect(apiClient.servers.getUpdateStatus).toHaveBeenCalledTimes(statusCalls);
+      expect(screen.queryByText('Verify DayZ Server Files?')).not.toBeInTheDocument();
     });
+  });
+
+  it('only disables the buttons while the SteamCMD status is still loading', async () => {
+    vi.spyOn(apiClient.steam, 'getHealth').mockReturnValue(new Promise(() => undefined));
     renderCard();
     await screen.findByText('Update available');
 
-    await waitFor(() => expect(button(/check for updates/i)).toBeDisabled());
     expect(button(/update server/i)).toBeDisabled();
-    expect(button(/verify server files/i)).toBeDisabled();
-    expect(button(/check for updates/i)).toHaveAttribute('title');
-    expect(button(/update server/i)).toHaveAttribute('title');
+    expect(button(/update server/i)).not.toHaveAttribute('aria-disabled');
+    expect(screen.queryByRole('link', { name: 'Open Steam Settings' })).not.toBeInTheDocument();
   });
 
   it('shows the running update task with progress and disables the actions', async () => {

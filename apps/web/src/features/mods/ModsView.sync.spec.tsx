@@ -177,13 +177,20 @@ describe('ModsView SteamCMD actions', () => {
 
       const all = await screen.findByRole('button', { name: 'Download / Update All' });
 
-      await waitFor(() =>
-        expect(all).toHaveAttribute(
-          'title',
-          'SteamCMD is not configured or unavailable. Configure it in Steam Settings.',
-        ),
+      await waitFor(() => expect(all).toHaveAttribute('aria-disabled', 'true'));
+      expect(all).not.toHaveAttribute('disabled');
+      expect(screen.getByRole('link', { name: 'Open Steam Settings' })).toHaveAttribute(
+        'href',
+        '/settings/steam',
       );
-      expect(all).toBeDisabled();
+      fireEvent.focus(all);
+      expect(screen.getByRole('tooltip')).toHaveTextContent(
+        'SteamCMD is not configured or unavailable. Configure it in Steam Settings.',
+      );
+      fireEvent.click(all);
+      fireEvent.click(screen.getByRole('button', { name: 'Verify Mods' }));
+      expect(apiClient.mods.downloadBatch).not.toHaveBeenCalled();
+      expect(apiClient.mods.verify).not.toHaveBeenCalled();
     });
 
     it('explains that the workshop staging path is missing', async () => {

@@ -31,6 +31,13 @@ describe('resolveBattlEyeDirectory', () => {
     vi.spyOn(fs, 'realpathSync').mockImplementation(((target: string) =>
       target === battleye ? os.tmpdir() : realpath(target)) as typeof fs.realpathSync);
 
-    expect(resolve).toThrow(expect.objectContaining({ errorCode: 'CONFIG_PATH_INVALID' }));
+    expect(resolve).toThrow(expect.objectContaining({ params: { reason: 'outsideInstall' } }));
+  });
+
+  it('names a BattlEye entry that is a file as not a directory', () => {
+    fs.rmSync(battleye, { recursive: true });
+    fs.writeFileSync(battleye, 'x');
+
+    expect(resolve).toThrow(expect.objectContaining({ params: { reason: 'notDirectory' } }));
   });
 });

@@ -20,6 +20,8 @@ interface SteamSettingsFormProps {
   onRunDiagnostics: () => void;
   isRunningDiagnostics: boolean;
   failureMessage: string | null;
+  /** Version that diagnostics reported for the saved SteamCMD path. */
+  steamCmdVersion?: string;
 }
 
 export function SteamSettingsForm({
@@ -31,6 +33,7 @@ export function SteamSettingsForm({
   onRunDiagnostics,
   isRunningDiagnostics,
   failureMessage,
+  steamCmdVersion,
 }: SteamSettingsFormProps) {
   const { registerForm, handleSubmit, hasChanges, isSaving, ...form } =
     useSteamSettingsForm(settings);
@@ -78,7 +81,7 @@ export function SteamSettingsForm({
 
       <form ref={registerForm} noValidate onSubmit={handleSubmit} className="space-y-6">
         <SteamAuthCard settings={settings} form={form} />
-        <SteamStoragePathsCard settings={settings} form={form} />
+        <SteamStoragePathsCard settings={settings} form={form} steamCmdVersion={steamCmdVersion} />
         <SteamAppIdsCard settings={settings} form={form} />
       </form>
     </div>

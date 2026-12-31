@@ -32,7 +32,12 @@ export function SteamSettingsView() {
           isClearingSession={actions.isClearingSession}
           onLoginSession={actions.handleLoginSession}
           isLoggingIn={actions.isLoggingIn}
-          onRunDiagnostics={actions.handleRunDiagnostics}
+          onRunDiagnostics={() => actions.handleRunDiagnostics(settings.steamCmdPath)}
+          steamCmdVersion={
+            actions.diagCheckedPath === settings.steamCmdPath
+              ? actions.diagResult?.steamCmdVersion
+              : undefined
+          }
           isRunningDiagnostics={actions.isRunningDiagnostics}
           failureMessage={authFailure ? resolveAuthFailureMessage(authFailure) : null}
         />

@@ -21,8 +21,11 @@ const toastedTaskIds = new Set<string>();
 function toastOutcome(task: BackgroundTaskDto): void {
   const description = task.message ?? task.label;
   if (task.state === 'failed') {
-    // Backup, restore and wipe are translated by code; an unknown code keeps the server's message.
-    const byCode = ['server_backup', 'server_restore', 'server_wipe'].includes(task.kind);
+    // Backup, restore, wipe and a SteamCMD that did not start are translated by code; an unknown code
+    // keeps the server's message.
+    const byCode =
+      ['server_backup', 'server_restore', 'server_wipe'].includes(task.kind) ||
+      task.errorCode === 'STEAMCMD_START_FAILED';
     const title = i18n.t('shell.tasks.failedTitle');
     const text = byCode
       ? resolveApiErrorMessage(

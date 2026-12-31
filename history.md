@@ -4,6 +4,23 @@ This document records all completed product backlog items and operational featur
 
 ---
 
+## [DSM-00440] Steam sign-in returns a raw 500 when SteamCMD cannot be started
+
+- **Type**: `Bug`
+- **Priority**: `P1 (High)`
+- **Status**: `DONE`
+- **Dependencies**: `None`
+
+### Summary
+
+GitHub issue #230. When the SteamCMD file exists but is not a working program, account sign-in answers `500` with the operating system text. It answers with a named error code, and the web app shows a clear message in every language.
+
+### Delivered Capabilities
+
+The failure to start the SteamCMD process, tests.
+
+---
+
 ## [DSM-00439] The missing mod folders message is one unreadable paragraph
 
 - **Type**: `Task`
@@ -174,6 +191,23 @@ A fallback for the session token, tests, a browser check.
 
 ---
 
+## [DSM-00425] The "Invalid Config Path" message hides the real cause
+
+- **Type**: `Bug`
+- **Priority**: `P1 (High)`
+- **Status**: `DONE`
+- **Dependencies**: `None`
+
+### Summary
+
+Seen on the Mods page of a server whose install folder does not exist: the toast says that configuration paths failed containment checks or point to a symlink. The server sends the specific reason with `CONFIG_PATH_INVALID`, and the web app drops it. The operator sees what is wrong and can reach Server settings to fix it, in every language.
+
+### Delivered Capabilities
+
+The message for each cause behind `CONFIG_PATH_INVALID`, the link to Server settings, tests, a browser check.
+
+---
+
 ## [DSM-00424] Show password strength on the root setup screen
 
 - **Type**: `Task`
@@ -222,6 +256,23 @@ Aegis stores who did what, to which server and when: every accepted admin change
 ### Delivered Capabilities
 
 Migration, recording, retention, tests.
+
+---
+
+## [DSM-00420] Close the known SteamCMD limits
+
+- **Type**: `Task`
+- **Priority**: `P1 (High)`
+- **Status**: `DONE`
+- **Dependencies**: `None`
+
+### Summary
+
+The documentation says that a branch password is visible in the process list during an update, and a failed update says that `serverDZ.cfg` was restored (`TD-SRV-034`).
+
+### Delivered Capabilities
+
+Documentation, the failure message, tests.
 
 ---
 
@@ -1245,6 +1296,23 @@ Notification, banner, tests.
 
 ---
 
+## [DSM-00346] Disable SteamCMD features with an explanation
+
+- **Type**: `Story`
+- **Priority**: `P2 (Medium)`
+- **Status**: `DONE`
+- **Dependencies**: `DSM-00344`
+
+### Summary
+
+Workshop sync and server install / update controls stay focusable but `aria-disabled`, with a "SteamCMD is not configured" tooltip linking to Steam settings.
+
+### Delivered Capabilities
+
+Gating, tests.
+
+---
+
 ## [DSM-00345] Preflight SteamCMD check before every SteamCMD operation
 
 - **Type**: `Story`
@@ -1310,6 +1378,23 @@ A Detect action calls `POST /api/v1/settings/steam/detect`, which probes `PATH`,
 ### Delivered Capabilities
 
 Probe, endpoint, picker, tests.
+
+---
+
+## [DSM-00341] Show 'Not configured' and live path status in Steam settings
+
+- **Type**: `Story`
+- **Priority**: `P1 (High)`
+- **Status**: `DONE`
+- **Dependencies**: `DSM-00340`
+
+### Summary
+
+`SteamSettingsView` shows a "Not configured" badge instead of a placeholder path, and next to a configured path shows Found · version, Not found or Not executable (reusing Run Diagnostics data). The "Not configured" badge for all three paths is built with `DSM-00340`; the live path status is still open.
+
+### Delivered Capabilities
+
+Badge, inline status, tests.
 
 ---
 

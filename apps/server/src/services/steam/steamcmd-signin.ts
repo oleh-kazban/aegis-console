@@ -8,6 +8,8 @@ import {
 } from '@aegis/api-contracts';
 import { childProcessEnv } from '@aegis/platform';
 
+import { ServiceError } from '../service-error';
+
 import { spawnInConsole } from './steamcmd-console';
 import { startSteamCmdLogTail } from './steamcmd-log-tail';
 
@@ -102,15 +104,27 @@ export function killSteamCmd(child: ChildProcess): void {
   }
 }
 
+let logStartFailure: ((reason: string) => void) | undefined;
+
+/** The app passes its logger here, so every SteamCMD run logs why the process did not start. */
+export function setSteamCmdStartLogger(log: (reason: string) => void): void {
+  logStartFailure = log;
+}
+
+// The message only: a spawn error object also carries the arguments.
+function logStartError(error: unknown): void {
+  if (error instanceof Error) logStartFailure?.(error.message);
+}
+
+function startFailed(): ServiceError {
+  return new ServiceError(409, 'STEAMCMD_START_FAILED', 'SteamCMD could not be started.');
+}
+
 /**
- * Starts SteamCMD: in a virtual console on Windows, over pipes elsewhere. When the caller gives
- * `getPassword`, the password is written to standard input once, right after spawn.
+ * Starts the SteamCMD process. Throws `STEAMCMD_START_FAILED` without the OS text, which goes to the
+ * server log.
  */
-export function runSteamCmdSignIn(options: SignInOptions): SignInRun {
-  const { binaryPath, args, cwd, getPassword, logs, onSuccess, onChallenge, onFailure } = options;
-  // Started before spawn so the start offset is the log size before this run writes anything.
-  const logSink: { onText?: (text: string) => void } = {};
-  const stopLogTail = startSteamCmdLogTail(binaryPath, text => logSink.onText?.(text));
+export function startSteamCmd(binaryPath: string, args: string[], cwd?: string): ChildProcess {
   let child: ChildProcess;
   try {
     // Windows needs a console to see SteamCMD's output as it appears; Linux streams it over a pipe.
@@ -123,6 +137,32 @@ export function runSteamCmdSignIn(options: SignInOptions): SignInRun {
       detached: process.platform !== 'win32',
       env: steamCmdEnv(binaryPath),
     });
+  } catch (error) {
+    logStartError(error);
+    const failure = startFailed();
+    failure.cause = error;
+    throw failure;
+  }
+  // `spawn` reports some failures (EACCES, ENOENT) later, as an `error` event; only the pid is missing now.
+  if (child.pid === undefined) {
+    child.once('error', logStartError);
+    throw startFailed();
+  }
+  return child;
+}
+
+/**
+ * Starts SteamCMD: in a virtual console on Windows, over pipes elsewhere. When the caller gives
+ * `getPassword`, the password is written to standard input once, right after spawn.
+ */
+export function runSteamCmdSignIn(options: SignInOptions): SignInRun {
+  const { binaryPath, args, cwd, getPassword, logs, onSuccess, onChallenge, onFailure } = options;
+  // Started before spawn so the start offset is the log size before this run writes anything.
+  const logSink: { onText?: (text: string) => void } = {};
+  const stopLogTail = startSteamCmdLogTail(binaryPath, text => logSink.onText?.(text));
+  let child: ChildProcess;
+  try {
+    child = startSteamCmd(binaryPath, args, cwd);
   } catch (error) {
     stopLogTail();
     throw error;

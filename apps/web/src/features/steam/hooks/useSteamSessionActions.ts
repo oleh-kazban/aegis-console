@@ -53,7 +53,8 @@ export function useSteamSessionActions({ clearAuthFailure }: UseSteamSessionActi
   });
 
   const diagMutation = useMutation({
-    mutationFn: () => apiClient.steam.runDiagnostics(),
+    // The variable is the saved SteamCMD path this run checks; the version belongs to it only.
+    mutationFn: (_checkedPath?: string | null) => apiClient.steam.runDiagnostics(),
     onMutate: () => {
       setDiagResult(null);
       setIsDiagOpen(true);
@@ -94,10 +95,10 @@ export function useSteamSessionActions({ clearAuthFailure }: UseSteamSessionActi
     loginSessionMutation.mutate();
   };
 
-  const handleRunDiagnostics = () => {
+  const handleRunDiagnostics = (checkedPath?: string | null) => {
     if (diagMutation.isPending || diagInFlightRef.current) return;
     diagInFlightRef.current = true;
-    diagMutation.mutate();
+    diagMutation.mutate(checkedPath);
   };
 
   return {
@@ -109,6 +110,7 @@ export function useSteamSessionActions({ clearAuthFailure }: UseSteamSessionActi
     isRunningDiagnostics: diagMutation.isPending,
     isDiagOpen,
     diagResult,
+    diagCheckedPath: diagMutation.variables,
     closeDiag: () => setIsDiagOpen(false),
   };
 }

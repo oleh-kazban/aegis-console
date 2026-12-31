@@ -28,7 +28,10 @@ function sendModerationError(reply: FastifyReply, err: unknown) {
   }
   if (err instanceof ConfigStorageError) {
     const statusCode = err.errorCode === 'CONFIG_PATH_INVALID' ? 400 : 500;
-    return sendApiError(reply, statusCode, err.errorCode, { message: err.message });
+    return sendApiError(reply, statusCode, err.errorCode, {
+      message: err.message,
+      params: err.params,
+    });
   }
   return sendServiceFailure(reply, err);
 }

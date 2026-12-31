@@ -9,7 +9,12 @@ import { useKitMessages } from '@aegis/web/core/i18n/kit-messages';
 
 import { AuthProvider, useAuth } from './features/auth';
 import { ThemeProvider } from './features/theme';
-import { FeatureFlagsProvider, queryClient, useFeatureFlags } from './core';
+import {
+  FeatureFlagsProvider,
+  queryClient,
+  registerServerSettingsNavigation,
+  useFeatureFlags,
+} from './core';
 import { router } from './router';
 
 import './core/i18n';
@@ -56,6 +61,10 @@ function InnerApp() {
   useEffect(() => {
     void router.invalidate();
   }, [auth.isAuthenticated, auth.user]);
+
+  useEffect(() => {
+    registerServerSettingsNavigation(() => void router.navigate({ to: '/settings/server' }));
+  }, []);
 
   return <RouterProvider router={router} context={{ auth, features }} />;
 }

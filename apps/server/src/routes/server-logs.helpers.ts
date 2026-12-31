@@ -50,7 +50,10 @@ export function resolveProfileDirectoryOrSend(
     return { dir: resolveProfileDirectory(server) };
   } catch (error) {
     if (!(error instanceof ConfigStorageError)) throw error;
-    sendApiError(reply, error.statusCode, error.errorCode, error.message);
+    sendApiError(reply, error.statusCode, error.errorCode, {
+      message: error.message,
+      params: error.params,
+    });
     return null;
   }
 }

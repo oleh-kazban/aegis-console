@@ -49,6 +49,7 @@ interface MockProc extends EventEmitter {
   stderr: EventEmitter;
   killed: boolean;
   kill: ReturnType<typeof vi.fn>;
+  pid?: number;
 }
 
 function createProc(): MockProc {
@@ -57,6 +58,8 @@ function createProc(): MockProc {
   proc.stdout = new EventEmitter();
   proc.stderr = new EventEmitter();
   proc.killed = false;
+  // A started process has a pid; 0 keeps killSteamCmd on child.kill, never a real process group.
+  proc.pid = 0;
   proc.kill = vi.fn(() => {
     proc.killed = true;
     return true;

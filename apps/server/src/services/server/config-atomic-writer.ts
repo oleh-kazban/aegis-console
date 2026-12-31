@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 
-import type { ApiErrorParams } from '@aegis/api-contracts';
+import type { ApiErrorParams, ConfigPathInvalidReason } from '@aegis/api-contracts';
 
 import {
   getPlatformPathImpl,
@@ -67,6 +67,16 @@ export class ConfigStorageError extends Error {
   }
 }
 
+/** `CONFIG_PATH_INVALID` with the cause the web app words its message from. */
+export function configPathError(
+  reason: ConfigPathInvalidReason,
+  message: string,
+  fileName?: string,
+): ConfigStorageError {
+  const params: ApiErrorParams = fileName === undefined ? { reason } : { reason, fileName };
+  return new ConfigStorageError('CONFIG_PATH_INVALID', message, params);
+}
+
 export interface BackupFileOptions {
   targetPath: string;
   serverId: string;
@@ -96,7 +106,10 @@ function assertSafeIdentifier(
   errorCode: ConfigStorageErrorCode,
 ): void {
   if (!SAFE_IDENTIFIER_REGEX.test(value) || value === '.' || value.includes('..')) {
-    throw new ConfigStorageError(errorCode, `${label} contains unsafe path characters.`);
+    const message = `${label} contains unsafe path characters.`;
+    throw errorCode === 'CONFIG_PATH_INVALID'
+      ? configPathError('fileNameInvalid', message)
+      : new ConfigStorageError(errorCode, message);
   }
 }
 
@@ -219,15 +232,16 @@ function createBackupTimestampTag(): string {
 }
 
 /** Returns false when the file is absent; throws when it exists but is not a regular file. */
-function assertMutableRegularFile(targetPath: string): boolean {
+function assertMutableRegularFile(targetPath: string, fileName: string): boolean {
   const lstat = safeLstat(targetPath);
   if (!lstat.exists) {
     return false;
   }
   if (lstat.stat.isSymbolicLink() || !lstat.stat.isFile()) {
-    throw new ConfigStorageError(
-      'CONFIG_PATH_INVALID',
+    throw configPathError(
+      'notRegularFile',
       'Configuration target must be a regular non-symlink file.',
+      fileName,
     );
   }
   return true;
@@ -245,7 +259,7 @@ export function backupFileToStore(options: BackupFileOptions): string | null {
   const platform = options.platform ?? process.platform;
   assertSafeIdentifier(options.fileName, 'Configuration filename', 'CONFIG_PATH_INVALID');
 
-  if (!assertMutableRegularFile(options.targetPath)) {
+  if (!assertMutableRegularFile(options.targetPath, options.fileName)) {
     return null;
   }
 
@@ -296,7 +310,7 @@ export function writeFileAtomically(options: AtomicWriteOptions): AtomicWriteRes
   const platform = options.platform ?? process.platform;
   assertSafeIdentifier(options.fileName, 'Configuration filename', 'CONFIG_PATH_INVALID');
 
-  const exists = assertMutableRegularFile(options.targetPath);
+  const exists = assertMutableRegularFile(options.targetPath, options.fileName);
   const nextBuffer =
     typeof options.content === 'string' ? Buffer.from(options.content, 'utf8') : options.content;
 
@@ -324,7 +338,7 @@ export function writeFileAtomically(options: AtomicWriteOptions): AtomicWriteRes
     const targetMode =
       options.mode ?? (exists ? fs.statSync(options.targetPath).mode & 0o777 : 0o644);
     writeExclusiveFile(tempPath, nextBuffer, targetMode, platform);
-    assertMutableRegularFile(options.targetPath);
+    assertMutableRegularFile(options.targetPath, options.fileName);
     fs.renameSync(tempPath, options.targetPath);
     return { written: true, backupPath };
   } catch (err) {

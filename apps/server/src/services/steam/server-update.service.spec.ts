@@ -259,6 +259,41 @@ describe('ServerUpdateService', () => {
       expect(fs.readFileSync(cfgPath, 'utf8')).toBe(ORIGINAL);
     });
 
+    const startFailure = () =>
+      new ServiceError(409, 'STEAMCMD_START_FAILED', 'SteamCMD could not be started.');
+
+    it('says the config was restored when the runner throws after changing it, keeping the code', async () => {
+      fs.writeFileSync(cfgPath, ORIGINAL);
+      const { task } = await runTask('update', async () => {
+        fs.writeFileSync(cfgPath, 'garbage');
+        throw startFailure();
+      });
+
+      expect(task.errorCode).toBe('STEAMCMD_START_FAILED');
+      expect(task.message).toBe(`SteamCMD could not be started. ${NOTE}`);
+    });
+
+    it('adds no note when the runner throws and serverDZ.cfg is unchanged', async () => {
+      fs.writeFileSync(cfgPath, ORIGINAL);
+      const { task } = await runTask('update', async () => {
+        throw startFailure();
+      });
+
+      expect(task.errorCode).toBe('STEAMCMD_START_FAILED');
+      expect(task.message).toBe('SteamCMD could not be started.');
+    });
+
+    it('still restores the config when the runner throws something that is not an Error', async () => {
+      fs.writeFileSync(cfgPath, ORIGINAL);
+      const { task } = await runTask('update', async () => {
+        fs.writeFileSync(cfgPath, 'garbage');
+        throw 'boom';
+      });
+
+      expect(task.state).toBe('failed');
+      expect(fs.readFileSync(cfgPath, 'utf8')).toBe(ORIGINAL);
+    });
+
     it('restores a serverDZ.cfg deleted by the update', async () => {
       fs.writeFileSync(cfgPath, ORIGINAL);
       const { task } = await runTask('update', async () => {
