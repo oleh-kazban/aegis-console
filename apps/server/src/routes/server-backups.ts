@@ -1,7 +1,9 @@
 import type { FastifyPluginAsync, FastifyReply } from 'fastify';
+import type { Readable } from 'node:stream';
 
 import {
   serverBackupDeleteRequestSchema,
+  serverBackupRetentionSchema,
   serverBackupSchema,
   serverRestoreRequestSchema,
   serverWipeRequestSchema,
@@ -27,6 +29,12 @@ function sendTaskFailure(reply: FastifyReply, err: unknown) {
 }
 
 export const registerServerBackupRoutes: FastifyPluginAsync = async fastify => {
+  const downloads = new Set<Readable>();
+  // A download of several GB must not hold up the shutdown.
+  fastify.addHook('preClose', async () => {
+    for (const stream of downloads) stream.destroy();
+  });
+
   fastify.get<{ Params: { id: string } }>(
     '/:id/backups',
     { onRequest: [fastify.authenticate] },
@@ -34,7 +42,89 @@ export const registerServerBackupRoutes: FastifyPluginAsync = async fastify => {
       const server = resolveServerByIdOrSendError(fastify, request.params, reply);
       if (!server) return;
 
-      return reply.send({ backups: await fastify.serverBackups.list(server.id) });
+      return reply.send({
+        backups: await fastify.serverBackups.list(server.id),
+        keepLast: fastify.serverBackups.keepLast(server.id),
+      });
+    },
+  );
+
+  fastify.put<{ Params: { id: string } }>(
+    '/:id/backups/retention',
+    { onRequest: [fastify.authenticate, requireAdmin], config: { audit: 'backupRetention' } },
+    async (request, reply) => {
+      const server = resolveServerByIdOrSendError(fastify, request.params, reply);
+      if (!server) return;
+      const body = parseOrSend(reply, serverBackupRetentionSchema, request.body);
+      if (!body) return;
+
+      fastify.serverBackups.setKeepLast(server.id, body.keepLast);
+      request.auditNote = { target: String(body.keepLast ?? 'all') };
+      return reply.send({ keepLast: fastify.serverBackups.keepLast(server.id) });
+    },
+  );
+
+  fastify.post<{ Params: { id: string; backupId: string } }>(
+    '/:id/backups/:backupId/download-ticket',
+    // The download itself is the audited action.
+    { onRequest: [fastify.authenticate, requireAdmin], config: { audit: false } },
+    async (request, reply) => {
+      const server = resolveServerByIdOrSendError(fastify, request.params, reply);
+      if (!server) return;
+      const id = parseOrSend(reply, serverBackupSchema.shape.id, request.params.backupId);
+      if (!id) return;
+
+      try {
+        // So a missing backup is reported here, where the page can show it.
+        const { handle } = await fastify.serverBackups.openDownload(server.id, id);
+        await handle.close();
+      } catch (err) {
+        return sendServiceFailure(reply, err);
+      }
+      const { sub, username, role, sid } = request.user;
+      const { ticket } = fastify.downloadTickets.issue({
+        sub,
+        username,
+        role,
+        sid,
+        resource: `${server.id}/${id}`,
+      });
+      return reply.send({ ticket });
+    },
+  );
+
+  fastify.get<{ Params: { id: string; backupId: string } }>(
+    '/:id/backups/:backupId/download',
+    { onRequest: [fastify.authenticateDownload, requireAdmin], exposeHeadRoute: false },
+    async (request, reply) => {
+      const server = resolveServerByIdOrSendError(fastify, request.params, reply);
+      if (!server) return;
+      const id = parseOrSend(reply, serverBackupSchema.shape.id, request.params.backupId);
+      if (!id) return;
+
+      let download;
+      try {
+        download = await fastify.serverBackups.openDownload(server.id, id);
+      } catch (err) {
+        return sendServiceFailure(reply, err);
+      }
+      fastify.auditLog.record({
+        action: 'backupDownload',
+        actorType: 'user',
+        actor: request.user.username,
+        serverId: server.id,
+        serverName: server.name,
+        target: id,
+      });
+      const stream = download.handle.createReadStream();
+      downloads.add(stream);
+      stream.once('close', () => downloads.delete(stream));
+      return reply
+        .header('Content-Type', 'application/zip')
+        .header('Content-Length', download.sizeBytes)
+        .header('Content-Disposition', `attachment; filename="${id}"`)
+        .header('Cache-Control', 'no-store')
+        .send(stream);
     },
   );
 

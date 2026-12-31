@@ -749,6 +749,26 @@ export const migrations: DsmMigration[] = [
       `);
     },
   },
+  {
+    id: '0031_server_backup_retention',
+    name: 'Add the per-server backup retention',
+    up: (sqlite: Database.Database) => {
+      addMissingServerColumns(sqlite, [['backup_keep_last', 'INTEGER']]);
+    },
+  },
+  {
+    id: '0032_scheduled_restart_backup',
+    name: 'Back up during a scheduled restart',
+    up: (sqlite: Database.Database) => {
+      addMissingServerColumns(sqlite, [['restart_schedule_id', 'TEXT']]);
+      const columns = sqlite.pragma('table_info(server_restart_schedules)') as { name: string }[];
+      if (!columns.some(column => column.name === 'backup_before')) {
+        sqlite.exec(
+          'ALTER TABLE server_restart_schedules ADD COLUMN backup_before INTEGER NOT NULL DEFAULT 0;',
+        );
+      }
+    },
+  },
 ];
 
 export type SchemaState = 'current' | 'older' | 'newer';

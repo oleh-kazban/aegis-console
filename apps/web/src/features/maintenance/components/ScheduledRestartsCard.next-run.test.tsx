@@ -1,3 +1,5 @@
+import type { ReactNode } from 'react';
+
 import { focusManager, QueryClientProvider } from '@tanstack/react-query';
 import { act, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -17,6 +19,14 @@ import {
 import { OTHER_SERVER_ID, SERVER_ID, serverDetail } from '../__fixtures__/servers';
 
 import { ScheduledRestartsCard } from './ScheduledRestartsCard';
+
+vi.mock('@tanstack/react-router', () => ({
+  Link: ({ to, children, ...props }: { to: string; children?: ReactNode }) => (
+    <a href={to} {...props}>
+      {children}
+    </a>
+  ),
+}));
 
 const NOW = '2026-11-17T10:30:00.000Z';
 

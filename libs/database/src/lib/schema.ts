@@ -109,6 +109,10 @@ export const servers = sqliteTable('servers', {
   restartRequested: integer('restart_requested', { mode: 'boolean' }).notNull().default(false),
   // Daily schedule that owns the pending stop; null for an operator's stop or restart.
   pendingStopScheduleId: text('pending_stop_schedule_id'),
+  // Daily schedule whose restart is stopping the server; null for an operator's stop or restart.
+  restartScheduleId: text('restart_schedule_id'),
+  // Keep only the latest N manual and before-restart backups; null keeps all.
+  backupKeepLast: integer('backup_keep_last'),
   isDefault: integer('is_default', { mode: 'boolean' }).notNull().default(false),
   createdAt: integer('created_at', { mode: 'timestamp' }).notNull(),
   updatedAt: integer('updated_at', { mode: 'timestamp' }).notNull(),
@@ -227,6 +231,7 @@ export const serverRestartSchedules = sqliteTable(
       .references(() => servers.id, { onDelete: 'cascade' }),
     timeOfDay: text('time_of_day').notNull(),
     enabled: integer('enabled', { mode: 'boolean' }).notNull().default(false),
+    backupBefore: integer('backup_before', { mode: 'boolean' }).notNull().default(false),
     // Latest occurrence already started or skipped, so it never runs again.
     lastHandledAt: integer('last_handled_at', { mode: 'timestamp_ms' }),
     createdAt: integer('created_at', { mode: 'timestamp' }).notNull(),

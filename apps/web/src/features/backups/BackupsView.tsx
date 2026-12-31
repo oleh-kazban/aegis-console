@@ -1,3 +1,4 @@
+import { Fragment } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { useNavigate } from '@tanstack/react-router';
@@ -5,6 +6,7 @@ import { useNavigate } from '@tanstack/react-router';
 import { EmptyServersState, PageContainer } from '@aegis/web/components';
 import { useActiveServer } from '@aegis/web/core';
 
+import { BackupRetentionCard } from './BackupRetentionCard';
 import { ServerBackups } from './ServerBackups';
 
 /** Backups page (DSM-00215): create, list and delete the backups of the active server. */
@@ -33,7 +35,10 @@ export function BackupsView() {
         {servers.length === 0 || !activeServer ? (
           <EmptyServersState onAddServer={() => void navigate({ to: '/settings/server' })} />
         ) : (
-          <ServerBackups key={activeServer.id} server={activeServer} />
+          <Fragment key={activeServer.id}>
+            <ServerBackups server={activeServer} />
+            <BackupRetentionCard serverId={activeServer.id} />
+          </Fragment>
         )}
       </div>
     </PageContainer>

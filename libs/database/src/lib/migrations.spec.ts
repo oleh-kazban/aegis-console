@@ -707,6 +707,8 @@ describe('Database Migrations — 0007_server_config_editor', () => {
           '0028_user_temporary_password',
           '0029_user_disabled',
           '0030_audit_log',
+          '0031_server_backup_retention',
+          '0032_scheduled_restart_backup',
         ]);
 
         expect(

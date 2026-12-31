@@ -14,6 +14,7 @@ export const slot = (timeOfDay: string, enabled = false): RestartScheduleDto => 
   serverId: SERVER_ID,
   timeOfDay,
   enabled,
+  backup: false,
   createdAt: AT,
   updatedAt: AT,
 });

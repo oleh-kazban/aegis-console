@@ -120,6 +120,8 @@ describe('Migration 0016_steam_settings_nullable_paths', () => {
       '0028_user_temporary_password',
       '0029_user_disabled',
       '0030_audit_log',
+      '0031_server_backup_retention',
+      '0032_scheduled_restart_backup',
     ]);
     expect(migrations.at(-1)?.name).toBeTruthy();
   });

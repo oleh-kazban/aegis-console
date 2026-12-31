@@ -152,6 +152,8 @@ export interface ServerLifecycleDeps {
   steamCmdBlocks?: (serverId: string, workshopIds: readonly string[]) => boolean;
   /** Throws while a backup, restore or wipe holds the server's files, or one is unfinished. */
   assertFilesFree?: (serverId: string) => void;
+  /** The backup of a scheduled restart, between its stop and its start; must never reject. */
+  backupBeforeRestart?: (serverId: string) => Promise<void>;
 }
 
 /** RCON bound to all interfaces is reached through loopback (DSM runs on the game host). */
@@ -291,6 +293,7 @@ export class ServerLifecycleService {
   private readonly configBackupDir: string | undefined;
   private readonly steamCmdBlocks: ServerLifecycleDeps['steamCmdBlocks'];
   private readonly assertFilesFree: ServerLifecycleDeps['assertFilesFree'];
+  private readonly backupBeforeRestart: ServerLifecycleDeps['backupBeforeRestart'];
 
   constructor(
     deps: ServerLifecycleDeps,
@@ -301,6 +304,7 @@ export class ServerLifecycleService {
     this.configBackupDir = deps.configBackupDir;
     this.steamCmdBlocks = deps.steamCmdBlocks;
     this.assertFilesFree = deps.assertFilesFree;
+    this.backupBeforeRestart = deps.backupBeforeRestart;
     this.rcon = deps.rcon ?? (target => new BattlEyeRconClient(target));
     this.readyPollMs = options.readyPollMs ?? DEFAULT_READY_POLL_MS;
     this.readinessProbe = options.readinessProbe ?? a2sReadinessProbe;
@@ -493,7 +497,7 @@ export class ServerLifecycleService {
     const delaySec = options.delaySec ?? 0;
     return delaySec > 0
       ? this.scheduleStop(serverId, delaySec, options, true)
-      : this.shutdownNow(serverId, true);
+      : this.shutdownNow(serverId, true, options.scheduleId);
   }
 
   /** DSM-00167: cancels a pending stop and tells players (best effort, not awaited). */
@@ -532,7 +536,11 @@ export class ServerLifecycleService {
    * still alive after `stopTimeoutMs`, the watchdog force-kills it (`shutdown_timeout`).
    * Nothing changes when RCON cannot be reached or rejects the password.
    */
-  private async shutdownNow(serverId: string, restart: boolean): Promise<Server> {
+  private async shutdownNow(
+    serverId: string,
+    restart: boolean,
+    scheduleId?: string,
+  ): Promise<Server> {
     const current = this.requireServer(serverId);
     const identity = this.requireRunning(current);
 
@@ -540,6 +548,7 @@ export class ServerLifecycleService {
       const stopping = this.transition(serverId, [SERVER_STATUS.RUNNING], {
         status: SERVER_STATUS.STOPPING,
         restartRequested: restart,
+        restartScheduleId: scheduleId ?? null,
       });
       if (!stopping) {
         throw this.busy(this.requireServer(serverId));
@@ -648,7 +657,7 @@ export class ServerLifecycleService {
     this.executingStops.add(serverId);
     const restart = server.restartRequested;
     try {
-      await this.shutdownNow(serverId, restart);
+      await this.shutdownNow(serverId, restart, server.pendingStopScheduleId ?? undefined);
     } catch (error) {
       this.dropPendingStop(serverId, executeAt);
       this.broadcastState(serverId);
@@ -692,6 +701,25 @@ export class ServerLifecycleService {
     this.options.logger?.info({ serverId }, 'Restarting DayZ server after the graceful stop');
     void this.runPostStopHook(serverId);
     try {
+      if (this.backupBeforeRestart && this.wantsBackup(serverId)) {
+        // `stopped` with `restartRequested` means a start is owed, also after Aegis restarts. No
+        // await between the stop transition and this write.
+        this.db
+          .update(servers)
+          .set({ restartRequested: true })
+          .where(eq(servers.id, serverId))
+          .run();
+        await this.backupBeforeRestart(serverId);
+        // Aegis is closing: the next start of it completes the restart.
+        if (this.closing) return;
+        // An operator may have started the server before the backup took its lock.
+        if (!STARTABLE.includes(this.requireServer(serverId).status)) return;
+      }
+      this.db
+        .update(servers)
+        .set({ restartRequested: false, restartScheduleId: null })
+        .where(eq(servers.id, serverId))
+        .run();
       await this.start(serverId);
     } catch (error) {
       const errorCode = errorCodeOf(error, 'SERVER_START_FAILED');
@@ -707,6 +735,24 @@ export class ServerLifecycleService {
         message,
       });
     }
+  }
+
+  /** The server, while a scheduled restart is between its stop and its start. */
+  owedStart(serverId: string): Server | null {
+    const server = this.db.select().from(servers).where(eq(servers.id, serverId)).get();
+    return server?.status === SERVER_STATUS.STOPPED && server.restartRequested ? server : null;
+  }
+
+  /** The backup switch of the schedule that stopped the server, as it is now. */
+  private wantsBackup(serverId: string): boolean {
+    const scheduleId = this.requireServer(serverId).restartScheduleId;
+    if (!scheduleId) return false;
+    const schedule = this.db
+      .select()
+      .from(serverRestartSchedules)
+      .where(eq(serverRestartSchedules.id, scheduleId))
+      .get();
+    return schedule?.backupBefore ?? false;
   }
 
   /** Clears the pending stop only while it is still the one scheduled for `executeAt`. */
@@ -883,7 +929,15 @@ export class ServerLifecycleService {
     for (const server of this.db.select().from(servers).all()) {
       const identity = identityOf(server);
       if (!identity) {
-        if (ACTIVE.includes(server.status)) {
+        // Aegis ended between the stop of a scheduled restart and its start.
+        if (server.status === SERVER_STATUS.STOPPED && server.restartRequested) {
+          this.db
+            .update(servers)
+            .set({ restartScheduleId: null })
+            .where(eq(servers.id, server.id))
+            .run();
+          void this.restartAfterStop(server.id);
+        } else if (ACTIVE.includes(server.status)) {
           this.transition(server.id, [server.status], { status: SERVER_STATUS.STOPPED });
         }
         continue;
@@ -966,6 +1020,11 @@ export class ServerLifecycleService {
         'RCON #shutdown could not be re-sent; waiting for the watchdog',
       );
     }
+  }
+
+  /** Aegis is shutting down: called before running backups are aborted. */
+  beginClose(): void {
+    this.closing = true;
   }
 
   /**

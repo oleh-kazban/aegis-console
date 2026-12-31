@@ -15,6 +15,7 @@ describe('Restart Schedules Endpoint', () => {
     serverId,
     timeOfDay: '06:00',
     enabled: false,
+    backup: false,
     createdAt: new Date().toISOString(),
     updatedAt: new Date().toISOString(),
   };
@@ -79,6 +80,23 @@ describe('Restart Schedules Endpoint', () => {
     expect(fetchSpy).toHaveBeenCalledWith(
       `https://test-server/api/v1/servers/${serverId}/restart-schedules/${scheduleId}`,
       expect.objectContaining({ method: 'PATCH' }),
+    );
+  });
+
+  it('switches the backup of a restart time', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(JSON.stringify({ ...scheduleDto, backup: true }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      }),
+    );
+
+    await expect(endpoint.update(serverId, scheduleId, { backup: true })).resolves.toMatchObject({
+      backup: true,
+    });
+    expect(fetchSpy).toHaveBeenCalledWith(
+      `https://test-server/api/v1/servers/${serverId}/restart-schedules/${scheduleId}`,
+      expect.objectContaining({ method: 'PATCH', body: JSON.stringify({ backup: true }) }),
     );
   });
 

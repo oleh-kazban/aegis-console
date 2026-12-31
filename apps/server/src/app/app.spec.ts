@@ -126,10 +126,11 @@ describe('Fastify App', () => {
       }
     });
 
-    /** A database one migration behind this build, with no real or fake migration added. */
+    /** A database behind this build, with no real or fake migration added. */
     const leaveAuditLogPending = async () => {
       const app = buildApp({ config: configFor(root, { SESSION_SECRET: 'x'.repeat(40) }) });
-      app.sqlite.prepare("DELETE FROM _dsm_migrations WHERE id = '0030_audit_log'").run();
+      // Every migration from the audit log on is idempotent, so they all run again.
+      app.sqlite.prepare("DELETE FROM _dsm_migrations WHERE id >= '0030'").run();
       await app.close();
       app.closeDb();
     };

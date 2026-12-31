@@ -170,7 +170,6 @@ Below 1024 px the sidebar moves into a menu.
 
 These are planned.
 
-- Backup download
 - Downloadable releases, installers, a Linux (systemd) service, and in-app updates. You can [build a self-contained package](#run-aegis) for Windows or Linux yourself. The Windows package can [run as a service](#windows-service)
 - More languages (Polish, German, Italian and French)
 

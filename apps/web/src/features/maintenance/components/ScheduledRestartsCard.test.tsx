@@ -1,3 +1,5 @@
+import type { ReactNode } from 'react';
+
 import { QueryClientProvider } from '@tanstack/react-query';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -23,6 +25,14 @@ import { renderWithQueryClient, SERVER_ID, serverDetail } from '../__fixtures__/
 
 import { PlayerWarningsCard } from './PlayerWarningsCard';
 import { ScheduledRestartsCard } from './ScheduledRestartsCard';
+
+vi.mock('@tanstack/react-router', () => ({
+  Link: ({ to, children, ...props }: { to: string; children?: ReactNode }) => (
+    <a href={to} {...props}>
+      {children}
+    </a>
+  ),
+}));
 
 const renderCard = () => renderWithQueryClient(<ScheduledRestartsCard serverId={SERVER_ID} />);
 

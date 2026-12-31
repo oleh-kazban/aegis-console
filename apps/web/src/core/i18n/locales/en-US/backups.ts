@@ -1,7 +1,8 @@
 export const backupsEnUS = {
   title: 'Backups',
   subtitle: 'Verified copies of the mission, profiles and configuration of a stopped server.',
-  cardSubtitle: 'Server logs, crash dumps, mods and game binaries are not included.',
+  cardSubtitle:
+    'Server logs, crash dumps, mods and game binaries are not included. Archives contain the server, admin and RCON passwords in clear text.',
   sameHost: 'Backups stay on this host. A disk failure loses them too.',
   stopRequired: 'Stop the server before backing it up or restoring a backup.',
   busy: 'Wait for the restore or wipe to finish.',
@@ -9,7 +10,10 @@ export const backupsEnUS = {
     manual: 'Manual',
     preRestore: 'Before restore',
     preWipe: 'Before wipe',
+    preRestart: 'Before restart',
   },
+  downloadRow: 'Download the backup of {{date}}',
+  downloadFailed: 'Download failed',
   restoreRow: 'Restore the backup of {{date}}',
   running: {
     restore: 'Restoring the backup',
@@ -48,6 +52,18 @@ export const backupsEnUS = {
   deleteDescription: 'The archive is removed from this host. This cannot be undone.',
   deleteConfirm: 'Delete',
   deleteFailed: 'Could not delete',
+  retention: {
+    title: 'Automatic cleanup',
+    subtitle: 'Limit how many backups this server keeps.',
+    toggle: 'Keep only the latest backups',
+    countLabel: 'Backups to keep',
+    hint: 'After each successful manual or before-restart backup, older ones of these two kinds are deleted for good. Saving deletes nothing. "Before restore" and "Before wipe" backups are never deleted or counted.',
+    offHint: 'All backups are kept.',
+    errorRange: 'Enter a whole number from 1 to 1000.',
+    save: 'Save',
+    saveErrorTitle: 'Retention not saved',
+    loadError: 'Could not load the cleanup setting.',
+  },
   phase: {
     scanning: 'Scanning files',
     archiving: 'Archiving files',

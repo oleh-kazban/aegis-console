@@ -1,8 +1,12 @@
 import {
   type ServerBackupDeleteResponseDto,
   serverBackupDeleteResponseSchema,
+  type ServerBackupDownloadTicketDto,
+  serverBackupDownloadTicketSchema,
   type ServerBackupListResponseDto,
   serverBackupListResponseSchema,
+  type ServerBackupRetentionDto,
+  serverBackupRetentionSchema,
   type TaskAcceptedResponseDto,
   taskAcceptedResponseSchema,
 } from '@aegis/api-contracts';
@@ -42,6 +46,28 @@ export function createBackupsEndpoint(client: HttpClient) {
         `/api/v1/servers/${encodeURIComponent(serverId)}/backups/delete`,
         serverBackupDeleteResponseSchema,
         { ids },
+      ),
+
+    createDownloadTicket: (
+      serverId: string,
+      backupId: string,
+    ): Promise<ServerBackupDownloadTicketDto> =>
+      client.post(
+        `/api/v1/servers/${encodeURIComponent(serverId)}/backups/${encodeURIComponent(backupId)}/download-ticket`,
+        serverBackupDownloadTicketSchema,
+      ),
+
+    /** For a native browser download; the single-use ticket stands in for the Bearer header. */
+    downloadUrl: (serverId: string, backupId: string, ticket: string): string =>
+      client.buildUrl(
+        `/api/v1/servers/${encodeURIComponent(serverId)}/backups/${encodeURIComponent(backupId)}/download?ticket=${encodeURIComponent(ticket)}`,
+      ),
+
+    setRetention: (serverId: string, keepLast: number | null): Promise<ServerBackupRetentionDto> =>
+      client.put(
+        `/api/v1/servers/${encodeURIComponent(serverId)}/backups/retention`,
+        serverBackupRetentionSchema,
+        { keepLast },
       ),
   };
 }
