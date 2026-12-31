@@ -112,9 +112,14 @@ function PathField({ field, i18nKey, settings, form, statusTag, children }: Path
 interface SteamStoragePathsCardProps {
   settings: SteamSettingsDto;
   form: SteamSettingsFormState;
+  steamCmdVersion?: string;
 }
 
-export function SteamStoragePathsCard({ settings, form }: SteamStoragePathsCardProps) {
+export function SteamStoragePathsCard({
+  settings,
+  form,
+  steamCmdVersion,
+}: SteamStoragePathsCardProps) {
   const { t } = useTranslation();
   const { health } = useSteamCmdHealth();
   const invalidateSteamSettings = useInvalidateSteamSettings();
@@ -154,7 +159,12 @@ export function SteamStoragePathsCard({ settings, form }: SteamStoragePathsCardP
 
   const steamCmdStatusTag = health ? (
     <Tag variant="subtle" color={HEALTH_TAG_COLORS[health.status]}>
-      {t(`steam.health.status.${health.status}`)}
+      {health.status === 'ready' &&
+      steamCmdVersion &&
+      // An edited, unsaved path was not the one checked.
+      form.values.steamCmdPath === (settings.steamCmdPath ?? '')
+        ? t('steam.health.foundVersion', { version: steamCmdVersion })
+        : t(`steam.health.status.${health.status}`)}
     </Tag>
   ) : undefined;
 

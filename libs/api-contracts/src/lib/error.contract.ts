@@ -32,6 +32,7 @@ export const apiErrorCodeSchema = z.enum([
   'SERVER_RUNNING_DELETE_LOCKED',
   'SERVER_SHARED_MODS_LOCKED',
   'INVALID_STEAMCMD_PATH',
+  'STEAMCMD_START_FAILED',
   'STORAGE_PATH_NOT_WRITABLE',
   'STORAGE_PATH_INVALID',
   'INSUFFICIENT_STORAGE_SPACE',
@@ -125,6 +126,21 @@ export const apiErrorParamsSchema = z.record(
   z.union([z.string(), z.number(), z.boolean()]),
 );
 export type ApiErrorParams = z.infer<typeof apiErrorParamsSchema>;
+
+/** `params.reason` of a `CONFIG_PATH_INVALID` error. */
+export const CONFIG_PATH_INVALID_REASONS = [
+  'installPathInvalid',
+  'installDirMissing',
+  'profilePathInvalid',
+  'fileNameInvalid',
+  'notRegularFile',
+  'notDirectory',
+  'outsideInstall',
+  'readFailed',
+  'rconPasswordInvalid',
+  'rconBindIpInvalid',
+] as const;
+export type ConfigPathInvalidReason = (typeof CONFIG_PATH_INVALID_REASONS)[number];
 
 export const apiFieldErrorSchema = z.object({
   code: z.string().min(1),

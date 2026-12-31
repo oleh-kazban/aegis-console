@@ -40,6 +40,26 @@ describe('config-atomic-writer', () => {
     fs.rmSync(tempDir, { recursive: true, force: true });
   });
 
+  describe('CONFIG_PATH_INVALID reasons', () => {
+    const write = (fileName: string, targetPath: string) => () =>
+      writeFileAtomically({ targetPath, content: 'x', serverId, fileName, backupRootDir });
+
+    it('names an unsafe file name', () => {
+      expect(write('../serverDZ.cfg', path.join(targetDir, 'serverDZ.cfg'))).toThrow(
+        expect.objectContaining({ params: { reason: 'fileNameInvalid' } }),
+      );
+    });
+
+    it('names the file that is not a regular file', () => {
+      const targetPath = path.join(targetDir, 'ban.txt');
+      fs.mkdirSync(targetPath);
+
+      expect(write('ban.txt', targetPath)).toThrow(
+        expect.objectContaining({ params: { reason: 'notRegularFile', fileName: 'ban.txt' } }),
+      );
+    });
+  });
+
   it('maps ConfigStorageError codes to canonical HTTP status codes', () => {
     expect(new ConfigStorageError('CONFIG_PATH_INVALID', 'bad path').statusCode).toBe(400);
     expect(new ConfigStorageError('CONFIG_RCON_PASSWORD_REQUIRED', 'missing pw').statusCode).toBe(

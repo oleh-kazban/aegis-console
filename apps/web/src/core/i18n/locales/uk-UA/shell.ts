@@ -176,6 +176,7 @@ export const shellUkUA = {
     operationFailed: 'Операція не вдалася',
     unexpected: 'Сталася неочікувана помилка. Спробуйте ще раз.',
     couldNotLoadData: 'Не вдалося завантажити дані',
+    openServerSettings: 'Відкрити налаштування сервера',
   },
   serverEvents: {
     restartStartFailed: {

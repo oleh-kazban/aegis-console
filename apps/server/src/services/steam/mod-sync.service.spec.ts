@@ -1021,6 +1021,7 @@ describe('ModSyncService', () => {
                 stdout: new EventEmitter(),
                 stderr: new EventEmitter(),
                 kill: vi.fn(),
+                pid: 0,
               });
               mockSpawn.mockReturnValue(child);
               const session = runSteamCmdSession({

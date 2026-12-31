@@ -11,6 +11,7 @@ import {
 
 import {
   backupAndRemoveFile,
+  configPathError,
   ConfigStorageError,
   writeFileAtomically,
 } from './config-atomic-writer';
@@ -69,16 +70,13 @@ export function renderBattlEyeCfg(
   rconPassword: string,
 ): string {
   if (!rconPasswordSchema.safeParse(rconPassword).success) {
-    throw new ConfigStorageError(
-      'CONFIG_PATH_INVALID',
+    throw configPathError(
+      'rconPasswordInvalid',
       'RCON password violates BattlEye character or length constraints.',
     );
   }
   if (!rconIpSchema.safeParse(server.rconIp).success) {
-    throw new ConfigStorageError(
-      'CONFIG_PATH_INVALID',
-      'RCON bind IP must be a valid IPv4 address.',
-    );
+    throw configPathError('rconBindIpInvalid', 'RCON bind IP must be a valid IPv4 address.');
   }
 
   const lines = [
@@ -99,10 +97,7 @@ function splitCleanRelativeSegments(
   const normalized = normalizeRelativeSubpath(subpath, pathImpl);
   const rawSegments = normalized.split(pathImpl.sep).filter(part => part !== '' && part !== '.');
   if (rawSegments.length === 0 || rawSegments.includes('..')) {
-    throw new ConfigStorageError(
-      'CONFIG_PATH_INVALID',
-      `${label} resolves to an empty relative path.`,
-    );
+    throw configPathError('profilePathInvalid', `${label} resolves to an empty relative path.`);
   }
   return rawSegments;
 }
@@ -124,12 +119,12 @@ function verifyExistingSegmentsContained(
     }
     const stat = safeStat(cursor);
     if (!stat.exists || !stat.stat.isDirectory()) {
-      throw new ConfigStorageError('CONFIG_PATH_INVALID', `${label} is not a directory.`);
+      throw configPathError('notDirectory', `${label} is not a directory.`);
     }
     const segmentReal = safeRealpath(cursor);
     if (!segmentReal || !isPathContainedWithin(segmentReal, baseReal, platform, false)) {
-      throw new ConfigStorageError(
-        'CONFIG_PATH_INVALID',
+      throw configPathError(
+        'outsideInstall',
         `${label} escapes installation directory containment boundaries.`,
       );
     }
@@ -150,16 +145,13 @@ function inspectExistingBattlEyeTargets(
     return [];
   }
   if (battleyeLstat.stat.isSymbolicLink() || !battleyeLstat.stat.isDirectory()) {
-    throw new ConfigStorageError(
-      'CONFIG_PATH_INVALID',
-      'BattlEye directory must be a non-symlink directory.',
-    );
+    throw configPathError('notDirectory', 'BattlEye directory must be a non-symlink directory.');
   }
 
   const battleyeReal = safeRealpath(battleyeCandidate);
   if (!battleyeReal || !isPathContainedWithin(battleyeReal, installReal, platform, false)) {
-    throw new ConfigStorageError(
-      'CONFIG_PATH_INVALID',
+    throw configPathError(
+      'outsideInstall',
       'BattlEye directory escapes installation directory containment boundaries.',
     );
   }
@@ -167,9 +159,10 @@ function inspectExistingBattlEyeTargets(
   const targetCfg = pathImpl.join(battleyeReal, battleyeFilename);
   const cfgLstat = safeLstat(targetCfg);
   if (cfgLstat.exists && (cfgLstat.stat.isSymbolicLink() || !cfgLstat.stat.isFile())) {
-    throw new ConfigStorageError(
-      'CONFIG_PATH_INVALID',
+    throw configPathError(
+      'notRegularFile',
       `Target BattlEye file '${battleyeFilename}' must be a regular non-symlink file.`,
+      battleyeFilename,
     );
   }
 
@@ -181,9 +174,10 @@ function inspectExistingBattlEyeTargets(
     }
     const staleCandidate = pathImpl.join(battleyeReal, entry.name);
     if (entry.isSymbolicLink() || !entry.isFile()) {
-      throw new ConfigStorageError(
-        'CONFIG_PATH_INVALID',
+      throw configPathError(
+        'notRegularFile',
         `Stale BattlEye active file '${entry.name}' must be a regular non-symlink file.`,
+        entry.name,
       );
     }
     staleActivePaths.push(staleCandidate);
@@ -199,31 +193,31 @@ function resolveInstallAndProfile(
   const pathImpl = getPlatformPathImpl(platform);
   const installLexical = validateLexicalCandidate(server.installPath, platform);
   if (!installLexical.valid || !isHostAbsolutePath(installLexical.trimmed, platform)) {
-    throw new ConfigStorageError(
-      'CONFIG_PATH_INVALID',
+    throw configPathError(
+      'installPathInvalid',
       'Installation path must be a valid host-absolute filesystem path.',
     );
   }
 
   const installStat = safeStat(installLexical.trimmed);
   if (!installStat.exists || !installStat.stat.isDirectory()) {
-    throw new ConfigStorageError(
-      'CONFIG_PATH_INVALID',
+    throw configPathError(
+      'installDirMissing',
       'Installation directory does not exist on the host.',
     );
   }
   const installReal = safeRealpath(installLexical.trimmed);
   if (!installReal) {
-    throw new ConfigStorageError(
-      'CONFIG_PATH_INVALID',
+    throw configPathError(
+      'installDirMissing',
       'Failed to resolve canonical installation directory path.',
     );
   }
 
   const profileLexical = validateLexicalCandidate(server.profilePath, platform);
   if (!profileLexical.valid || isNonRelativeSubpath(profileLexical.trimmed, platform)) {
-    throw new ConfigStorageError(
-      'CONFIG_PATH_INVALID',
+    throw configPathError(
+      'profilePathInvalid',
       'Profile path must be relative to the installation directory.',
     );
   }
@@ -274,15 +268,12 @@ export function resolveBattlEyeDirectory(
     return null;
   }
   if (battleyeLstat.stat.isSymbolicLink() || !battleyeLstat.stat.isDirectory()) {
-    throw new ConfigStorageError(
-      'CONFIG_PATH_INVALID',
-      'BattlEye directory must be a non-symlink directory.',
-    );
+    throw configPathError('notDirectory', 'BattlEye directory must be a non-symlink directory.');
   }
   const battleyeReal = safeRealpath(battleyeCandidate);
   if (!battleyeReal || !isPathContainedWithin(battleyeReal, installReal, platform, false)) {
-    throw new ConfigStorageError(
-      'CONFIG_PATH_INVALID',
+    throw configPathError(
+      'outsideInstall',
       'BattlEye directory escapes installation directory containment boundaries.',
     );
   }
@@ -344,8 +335,8 @@ function ensureContainedSubdirChain(
     if (!lstat.exists) {
       fs.mkdirSync(cursor);
     } else if (rejectLeafSymlink && isLast && lstat.stat.isSymbolicLink()) {
-      throw new ConfigStorageError(
-        'CONFIG_PATH_INVALID',
+      throw configPathError(
+        'notDirectory',
         'Target configuration subdirectory must not be a symbolic link.',
       );
     }
@@ -355,8 +346,8 @@ function ensureContainedSubdirChain(
       !isPathContainedWithin(resolved, baseReal, platform, false) ||
       !fs.statSync(resolved).isDirectory()
     ) {
-      throw new ConfigStorageError(
-        'CONFIG_PATH_INVALID',
+      throw configPathError(
+        'outsideInstall',
         'Provisioned directory escaped installation directory boundaries.',
       );
     }

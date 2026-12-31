@@ -48,7 +48,7 @@ import {
   toLf,
 } from '@aegis/dayz-config';
 
-import { ConfigStorageError, writeFileAtomically } from './config-atomic-writer';
+import { configPathError, ConfigStorageError, writeFileAtomically } from './config-atomic-writer';
 import {
   type Clock,
   type ConfigEditLockService,
@@ -194,16 +194,16 @@ function tooLargeError(): ConfigStorageError {
 export function resolveInstallRoot(installPath: string, platform: NodeJS.Platform): string {
   const lexical = validateLexicalCandidate(installPath, platform);
   if (!lexical.valid || !isHostAbsolutePath(lexical.trimmed, platform)) {
-    throw new ConfigStorageError(
-      'CONFIG_PATH_INVALID',
+    throw configPathError(
+      'installPathInvalid',
       'Installation path must be a valid host-absolute filesystem path.',
     );
   }
   const stat = safeStat(lexical.trimmed);
   const real = stat.exists && stat.stat.isDirectory() ? safeRealpath(lexical.trimmed) : null;
   if (!real) {
-    throw new ConfigStorageError(
-      'CONFIG_PATH_INVALID',
+    throw configPathError(
+      'installDirMissing',
       'Installation directory does not exist on the host.',
     );
   }
@@ -222,9 +222,10 @@ function resolveExistingTarget(installReal: string, platform: NodeJS.Platform): 
     !real ||
     !isPathContainedWithin(real, installReal, platform, false)
   ) {
-    throw new ConfigStorageError(
-      'CONFIG_PATH_INVALID',
+    throw configPathError(
+      'notRegularFile',
       'serverDZ.cfg must be a regular non-symlink file inside the installation directory.',
+      SERVER_DZ_FILENAME,
     );
   }
   if (lstat.stat.size > SERVER_CONFIG_MAX_BYTES) {
@@ -239,7 +240,7 @@ function readTarget(targetPath: string): Buffer {
     buffer = fs.readFileSync(targetPath);
   } catch (err) {
     const reason = err instanceof Error ? err.message : 'Unknown read error';
-    throw new ConfigStorageError('CONFIG_PATH_INVALID', `Failed to read serverDZ.cfg: ${reason}`);
+    throw configPathError('readFailed', `Failed to read serverDZ.cfg: ${reason}`);
   }
   if (buffer.length > SERVER_CONFIG_MAX_BYTES) {
     throw tooLargeError();

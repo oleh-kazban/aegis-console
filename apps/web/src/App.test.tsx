@@ -1,8 +1,10 @@
-import { act, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 
+import { ApiError } from '@aegis/api-client';
 import { showToast } from '@aegis/ui';
 import { App, AppErrorBoundary } from '@aegis/web/App';
+import { notifyApiError } from '@aegis/web/core';
 import { authStorage } from '@aegis/web/features/auth/auth.storage';
 
 describe('App Root Component', () => {
@@ -47,6 +49,30 @@ describe('App Root Component', () => {
       expect(screen.getByRole('complementary', { name: 'Primary Navigation' })).toBeInTheDocument();
       expect(screen.getByRole('navigation', { name: 'Breadcrumb' })).toBeInTheDocument();
     });
+  });
+
+  it('opens Server settings from the path error toast without reloading the app', async () => {
+    authStorage.set(
+      { id: 'usr-admin-1', username: 'admin', email: 'admin@dayz.local', role: 'admin' },
+      false,
+    );
+    render(<App />);
+    const rail = await screen.findByRole('complementary', { name: 'Primary Navigation' });
+
+    act(() => {
+      notifyApiError(
+        new ApiError('x', 400, {
+          statusCode: 400,
+          error: 'Bad Request',
+          errorCode: 'CONFIG_PATH_INVALID',
+          message: 'x',
+        }),
+      );
+    });
+    fireEvent.click(await screen.findByRole('button', { name: 'Open Server settings' }));
+
+    await waitFor(() => expect(window.location.pathname).toBe('/settings/server'));
+    expect(rail).toBeInTheDocument();
   });
 
   it('catches uncaught child rendering exceptions and displays RootErrorFallback', () => {

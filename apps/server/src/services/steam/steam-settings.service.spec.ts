@@ -872,6 +872,12 @@ describe('SteamSettingsService', () => {
         'Another Steam task is already in progress.',
       ],
       [coded('spawn exploded'), 500, 'INTERNAL_SERVER_ERROR', 'spawn exploded'],
+      [
+        new ServiceError(409, 'STEAMCMD_START_FAILED', 'SteamCMD could not be started.'),
+        409,
+        'STEAMCMD_START_FAILED',
+        'SteamCMD could not be started.',
+      ],
     ] as const)('maps the runner failure %#', async (failure, status, code, message) => {
       const service = await setRow(accountRow);
       runner.spawnAuthenticatedLogin.mockRejectedValue(failure);

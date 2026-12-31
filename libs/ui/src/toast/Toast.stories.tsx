@@ -107,6 +107,19 @@ function InteractiveToastDemo() {
           Error Toast
         </Button>
 
+        <Button
+          variant="secondary"
+          onClick={() =>
+            showToast({
+              type: 'danger',
+              title: 'Invalid Config Path',
+              description: 'The installation folder does not exist on the host.',
+              action: { label: 'Open Server settings', onClick: () => undefined },
+            })
+          }
+        >
+          Error with action
+        </Button>
         <Button variant="ghost" onClick={() => showToast.dismiss()}>
           Dismiss All
         </Button>

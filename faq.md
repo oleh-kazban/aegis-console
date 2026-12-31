@@ -106,6 +106,10 @@ Backing up a DayZ server does not require archiving tens of gigabytes of static 
 - **Full guide.** The configuration and the steps are in the README of the Aegis repository.
 - **Session key.** Leave `SESSION_SECRET` empty and Aegis creates and keeps a key in `manager-data/.session.key`. Back this file up with the rest of `manager-data/`.
 
+### Custom branch password
+
+A custom branch password is passed to SteamCMD on its command line. Other local users on the host can see it in the process list while an update runs.
+
 ### First start and lost setup credentials
 
 On the first start Aegis writes a temporary username and password to `manager-data/setup-credentials.txt`; the console shows the location. Sign in with them, then create the root account on the setup screen. The credentials expire after 60 minutes. If you lost them or they expired, restart Aegis: it creates new setup credentials.

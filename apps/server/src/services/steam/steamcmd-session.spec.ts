@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { STEAM_GUARD_TIMEOUT_SECONDS } from '@aegis/api-contracts';
 
 import { runSteamCmdSession, type SteamCmdSessionOptions } from './steamcmd-session';
+import { setSteamCmdStartLogger } from './steamcmd-signin';
 
 const mockSpawn = vi.hoisted(() => vi.fn());
 const logTail = vi.hoisted(() => ({ start: vi.fn(), stop: vi.fn() }));
@@ -32,6 +33,8 @@ function start(options: Partial<SteamCmdSessionOptions> = {}) {
     stdout: new EventEmitter(),
     stderr: new EventEmitter(),
     kill: vi.fn(),
+    // A started process has a pid; 0 keeps killSteamCmd on child.kill, never a real process group.
+    pid: 0 as number | undefined,
   });
   mockSpawn.mockReturnValue(child);
   const lines: string[] = [];
@@ -348,14 +351,42 @@ describe('runSteamCmdSession', () => {
   });
 
   describe('start failure', () => {
-    it('stops the console log tail and rethrows when the process cannot be started', () => {
+    it('fails a child without a pid, stops the log tail and logs the error that follows', () => {
+      const logged = vi.fn();
+      setSteamCmdStartLogger(logged);
+      const child = Object.assign(new EventEmitter(), { pid: undefined });
+      mockSpawn.mockReturnValue(child);
+
+      expect(() =>
+        runSteamCmdSession({ binaryPath: 'missing', args: [], accountSignIn: true }),
+      ).toThrow(
+        expect.objectContaining({
+          statusCode: 409,
+          errorCode: 'STEAMCMD_START_FAILED',
+          message: 'SteamCMD could not be started.',
+        }),
+      );
+      child.emit('error', new Error('spawn ENOENT'));
+
+      expect(logged).toHaveBeenCalledExactlyOnceWith('spawn ENOENT');
+      expect(logTail.stop).toHaveBeenCalledTimes(1);
+      setSteamCmdStartLogger(() => undefined);
+    });
+
+    it('stops the console log tail and throws STEAMCMD_START_FAILED when the process cannot be started', () => {
       mockSpawn.mockImplementation(() => {
         throw new Error('spawn ENOENT');
       });
 
       expect(() =>
         runSteamCmdSession({ binaryPath: 'missing', args: [], accountSignIn: true }),
-      ).toThrow('spawn ENOENT');
+      ).toThrow(
+        expect.objectContaining({
+          statusCode: 409,
+          errorCode: 'STEAMCMD_START_FAILED',
+          message: 'SteamCMD could not be started.',
+        }),
+      );
       expect(logTail.stop).toHaveBeenCalledTimes(1);
     });
 

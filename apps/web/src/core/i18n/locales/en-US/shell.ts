@@ -173,6 +173,7 @@ export const shellEnUS = {
     operationFailed: 'Operation Failed',
     unexpected: 'An unexpected error occurred. Please try again.',
     couldNotLoadData: 'Could Not Load Data',
+    openServerSettings: 'Open Server settings',
   },
   serverEvents: {
     restartStartFailed: {

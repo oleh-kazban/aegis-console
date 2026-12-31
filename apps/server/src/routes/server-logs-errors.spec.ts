@@ -100,7 +100,10 @@ describe('log routes refuse a profile path outside the install folder (AC-4)', (
     const res = await get(url(SERVER_ID));
 
     expect(res.statusCode).toBe(400);
-    expect(res.json().errorCode).toBe('CONFIG_PATH_INVALID');
+    expect(res.json()).toMatchObject({
+      errorCode: 'CONFIG_PATH_INVALID',
+      params: { reason: 'profilePathInvalid' },
+    });
   });
 });
 

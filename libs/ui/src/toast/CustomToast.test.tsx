@@ -1,6 +1,6 @@
 import { type Toast, toast } from 'react-hot-toast';
 
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -217,5 +217,63 @@ describe('CustomToast', () => {
       );
       expect(container).toBeInTheDocument();
     });
+  });
+});
+
+describe('CustomToast action', () => {
+  const actionToast: Toast = {
+    id: 'action-toast',
+    visible: true,
+    dismissed: false,
+    type: 'custom',
+    message: '',
+    pauseDuration: 0,
+    ariaProps: { role: 'status', 'aria-live': 'polite' },
+    createdAt: Date.now(),
+  };
+
+  it.each(['{Enter}', ' '])(
+    'is reached with Tab and activated with "%s", which dismisses the toast',
+    async key => {
+      const user = userEvent.setup();
+      const onClick = vi.fn();
+      vi.mocked(toast.dismiss).mockClear();
+      render(
+        <CustomToast
+          t={actionToast}
+          title="Invalid path"
+          type="danger"
+          action={{ label: 'Open settings', onClick }}
+        />,
+      );
+
+      await user.tab();
+      expect(screen.getByRole('button', { name: 'Open settings' })).toHaveFocus();
+      await user.keyboard(key);
+
+      expect(onClick).toHaveBeenCalledTimes(1);
+      expect(toast.dismiss).toHaveBeenCalledWith('action-toast');
+    },
+  );
+
+  it('has only the dismiss button without an action', () => {
+    render(<CustomToast t={actionToast} title="Invalid path" type="danger" />);
+
+    expect(screen.getAllByRole('button')).toHaveLength(1);
+  });
+
+  it('is passed through by the error helper', async () => {
+    const onClick = vi.fn();
+    render(<Toaster />);
+    const { toast: real } =
+      await vi.importActual<typeof import('react-hot-toast')>('react-hot-toast');
+    vi.mocked(toast.custom).mockImplementationOnce(real.custom);
+
+    act(() => {
+      showToast.error('Invalid path', 'Folder missing', undefined, { label: 'Fix it', onClick });
+    });
+    await userEvent.click(await screen.findByRole('button', { name: 'Fix it' }));
+
+    expect(onClick).toHaveBeenCalledTimes(1);
   });
 });

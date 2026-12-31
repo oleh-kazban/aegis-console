@@ -5,13 +5,14 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { killSteamCmd, runSteamCmdSignIn } from './steamcmd-signin';
+import { killSteamCmd, runSteamCmdSignIn, setSteamCmdStartLogger } from './steamcmd-signin';
 
 interface FakeChild extends EventEmitter {
   stdin: EventEmitter & { write: ReturnType<typeof vi.fn>; writable: boolean };
   stdout: EventEmitter;
   stderr: EventEmitter;
   kill: ReturnType<typeof vi.fn>;
+  pid?: number;
 }
 
 function createFakeChild(): FakeChild {
@@ -20,6 +21,8 @@ function createFakeChild(): FakeChild {
   child.stdout = new EventEmitter();
   child.stderr = new EventEmitter();
   child.kill = vi.fn().mockReturnValue(true);
+  // A started process has a pid; 0 keeps killSteamCmd on child.kill, never a real process group.
+  child.pid = 0;
   return child;
 }
 
@@ -99,6 +102,79 @@ describe('runSteamCmdSignIn (apps/server/src/services/steam/steamcmd-signin)', (
     });
   });
 
+  describe('start failure', () => {
+    it('throws STEAMCMD_START_FAILED with the OS error only as the cause, and reports nothing', () => {
+      const osError = new Error('Cannot create process, error code: 216');
+      mockSpawn.mockImplementationOnce(() => {
+        throw osError;
+      });
+
+      expect(() => start()).toThrow(
+        expect.objectContaining({
+          statusCode: 409,
+          errorCode: 'STEAMCMD_START_FAILED',
+          message: 'SteamCMD could not be started.',
+          cause: osError,
+        }),
+      );
+      expect(getPassword).not.toHaveBeenCalled();
+      expect(onFailure).not.toHaveBeenCalled();
+      expect(vi.getTimerCount()).toBe(0);
+    });
+  });
+
+  describe('start failure log', () => {
+    const logged = vi.fn();
+
+    beforeEach(() => setSteamCmdStartLogger(logged));
+    afterEach(() => setSteamCmdStartLogger(() => undefined));
+
+    const thrownByStart = (): unknown => {
+      try {
+        start();
+      } catch (error) {
+        return error;
+      }
+      throw new Error('start did not throw');
+    };
+
+    it('fails a child without a pid and logs the message of the error that follows', () => {
+      fake.pid = undefined;
+
+      const thrown = thrownByStart();
+      fake.emit('error', new Error('spawn C:/secret/steamcmd EACCES'));
+
+      expect(thrown).toMatchObject({
+        statusCode: 409,
+        errorCode: 'STEAMCMD_START_FAILED',
+        message: 'SteamCMD could not be started.',
+      });
+      expect((thrown as Error).cause).toBeUndefined();
+      expect(logged).toHaveBeenCalledExactlyOnceWith('spawn C:/secret/steamcmd EACCES');
+      expect(getPassword).not.toHaveBeenCalled();
+      expect(vi.getTimerCount()).toBe(0);
+    });
+
+    it('logs only the message of a synchronous throw', () => {
+      mockSpawn.mockImplementationOnce(() => {
+        throw Object.assign(new Error('error code: 216'), { spawnargs: [PASSWORD] });
+      });
+
+      thrownByStart();
+
+      expect(logged).toHaveBeenCalledExactlyOnceWith('error code: 216');
+    });
+
+    it('logs nothing when the thrown value is not an Error', () => {
+      mockSpawn.mockImplementationOnce(() => {
+        throw 'boom';
+      });
+
+      expect(thrownByStart()).toMatchObject({ errorCode: 'STEAMCMD_START_FAILED' });
+      expect(logged).not.toHaveBeenCalled();
+    });
+  });
+
   describe('process group on non-Windows', () => {
     it('spawns SteamCMD in its own process group and signals the whole group on timeout', async () => {
       const originalPlatform = process.platform;
@@ -175,8 +251,8 @@ describe('runSteamCmdSignIn (apps/server/src/services/steam/steamcmd-signin)', (
 
     it('falls back to the child when it has no pid on non-Windows', async () => {
       setPlatform('linux');
-      Object.assign(fake, { pid: undefined });
       start();
+      Object.assign(fake, { pid: undefined });
 
       await vi.advanceTimersByTimeAsync(90_000);
 

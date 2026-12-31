@@ -311,6 +311,53 @@ describe('ServerDzConfigService', () => {
       expect(revisionRows()).toHaveLength(0);
     });
 
+    it('names a missing install folder as the reason in the error params', () => {
+      const err = expectStorageError(
+        () =>
+          service.recordExternalChange({
+            ...getServer(),
+            installPath: path.join(tempReal, 'nope'),
+          }),
+        'CONFIG_PATH_INVALID',
+      );
+
+      expect(err.params).toEqual({ reason: 'installDirMissing' });
+    });
+
+    it('names a relative install path as an invalid install path', () => {
+      const err = expectStorageError(
+        () => service.recordExternalChange({ ...getServer(), installPath: 'relative/dayz' }),
+        'CONFIG_PATH_INVALID',
+      );
+
+      expect(err.params).toEqual({ reason: 'installPathInvalid' });
+    });
+
+    it('names serverDZ.cfg when it is not a regular file', () => {
+      fs.mkdirSync(cfgPath);
+
+      const err = expectStorageError(
+        () => service.recordExternalChange(getServer()),
+        'CONFIG_PATH_INVALID',
+      );
+
+      expect(err.params).toEqual({ reason: 'notRegularFile', fileName: 'serverDZ.cfg' });
+    });
+
+    it('names a serverDZ.cfg that cannot be read', () => {
+      writeDisk(encodeCfg(ORIGINAL_LF));
+      vi.spyOn(fs, 'readFileSync').mockImplementationOnce(() => {
+        throw new Error('EACCES');
+      });
+
+      const err = expectStorageError(
+        () => service.recordExternalChange(getServer()),
+        'CONFIG_PATH_INVALID',
+      );
+
+      expect(err.params).toEqual({ reason: 'readFailed' });
+    });
+
     it('throws CONFIG_FILE_TOO_LARGE for an oversized file and records nothing', () => {
       writeDisk(Buffer.alloc(SERVER_CONFIG_MAX_BYTES + 1, 0x20));
 

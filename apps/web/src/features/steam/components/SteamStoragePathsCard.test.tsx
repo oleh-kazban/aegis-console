@@ -61,12 +61,17 @@ function makeForm(): SteamSettingsFormState {
   } as unknown as SteamSettingsFormState;
 }
 
-function renderCard(settings: SteamSettingsDto = SETTINGS) {
+function renderCard(
+  settings: SteamSettingsDto = SETTINGS,
+  { steamCmdVersion, typedPath }: { steamCmdVersion?: string; typedPath?: string } = {},
+) {
+  const form = makeForm();
+  if (typedPath !== undefined) form.values.steamCmdPath = typedPath;
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
   render(
     <QueryClientProvider client={queryClient}>
-      <SteamStoragePathsCard settings={settings} form={makeForm()} />
+      <SteamStoragePathsCard settings={settings} form={form} steamCmdVersion={steamCmdVersion} />
     </QueryClientProvider>,
   );
   return { invalidate };
@@ -79,6 +84,35 @@ describe('SteamStoragePathsCard', () => {
 
   afterEach(() => {
     vi.restoreAllMocks();
+  });
+
+  describe('SteamCMD version in the status tag', () => {
+    it('shows the version diagnostics reported for the saved path', async () => {
+      renderCard(SETTINGS, { steamCmdVersion: '1730000000' });
+
+      expect(await screen.findByText('Found · 1730000000')).toBeInTheDocument();
+    });
+
+    it('shows no version for a typed, unsaved path', async () => {
+      renderCard(SETTINGS, { steamCmdVersion: '1730000000', typedPath: 'D:\\other' });
+
+      expect(await screen.findByText('Found')).toBeInTheDocument();
+      expect(screen.queryByText(/1730000000/)).not.toBeInTheDocument();
+    });
+
+    it('shows the health status, not the version, when SteamCMD is not ready', async () => {
+      vi.spyOn(apiClient.steam, 'getHealth').mockResolvedValue({ ...HEALTH, status: 'not_found' });
+      renderCard(SETTINGS, { steamCmdVersion: '1730000000' });
+
+      expect(await screen.findByText('Not found')).toBeInTheDocument();
+      expect(screen.queryByText(/1730000000/)).not.toBeInTheDocument();
+    });
+
+    it('compares an unset saved path with an empty field', async () => {
+      renderCard({ ...SETTINGS, steamCmdPath: null }, { steamCmdVersion: '1', typedPath: '' });
+
+      expect(await screen.findByText('Found · 1')).toBeInTheDocument();
+    });
   });
 
   describe('SteamCMD status tag', () => {

@@ -21,6 +21,7 @@ interface MockChildProcess extends EventEmitter {
   stderr: EventEmitter;
   killed: boolean;
   kill: (signal?: string) => boolean;
+  pid?: number;
 }
 
 function createMockChildProcess(): MockChildProcess {
@@ -31,6 +32,8 @@ function createMockChildProcess(): MockChildProcess {
   proc.stdout = new EventEmitter();
   proc.stderr = new EventEmitter();
   proc.killed = false;
+  // A started process has a pid; 0 keeps killSteamCmd on child.kill, never a real process group.
+  proc.pid = 0;
   proc.kill = vi.fn().mockImplementation(() => {
     proc.killed = true;
     return true;
@@ -1290,12 +1293,28 @@ describe('SteamRunnerService (apps/server/src/services/steam)', () => {
         expect(broadcasts('steam.auth.failed')).toEqual([]);
       });
 
-      it('releases the busy flag and rethrows when SteamCMD cannot be started', async () => {
+      it('frees the runner when the started process has no pid and then errors', async () => {
+        mockProc.pid = undefined;
+
+        await expect(session(baseSettings())).rejects.toMatchObject({
+          statusCode: 409,
+          errorCode: 'STEAMCMD_START_FAILED',
+        });
+        mockProc.emit('error', new Error('spawn EACCES'));
+
+        expect(runner.isBusy()).toBe(false);
+      });
+
+      it('rejects with STEAMCMD_START_FAILED and frees the runner when SteamCMD cannot be started', async () => {
         mockSpawn.mockImplementationOnce(() => {
           throw new Error('spawn boom');
         });
 
-        await expect(session(baseSettings())).rejects.toThrow('spawn boom');
+        await expect(session(baseSettings())).rejects.toMatchObject({
+          statusCode: 409,
+          errorCode: 'STEAMCMD_START_FAILED',
+          message: 'SteamCMD could not be started.',
+        });
 
         expect(runner.isBusy()).toBe(false);
       });
@@ -1917,14 +1936,29 @@ describe('SteamRunnerService (apps/server/src/services/steam)', () => {
         expect(runner.isBusy()).toBe(false);
       });
 
-      it('releases the busy flag and rethrows when spawn throws synchronously (CR-4)', async () => {
+      it('rejects a sign-in whose process has no pid, and frees the runner', async () => {
+        mockProc.pid = undefined;
+
+        await expect(
+          runner.spawnAuthenticatedLogin(baseSettings(), vaultKey),
+        ).rejects.toMatchObject({ statusCode: 409, errorCode: 'STEAMCMD_START_FAILED' });
+        mockProc.emit('error', new Error('spawn EACCES'));
+
+        expect(runner.isBusy()).toBe(false);
+      });
+
+      it('rejects with STEAMCMD_START_FAILED and frees the runner when spawn throws synchronously (CR-4)', async () => {
         mockSpawn.mockImplementationOnce(() => {
           throw new Error('spawn boom');
         });
 
-        await expect(runner.spawnAuthenticatedLogin(baseSettings(), vaultKey)).rejects.toThrow(
-          'spawn boom',
-        );
+        await expect(
+          runner.spawnAuthenticatedLogin(baseSettings(), vaultKey),
+        ).rejects.toMatchObject({
+          statusCode: 409,
+          errorCode: 'STEAMCMD_START_FAILED',
+          message: 'SteamCMD could not be started.',
+        });
 
         expect(runner.isBusy()).toBe(false);
       });

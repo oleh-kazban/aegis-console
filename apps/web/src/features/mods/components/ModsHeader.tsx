@@ -1,9 +1,10 @@
 import { Trans, useTranslation } from 'react-i18next';
 
+import { Link } from '@tanstack/react-router';
 import { CloudDownload, Download, Plus, RefreshCw, ShieldCheck, Upload } from 'lucide-react';
 
 import type { ServerStatus } from '@aegis/api-contracts';
-import { Button, StatusTag } from '@aegis/ui';
+import { Button, StatusTag, Tooltip } from '@aegis/ui';
 import { getServerStatusPresentation } from '@aegis/web/core';
 
 export function ModsHeader({
@@ -15,6 +16,7 @@ export function ModsHeader({
   isVerifyingMods,
   isWorkshopReady = true,
   steamDisabledReason,
+  isSteamCmdUnavailable = false,
   hasWorkshopMods,
   onCheckUpdates,
   onDownloadBatch,
@@ -31,6 +33,7 @@ export function ModsHeader({
   isVerifyingMods?: boolean;
   isWorkshopReady?: boolean;
   steamDisabledReason?: string;
+  isSteamCmdUnavailable?: boolean;
   hasWorkshopMods: boolean;
   onCheckUpdates: () => void;
   onDownloadBatch?: () => void;
@@ -42,6 +45,13 @@ export function ModsHeader({
   const { t } = useTranslation();
   const statusPresentation = getServerStatusPresentation(serverStatus);
   const steamActionsBlocked = isServerLocked || !hasWorkshopMods || !isWorkshopReady;
+  // `aria-disabled` keeps the button focusable, so the tooltip can say why it does nothing.
+  const steamButtonState = isSteamCmdUnavailable
+    ? { 'aria-disabled': true }
+    : {
+        disabled: steamActionsBlocked,
+        title: !isWorkshopReady ? steamDisabledReason : undefined,
+      };
 
   return (
     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-[var(--color-border)]">
@@ -74,28 +84,30 @@ export function ModsHeader({
           {t('mods.header.checkUpdates')}
         </Button>
         {onDownloadBatch && (
-          <Button
-            variant="secondary"
-            leftIcon={CloudDownload}
-            disabled={steamActionsBlocked}
-            isLoading={Boolean(isDownloadingBatch)}
-            title={!isWorkshopReady ? steamDisabledReason : undefined}
-            onClick={onDownloadBatch}
-          >
-            {t('mods.sync.downloadAll')}
-          </Button>
+          <Tooltip content={steamDisabledReason} disabled={!isSteamCmdUnavailable}>
+            <Button
+              variant="secondary"
+              leftIcon={CloudDownload}
+              {...steamButtonState}
+              isLoading={Boolean(isDownloadingBatch)}
+              onClick={isSteamCmdUnavailable ? undefined : onDownloadBatch}
+            >
+              {t('mods.sync.downloadAll')}
+            </Button>
+          </Tooltip>
         )}
         {onVerifyAll && (
-          <Button
-            variant="secondary"
-            leftIcon={ShieldCheck}
-            disabled={steamActionsBlocked}
-            isLoading={Boolean(isVerifyingMods)}
-            title={!isWorkshopReady ? steamDisabledReason : undefined}
-            onClick={onVerifyAll}
-          >
-            {t('mods.sync.verifyAll')}
-          </Button>
+          <Tooltip content={steamDisabledReason} disabled={!isSteamCmdUnavailable}>
+            <Button
+              variant="secondary"
+              leftIcon={ShieldCheck}
+              {...steamButtonState}
+              isLoading={Boolean(isVerifyingMods)}
+              onClick={isSteamCmdUnavailable ? undefined : onVerifyAll}
+            >
+              {t('mods.sync.verifyAll')}
+            </Button>
+          </Tooltip>
         )}
         <Button
           variant="secondary"
@@ -122,6 +134,11 @@ export function ModsHeader({
         >
           {t('mods.header.addMod')}
         </Button>
+        {isSteamCmdUnavailable && (onDownloadBatch || onVerifyAll) && (
+          <Link to="/settings/steam" className="text-xs text-[var(--color-primary)] underline">
+            {t('steam.health.openSettings')}
+          </Link>
+        )}
       </div>
     </div>
   );

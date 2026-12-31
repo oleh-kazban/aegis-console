@@ -1,5 +1,6 @@
 import type {
   ApiErrorCode,
+  ConfigPathInvalidReason,
   ServerExitReason,
   ServerFsIssueCode,
   ServerStatus,
@@ -164,6 +165,7 @@ export interface TranslationCatalog extends AppTranslations {
   serverStatus: Record<ServerStatus, string>;
   serverExitReason: Record<ServerExitReason, string>;
   serverFsIssues: Record<ServerFsIssueCode, string>;
+  configPathReasons: Record<ConfigPathInvalidReason, string>;
   ui: UiTranslations;
 }
 
@@ -292,6 +294,11 @@ export const enUSTranslations: TranslationCatalog = {
     SERVER_RUNNING_DELETE_LOCKED: {
       title: 'Deletion Locked',
       description: 'Cannot delete "{{name}}" while it is {{status}}. Stop the server first.',
+    },
+    STEAMCMD_START_FAILED: {
+      title: 'SteamCMD Could Not Start',
+      description:
+        'The system could not start the SteamCMD program. Check the SteamCMD path in Steam Settings or install it again.',
     },
     INVALID_STEAMCMD_PATH: {
       title: 'Invalid SteamCMD Path',
@@ -1025,6 +1032,19 @@ export const enUSTranslations: TranslationCatalog = {
     force_stopped: 'Force-stopped',
     stopped: 'Stopped via RCON',
     shutdown_timeout: 'Killed after shutdown timeout',
+  },
+  configPathReasons: {
+    installPathInvalid: 'The installation folder path is not a valid absolute path on this host.',
+    installDirMissing: 'The installation folder does not exist on the host.',
+    profilePathInvalid: 'The profile path must be a folder inside the installation folder.',
+    fileNameInvalid: 'A configuration file name contains characters that are not allowed.',
+    notRegularFile: '{{fileName}} must be a regular file, not a link or a folder.',
+    notDirectory: 'A profile or BattlEye folder is a file or a link instead of a folder.',
+    outsideInstall: 'A profile or BattlEye folder points outside the installation folder.',
+    readFailed: 'serverDZ.cfg could not be read. Check the file permissions.',
+    rconPasswordInvalid:
+      'The RCON password has characters or a length that BattlEye does not accept.',
+    rconBindIpInvalid: 'The RCON bind IP is not a valid IPv4 address.',
   },
   serverFsIssues: {
     PATH_LEXICAL_INVALID:
