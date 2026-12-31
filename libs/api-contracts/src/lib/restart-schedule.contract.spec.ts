@@ -52,6 +52,15 @@ describe('restart-schedule.contract', () => {
     expect(updateRestartScheduleSchema.safeParse({ enabled: true, extra: 1 }).success).toBe(false);
   });
 
+  it('accepts the backup switch alone, and only as a boolean', () => {
+    expect(updateRestartScheduleSchema.parse({ backup: false })).toEqual({ backup: false });
+    expect(updateRestartScheduleSchema.safeParse({ backup: 'yes' }).success).toBe(false);
+    expect(updateRestartScheduleSchema.safeParse({}).success).toBe(false);
+    expect(
+      createRestartScheduleSchema.safeParse({ timeOfDay: '04:30', backup: true }).success,
+    ).toBe(false);
+  });
+
   it('validates route params and response shapes', () => {
     expect(
       restartScheduleIdParamSchema.safeParse({ id: validServerId, scheduleId: validScheduleId })
@@ -67,6 +76,7 @@ describe('restart-schedule.contract', () => {
       serverId: validServerId,
       timeOfDay: '06:00',
       enabled: false,
+      backup: false,
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
     };

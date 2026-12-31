@@ -1,3 +1,5 @@
+import type { ReactNode } from 'react';
+
 import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -21,6 +23,14 @@ import {
 import { renderWithQueryClient, SERVER_ID, serverDetail } from '../__fixtures__/servers';
 
 import { ScheduledRestartsCard } from './ScheduledRestartsCard';
+
+vi.mock('@tanstack/react-router', () => ({
+  Link: ({ to, children, ...props }: { to: string; children?: ReactNode }) => (
+    <a href={to} {...props}>
+      {children}
+    </a>
+  ),
+}));
 
 const saveButton = () => screen.getByRole('button', { name: 'Add' });
 const trigger = () => screen.getByRole('button', { name: /^Daily time/ });

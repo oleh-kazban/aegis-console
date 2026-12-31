@@ -71,6 +71,7 @@ import {
   type ReadinessProbe,
   ServerLifecycleService,
 } from '../services/server/server-lifecycle.service';
+import { ServiceError } from '../services/service-error';
 import { ModReplaceService } from '../services/steam/mod-replace.service';
 import { ModSyncService } from '../services/steam/mod-sync.service';
 import { ServerUpdateService } from '../services/steam/server-update.service';
@@ -78,7 +79,7 @@ import { SteamHealthService } from '../services/steam/steam-health.service';
 import { SteamSettingsService } from '../services/steam/steam-settings.service';
 import { steamWorkshopService } from '../services/steam/steam-workshop.service';
 import { setSteamCmdStartLogger } from '../services/steam/steamcmd-signin';
-import { BackgroundTaskRegistry } from '../services/tasks/task-registry.service';
+import { BackgroundTaskRegistry, LOCK_ERRORS } from '../services/tasks/task-registry.service';
 import { ServerTelemetryService } from '../services/telemetry/server-telemetry.service';
 import { sendApiError, sendServiceFailure } from '../utils/api-error';
 import { serializeRequest } from '../utils/log-redaction';
@@ -169,6 +170,8 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
     (error, sid) => app.log.error({ err: error, sid }, 'Session check failed; streams closed'),
   );
   app.decorate('sseTickets', new SseTicketStore());
+  // A separate store, so an SSE ticket opens no download and the other way round.
+  app.decorate('downloadTickets', new SseTicketStore());
   app.decorate('loginGuard', options.loginGuard ?? new LoginAttemptGuard());
 
   const taskRegistry = new BackgroundTaskRegistry(sseHub);
@@ -188,6 +191,7 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
     backupRootDir: paths.serverBackups,
     a2sQuery: options.a2sQuery ?? queryA2sInfo,
     configSync: serverDzConfig,
+    audit: app.auditLog,
     logger: app.log,
   });
   app.decorate('serverBackups', serverBackups);
@@ -207,9 +211,15 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
 
   // A backup, restore or wipe holds these files, and an unfinished file change blocks them: every
   // write to the server waits, whichever route asks for it. These POSTs change no server file.
+  // The same holds while a scheduled restart owes a start, and then for the edit lock too: whatever
+  // gets in first would make that start refuse, and the server would stay down.
+  const editLockRoute = '/api/v1/servers/:id/config/server-dz/lock';
   const openDuringBackup = new Set(
     [
       'backups/delete',
+      'backups/retention',
+      'backups/:backupId/download-ticket',
+      'restart-schedules/:scheduleId',
       'validate-paths',
       'logs/cleanup/preview',
       'config/server-dz/sync',
@@ -225,13 +235,22 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
       request.method === 'GET' ||
       request.method === 'HEAD' ||
       request.method === 'OPTIONS' ||
-      !request.routeOptions.url?.startsWith('/api/v1/servers/:id') ||
-      openDuringBackup.has(request.routeOptions.url)
+      !request.routeOptions.url?.startsWith('/api/v1/servers/:id')
     ) {
       return;
     }
     const { id } = request.params as { id: string };
-    const block = serverBackups.blocker(id);
+    const owed = app.lifecycle.owedStart(id);
+    const open = openDuringBackup.has(request.routeOptions.url);
+    if (open && !(owed && request.routeOptions.url === editLockRoute)) return;
+    const block = owed
+      ? new ServiceError(
+          409,
+          LOCK_ERRORS.server_backup.code,
+          `"${owed.name}" cannot be changed while it is being backed up.`,
+          { params: { name: owed.name } },
+        )
+      : serverBackups.blocker(id);
     if (block) return sendServiceFailure(reply, block);
   });
   const steamHealth = new SteamHealthService(dbInstance.db);
@@ -317,6 +336,7 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
         const block = serverBackups.blocker(serverId);
         if (block) throw block;
       },
+      backupBeforeRestart: serverId => serverBackups.backupBeforeRestart(serverId),
     },
     {
       readyPollMs: options.config.DSM_SERVER_READY_POLL_MS,
@@ -381,6 +401,8 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
   }
   // Before the server waits for open responses.
   app.addHook('preClose', async () => sseHub.closeAll());
+  // Before `onClose` aborts a running backup, so the restart waiting for it leaves its start owed.
+  app.addHook('preClose', async () => lifecycle.beginClose());
   // Only timers stop; DayZ processes keep running across DSM restarts (DSM-00160 D1).
   app.addHook('onClose', async () => {
     sseHub.setSessionCheck(null);
@@ -534,31 +556,42 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
   app.decorate('authenticateIgnoringSession', authenticateWith(false));
 
   /**
-   * DSM-00348: `EventSource` cannot send an Authorization header, so a browser opens a stream
-   * with a single-use ticket instead of the access token. Other clients may still use the header.
+   * DSM-00348: `EventSource` and a native download cannot send an Authorization header, so a
+   * browser uses a single-use ticket instead of the access token. Other clients may still use the
+   * header. With `resourceOf`, the ticket opens only the resource it was issued for.
    */
-  app.decorate('authenticateSse', async (request: FastifyRequest, reply: FastifyReply) => {
-    const ticket = (request.query as Record<string, unknown> | undefined)?.ticket;
-    if (typeof ticket !== 'string' || ticket.length === 0) {
-      return app.authenticate(request, reply);
-    }
-    const identity = app.sseTickets.consume(ticket);
-    if (!identity) {
-      return sendApiError(
-        reply,
-        401,
-        'AUTH_SSE_TICKET_INVALID',
-        'The realtime ticket is invalid, expired or already used',
-      );
-    }
-    if (!identity.sid || !app.isSessionActive(identity.sid)) {
-      return sendApiError(reply, 401, 'AUTH_SESSION_INVALID', 'Session is invalid or expired');
-    }
-    request.user = { ...identity, type: 'access' };
-    const refused = await enforceAccountState(app.db, request, reply);
-    if (refused) return refused;
-    return enforceRoleGate(request, reply);
-  });
+  const authenticateTicket =
+    (store: SseTicketStore, resourceOf?: (request: FastifyRequest) => string) =>
+    async (request: FastifyRequest, reply: FastifyReply) => {
+      const ticket = (request.query as Record<string, unknown> | undefined)?.ticket;
+      if (typeof ticket !== 'string' || ticket.length === 0) {
+        return app.authenticate(request, reply);
+      }
+      const identity = store.consume(ticket);
+      if (!identity || (resourceOf && identity.resource !== resourceOf(request))) {
+        return sendApiError(
+          reply,
+          401,
+          'AUTH_SSE_TICKET_INVALID',
+          'The ticket is invalid, expired or already used',
+        );
+      }
+      if (!identity.sid || !app.isSessionActive(identity.sid)) {
+        return sendApiError(reply, 401, 'AUTH_SESSION_INVALID', 'Session is invalid or expired');
+      }
+      request.user = { ...identity, type: 'access' };
+      const refused = await enforceAccountState(app.db, request, reply);
+      if (refused) return refused;
+      return enforceRoleGate(request, reply);
+    };
+  app.decorate('authenticateSse', authenticateTicket(app.sseTickets));
+  app.decorate(
+    'authenticateDownload',
+    authenticateTicket(app.downloadTickets, request => {
+      const { id, backupId } = request.params as { id: string; backupId: string };
+      return `${id}/${backupId}`;
+    }),
+  );
 
   app.register(registerHealthRoutes);
   app.register(registerAuditRoutes, { prefix: '/api/v1/audit' });

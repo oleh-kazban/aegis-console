@@ -2,7 +2,7 @@ import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Archive, DatabaseBackup, RotateCcw, Trash2 } from 'lucide-react';
+import { Archive, DatabaseBackup, Download, RotateCcw, Trash2 } from 'lucide-react';
 
 import { apiClient } from '@aegis/api-client';
 import { isServerActiveStatus, type ServerSummaryDto } from '@aegis/api-contracts';
@@ -35,8 +35,47 @@ const REASONS = {
   manual: { key: 'manual', color: 'default' },
   pre_restore: { key: 'preRestore', color: 'info' },
   pre_wipe: { key: 'preWipe', color: 'warning' },
+  pre_restart: { key: 'preRestart', color: 'primary' },
 } as const;
 const COLUMNS = 5;
+
+/** Its own mutation, so only the clicked row shows progress. */
+function DownloadButton({
+  serverId,
+  backupId,
+  label,
+}: {
+  serverId: string;
+  backupId: string;
+  label: string;
+}) {
+  const { t } = useTranslation();
+  const queryClient = useQueryClient();
+  const download = useMutation({
+    mutationFn: () => apiClient.backups.createDownloadTicket(serverId, backupId),
+    onSuccess: ({ ticket }) => {
+      // The browser streams the file to disk; a blob would hold all of it in memory.
+      const anchor = document.createElement('a');
+      anchor.href = apiClient.backups.downloadUrl(serverId, backupId, ticket);
+      anchor.download = backupId;
+      anchor.click();
+    },
+    onError: err => {
+      notifyApiError(err, t('backups.downloadFailed'));
+      void queryClient.invalidateQueries({ queryKey: backupsQueryKeys.list(serverId) });
+    },
+  });
+
+  return (
+    <Button
+      variant="ghost"
+      icon={Download}
+      aria-label={label}
+      isLoading={download.isPending}
+      onClick={() => download.mutate()}
+    />
+  );
+}
 
 export function ServerBackups({
   server,
@@ -223,6 +262,11 @@ export function ServerBackups({
                         {backup.fileCount ?? t('backups.unreadable')}
                       </TableCell>
                       <TableCell align="right" className="whitespace-nowrap">
+                        <DownloadButton
+                          serverId={server.id}
+                          backupId={backup.id}
+                          label={t('backups.downloadRow', { date: dateOf(backup.id) })}
+                        />
                         <Button
                           variant="ghost"
                           icon={RotateCcw}

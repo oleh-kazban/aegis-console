@@ -1,7 +1,8 @@
-import { type MouseEvent, useEffect, useRef, useState } from 'react';
+import { type MouseEvent, useEffect, useId, useRef, useState } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Link } from '@tanstack/react-router';
 import { Bell, CalendarClock, Plus } from 'lucide-react';
 
 import { apiClient, ApiError } from '@aegis/api-client';
@@ -85,6 +86,7 @@ export function ScheduledRestartsCard({ serverId }: { serverId: string }) {
   const addButtonRef = useRef<HTMLButtonElement>(null);
   const focusAddButtonRef = useRef(false);
   const deleteInFlightRef = useRef(false);
+  const backupHintId = useId();
   const detail = useQuery(serverQueries.detail(serverId));
   const schedules = useQuery(serverQueries.restartSchedules(serverId));
   const now = useNow(true);
@@ -179,6 +181,7 @@ export function ScheduledRestartsCard({ serverId }: { serverId: string }) {
             slot={slot}
             // shortcut: matched by wall-clock time, so a run moved by a DST gap gets no tag.
             isNext={slot.enabled && slot.timeOfDay === nextRun?.time}
+            backupHintId={backupHintId}
             onChanged={reload}
             onDelete={() => setPendingDelete(slot)}
           />
@@ -251,6 +254,22 @@ export function ScheduledRestartsCard({ serverId }: { serverId: string }) {
             onSaved={closeAddForm}
             onCancel={closeAddForm}
           />
+        )}
+
+        {slots && slots.length > 0 && (
+          <p id={backupHintId} className="text-xs text-[var(--color-text-muted)]">
+            <Trans
+              i18nKey="maintenance.scheduledRestarts.backupHint"
+              components={{
+                anchor: (
+                  <Link
+                    to="/settings/backups"
+                    className="rounded text-[var(--color-primary)] underline focus-visible:focus-ring"
+                  />
+                ),
+              }}
+            />
+          </p>
         )}
 
         {list}

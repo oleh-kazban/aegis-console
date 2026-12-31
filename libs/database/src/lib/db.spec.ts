@@ -27,7 +27,7 @@ describe('Database Initialization (no seed)', () => {
       expect(seededServers).toHaveLength(0);
 
       const migrations = instance.sqlite.prepare('SELECT * FROM _dsm_migrations').all();
-      expect(migrations).toHaveLength(30);
+      expect(migrations).toHaveLength(32);
     } finally {
       instance.close();
     }
@@ -351,7 +351,7 @@ describe('Database Initialization (no seed)', () => {
         // Idempotent re-run
         runMigrations(instance.sqlite);
         const migrations = instance.sqlite.prepare('SELECT * FROM _dsm_migrations').all();
-        expect(migrations).toHaveLength(30);
+        expect(migrations).toHaveLength(32);
       } finally {
         instance.close();
       }
@@ -644,7 +644,7 @@ describe('openExistingDatabase', () => {
     const state = openState();
 
     expect(state.schema).toBe('older');
-    expect(state.applied).toHaveLength(29);
+    expect(state.applied).toHaveLength(31);
   });
 
   it('reports a database without a migration table as older and leaves it empty', () => {

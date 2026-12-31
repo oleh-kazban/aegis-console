@@ -2,8 +2,10 @@ import { eq } from 'drizzle-orm';
 import crypto from 'node:crypto';
 import {
   copyFile,
+  type FileHandle,
   link,
   mkdir,
+  open,
   readdir,
   realpath,
   rename,
@@ -23,6 +25,7 @@ import {
 import { type DatabaseInstance, type Server, servers } from '@aegis/database';
 
 import { countZipEntries, ZIP32_MAX_BYTES, ZIP32_MAX_ENTRIES } from '../archive/zip-reader';
+import type { AuditLog } from '../audit/audit-log.service';
 import { A2sQueryError } from '../query/a2s-info';
 import type { A2sQueryFn } from '../query/server-query.service';
 import { isPathContainedWithin, safeRealpath } from '../server/server-path-safety';
@@ -31,6 +34,7 @@ import {
   type BackgroundTaskRegistry,
   type FileTaskKind,
   LOCK_ERRORS,
+  type TaskPartialOutcome,
   type TaskRunContext,
 } from '../tasks/task-registry.service';
 
@@ -80,6 +84,9 @@ const BLOCK_REASONS: Record<FileTaskKind, string> = {
   server_wipe: 'its world is being wiped',
 };
 type SafetySuffix = 'pre-restore' | 'pre-wipe';
+type BackupSuffix = SafetySuffix | 'pre-restart';
+/** The kinds that count towards "keep the latest N" and may be pruned. */
+const PRUNABLE: readonly ServerBackupDto['reason'][] = ['manual', 'pre_restart'];
 
 export interface ServerBackupDeps {
   db: DatabaseInstance['db'];
@@ -88,6 +95,7 @@ export interface ServerBackupDeps {
   a2sQuery: A2sQueryFn;
   /** Records a `serverDZ.cfg` edited outside Aegis, which may name another mission. */
   configSync: { recordExternalChange(server: Server): void };
+  audit: Pick<AuditLog, 'record'>;
   logger: { warn(details: object, message: string): void };
   /** Test seams. */
   freeBytes?: (dir: string) => Promise<number>;
@@ -101,7 +109,7 @@ async function freeDiskBytes(dir: string): Promise<number> {
 }
 
 /** `backup-20261223-101500-123Z.zip`, or with the reason of a safety backup before `.zip`. */
-function backupFileName(date: Date, suffix?: SafetySuffix): string {
+function backupFileName(date: Date, suffix?: BackupSuffix): string {
   const stamp = date.toISOString().replace(/[-:]/g, '').replace('T', '-').replace('.', '-');
   const tail = suffix ? `-${suffix}` : '';
   return `backup-${stamp}${tail}.zip`;
@@ -116,7 +124,12 @@ function createdAtFromName(name: string): string {
 
 function reasonFromName(name: string): ServerBackupDto['reason'] {
   if (name.endsWith('-pre-restore.zip')) return 'pre_restore';
+  if (name.endsWith('-pre-restart.zip')) return 'pre_restart';
   return name.endsWith('-pre-wipe.zip') ? 'pre_wipe' : 'manual';
+}
+
+function notFound(): ServiceError {
+  return new ServiceError(404, 'SERVER_BACKUP_NOT_FOUND', 'Backup not found.');
 }
 
 function noSpace(): ServiceError {
@@ -312,7 +325,11 @@ export class ServerBackupService {
     server: Server,
     kind: FileTaskKind,
     prepare: (current: Server) => Promise<T>,
-    run: (current: Server, ctx: TaskRunContext, prepared: T) => Promise<string>,
+    run: (
+      current: Server,
+      ctx: TaskRunContext,
+      prepared: T,
+    ) => Promise<string | TaskPartialOutcome>,
   ): Promise<BackgroundTaskDto> {
     this.assertStopped(this.relatedServers(server));
     // Records an edited serverDZ.cfg first, so the current query port is the one probed.
@@ -356,11 +373,136 @@ export class ServerBackupService {
       server,
       'server_backup',
       async () => undefined,
-      async (fresh, ctx) => {
-        const { manifest } = await this.writeBackup(fresh, ctx, { commit: () => ctx.commit() });
-        return `Backed up ${manifest.files.length} files of "${fresh.name}".`;
+      (fresh, ctx) => this.runBackup(fresh, ctx),
+    );
+  }
+
+  /** A manual or before-restart backup, followed by the retention of the server. */
+  private async runBackup(
+    server: Server,
+    ctx: TaskRunContext,
+    suffix?: 'pre-restart',
+  ): Promise<string | TaskPartialOutcome> {
+    const { id, manifest } = await this.writeBackup(server, ctx, {
+      suffix,
+      commit: () => ctx.commit(),
+    });
+    const left = await this.prune(server, id);
+    const message = `Backed up ${manifest.files.length} files of "${server.name}".`;
+    if (left.length === 0) return message;
+    return { message: `${message} Could not delete ${left.join(', ')}.`, partial: true };
+  }
+
+  /**
+   * The backup of a scheduled restart. Never rejects: the server starts whatever happens here. A
+   * failure, also to start, ends as a failed task (which the web reports) and an audit record.
+   */
+  async backupBeforeRestart(serverId: string): Promise<void> {
+    try {
+      const server = this.find(serverId);
+      if (!server) return;
+      let task: BackgroundTaskDto;
+      try {
+        task = await this.startExclusive(
+          server,
+          'server_backup',
+          async () => undefined,
+          (fresh, ctx) => this.runBackup(fresh, ctx, 'pre-restart'),
+        );
+      } catch (err) {
+        task = this.deps.taskRegistry.startBackupTask({
+          kind: 'server_backup',
+          serverId,
+          serverName: server.name,
+          lockedServerIds: [],
+          label: `Backup ${server.name}`,
+          run: async () => {
+            throw err;
+          },
+        });
+      }
+      const done = await this.deps.taskRegistry.whenFinished(task.id);
+      if (done.state !== 'failed') return;
+      const reason = `${done.errorCode}: ${done.message}`;
+      this.deps.logger.warn({ serverId, reason }, 'Backup before the restart failed');
+      this.deps.audit.record({
+        action: 'scheduledBackupFailed',
+        actorType: 'system',
+        serverId,
+        serverName: server.name,
+        details: { reason },
+      });
+    } catch (err) {
+      this.deps.logger.warn({ err, serverId }, 'Backup before the restart failed');
+    }
+  }
+
+  keepLast(serverId: string): number | null {
+    return this.find(serverId)?.backupKeepLast ?? null;
+  }
+
+  /** Takes effect after the next successful backup; deletes nothing now. */
+  setKeepLast(serverId: string, value: number | null): void {
+    this.deps.db
+      .update(servers)
+      .set({ backupKeepLast: value })
+      .where(eq(servers.id, serverId))
+      .run();
+  }
+
+  /**
+   * Deletes what retention no longer keeps, the new backup counted in and never a candidate. Never
+   * throws, and returns the names it could not delete.
+   */
+  private async prune(server: Server, newId: string): Promise<string[]> {
+    try {
+      const keep = this.keepLast(server.id);
+      if (keep === null) return [];
+      // File names only: `list` would open every archive.
+      const old = (await readdir(this.serverDir(server.id)))
+        .filter(
+          name =>
+            name !== newId &&
+            SERVER_BACKUP_ID_REGEX.test(name) &&
+            PRUNABLE.includes(reasonFromName(name)),
+        )
+        .sort((a, b) => b.localeCompare(a))
+        .slice(keep - 1);
+      await this.remove(server.id, old, id =>
+        this.deps.audit.record({
+          action: 'backupPrune',
+          actorType: 'system',
+          serverId: server.id,
+          serverName: server.name,
+          target: id,
+        }),
+      );
+      return [];
+    } catch (err) {
+      this.deps.logger.warn({ err }, 'Could not delete old backups');
+      const names = err instanceof ServiceError ? err.params?.name : undefined;
+      return typeof names === 'string' ? [names] : [];
+    }
+  }
+
+  /** Opens a listed backup for a download; the caller closes the handle. */
+  async openDownload(
+    serverId: string,
+    backupId: string,
+  ): Promise<{ handle: FileHandle; sizeBytes: number }> {
+    // The id becomes a path: only a backup file name may pass.
+    if (!SERVER_BACKUP_ID_REGEX.test(backupId)) throw notFound();
+    const handle = await open(path.join(this.serverDir(serverId), backupId), 'r').catch(
+      (err: NodeJS.ErrnoException) => {
+        throw err.code === 'ENOENT' || err.code === 'EISDIR' ? notFound() : err;
       },
     );
+    const info = await handle.stat();
+    if (!info.isFile()) {
+      await handle.close();
+      throw notFound();
+    }
+    return { handle, sizeBytes: info.size };
   }
 
   async restore(server: Server, backupId: string): Promise<BackgroundTaskDto> {
@@ -369,7 +511,7 @@ export class ServerBackupService {
       'server_restore',
       async current => {
         if (!SERVER_BACKUP_ID_REGEX.test(backupId)) {
-          throw new ServiceError(404, 'SERVER_BACKUP_NOT_FOUND', 'Backup not found.');
+          throw notFound();
         }
         return readRestorePlan(path.join(this.serverDir(current.id), backupId), current);
       },
@@ -566,7 +708,7 @@ export class ServerBackupService {
       suffix,
       scanOptions,
       commit,
-    }: { suffix?: SafetySuffix; scanOptions?: ScanOptions; commit?: () => void },
+    }: { suffix?: BackupSuffix; scanOptions?: ScanOptions; commit?: () => void },
   ): Promise<{ id: string; manifest: BackupManifest; sources: BackupSources }> {
     ctx.updateProgress({ phase: 'scanning', percent: 0 });
     const sources = await scanBackupSources(server, process.platform, scanOptions);
@@ -602,7 +744,8 @@ export class ServerBackupService {
 
     const createdAt = new Date();
     const fileName = backupFileName(createdAt, suffix);
-    if (suffix) this.inUse.add(`${server.id}/${fileName}`);
+    // A before-restart backup stays deletable, like a manual one.
+    if (suffix && suffix !== 'pre-restart') this.inUse.add(`${server.id}/${fileName}`);
     const tmpPath = path.join(dir, `.${fileName}.${crypto.randomBytes(6).toString('hex')}.tmp`);
     try {
       ctx.updateProgress({ phase: 'archiving' });

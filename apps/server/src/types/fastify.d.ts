@@ -60,12 +60,16 @@ declare module 'fastify' {
     authenticateIgnoringSession: (request: FastifyRequest, reply: FastifyReply) => Promise<void>;
     /** Ticket (`?ticket=`, DSM-00348) or Authorization header, for SSE streams. */
     authenticateSse: (request: FastifyRequest, reply: FastifyReply) => Promise<void>;
+    /** Ticket bound to one backup, or Authorization header, for a backup download. */
+    authenticateDownload: (request: FastifyRequest, reply: FastifyReply) => Promise<void>;
     db: DsmDatabase;
     sqlite: DatabaseInstance['sqlite'];
     closeDb: () => void;
     sseHub: SseHub;
     /** Single-use SSE tickets (DSM-00348). */
     sseTickets: SseTicketStore;
+    /** Single-use backup download tickets. */
+    downloadTickets: SseTicketStore;
     /** Failed sign-in counters, in memory. */
     loginGuard: LoginAttemptGuard;
     /** One shared limiter for both change-password paths, keyed by user id. */
