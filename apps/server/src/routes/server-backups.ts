@@ -60,7 +60,7 @@ export const registerServerBackupRoutes: FastifyPluginAsync = async fastify => {
 
       fastify.serverBackups.setKeepLast(server.id, body.keepLast);
       request.auditNote = { target: String(body.keepLast ?? 'all') };
-      return reply.send(body);
+      return reply.send({ keepLast: fastify.serverBackups.keepLast(server.id) });
     },
   );
 
