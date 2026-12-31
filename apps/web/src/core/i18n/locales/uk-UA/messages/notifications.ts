@@ -78,6 +78,14 @@ export const notificationsUkUA = {
     title: 'Час перезапуску вимкнено',
     description: 'Щоденний перезапуск о {{time}} вимкнено.',
   },
+  RESTART_SCHEDULE_BACKUP_ENABLED: {
+    title: 'Копію перед перезапуском увімкнено',
+    description: 'Перезапуск о {{time}} тепер створює копію.',
+  },
+  RESTART_SCHEDULE_BACKUP_DISABLED: {
+    title: 'Копію перед перезапуском вимкнено',
+    description: 'Перезапуск о {{time}} не створює копію.',
+  },
   RESTART_SCHEDULE_DELETED: {
     title: 'Час перезапуску видалено',
     description: 'Щоденний перезапуск о {{time}} видалено.',
@@ -297,6 +305,10 @@ export const notificationsUkUA = {
     description_few: 'Видалено {{count}} копії.',
     description_many: 'Видалено {{count}} копій.',
     description_other: 'Видалено {{count}} копії.',
+  },
+  BACKUP_RETENTION_SAVED: {
+    title: 'Налаштування очищення збережено',
+    description: 'Воно застосується після наступної успішної копії.',
   },
   CURRENT_SESSION_REVOKED: {
     title: 'Ви вийшли',

@@ -188,4 +188,39 @@ describe('RestartScheduleService (DSM-00240)', () => {
       Intl.DateTimeFormat().resolvedOptions().timeZone,
     );
   });
+
+  it('starts a new time with the backup off and saves the switch per time', async () => {
+    const noon = add('12:00');
+    add('18:00');
+    expect(service.list(server()).schedules.map(s => s.backup)).toEqual([false, false]);
+
+    await service.update(server(), noon, { backup: true });
+
+    expect(service.list(server()).schedules.map(s => s.backup)).toEqual([true, false]);
+  });
+
+  it('keeps the countdown and a handled run when only the backup switch changes', async () => {
+    const noon = add('12:00');
+    handle(noon.id, at(13, 12));
+    dbInstance.db.update(servers).set({ pendingStopScheduleId: noon.id }).run();
+    const before = service.findInServer(SERVER_ID, noon.id);
+    now = at(13, 11, 30);
+
+    const after = await service.update(server(), noon, { backup: true });
+
+    expect(cancelPendingStop).not.toHaveBeenCalled();
+    expect(after).toMatchObject({
+      updatedAt: before?.updatedAt,
+      lastHandledAt: new Date(at(13, 12)),
+    });
+  });
+
+  it('keeps the backup switch when the time or its enabled state changes', async () => {
+    const noon = add('12:00');
+    const on = await service.update(server(), noon, { backup: true });
+
+    const changed = await service.update(server(), on, { enabled: false, timeOfDay: '13:00' });
+
+    expect(changed.backupBefore).toBe(true);
+  });
 });

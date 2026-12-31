@@ -166,6 +166,45 @@ describe('Server Restart Schedules Routes (/api/v1/servers/:id/restart-schedules
     cancel.mockRestore();
   });
 
+  it('switches the backup of a time, also while a backup holds the files, and audits it', async () => {
+    const headers = { authorization: `Bearer ${adminToken}` };
+    const url = `/api/v1/servers/${serverId}/restart-schedules`;
+    const list = await app.inject({ method: 'GET', url, headers });
+    const [first] = restartScheduleListResponseSchema.parse(list.json()).schedules;
+    expect(first.backup).toBe(false);
+    let release: () => void = () => undefined;
+    app.taskRegistry.startBackupTask({
+      kind: 'server_backup',
+      serverId,
+      lockedServerIds: [serverId],
+      label: 'Backup',
+      run: () => new Promise<void>(resolve => (release = resolve)),
+    });
+    await Promise.resolve();
+
+    const res = await app.inject({
+      method: 'PATCH',
+      url: `${url}/${first.id}`,
+      headers,
+      payload: { backup: true },
+    });
+    release();
+
+    expect(res.statusCode).toBe(200);
+    expect(restartScheduleSchema.parse(res.json()).backup).toBe(true);
+    expect(
+      dbInstance.sqlite.prepare("SELECT * FROM audit_log WHERE action = 'scheduleEdit'").all(),
+    ).not.toEqual([]);
+
+    const refused = await app.inject({
+      method: 'PATCH',
+      url: `${url}/${first.id}`,
+      headers: { authorization: `Bearer ${setupToken}` },
+      payload: { backup: false },
+    });
+    expect(refused.statusCode).toBe(403);
+  });
+
   it('rejects unauthenticated and non-admin requests', async () => {
     const unauth = await app.inject({
       method: 'GET',

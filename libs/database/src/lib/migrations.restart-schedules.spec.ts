@@ -85,6 +85,7 @@ describe('migration 0021_restart_schedule_run_state', () => {
           created_at: 5,
           updated_at: 6,
           last_handled_at: null,
+          backup_before: 0,
         },
       ]);
       expect(

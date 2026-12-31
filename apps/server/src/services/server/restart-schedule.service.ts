@@ -36,6 +36,7 @@ export function toRestartScheduleDto(row: ServerRestartSchedule): RestartSchedul
     serverId: row.serverId,
     timeOfDay: row.timeOfDay,
     enabled: row.enabled,
+    backup: row.backupBefore,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   };
@@ -188,6 +189,8 @@ export class RestartScheduleService {
         .set({
           timeOfDay: nextTime,
           enabled: nextEnabled,
+          // Not part of `changed`: it applies to a countdown that is already running.
+          backupBefore: data.backup ?? schedule.backupBefore,
           // A changed schedule starts over; an unchanged one keeps its handled or cancelled run.
           ...(changed ? { updatedAt: now, lastHandledAt: null } : {}),
         })

@@ -245,6 +245,7 @@ describe('Server backups', { timeout: 30_000 }, () => {
       backupRootDir: path.join(root, 'data', 'backups', 'servers'),
       a2sQuery: noAnswer,
       configSync: { recordExternalChange: () => undefined },
+      audit: app.auditLog,
       logger: app.log,
       ...extra,
     });

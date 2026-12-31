@@ -8,6 +8,8 @@ export interface SseTicketIdentity {
   username?: string;
   role?: UserRole;
   sid: string;
+  /** The one thing the ticket may open; a ticket without it opens any stream of its store. */
+  resource?: string;
 }
 
 export interface SseTicketStoreOptions {

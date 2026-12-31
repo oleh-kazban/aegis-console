@@ -1687,6 +1687,23 @@ Bundling script, launcher, smoke test on a clean environment.
 
 ---
 
+## [DSM-00244] Back up persistence before each scheduled restart
+
+- **Type**: `Story`
+- **Priority**: `P2 (Medium)`
+- **Status**: `DONE`
+- **Dependencies**: `DSM-00241, DSM-00214`
+
+### Summary
+
+A schedule option takes a persistence backup after the server stops and before it starts again; a failed backup is reported but does not block the restart. The switch is per daily time and takes a full backup; see backups section 6.
+
+### Delivered Capabilities
+
+Option, pipeline hook, tests.
+
+---
+
 ## [DSM-00242] Countdown warnings before scheduled restarts
 
 - **Type**: `Story`
@@ -1772,6 +1789,23 @@ Wipe endpoint, pre-wipe backup, keyword dialog, toasts, tests.
 
 ---
 
+## [DSM-00220] Keep only the last N backups per server
+
+- **Type**: `Story`
+- **Priority**: `P3 (Low)`
+- **Status**: `DONE`
+- **Dependencies**: `DSM-00217`
+
+### Summary
+
+Operators set how many backups to keep per server; older ones are pruned after each new backup. Safety backups from restore/wipe are never pruned automatically. Off by default, 1 to 1000 per server. Manual and before-restart backups count; see backups section 6.
+
+### Delivered Capabilities
+
+Setting, pruning, tests.
+
+---
+
 ## [DSM-00219] Restore a persistence backup
 
 - **Type**: `Story`
@@ -1803,6 +1837,23 @@ Operators delete one backup, or several selected ones, after confirmation; only 
 ### Delivered Capabilities
 
 Endpoint with path guard, confirmation, toasts, tests.
+
+---
+
+## [DSM-00216] Download a backup archive
+
+- **Type**: `Story`
+- **Priority**: `P2 (Medium)`
+- **Status**: `DONE`
+- **Dependencies**: `DSM-00215`
+
+### Summary
+
+Operators download any listed backup archive. Administrators only; the archive holds passwords in clear text, and each download is audited. See backups section 6.
+
+### Delivered Capabilities
+
+Path-safe download endpoint, button, tests.
 
 ---
 

@@ -133,6 +133,10 @@ export const maintenanceEnUS = {
     pausedTag: 'Paused',
     toggleAria: 'Toggle scheduled restart at {{time}}',
     deleteAria: 'Remove scheduled restart at {{time}}',
+    backupLabel: 'Back up',
+    backupAria: 'Back up before the restart at {{time}}',
+    backupHint:
+      '"Back up" takes a full backup while the server is stopped, so the restart takes longer. Each run adds one; <anchor>limit how many are kept</anchor> on the Backups page.',
     footer: 'Stopped servers are skipped. Missed runs while Aegis is offline are not replayed.',
   },
   playerWarnings: {

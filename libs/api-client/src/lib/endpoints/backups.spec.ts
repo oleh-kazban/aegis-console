@@ -22,9 +22,9 @@ describe('Backups Endpoint', () => {
   });
 
   it('lists the backups of a server', async () => {
-    const fetchSpy = respond(200, { backups: [] });
+    const fetchSpy = respond(200, { backups: [], keepLast: 3 });
 
-    await expect(endpoint.list(serverId)).resolves.toEqual({ backups: [] });
+    await expect(endpoint.list(serverId)).resolves.toEqual({ backups: [], keepLast: 3 });
     expect(fetchSpy).toHaveBeenCalledWith(url, expect.objectContaining({ method: 'GET' }));
   });
 
@@ -92,5 +92,28 @@ describe('Backups Endpoint', () => {
 
     await expect(endpoint.create(serverId)).resolves.toMatchObject({ task: { id: task.id } });
     expect(fetchSpy).toHaveBeenCalledWith(url, expect.objectContaining({ method: 'POST' }));
+  });
+
+  it('asks for a download ticket and builds the download URL from it', async () => {
+    const fetchSpy = respond(200, { ticket: 't/1+' });
+
+    await expect(endpoint.createDownloadTicket(serverId, id)).resolves.toEqual({ ticket: 't/1+' });
+    expect(fetchSpy).toHaveBeenCalledWith(
+      `${url}/${id}/download-ticket`,
+      expect.objectContaining({ method: 'POST' }),
+    );
+    expect(endpoint.downloadUrl(serverId, id, 't/1+')).toBe(
+      `${url}/${id}/download?ticket=t%2F1%2B`,
+    );
+  });
+
+  it.each([5, null])('stores keepLast %j', async keepLast => {
+    const fetchSpy = respond(200, { keepLast });
+
+    await expect(endpoint.setRetention(serverId, keepLast)).resolves.toEqual({ keepLast });
+    expect(fetchSpy).toHaveBeenCalledWith(
+      `${url}/retention`,
+      expect.objectContaining({ method: 'PUT', body: JSON.stringify({ keepLast }) }),
+    );
   });
 });

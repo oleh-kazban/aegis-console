@@ -154,6 +154,7 @@ describe('restore and wipe when a dependency fails', { timeout: 60_000 }, () => 
       backupRootDir: path.join(root, 'data', 'backups', 'servers'),
       a2sQuery: noAnswer,
       configSync: { recordExternalChange: () => undefined },
+      audit: app.auditLog,
       logger: app.log,
       ...extra,
     });

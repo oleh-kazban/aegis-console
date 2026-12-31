@@ -69,6 +69,8 @@ interface InternalTask {
   workshopIds: readonly string[];
   controller: AbortController;
   committed?: boolean;
+  /** Resolves with the final DTO once the run has ended. */
+  done?: Promise<BackgroundTaskDto>;
   lastBroadcastAt: number;
   /** Sends the latest DTO once the throttle window ends, so a skipped update is not lost. */
   trailingTimer?: NodeJS.Timeout;
@@ -241,7 +243,7 @@ export class BackgroundTaskRegistry {
       },
     };
 
-    void Promise.resolve()
+    entry.done = Promise.resolve()
       .then(() => {
         if (controller.signal.aborted) return;
         return options.run(ctx);
@@ -299,9 +301,16 @@ export class BackgroundTaskRegistry {
             errorParams: params.success ? params.data : undefined,
           });
         },
-      );
+      )
+      .then(() => entry.dto);
 
     return dto;
+  }
+
+  /** The final DTO of a task, also of one cancelled before it ran. */
+  public whenFinished(taskId: string): Promise<BackgroundTaskDto> {
+    const done = this.tasks.get(taskId)?.done;
+    return done ?? Promise.reject(new Error(`Unknown task: ${taskId}`));
   }
 
   public cancel(taskId: string): boolean {

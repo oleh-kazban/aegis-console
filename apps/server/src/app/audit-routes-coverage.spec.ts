@@ -47,6 +47,9 @@ const EXPECTED: Record<string, string | false> = {
   [`POST ${S}/backups/:backupId/restore`]: 'backupRestore',
   [`POST ${S}/wipe`]: 'serverWipe',
   [`POST ${S}/backups/delete`]: 'backupDelete',
+  [`PUT ${S}/backups/retention`]: 'backupRetention',
+  // The download it allows is recorded instead.
+  [`POST ${S}/backups/:backupId/download-ticket`]: false,
   [`POST ${S}/players/:slot/kick`]: 'playerKick',
   [`POST ${S}/players/:slot/ban`]: 'playerBan',
   [`POST ${S}/bans`]: 'playerBan',

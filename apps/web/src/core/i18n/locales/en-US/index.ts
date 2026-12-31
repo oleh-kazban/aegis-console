@@ -69,6 +69,8 @@ export type NotificationCode =
   | 'RESTART_SCHEDULE_ADDED'
   | 'RESTART_SCHEDULE_ENABLED'
   | 'RESTART_SCHEDULE_DISABLED'
+  | 'RESTART_SCHEDULE_BACKUP_ENABLED'
+  | 'RESTART_SCHEDULE_BACKUP_DISABLED'
   | 'RESTART_SCHEDULE_DELETED'
   | 'PLAYER_KICKED'
   | 'PLAYER_BANNED'
@@ -115,6 +117,7 @@ export type NotificationCode =
   | 'RESTORE_CANCELLED'
   | 'WIPE_CANCELLED'
   | 'BACKUPS_DELETED'
+  | 'BACKUP_RETENTION_SAVED'
   | 'MODULE_STATE_SAVED'
   | 'OPERATOR_CREATED'
   | 'OPERATOR_DISABLED'
@@ -804,6 +807,14 @@ export const enUSTranslations: TranslationCatalog = {
       title: 'Restart Time Switched Off',
       description: 'The daily restart at {{time}} is off.',
     },
+    RESTART_SCHEDULE_BACKUP_ENABLED: {
+      title: 'Restart backup switched on',
+      description: 'The {{time}} restart now takes a backup.',
+    },
+    RESTART_SCHEDULE_BACKUP_DISABLED: {
+      title: 'Restart backup switched off',
+      description: 'The {{time}} restart takes no backup.',
+    },
     RESTART_SCHEDULE_DELETED: {
       title: 'Restart Time Removed',
       description: 'The daily restart at {{time}} has been removed.',
@@ -984,6 +995,10 @@ export const enUSTranslations: TranslationCatalog = {
       title: 'Backups deleted',
       description_one: 'Deleted {{count}} backup.',
       description_other: 'Deleted {{count}} backups.',
+    },
+    BACKUP_RETENTION_SAVED: {
+      title: 'Cleanup setting saved',
+      description: 'It applies after the next successful backup.',
     },
     OPERATOR_CREATED: {
       title: 'Admin created',

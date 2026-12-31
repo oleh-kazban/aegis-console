@@ -30,6 +30,7 @@ const ADMIN_GUARDED_ROUTES = [
   'DELETE /api/v1/servers/:id/mods/:modId',
   'DELETE /api/v1/servers/:id/restart-schedules/:scheduleId',
   'DELETE /api/v1/servers/:id/whitelist/:playerId',
+  'GET /api/v1/servers/:id/backups/:backupId/download',
   'GET /api/v1/servers/:id/config/server-dz',
   'GET /api/v1/servers/:id/config/server-dz/revisions',
   'GET /api/v1/servers/:id/config/server-dz/revisions/:revisionId',
@@ -69,6 +70,8 @@ const ADMIN_GUARDED_ROUTES = [
   'POST /api/v1/servers/:id/backups',
   'POST /api/v1/servers/:id/backups/delete',
   'POST /api/v1/servers/:id/backups/:backupId/restore',
+  'POST /api/v1/servers/:id/backups/:backupId/download-ticket',
+  'PUT /api/v1/servers/:id/backups/retention',
   'POST /api/v1/servers/:id/wipe',
   'POST /api/v1/servers/:id/start',
   'POST /api/v1/servers/:id/stop',
@@ -179,6 +182,7 @@ describe('role gate over every registered route', () => {
   const hasAuthHook = (r: RouteEntry) =>
     r.hooks.includes(app.authenticate) ||
     r.hooks.includes(app.authenticateSse) ||
+    r.hooks.includes(app.authenticateDownload) ||
     r.hooks.includes(app.authenticateIgnoringSession);
   const isAdminGuarded = (r: RouteEntry) => r.hooks.includes(requireAdmin);
   const concreteUrl = (r: RouteEntry) => r.url.replace(/:\w+/g, DUMMY_PARAM);
@@ -276,7 +280,7 @@ describe('role gate over every registered route', () => {
     for (const route of guarded.filter(r => !isModuleRoute(r.url))) {
       expect(hasAuthHook(route), route.key).toBe(true);
       const authIndex = route.hooks.findIndex(
-        h => h === app.authenticate || h === app.authenticateSse,
+        h => h === app.authenticate || h === app.authenticateSse || h === app.authenticateDownload,
       );
       expect(authIndex, route.key).toBeLessThan(route.hooks.indexOf(requireAdmin));
     }

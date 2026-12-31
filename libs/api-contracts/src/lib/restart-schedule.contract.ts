@@ -21,6 +21,8 @@ export const restartScheduleSchema = z.object({
   serverId: z.uuid(),
   timeOfDay: restartTimeOfDaySchema,
   enabled: z.boolean(),
+  /** Take a full backup while the server is stopped by this scheduled restart. */
+  backup: z.boolean(),
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime(),
 });
@@ -47,9 +49,11 @@ export const updateRestartScheduleSchema = z
   .object({
     timeOfDay: restartTimeOfDaySchema.optional(),
     enabled: z.boolean().optional(),
+    backup: z.boolean().optional(),
   })
   .strict()
-  .refine(data => data.timeOfDay !== undefined || data.enabled !== undefined, {
-    error: 'At least one field (timeOfDay or enabled) must be provided',
-  });
+  .refine(
+    data => data.timeOfDay !== undefined || data.enabled !== undefined || data.backup !== undefined,
+    { error: 'At least one field (timeOfDay, enabled or backup) must be provided' },
+  );
 export type UpdateRestartScheduleDto = z.infer<typeof updateRestartScheduleSchema>;
