@@ -7,19 +7,16 @@ import { dataPaths } from '../config/data-dir';
 import { loadEnv } from '../config/env';
 import { nativeModuleLoadMessage } from '../config/native-module';
 import { AuditLog } from '../services/audit/audit-log.service';
-import {
-  hostServiceDeps,
-  installService,
-  type ServiceDeps,
-  uninstallService,
-} from '../services/host/windows-service';
+import * as linuxService from '../services/host/linux-service';
+import { hostServiceDeps, type ServiceDeps } from '../services/host/service-common';
+import * as windowsService from '../services/host/windows-service';
 import { resetPasswordFromHost } from '../services/identity/operators';
 
 const USAGE = `Usage: aegis [command]
   (no command)               Start Aegis.
   reset-password <username>  Set a temporary password for a root or admin account.
-  service install            Windows package: run Aegis as a service (administrator shell).
-  service uninstall          Windows package: remove the service.
+  service install [--user <name>]  Package: run Aegis as a service (Windows: administrator shell; Linux: sudo).
+  service uninstall          Package: remove the service.
   help, --help               Show this text.`;
 
 interface CliIo {
@@ -29,7 +26,7 @@ interface CliIo {
   platform?: NodeJS.Platform;
   /** The package folder. */
   root?: string;
-  host?: Partial<ServiceDeps>;
+  host?: Partial<linuxService.LinuxServiceDeps>;
 }
 
 type ExitCode = 0 | 1 | 2;
@@ -52,12 +49,16 @@ export function runCli(args: string[], io: CliIo = {}): ExitCode | Promise<ExitC
     out(USAGE);
     return 0;
   }
-  if (
-    args.length === 2 &&
-    command === 'service' &&
-    (username === 'install' || username === 'uninstall')
-  ) {
-    return service(username, io, env, { out, err });
+  if (command === 'service' && (username === 'install' || username === 'uninstall')) {
+    const [, , option, user] = args;
+    if (args.length === 2) return service({ action: username }, io, env, { out, err });
+    const named =
+      args.length === 4 && option === '--user' && Boolean(user) && !user?.startsWith('-');
+    if (named && username === 'install' && (io.platform ?? process.platform) !== 'win32') {
+      return service({ action: username, user }, io, env, { out, err });
+    }
+    err(USAGE);
+    return 2;
   }
   if (
     args.length !== 2 ||
@@ -72,28 +73,31 @@ export function runCli(args: string[], io: CliIo = {}): ExitCode | Promise<ExitC
 }
 
 function service(
-  action: 'install' | 'uninstall',
+  { action, user }: { action: 'install' | 'uninstall'; user?: string },
   io: CliIo,
   env: Record<string, string | undefined>,
   { out, err }: Output,
 ): ExitCode | Promise<ExitCode> {
-  if ((io.platform ?? process.platform) !== 'win32') {
-    err('`service` is a Windows-only command.');
+  const platform = io.platform ?? process.platform;
+  if (platform !== 'win32' && platform !== 'linux') {
+    err('`service` needs Windows or Linux.');
     return 1;
   }
   if (env.AEGIS_PACKAGE !== '1') {
-    err('`service` needs the Windows package.');
+    err(`\`service\` needs the ${platform === 'win32' ? 'Windows' : 'Linux'} package.`);
     return 1;
   }
-  const deps: ServiceDeps = {
-    ...hostServiceDeps(),
-    root: io.root ?? packageRoot(),
-    env,
-    out,
-    err,
-    ...io.host,
-  };
-  return action === 'install' ? installService(deps) : uninstallService(deps);
+  const shell = { root: io.root ?? packageRoot(), env, out, err };
+  if (platform === 'linux') {
+    const deps = { ...linuxService.linuxHostDeps(), ...shell, ...io.host };
+    return action === 'install'
+      ? linuxService.installService(deps, user)
+      : linuxService.uninstallService(deps);
+  }
+  const deps: ServiceDeps = { ...hostServiceDeps(), ...shell, ...io.host };
+  return action === 'install'
+    ? windowsService.installService(deps)
+    : windowsService.uninstallService(deps);
 }
 
 function resetPassword(
