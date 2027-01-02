@@ -7,9 +7,9 @@ import { ZIP32_MAX_BYTES, ZIP32_MAX_ENTRIES } from '../archive/zip-reader';
 import { writeZip } from '../archive/zip-writer';
 import { isPathContainedWithin } from '../server/server-path-safety';
 
-import type { DiscoveredLogFile } from './server-log-inventory';
+import { archiveEntryName, type DiscoveredLogFile } from './server-log-inventory';
 
-/** Leaves out what a zip32 archive cannot hold; a skipped file stays in `profiles/`. */
+/** Leaves out what a zip32 archive cannot hold; a skipped file stays in its folder. */
 export function selectZip32Files(
   date: string,
   files: readonly DiscoveredLogFile[],
@@ -21,7 +21,7 @@ export function selectZip32Files(
     if (file.size <= maxBytes) {
       return true;
     }
-    errors.push(`Skipped '${file.name}': too large for a zip archive.`);
+    errors.push(`Skipped '${archiveEntryName(file)}': too large for a zip archive.`);
     return false;
   });
   const totalBytes = fitting.reduce((sum, file) => sum + file.size, 0);
@@ -62,7 +62,7 @@ export async function writeDailyZipAtomic(
       await writeZip(
         handle,
         files.map(file => ({
-          name: file.name,
+          name: archiveEntryName(file),
           modifiedAt: file.modifiedAt,
           chunks: () => createReadStream(file.path),
         })),

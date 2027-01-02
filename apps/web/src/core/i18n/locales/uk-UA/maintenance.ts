@@ -170,7 +170,7 @@ export const maintenanceUkUA = {
   logRetention: {
     title: 'Ротація та архівування журналів',
     subtitle:
-      'Архівуйте старі журнали DayZ (.RPT, .ADM, script, crash) у щоденні .zip-архіви та очищуйте зайві дампи .mdmp.',
+      'Архівуйте старі журнали DayZ з profiles/ та папки встановлення сервера (.RPT, .ADM, script, crash, error, warning, info, server_console.log, filesystem.log) у щоденні .zip-архіви та очищуйте зайві дампи .mdmp.',
     saveButton: 'Зберегти політику',
     runNowButton: 'Очистити зараз',
     runningButton: 'Очищення…',
@@ -183,7 +183,7 @@ export const maintenanceUkUA = {
     runNeedsSave: 'Збережіть політику перед запуском очищення.',
     confirmRunTitle: 'Запустити очищення журналів?',
     confirmRunDescription:
-      'Застосовує збережену політику. Прострочені журнали, зайві дампи та старі архіви видаляються назавжди.',
+      'Застосовує збережену політику до profiles/ та папки встановлення сервера. Прострочені журнали, зайві дампи та старі архіви видаляються назавжди. server_console.log прибирається незалежно від віку, щойно його папкою не користується жоден сервер.',
     confirmRun: 'Очистити',
     policyLoadError: 'Не вдалося завантажити політику збереження журналів.',
     runNothingToDo: 'Немає файлів, що підпадають під політику очищення.',
@@ -191,12 +191,16 @@ export const maintenanceUkUA = {
       'Завершено з попередженнями ({{count}}). Дивіться останній запуск на картці.',
     storage: {
       totalLabel: 'Загальний обсяг журналів',
-      hotLabel: 'Активні в profiles/',
+      hotLabel: 'Активні журнали',
       archivesLabel: 'Zip-архіви',
       rpt: 'RPT',
       adm: 'ADM',
       script: 'Скрипти',
       crash: 'Збої',
+      error: 'Помилки',
+      warning: 'Попередження',
+      info: 'Інформація',
+      console: 'Консоль/рушій',
       dump: 'Дампи (.mdmp)',
       files_one: '{{count}} файл',
       files_few: '{{count}} файли',
@@ -207,7 +211,7 @@ export const maintenanceUkUA = {
       enabledLabel: 'Увімкнути автоматичне очищення',
       enabledHint: 'Автоматично запускати цю політику при зупинці сервера та/або щоденно.',
       hotDaysLabel: 'Зберігати без стиснення (днів)',
-      hotDaysHint: 'Новіші журнали лишаються в profiles/ для миттєвого перегляду.',
+      hotDaysHint: 'Новіші журнали лишаються без стиснення. Не стосується server_console.log.',
       archiveEnabledLabel: 'Стискати старі журнали в щоденні .zip-архіви',
       archiveEnabledHint:
         'Зберігаються в каталозі даних Aegis; вимкніть, щоб видаляти старі журнали одразу.',
@@ -216,8 +220,7 @@ export const maintenanceUkUA = {
       maxArchiveMbLabel: 'Макс. розмір архівів (МБ)',
       maxArchiveMbHint: 'Найстаріші архіви видаляються першими. Порожньо = без обмежень.',
       maxDumpsLabel: 'Зберігати останніх дампів (.mdmp)',
-      maxDumpsHint:
-        'Бінарні дампи погано стискаються та обмежуються за кількістю (0 = видаляти всі).',
+      maxDumpsHint: 'Рахуються разом у profiles/ та папці встановлення сервера. 0 = видаляти всі.',
       runOnStopLabel: 'Запускати при зупинці або перезапуску сервера',
       dailySweepLabel: 'Щоденне фонове очищення',
     },
@@ -232,14 +235,12 @@ export const maintenanceUkUA = {
       nothingEligible: 'Наразі немає файлів для архівування чи видалення.',
       eligibleSummary:
         '{{archiveCount}} до архіву · {{deleteCount}} на видалення · {{dumpCount}} дампів · {{archiveDeleteCount}} старих архівів · ~{{size}} буде звільнено',
-      liveGuardNote_one:
-        '{{count}} активний файл захищено, поки сервер працює (найновіший кожного типу + 10 хв).',
-      liveGuardNote_few:
-        '{{count}} активні файли захищено, поки сервер працює (найновіший кожного типу + 10 хв).',
+      liveGuardNote_one: '{{count}} файл захищено, поки працює сервер, що використовує ці папки.',
+      liveGuardNote_few: '{{count}} файли захищено, поки працює сервер, що використовує ці папки.',
       liveGuardNote_many:
-        '{{count}} активних файлів захищено, поки сервер працює (найновіший кожного типу + 10 хв).',
+        '{{count}} файлів захищено, поки працює сервер, що використовує ці папки.',
       liveGuardNote_other:
-        '{{count}} активних файлів захищено, поки сервер працює (найновіший кожного типу + 10 хв).',
+        '{{count}} файлів захищено, поки працює сервер, що використовує ці папки.',
       lastRun: 'Останній запуск {{time}} ({{trigger}}): звільнено {{size}}.',
       lastRunErrors_one: 'Останній запуск: {{count}} помилка',
       lastRunErrors_few: 'Останній запуск: {{count}} помилки',
@@ -265,15 +266,23 @@ export const maintenanceUkUA = {
       delete: 'Видалити',
       downloadErrorTitle: 'Помилка завантаження',
       restoreErrorTitle: 'Помилка відновлення',
-      restoreSuccessTitle: 'Архів відновлено в profiles/',
+      restoreSuccessTitle: 'Архів відновлено',
+      restorePartialTitle: 'Архів відновлено частково',
+      restorePartial:
+        'Відновлено: {{restored}}, вже наявні: {{skipped}}, не вдалося: {{failed}}. Архів збережено.',
+      folders: {
+        profiles: 'папку profiles/',
+        install: 'папку встановлення сервера',
+        both: 'папку profiles/ та папку встановлення сервера',
+      },
       restoreSuccessSummary:
-        'Відновлено {{restored}} файлів журналу ({{size}}) у profiles/ для перегляду в /logs. Архів збережено.',
+        'Відновлено файлів журналу: {{restored}} ({{size}}) у {{folders}}. Архів збережено.',
       restoreSuccessWithSkipped:
-        'Відновлено {{restored}} файлів ({{size}}); пропущено {{skipped}}, які вже є в profiles/.',
-      restoreAllSkipped: 'Усі файли з цього архіву вже присутні в profiles/.',
-      confirmRestoreTitle: 'Відновити "{{fileName}}" у profiles/?',
+        'Відновлено файлів: {{restored}} ({{size}}) у {{folders}}; пропущено наявних: {{skipped}}.',
+      restoreAllSkipped: 'Усі файли з цього архіву вже на місці.',
+      confirmRestoreTitle: 'Відновити "{{fileName}}"?',
       confirmRestoreDescription:
-        'Розпаковує архівні журнали DayZ назад у profiles/, щоб переглянути їх у /logs (наприклад, для розслідування рейдів чи викрадення авто). Наявні файли не перезаписуються, а .zip-архів залишається цілим.',
+        'Розпаковує кожен журнал у папку, з якої його взято: profiles/ або папку встановлення сервера. Наявні файли не перезаписуються, а .zip-архів лишається цілим. /logs показує не всі відновлені файли; решту відкрийте на диску або завантажте архів.',
       confirmRestore: 'Відновити журнали',
       deleteErrorTitle: 'Не вдалося видалити архів',
       deleteSuccessTitle: 'Архів видалено',

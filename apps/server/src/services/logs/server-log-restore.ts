@@ -22,7 +22,7 @@ import {
 } from '../archive/zip-reader';
 import { isPathContainedWithin, safeRealpath } from '../server/server-path-safety';
 
-import { classifyProfileLogFile } from './server-log-inventory';
+import { classifyProfileLogFile, INSTALL_ENTRY_PREFIX } from './server-log-inventory';
 
 const ARCHIVE_DATE_EXTRACT = /^logs-(\d{4}-\d{2}-\d{2})(?:-\d+)?\.zip$/;
 /** `link` error codes of file systems without hard links (exFAT, FAT, some mounts). */
@@ -31,7 +31,10 @@ const NO_HARD_LINK_CODES = ['EPERM', 'ENOTSUP', 'ENOSYS'];
 export interface RestoreLogArchiveOptions {
   archivePath: string;
   archiveFileName: string;
-  profilesDir: string;
+  /** Where profiles entries go (created if missing), or `null` when unavailable. */
+  profilesDir: string | null;
+  /** Where `install/` entries go (never created), or `null` when unavailable. */
+  installDir?: string | null;
   platform?: NodeJS.Platform;
 }
 
@@ -79,7 +82,7 @@ async function restoreEntry(params: {
   }
   const tmpPath = path.join(
     path.dirname(params.targetPath),
-    `.${params.entry.name}.${crypto.randomBytes(6).toString('hex')}.tmp`,
+    `.${path.basename(params.targetPath)}.${crypto.randomBytes(6).toString('hex')}.tmp`,
   );
   try {
     await extractZipEntry(params.archive, params.archivePath, params.entry, {
@@ -99,10 +102,68 @@ async function restoreEntry(params: {
   }
 }
 
+/** Only one optional `install/` prefix is accepted; the rest must be a plain log file name. */
+function parseEntry(entry: ZipEntryInfo) {
+  const inInstall = entry.name.startsWith(INSTALL_ENTRY_PREFIX);
+  const name = inInstall ? entry.name.slice(INSTALL_ENTRY_PREFIX.length) : entry.name;
+  return classifyProfileLogFile(name) === null ? [] : [{ entry, name, inInstall }];
+}
+
+/** A failure here is reported per profiles entry, so install entries can still be restored. */
+async function ensureProfilesDir(
+  profilesDir: string | null,
+): Promise<{ real: string | null; failure?: string }> {
+  if (!profilesDir) {
+    return { real: null };
+  }
+  try {
+    await mkdir(profilesDir, { recursive: true });
+  } catch (err) {
+    return { real: null, failure: (err as Error).message };
+  }
+  const real = safeRealpath(profilesDir);
+  return real
+    ? { real }
+    : { real, failure: 'Failed to resolve profiles directory for archive restore.' };
+}
+
+function countOutcome(
+  result: RestoreLogArchiveResponseDto,
+  outcome: 'restored' | 'skipped',
+  folder: RestoreLogArchiveResponseDto['restoredFolders'][number],
+  bytes: number,
+): void {
+  if (outcome === 'skipped') {
+    result.skippedExisting += 1;
+    return;
+  }
+  result.restoredFiles += 1;
+  result.restoredBytes += bytes;
+  if (!result.restoredFolders.includes(folder)) {
+    result.restoredFolders.push(folder);
+  }
+}
+
+/** One entry that cannot be written is reported; a damaged archive still fails the restore. */
+async function restoreAndCount(
+  result: RestoreLogArchiveResponseDto,
+  folder: RestoreLogArchiveResponseDto['restoredFolders'][number],
+  params: Parameters<typeof restoreEntry>[0],
+): Promise<void> {
+  try {
+    countOutcome(result, await restoreEntry(params), folder, params.entry.size);
+  } catch (err) {
+    if (err instanceof ZipArchiveInvalidError) {
+      throw err;
+    }
+    result.errors.push(`Failed to restore '${params.entry.name}': ${(err as Error).message}`);
+  }
+}
+
 /**
- * Unpacks allowlisted DayZ log files from a `.zip` archive back into `profilesDir` without
- * overwriting existing files or deleting the archive. Restored files get the archive's date as
- * mtime so they never pass for the live log; a later cleanup may archive them again.
+ * Unpacks allowlisted DayZ log files from a `.zip` archive back into the folder each came from,
+ * without overwriting existing files or deleting the archive. Restored files get the archive's
+ * date as mtime so they never pass for the live log; a later cleanup may archive them again.
  */
 export async function restoreLogArchive(
   options: RestoreLogArchiveOptions,
@@ -110,46 +171,45 @@ export async function restoreLogArchive(
   const platform = options.platform ?? process.platform;
   const archive = await open(options.archivePath, 'r');
   try {
-    const entries = (await readZipEntries(archive)).filter(
-      entry => classifyProfileLogFile(entry.name) !== null,
-    );
-    if (entries.reduce((sum, entry) => sum + entry.size, 0) > ZIP32_MAX_BYTES) {
+    const entries = (await readZipEntries(archive)).flatMap(parseEntry);
+    if (entries.reduce((sum, { entry }) => sum + entry.size, 0) > ZIP32_MAX_BYTES) {
       throw new ZipArchiveInvalidError('The log archive is too large to restore.');
     }
 
-    await mkdir(options.profilesDir, { recursive: true });
-    const profilesReal = safeRealpath(options.profilesDir);
-    if (!profilesReal) {
-      throw new Error('Failed to resolve profiles directory for archive restore.');
-    }
+    const profiles = await ensureProfilesDir(options.profilesDir);
+    const installReal = options.installDir ? safeRealpath(options.installDir) : null;
 
     const dateMatch = ARCHIVE_DATE_EXTRACT.exec(options.archiveFileName);
     const mtime = dateMatch ? new Date(`${dateMatch[1]}T12:00:00.000Z`) : null;
-    const result = {
+    const result: RestoreLogArchiveResponseDto = {
       fileName: options.archiveFileName,
       restoredFiles: 0,
       skippedExisting: 0,
       restoredBytes: 0,
+      restoredFolders: [],
+      errors: [],
     };
 
-    for (const entry of entries) {
-      const targetPath = path.join(profilesReal, entry.name);
-      if (!isPathContainedWithin(targetPath, profilesReal, platform)) {
+    for (const { entry, name, inInstall } of entries) {
+      const folder = inInstall ? 'install' : 'profiles';
+      const rootReal = inInstall ? installReal : profiles.real;
+      if (!rootReal) {
+        const reason =
+          (inInstall ? undefined : profiles.failure) ?? `the ${folder} folder is unavailable.`;
+        result.errors.push(`Failed to restore '${entry.name}': ${reason}`);
         continue;
       }
-      const outcome = await restoreEntry({
+      const targetPath = path.join(rootReal, name);
+      if (!isPathContainedWithin(targetPath, rootReal, platform)) {
+        continue;
+      }
+      await restoreAndCount(result, folder, {
         archive,
         archivePath: options.archivePath,
         entry,
         targetPath,
         mtime,
       });
-      if (outcome === 'restored') {
-        result.restoredFiles += 1;
-        result.restoredBytes += entry.size;
-      } else {
-        result.skippedExisting += 1;
-      }
     }
     return result;
   } finally {

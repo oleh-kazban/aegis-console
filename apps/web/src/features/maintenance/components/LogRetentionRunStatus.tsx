@@ -67,7 +67,9 @@ export function LogRetentionRunStatus({ policy, preview }: LogRetentionRunStatus
         >
           <ul className="list-disc space-y-1 pl-4 text-xs">
             {lastRunSummary.errors.slice(0, MAX_SHOWN_ERRORS).map((error, index) => (
-              <li key={index}>{error}</li>
+              <li key={index} className="break-words">
+                {error}
+              </li>
             ))}
           </ul>
         </Notice>

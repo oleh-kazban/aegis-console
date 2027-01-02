@@ -1,10 +1,7 @@
 import { eq } from 'drizzle-orm';
 import type { FastifyBaseLogger } from 'fastify';
 
-import type { LogCleanupTrigger } from '@aegis/api-contracts';
-import { type DatabaseInstance, type Server, servers } from '@aegis/database';
-
-import { resolveProfileDirectory } from '../server/battleye-config.service';
+import { type DatabaseInstance, servers } from '@aegis/database';
 
 import { LogCleanupInProgressError, type ServerLogCleanupService } from './server-log-cleanup';
 import { getLogRetentionPolicy } from './server-log-retention.repo';
@@ -69,15 +66,9 @@ export class ServerLogCleanupScheduler {
     if (!policy.enabled || !policy.runOnStop || this.options.cleanup.isRunning(server.id)) {
       return;
     }
-    const profilesDir = this.resolveProfileDir(server, 'on_stop');
-    if (!profilesDir) {
-      return;
-    }
-
     try {
       const summary = await this.options.cleanup.run(
-        { id: server.id, status: 'stopped' },
-        profilesDir,
+        { ...server, status: 'stopped' },
         'on_stop',
         new Date(this.clock()),
       );
@@ -147,16 +138,7 @@ export class ServerLogCleanupScheduler {
     if (!policy.enabled || !policy.dailySweepEnabled || this.ranRecently(policy.lastRunAt, nowMs)) {
       return;
     }
-    const profilesDir = this.resolveProfileDir(server, 'daily_sweep');
-    if (!profilesDir) {
-      return;
-    }
-    const summary = await this.options.cleanup.run(
-      server,
-      profilesDir,
-      'daily_sweep',
-      new Date(nowMs),
-    );
+    const summary = await this.options.cleanup.run(server, 'daily_sweep', new Date(nowMs));
     if (summary.errors.length > 0) {
       this.options.logger?.warn(
         { serverId, errors: summary.errors },
@@ -167,18 +149,5 @@ export class ServerLogCleanupScheduler {
 
   private ranRecently(lastRunAt: string | null, nowMs: number): boolean {
     return lastRunAt !== null && nowMs - Date.parse(lastRunAt) < this.dailyCadenceMs;
-  }
-
-  private resolveProfileDir(server: Server, trigger: LogCleanupTrigger): string | null {
-    try {
-      return resolveProfileDirectory(server);
-    } catch (err) {
-      this.options.logger?.warn(
-        { serverId: server.id, err },
-        'Skipping automated log cleanup: failed to resolve profiles directory',
-      );
-      this.options.cleanup.recordFailure(server.id, trigger, err, new Date(this.clock()));
-      return null;
-    }
   }
 }

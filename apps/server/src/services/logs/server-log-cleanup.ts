@@ -1,4 +1,5 @@
-import { access, mkdir, unlink } from 'node:fs/promises';
+import { eq } from 'drizzle-orm';
+import { access, lstat, mkdir, open, unlink } from 'node:fs/promises';
 import path from 'node:path';
 
 import type {
@@ -7,22 +8,23 @@ import type {
   RestoreLogArchiveResponseDto,
   UpdateLogRetentionPolicyDto,
 } from '@aegis/api-contracts';
-import type { DatabaseInstance, Server } from '@aegis/database';
+import { type DatabaseInstance, type Server, servers } from '@aegis/database';
 
 import { isPathContainedWithin, safeRealpath } from '../server/server-path-safety';
 
 import { selectZip32Files, writeDailyZipAtomic } from './server-log-archive-zip';
+import { type FolderActivity, logFolderActivity, resolveLogFolders } from './server-log-folders';
 import {
+  archiveEntryName,
   type DiscoveredLogFile,
   type LogCleanupPlan,
   planLogCleanup,
   resolveServerArchiveDir,
+  scanLogFolders,
   scanServerLogArchives,
-  scanServerLogFiles,
 } from './server-log-inventory';
 import { restoreLogArchive, type RestoreLogArchiveOptions } from './server-log-restore';
 import { getLogRetentionPolicy, recordLogCleanupRun } from './server-log-retention.repo';
-import { isProfilesDirIdle } from './server-log-shared-profiles';
 
 export { restoreLogArchive };
 
@@ -117,9 +119,59 @@ function groupFilesByUtcDate(
 
 interface CleanupContext {
   platform: NodeJS.Platform;
-  profilesReal: string;
+  profilesReal: string | null;
+  installReal: string | null;
   archiveDir: string;
   summary: LogCleanupSummaryDto;
+}
+
+/** Unlinks scanned logs, each inside its own folder; one written since the scan is kept. */
+async function removeLogs(
+  context: CleanupContext,
+  files: readonly DiscoveredLogFile[],
+  onError: (file: DiscoveredLogFile, reason: string) => void,
+): Promise<DiscoveredLogFile[]> {
+  const removed: DiscoveredLogFile[] = [];
+  for (const file of files) {
+    const rootReal = file.inInstall ? context.installReal : context.profilesReal;
+    if (!rootReal) {
+      continue;
+    }
+    try {
+      const info = await lstat(file.path);
+      if (info.size !== file.size || info.mtime.getTime() !== file.modifiedAt.getTime()) {
+        context.summary.skippedActiveFiles += 1;
+        continue;
+      }
+      if (await safeUnlinkContained(file.path, rootReal, context.platform)) {
+        removed.push(file);
+      }
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException).code !== 'ENOENT') {
+        onError(file, (err as Error).message);
+      }
+    }
+  }
+  return removed;
+}
+
+/** One file that cannot be opened must not fail the archive of its whole day. */
+async function readableFiles(
+  files: readonly DiscoveredLogFile[],
+  errors: string[],
+): Promise<DiscoveredLogFile[]> {
+  const readable: DiscoveredLogFile[] = [];
+  for (const file of files) {
+    try {
+      await (await open(file.path, 'r')).close();
+      readable.push(file);
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException).code !== 'ENOENT') {
+        errors.push(`Failed to read '${archiveEntryName(file)}': ${(err as Error).message}`);
+      }
+    }
+  }
+  return readable;
 }
 
 /** Bundles one day of logs, then unlinks the sources the archive now holds. */
@@ -129,8 +181,8 @@ async function archiveDay(
   date: string,
   dayFiles: readonly DiscoveredLogFile[],
 ): Promise<void> {
-  const { summary, platform, profilesReal } = context;
-  const { files, errors } = selectZip32Files(date, dayFiles);
+  const { summary, platform } = context;
+  const { files, errors } = selectZip32Files(date, await readableFiles(dayFiles, summary.errors));
   summary.errors.push(...errors);
   if (files.length === 0) {
     return;
@@ -145,8 +197,8 @@ async function archiveDay(
     );
     summary.archivesCreated += 1;
 
-    const removed = await removeContained(files, profilesReal, platform, (file, reason) =>
-      summary.errors.push(`Failed to remove archived log '${file.name}': ${reason}`),
+    const removed = await removeLogs(context, files, (file, reason) =>
+      summary.errors.push(`Failed to remove archived log '${archiveEntryName(file)}': ${reason}`),
     );
     summary.archivedFiles += removed.length;
     summary.deletedLogs += removed.length;
@@ -175,13 +227,13 @@ async function archiveLogs(
 }
 
 /** Direct deletion of expired logs and count-based crash dump (.mdmp) pruning. */
-async function pruneProfiles(context: CleanupContext, plan: LogCleanupPlan): Promise<void> {
-  const { summary, platform, profilesReal } = context;
-  const logs = await removeContained(plan.logsToDelete, profilesReal, platform, (file, reason) =>
-    summary.errors.push(`Failed to delete log '${file.name}': ${reason}`),
+async function pruneLogs(context: CleanupContext, plan: LogCleanupPlan): Promise<void> {
+  const { summary } = context;
+  const logs = await removeLogs(context, plan.logsToDelete, (file, reason) =>
+    summary.errors.push(`Failed to delete log '${archiveEntryName(file)}': ${reason}`),
   );
-  const dumps = await removeContained(plan.dumpsToDelete, profilesReal, platform, (dump, reason) =>
-    summary.errors.push(`Failed to delete crash dump '${dump.name}': ${reason}`),
+  const dumps = await removeLogs(context, plan.dumpsToDelete, (dump, reason) =>
+    summary.errors.push(`Failed to delete crash dump '${archiveEntryName(dump)}': ${reason}`),
   );
   summary.deletedLogs += logs.length;
   summary.deletedDumps += dumps.length;
@@ -204,8 +256,10 @@ function emptySummary(trigger: LogCleanupTrigger, now: Date): LogCleanupSummaryD
 }
 
 export interface RunLogCleanupOptions {
-  server: Pick<Server, 'id' | 'status'>;
+  server: Pick<Server, 'id'>;
   profilesDir: string | null;
+  installDir?: string | null;
+  activity: Readonly<Record<'profiles' | 'install', FolderActivity>>;
   logArchivesRoot: string;
   policy: UpdateLogRetentionPolicyDto;
   trigger: LogCleanupTrigger;
@@ -224,10 +278,11 @@ export async function executeLogCleanup(
   const now = options.now ?? new Date();
   const platform = options.platform ?? process.platform;
   const archiveDir = resolveServerArchiveDir(options.logArchivesRoot, options.server.id);
-  const serverStopped = options.server.status === 'stopped';
+  const { profilesDir, installDir = null, activity } = options;
+  const scanErrors: string[] = [];
 
   const [logs, existingArchives] = await Promise.all([
-    scanServerLogFiles(options.profilesDir, platform),
+    scanLogFolders({ profilesDir, installDir }, platform, message => scanErrors.push(message)),
     scanServerLogArchives(archiveDir, platform),
   ]);
 
@@ -235,19 +290,23 @@ export async function executeLogCleanup(
     logs,
     archives: existingArchives,
     policy: options.policy,
-    serverStopped,
+    activity,
     now,
   });
 
   const summary = emptySummary(options.trigger, now);
   summary.skippedActiveFiles = plan.preview.skippedActiveFiles;
+  summary.errors.push(...scanErrors);
 
-  const profilesReal = options.profilesDir ? safeRealpath(options.profilesDir) : null;
-  if (profilesReal) {
-    const context = { platform, profilesReal, archiveDir, summary };
-    await archiveLogs(context, plan.logsToArchive);
-    await pruneProfiles(context, plan);
-  }
+  const context = {
+    platform,
+    profilesReal: profilesDir ? safeRealpath(profilesDir) : null,
+    installReal: installDir ? safeRealpath(installDir) : null,
+    archiveDir,
+    summary,
+  };
+  await archiveLogs(context, plan.logsToArchive);
+  await pruneLogs(context, plan);
 
   // Re-scan archives so newly created bundles count toward maxArchiveBytes, then evict.
   const currentArchives = await scanServerLogArchives(archiveDir, platform);
@@ -257,7 +316,7 @@ export async function executeLogCleanup(
       logs: [],
       archives: currentArchives,
       policy: options.policy,
-      serverStopped,
+      activity,
       now,
     });
     const removed = await removeContained(
@@ -277,6 +336,7 @@ export async function executeLogCleanup(
 /** Coordinates per-server cleanup and restore with an in-memory mutex and DB run recording. */
 export class ServerLogCleanupService {
   private readonly inFlight = new Set<string>();
+  private readonly installQueues = new Map<string, Promise<unknown>>();
 
   constructor(
     private readonly db: DatabaseInstance['db'],
@@ -297,6 +357,33 @@ export class ServerLogCleanupService {
     } finally {
       this.inFlight.delete(serverId);
     }
+  }
+
+  /**
+   * Serialises work on one install folder, which several servers can share. `task` learns whether
+   * it had to wait, because the caller's server row is stale by then.
+   */
+  private queued<T>(installPath: string, task: (waited: boolean) => Promise<T>): Promise<T> {
+    const real = safeRealpath(installPath) ?? path.resolve(installPath);
+    const key = process.platform === 'win32' ? real.toLowerCase() : real;
+    const previous = this.installQueues.get(key);
+    const result = (previous ?? Promise.resolve()).then(() => task(previous !== undefined));
+    const tail: Promise<void> = result
+      .then(
+        () => undefined,
+        () => undefined,
+      )
+      .then(() => {
+        if (this.installQueues.get(key) === tail) {
+          this.installQueues.delete(key);
+        }
+      });
+    this.installQueues.set(key, tail);
+    return result;
+  }
+
+  private readServer(serverId: string): Server | undefined {
+    return this.db.select().from(servers).where(eq(servers.id, serverId)).get();
   }
 
   /** Persists a run that failed as a whole, so the card can show why. */
@@ -320,39 +407,61 @@ export class ServerLogCleanupService {
   }
 
   async run(
-    server: Pick<Server, 'id' | 'status'>,
-    profilesDir: string | null,
+    server: Pick<Server, 'id' | 'status' | 'installPath' | 'profilePath' | 'processStartedAt'>,
     trigger: LogCleanupTrigger,
     now?: Date,
   ): Promise<LogCleanupSummaryDto> {
-    return this.withLock(server.id, async () => {
-      const policy = getLogRetentionPolicy(this.db, server.id);
-      let summary: LogCleanupSummaryDto;
-      try {
-        summary = await executeLogCleanup({
-          server: {
-            id: server.id,
-            status: isProfilesDirIdle(this.db, server, profilesDir) ? 'stopped' : 'running',
-          },
-          profilesDir,
-          logArchivesRoot: this.logArchivesRoot,
-          policy,
-          trigger,
-          now,
-        });
-      } catch (err) {
-        this.recordFailure(server.id, trigger, err, now);
-        throw err;
-      }
-      recordLogCleanupRun(this.db, server.id, summary, new Date(summary.completedAt));
-      return summary;
-    });
+    return this.withLock(server.id, () =>
+      this.queued(server.installPath, async waited => {
+        const current = waited ? this.readServer(server.id) : server;
+        if (!current) {
+          return emptySummary(trigger, now ?? new Date());
+        }
+        const policy = getLogRetentionPolicy(this.db, server.id);
+        let summary: LogCleanupSummaryDto;
+        try {
+          const folders = resolveLogFolders(current);
+          summary = await executeLogCleanup({
+            server: current,
+            profilesDir: folders.profilesDir,
+            installDir: folders.installDir,
+            activity: logFolderActivity(this.db, current, folders),
+            logArchivesRoot: this.logArchivesRoot,
+            policy,
+            trigger,
+            now,
+          });
+          summary.errors.unshift(...folders.errors);
+        } catch (err) {
+          this.recordFailure(server.id, trigger, err, now);
+          throw err;
+        }
+        recordLogCleanupRun(this.db, server.id, summary, new Date(summary.completedAt));
+        return summary;
+      }),
+    );
   }
 
   async restore(
-    serverId: string,
-    options: RestoreLogArchiveOptions,
+    server: Pick<Server, 'id' | 'installPath' | 'profilePath'>,
+    options: Omit<RestoreLogArchiveOptions, 'profilesDir' | 'installDir'>,
   ): Promise<RestoreLogArchiveResponseDto> {
-    return this.withLock(serverId, () => restoreLogArchive(options));
+    return this.withLock(server.id, () =>
+      this.queued(server.installPath, async waited => {
+        const current = waited ? this.readServer(server.id) : server;
+        if (!current) {
+          return {
+            fileName: options.archiveFileName,
+            restoredFiles: 0,
+            skippedExisting: 0,
+            restoredBytes: 0,
+            restoredFolders: [],
+            errors: ['The server no longer exists.'],
+          };
+        }
+        const { profilesTarget, installDir } = resolveLogFolders(current);
+        return restoreLogArchive({ ...options, profilesDir: profilesTarget, installDir });
+      }),
+    );
   }
 }

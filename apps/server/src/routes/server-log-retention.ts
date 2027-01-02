@@ -18,18 +18,18 @@ import {
 
 import { countZipEntries, ZipArchiveInvalidError } from '../services/archive/zip-reader';
 import { LogCleanupInProgressError } from '../services/logs/server-log-cleanup';
+import { logFolderActivity, resolveLogFolders } from '../services/logs/server-log-folders';
 import {
   buildServerLogStorage,
   planLogCleanup,
   resolveServerArchiveDir,
+  scanLogFolders,
   scanServerLogArchives,
-  scanServerLogFiles,
 } from '../services/logs/server-log-inventory';
 import {
   getLogRetentionPolicy,
   upsertLogRetentionPolicy,
 } from '../services/logs/server-log-retention.repo';
-import { isProfilesDirIdle } from '../services/logs/server-log-shared-profiles';
 import { isPathContainedWithin, safeRealpath } from '../services/server/server-path-safety';
 import { sendApiError } from '../utils/api-error';
 import { parseOrSend } from '../utils/request-parse';
@@ -63,7 +63,11 @@ export const registerServerLogRetentionRoutes: FastifyPluginAsync = async fastif
       }
 
       const archiveDir = resolveServerArchiveDir(fastify.dataPaths.logArchives, server.id);
-      const storage = await buildServerLogStorage(profile.dir, archiveDir);
+      const { installDir } = resolveLogFolders(server);
+      const storage = await buildServerLogStorage(
+        { profilesDir: profile.dir, installDir },
+        archiveDir,
+      );
       return reply.send(serverLogStorageSchema.parse(storage));
     },
   );
@@ -94,8 +98,9 @@ export const registerServerLogRetentionRoutes: FastifyPluginAsync = async fastif
       }
 
       const archiveDir = resolveServerArchiveDir(fastify.dataPaths.logArchives, server.id);
+      const folders = { ...resolveLogFolders(server), profilesDir: profile.dir };
       const [logs, archives] = await Promise.all([
-        scanServerLogFiles(profile.dir),
+        scanLogFolders(folders),
         scanServerLogArchives(archiveDir),
       ]);
 
@@ -103,7 +108,7 @@ export const registerServerLogRetentionRoutes: FastifyPluginAsync = async fastif
         logs,
         archives,
         policy,
-        serverStopped: isProfilesDirIdle(fastify.db, server, profile.dir),
+        activity: logFolderActivity(fastify.db, server, folders),
       });
 
       return reply.send(logCleanupPreviewSchema.parse(plan.preview));
@@ -151,13 +156,8 @@ export const registerServerLogRetentionRoutes: FastifyPluginAsync = async fastif
       if (!server) {
         return;
       }
-      const profile = resolveProfileDirectoryOrSend(reply, server);
-      if (!profile) {
-        return;
-      }
-
       try {
-        const summary = await fastify.logCleanup.run(server, profile.dir, 'manual');
+        const summary = await fastify.logCleanup.run(server, 'manual');
         if (summary.errors.length > 0) {
           request.log.warn(
             { serverId: server.id, errors: summary.errors },
@@ -234,17 +234,13 @@ export const registerServerLogRetentionRoutes: FastifyPluginAsync = async fastif
     },
   );
 
-  // POST /api/v1/servers/:id/logs/archives/:fileName/restore - Unpack archive back into profiles/
+  // POST /api/v1/servers/:id/logs/archives/:fileName/restore - Unpack archive back into its folders
   fastify.post<{ Params: { id: string; fileName: string } }>(
     '/:id/logs/archives/:fileName/restore',
     { onRequest: [fastify.authenticate], config: { audit: 'logArchiveRestore' } },
     async (request, reply) => {
       const server = resolveServerByIdOrSendError(fastify, { id: request.params.id }, reply);
       if (!server) {
-        return;
-      }
-      const profile = resolveProfileDirectoryOrSend(reply, server);
-      if (!profile) {
         return;
       }
       const resolved = await resolveRequestedArchiveOrSend(
@@ -258,12 +254,10 @@ export const registerServerLogRetentionRoutes: FastifyPluginAsync = async fastif
       }
 
       request.auditNote = { target: resolved.fileName };
-      const targetProfilesDir = profile.dir ?? path.resolve(server.installPath, server.profilePath);
       try {
-        const result = await fastify.logCleanup.restore(server.id, {
+        const result = await fastify.logCleanup.restore(server, {
           archivePath: resolved.path,
           archiveFileName: resolved.fileName,
-          profilesDir: targetProfilesDir,
         });
         return reply.send(restoreLogArchiveResponseSchema.parse(result));
       } catch (err) {

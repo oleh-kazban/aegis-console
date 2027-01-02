@@ -80,7 +80,7 @@ Read the RPT, ADM, script and crash logs in the browser. Search a whole file, wi
 
 ### Log rotation and archiving
 
-Old logs are packed into daily `.zip` archives and excess crash dumps are removed, on demand or automatically after a server stop and once a day. A dry run shows what will happen before anything is deleted. Archives can be downloaded, restored into `profiles/` or deleted. Automatic cleanup is off until you enable it.
+Old logs in `profiles/` and the server install folder are packed into daily `.zip` archives and excess crash dumps are removed, on demand or automatically after a server stop and once a day. A dry run shows what will happen before anything is deleted. Archives can be downloaded, restored into the folders they came from or deleted. Automatic cleanup is off until you enable it.
 
 ![The log rotation card with storage totals, the retention policy, a dry-run preview and the list of archives](screenshots/log-rotation.jpg)
 

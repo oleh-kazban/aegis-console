@@ -186,11 +186,11 @@ function inspectExistingBattlEyeTargets(
   return staleActivePaths.sort((a, b) => a.localeCompare(b));
 }
 
-function resolveInstallAndProfile(
-  server: Pick<BattlEyeConfigSource, 'installPath' | 'profilePath'>,
-  platform: NodeJS.Platform,
-): { installReal: string; profileSegments: string[] } {
-  const pathImpl = getPlatformPathImpl(platform);
+/** Real path of the server's existing installation directory, or `CONFIG_PATH_INVALID`. */
+export function resolveInstallDirectory(
+  server: Pick<BattlEyeConfigSource, 'installPath'>,
+  platform: NodeJS.Platform = process.platform,
+): string {
   const installLexical = validateLexicalCandidate(server.installPath, platform);
   if (!installLexical.valid || !isHostAbsolutePath(installLexical.trimmed, platform)) {
     throw configPathError(
@@ -213,6 +213,16 @@ function resolveInstallAndProfile(
       'Failed to resolve canonical installation directory path.',
     );
   }
+
+  return installReal;
+}
+
+function resolveInstallAndProfile(
+  server: Pick<BattlEyeConfigSource, 'installPath' | 'profilePath'>,
+  platform: NodeJS.Platform,
+): { installReal: string; profileSegments: string[] } {
+  const pathImpl = getPlatformPathImpl(platform);
+  const installReal = resolveInstallDirectory(server, platform);
 
   const profileLexical = validateLexicalCandidate(server.profilePath, platform);
   if (!profileLexical.valid || isNonRelativeSubpath(profileLexical.trimmed, platform)) {

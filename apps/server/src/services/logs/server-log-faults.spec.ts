@@ -153,6 +153,7 @@ const logFile = (name: string, size: number, modifiedAt = OLD): DiscoveredLogFil
 function cleanup(overrides: Partial<typeof LOG_RETENTION_DEFAULTS> = {}) {
   return executeLogCleanup({
     server: { id: 'srv', status: 'stopped' },
+    activity: { profiles: 'idle', install: 'idle' },
     profilesDir: profiles,
     logArchivesRoot: archives,
     // No age limit unless a test sets one: eviction is not what most cases are about.
@@ -324,6 +325,122 @@ describe('cleanup failures', () => {
   });
 });
 
+describe('two-folder failures (DSM-00441)', () => {
+  /** Appends to `name` just before the `nth` lstat of it: the first one is the scan. */
+  function appendBeforeLstat(name: string, nth: number): void {
+    let seen = 0;
+    faults.fs.lstat = real => async (target: unknown) => {
+      if (path.basename(String(target)) === name && ++seen === nth) {
+        writeFileSync(path.join(profiles, name), 'more', { flag: 'a' });
+      }
+      return (real as () => Promise<unknown>)();
+    };
+  }
+
+  it.each([true, false])(
+    'keeps a log written since the scan (archiving %s)',
+    async archiveEnabled => {
+      const file = writeOld('server_console.log');
+      appendBeforeLstat('server_console.log', 2);
+
+      const summary = await cleanup({ archiveEnabled });
+
+      expect(readFileSync(file, 'utf8')).toBe('line\nmore');
+      expect(summary.skippedActiveFiles).toBe(1);
+      expect(summary.deletedLogs).toBe(0);
+      expect(summary.errors).toEqual([]);
+    },
+  );
+
+  it('archives the rest of a day when one file cannot be opened, and reports it', async () => {
+    writeOld('bad.RPT', 'secret-content');
+    writeOld('good.RPT');
+    faults.fs.open = real => async (target: unknown) => {
+      if (path.basename(String(target)) === 'bad.RPT') {
+        throw fsError('EACCES');
+      }
+      return (real as () => Promise<unknown>)();
+    };
+
+    const summary = await cleanup();
+
+    expect(summary.errors).toEqual(["Failed to read 'bad.RPT': EACCES"]);
+    expect(summary.archivedFiles).toBe(1);
+    expect(readdirSync(profiles)).toEqual(['bad.RPT']);
+  });
+
+  it('stays silent about a file that vanished before it was opened', async () => {
+    writeOld('gone.RPT');
+    faults.fs.open = () => async () => {
+      throw fsError('ENOENT');
+    };
+
+    const summary = await cleanup();
+
+    expect(summary.errors).toEqual([]);
+    expect(summary.archivesCreated).toBe(0);
+  });
+
+  it.each([
+    ['EPERM', ["Failed to read 'a.RPT': EPERM"]],
+    ['ENOENT', []],
+  ])('reports a scan lstat failing with %s only when the file exists', async (code, errors) => {
+    writeOld('a.RPT');
+    faults.fs.lstat = () => async () => {
+      throw fsError(code);
+    };
+
+    const summary = await cleanup();
+
+    expect(summary.errors).toEqual(errors);
+    expect(readdirSync(profiles)).toEqual(['a.RPT']);
+  });
+
+  it.each([
+    ['EACCES', ['Failed to read a log folder: EACCES']],
+    ['ENOENT', []],
+  ])('cleans the install folder when reading profiles/ fails with %s', async (code, errors) => {
+    writeOld('a.RPT');
+    const install = path.join(root, 'install');
+    mkdirSync(install);
+    writeFileSync(path.join(install, 'b.RPT'), 'x');
+    utimesSync(path.join(install, 'b.RPT'), OLD, OLD);
+    faults.fs.readdir = real => async (target: unknown) => {
+      if (path.basename(String(target)) === 'profiles') {
+        throw fsError(code);
+      }
+      return (real as () => Promise<unknown>)();
+    };
+
+    const summary = await executeLogCleanup({
+      server: { id: 'srv', status: 'stopped' },
+      activity: { profiles: 'idle', install: 'idle' },
+      profilesDir: profiles,
+      installDir: install,
+      logArchivesRoot: archives,
+      policy: { ...LOG_RETENTION_DEFAULTS, archiveRetentionDays: null },
+      trigger: 'manual',
+      now: NOW,
+    });
+
+    expect(summary.errors).toEqual(errors);
+    expect(summary.archivedFiles).toBe(1);
+    expect(readdirSync(install)).toEqual([]);
+    expect(readdirSync(profiles)).toEqual(['a.RPT']);
+  });
+
+  it('removes nothing through a folder that stops resolving after the scan', async () => {
+    writeOld('a.RPT');
+    let calls = 0;
+    faults.unresolvable = dir => path.basename(dir) === 'profiles' && ++calls > 1;
+
+    const summary = await cleanup({ archiveEnabled: false });
+
+    expect(summary.deletedLogs).toBe(0);
+    expect(readdirSync(profiles)).toEqual(['a.RPT']);
+  });
+});
+
 describe('scan guards', () => {
   it('returns nothing for a missing profiles folder or one that is a file', async () => {
     expect(await scanServerLogFiles(path.join(root, 'missing'))).toEqual([]);
@@ -367,7 +484,7 @@ describe('scan guards', () => {
       logs: [],
       archives: [archive],
       policy: { ...LOG_RETENTION_DEFAULTS, maxArchiveBytes: -1 },
-      serverStopped: true,
+      activity: { profiles: 'idle', install: 'idle' },
       now: NOW,
     });
     expect(plan.archivesToDelete).toEqual([archive]);
@@ -458,11 +575,14 @@ describe('damaged archives', () => {
     expect(readFileSync(target, 'utf8')).toBe('newer');
   });
 
-  it('passes any other link error through', async () => {
+  it('reports any other link error for the entry', async () => {
     faults.fs.link = () => async () => {
       throw fsError('EACCES');
     };
-    await expect(restoreLogArchive(writeArchive())).rejects.toThrow('EACCES');
+    await expect(restoreLogArchive(writeArchive())).resolves.toMatchObject({
+      restoredFiles: 0,
+      errors: [expect.stringMatching(/^Failed to restore 'a\.ADM': .*EACCES/)],
+    });
     expect(readdirSync(profiles)).toEqual([]);
   });
 
@@ -474,11 +594,14 @@ describe('damaged archives', () => {
       };
       throw fsError('EPERM');
     };
-    await expect(restoreLogArchive(writeArchive())).rejects.toThrow('EIO');
+    await expect(restoreLogArchive(writeArchive())).resolves.toMatchObject({
+      restoredFiles: 0,
+      errors: [expect.stringMatching(/^Failed to restore 'a\.ADM': .*EIO/)],
+    });
     expect(readdirSync(profiles)).toEqual([]);
   });
 
-  it('surfaces a failed open of the target without opening a read stream', async () => {
+  it('reports a failed open of the target without opening a read stream', async () => {
     const options = writeArchive();
     let archiveClosed = false;
     faults.fs.open = real => async (_file: unknown, flags: unknown) => {
@@ -495,14 +618,17 @@ describe('damaged archives', () => {
     };
     vi.mocked(createReadStream).mockClear();
 
-    await expect(restoreLogArchive(options)).rejects.toThrow('EMFILE');
+    await expect(restoreLogArchive(options)).resolves.toMatchObject({
+      restoredFiles: 0,
+      errors: [expect.stringMatching(/^Failed to restore 'a\.ADM': .*EMFILE/)],
+    });
 
     expect(createReadStream).not.toHaveBeenCalled();
     expect(archiveClosed).toBe(true);
     expect(readdirSync(profiles)).toEqual([]);
   });
 
-  it('passes a write error through and removes the temp file', async () => {
+  it('reports a write error and removes the temp file', async () => {
     const options = writeArchive();
     faults.fs.open = real => async (_file: unknown, flags: unknown) => {
       const handle = await (real as () => Promise<FsPromises.FileHandle>)();
@@ -512,14 +638,60 @@ describe('damaged archives', () => {
       return handle;
     };
 
-    await expect(restoreLogArchive(options)).rejects.toThrow('ENOSPC');
+    await expect(restoreLogArchive(options)).resolves.toMatchObject({
+      restoredFiles: 0,
+      errors: [expect.stringMatching(/^Failed to restore 'a\.ADM': .*ENOSPC/)],
+    });
     expect(readdirSync(profiles)).toEqual([]);
   });
 
-  it('fails when the profiles folder cannot be resolved', async () => {
+  it('fails the profiles entries when their folder cannot be resolved', async () => {
     const options = writeArchive();
     faults.unresolvable = () => true;
-    await expect(restoreLogArchive(options)).rejects.toThrow('Failed to resolve profiles');
+    await expect(restoreLogArchive(options)).resolves.toMatchObject({
+      restoredFiles: 0,
+      errors: [expect.stringMatching(/^Failed to restore 'a\.ADM': .*Failed to resolve profiles/)],
+    });
+  });
+
+  function writeMixedArchive(names: string[]) {
+    const archivePath = path.join(archives, NAME);
+    writeFileSync(archivePath, zipSync(Object.fromEntries(names.map(name => [name, CONTENT]))));
+    return { archivePath, archiveFileName: NAME, profilesDir: profiles };
+  }
+
+  it('restores the other entries when one cannot be written, and reports that one', async () => {
+    const options = writeMixedArchive(['a.ADM', 'b.ADM', 'c.ADM']);
+    faults.fs.link = real => async (_tmp: unknown, target: unknown) => {
+      if (path.basename(String(target)) === 'b.ADM') {
+        throw fsError('EACCES');
+      }
+      return (real as () => Promise<void>)();
+    };
+
+    const result = await restoreLogArchive(options);
+
+    expect(result.restoredFiles).toBe(2);
+    expect(result.errors).toEqual(["Failed to restore 'b.ADM': EACCES"]);
+    expect(readdirSync(profiles).sort()).toEqual(['a.ADM', 'c.ADM']);
+  });
+
+  it('restores install entries when the profiles folder cannot be created', async () => {
+    const install = path.join(root, 'install');
+    mkdirSync(install);
+    const blocker = path.join(root, 'blocker');
+    writeFileSync(blocker, 'a file, not a folder');
+    const options = writeMixedArchive(['a.ADM', 'install/b.ADM']);
+
+    const result = await restoreLogArchive({
+      ...options,
+      profilesDir: path.join(blocker, 'profiles'),
+      installDir: install,
+    });
+
+    expect(result).toMatchObject({ restoredFiles: 1, restoredFolders: ['install'] });
+    expect(result.errors).toEqual([expect.stringMatching(/^Failed to restore 'a\.ADM': /)]);
+    expect(readdirSync(install)).toEqual(['b.ADM']);
   });
 
   it('skips an entry whose target would leave the profiles folder', async () => {

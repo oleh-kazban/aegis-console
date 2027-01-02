@@ -30,6 +30,10 @@ describe('servers log retention & archive endpoints (DSM-00382)', () => {
               adm: { fileCount: 1, totalBytes: 500 },
               script: { fileCount: 1, totalBytes: 250 },
               crash: { fileCount: 0, totalBytes: 0 },
+              error: { fileCount: 0, totalBytes: 0 },
+              warning: { fileCount: 0, totalBytes: 0 },
+              info: { fileCount: 0, totalBytes: 0 },
+              console: { fileCount: 0, totalBytes: 0 },
               dump: { fileCount: 1, totalBytes: 50_000_000 },
             },
             hot: { fileCount: 5, totalBytes: 50_001_750 },
@@ -187,6 +191,8 @@ describe('servers log retention & archive endpoints (DSM-00382)', () => {
       restoredFiles: 2,
       skippedExisting: 1,
       restoredBytes: 10,
+      restoredFolders: ['install'],
+      errors: [],
     };
     const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
       new Response(JSON.stringify(result), {
