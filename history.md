@@ -4,6 +4,23 @@ This document records all completed product backlog items and operational featur
 
 ---
 
+## [DSM-00448] Update runtime dependencies and clear the Dependabot alerts
+
+- **Type**: `Chore`
+- **Priority**: `P0 (Critical)`
+- **Status**: `DONE`
+- **Dependencies**: `None`
+
+### Summary
+
+Apply the runtime dependency updates before 1.0. No version named by an open Dependabot alert stays in the production tree.
+
+### Delivered Capabilities
+
+The updates of pull request #228, `minimatch` and `glob` overrides, the Storybook addons.
+
+---
+
 ## [DSM-00441] Log cleanup misses error, warning and info logs
 
 - **Type**: `Bug`

@@ -5,8 +5,8 @@ packages:
 # Versions shared by the root and apps/server, the list a release package installs.
 catalog:
   '@fastify/cors': 11.4.3
-  '@fastify/jwt': 10.2.9
-  '@fastify/rate-limit': 11.3.0
+  '@fastify/jwt': 10.2.10
+  '@fastify/rate-limit': 11.3.1
   '@fastify/sensible': 6.0.8
   '@fastify/static': 11.0.0
   better-sqlite3: 13.2.0
@@ -30,6 +30,7 @@ onlyBuiltDependencies:
 overrides:
   undici: 7.30.2
   'fast-uri@<3.1.9': 3.1.9
-  'minimatch@>=10.0.0 <11.0.10': 11.0.12
+  'glob@>=14.0.0 <15.0.14': 15.0.21
+  'minimatch@>=10.0.0 <11.0.25': 11.0.33
   'semver@>=6.0.0 <6.3.2': 6.3.2
   'semver@>=7.0.0 <7.8.6': 7.8.6
