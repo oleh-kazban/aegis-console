@@ -259,6 +259,23 @@ Migration, recording, retention, tests.
 
 ---
 
+## [DSM-00421] A server closed outside Aegis does not read as crashed
+
+- **Type**: `Bug`
+- **Priority**: `P1 (High)`
+- **Status**: `DONE`
+- **Dependencies**: `None`
+
+### Summary
+
+When the server log ends with a clean shutdown, Aegis says the server was stopped outside Aegis. It keeps the failed state.
+
+### Delivered Capabilities
+
+Exit reason, texts, tests.
+
+---
+
 ## [DSM-00420] Close the known SteamCMD limits
 
 - **Type**: `Task`
@@ -290,6 +307,40 @@ No menu item or route leads to a placeholder page.
 ### Delivered Capabilities
 
 Application settings and automation pages, and any other placeholder left.
+
+---
+
+## [DSM-00418] Restart a crashed server, with a crash-loop limit
+
+- **Type**: `Story`
+- **Priority**: `P1 (High)`
+- **Status**: `DONE`
+- **Dependencies**: `None`
+
+### Summary
+
+The operator switches it on per server. After an unexpected exit Aegis starts the server again. After too many crashes in a short time it stops trying and raises a notification. The limit is set in the requirements.
+
+### Delivered Capabilities
+
+Setting, limit, notification, tests.
+
+---
+
+## [DSM-00417] Start a DayZ server when Aegis starts
+
+- **Type**: `Story`
+- **Priority**: `P1 (High)`
+- **Status**: `DONE`
+- **Dependencies**: `None`
+
+### Summary
+
+The operator switches it on per server. After a host reboot and the start of Aegis, that server starts. A server that already runs is adopted, not started twice.
+
+### Delivered Capabilities
+
+Setting, start logic, tests.
 
 ---
 

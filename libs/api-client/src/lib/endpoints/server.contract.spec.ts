@@ -100,6 +100,8 @@ describe('Server Contracts', () => {
       playerWarningMinutes: [30, 20, 15, 10, 5, 4, 3, 2],
       rconPassword: null,
       hostTimeZone: 'UTC',
+      autoRestart: false,
+      startWithAegis: false,
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
     };

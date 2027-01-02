@@ -3,6 +3,7 @@ import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query';
 
 import {
+  SERVER_AUTO_START_FAILED_EVENT,
   SERVER_LOG_ALERT_EVENT,
   SERVER_RESTART_FAILED_EVENT,
   SERVER_STATUS_CHANGED_EVENT,
@@ -27,6 +28,7 @@ import {
   RealtimeEventsContext,
   type RealtimeSubscribe,
 } from './realtime-events.context';
+import { applyServerAutoStartFailed } from './server-autostart-failed.realtime';
 import { applyServerLogAlert } from './server-log-alert.realtime';
 import { applyServerRestartFailed } from './server-restart-failed.realtime';
 import { applyServerStatusChanged } from './server-status.realtime';
@@ -73,6 +75,7 @@ export function RealtimeProvider({ children, createEventSource }: RealtimeProvid
       [SERVER_STATUS_CHANGED_EVENT]: data => applyServerStatusChanged(queryClient, data),
       [SERVER_STOP_FAILED_EVENT]: data => applyServerStopFailed(queryClient, data),
       [SERVER_RESTART_FAILED_EVENT]: data => applyServerRestartFailed(queryClient, data),
+      [SERVER_AUTO_START_FAILED_EVENT]: data => applyServerAutoStartFailed(queryClient, data),
       [SERVER_TELEMETRY_EVENT]: data => applyServerTelemetry(queryClient, data),
       [SERVER_LOG_ALERT_EVENT]: data => applyServerLogAlert(queryClient, data),
       [TASK_PROGRESS_EVENT]: data => applyTaskProgress(queryClient, data),

@@ -3,9 +3,9 @@ import { describe, expect, it } from 'vitest';
 import { AUDIT_ACTIONS, AUDIT_PAGE_SIZE, auditQuerySchema } from './audit.contract';
 
 describe('audit contract', () => {
-  it('has 70 distinct actions and pages of 25', () => {
-    expect(new Set(AUDIT_ACTIONS).size).toBe(70);
-    expect(AUDIT_ACTIONS).toHaveLength(70);
+  it('has 75 distinct actions and pages of 25', () => {
+    expect(new Set(AUDIT_ACTIONS).size).toBe(75);
+    expect(AUDIT_ACTIONS).toHaveLength(75);
     expect(AUDIT_PAGE_SIZE).toBe(25);
   });
 

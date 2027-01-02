@@ -13,6 +13,7 @@ import {
   markConnectionToastShown,
   resetConnectionOutage,
 } from '../notifications';
+import { useNotificationStore } from '../notifications/notification.store';
 import { serverQueryKeys } from '../server/server.queries';
 
 import { useRealtimeState } from './realtime.context';
@@ -125,6 +126,17 @@ describe('RealtimeProvider', () => {
     expect(queryClient.getQueryData(serverQueryKeys.stopFailure(ID))).toMatchObject({
       errorCode: 'SERVER_RCON_UNREACHABLE',
     });
+
+    act(() =>
+      sources[0].listeners.get('server.autostart.failed')?.(
+        new MessageEvent('server.autostart.failed', {
+          data: JSON.stringify({ serverId: ID, reason: 'gave_up' }),
+        }),
+      ),
+    );
+    expect(useNotificationStore.getState().notifications.map(n => n.id)).toContain(
+      `server.autostart.failed:${ID}`,
+    );
 
     act(() =>
       sources[0].listeners.get('server.restart.failed')?.(

@@ -223,7 +223,7 @@ describe('ServerLifecycleService.restart (DSM-00168)', () => {
           { stopTimeoutMs: STOP_TIMEOUT, platform: 'linux', logger },
         );
 
-        await expect(service.reconcile()).resolves.toBeUndefined();
+        await expect(service.reconcile()).resolves.toMatchObject({ unchecked: new Set() });
         await flush();
 
         expect(row().status).toBe('stopping');
@@ -288,6 +288,7 @@ describe('ServerLifecycleService.restart (DSM-00168)', () => {
         lastExit: null,
         pendingStop: null,
         restartRequested: true,
+        autoStartProblem: null,
       });
 
       processes.exit(pid, { code: 0, signal: null });
@@ -543,5 +544,47 @@ describe('ServerLifecycleService.restart (DSM-00168)', () => {
       });
       expect(processes.spawnCalls).toHaveLength(0);
     });
+  });
+});
+
+describe('crash-loop count and restarts (DSM-00418 AC-8)', () => {
+  it.each([
+    ['an operator restart starts the count over', undefined, []],
+    ['a scheduled restart keeps the count', 'schedule-1', [1, 2]],
+  ])('%s', async (_case, scheduleId, expected) => {
+    const db = initDatabase({ dbPath: ':memory:' });
+    const now = new Date();
+    db.db
+      .insert(servers)
+      .values({
+        id: SERVER_ID,
+        name: 'Chernarus',
+        installPath: '/opt/dayz',
+        profilePath: 'profiles',
+        missionPath: 'mpmissions/dayzOffline.chernarusplus',
+        rconPassword: 'Rcon!Pass_42',
+        status: 'running',
+        processPid: 4242,
+        processStartToken: 'token-4242',
+        processStartedAt: now,
+        autoRestartTimes: [1, 2],
+        createdAt: now,
+        updatedAt: now,
+      })
+      .run();
+    const processes = new FakeProcessManager();
+    const service = new ServerLifecycleService({
+      db: db.db,
+      sqlite: db.sqlite,
+      processes,
+      locks: { assertNoActiveEditLock: vi.fn() },
+      rcon: new FakeRconSessions().factory,
+    });
+
+    await service.restart(SERVER_ID, { delaySec: 300, scheduleId });
+
+    expect(db.db.select().from(servers).get()?.autoRestartTimes).toEqual(expected);
+    await service.close();
+    db.close();
   });
 });

@@ -1,6 +1,7 @@
 import type {
   ApiErrorCode,
   ConfigPathInvalidReason,
+  ServerAutoStartReason,
   ServerExitReason,
   ServerFsIssueCode,
   ServerStatus,
@@ -167,6 +168,13 @@ export interface TranslationCatalog extends AppTranslations {
     };
   serverStatus: Record<ServerStatus, string>;
   serverExitReason: Record<ServerExitReason, string>;
+  serverAutoStart: {
+    gaveUp: string;
+    notStarted: string;
+    description: string;
+    reason: Record<ServerAutoStartReason, string>;
+    body: Record<ServerAutoStartReason, string>;
+  };
   serverFsIssues: Record<ServerFsIssueCode, string>;
   configPathReasons: Record<ConfigPathInvalidReason, string>;
   ui: UiTranslations;
@@ -1047,6 +1055,46 @@ export const enUSTranslations: TranslationCatalog = {
     force_stopped: 'Force-stopped',
     stopped: 'Stopped via RCON',
     shutdown_timeout: 'Killed after shutdown timeout',
+    stopped_outside: 'Stopped outside Aegis',
+  },
+  serverAutoStart: {
+    gaveUp: 'Gave up restarting',
+    notStarted: 'Not started automatically: {{reason}}',
+    description: '{{label}}. {{body}} ({{at}})',
+    reason: {
+      gave_up: 'the restart limit was reached',
+      backup: 'a backup was in progress',
+      restore: 'a restore was in progress',
+      wipe: 'a wipe was in progress',
+      unfinished_file_change: 'a file change did not finish',
+      steamcmd_task: 'SteamCMD was changing files',
+      config_edit: 'serverDZ.cfg was being edited',
+      launch_not_ready: 'the launch command is not ready',
+      port_in_use: 'the query port already answers',
+      state_unknown: 'the server state is unknown',
+      start_failed: 'the server did not start',
+      other: 'an unexpected error',
+    },
+    body: {
+      gave_up:
+        'It failed again after 3 automatic restarts within 10 minutes. Check the logs, then start it from the Start tile.',
+      backup: 'A backup was in progress. Start the server when it ends.',
+      restore: 'A restore was in progress. Start the server when it ends.',
+      wipe: 'A wipe was in progress. Start the server when it ends.',
+      unfinished_file_change:
+        'A change to the server files did not finish. Resolve it before you start the server.',
+      steamcmd_task:
+        'A SteamCMD task was changing the server files. Start the server when the task ends.',
+      config_edit: 'serverDZ.cfg was being edited. Start the server when editing ends.',
+      launch_not_ready:
+        'The launch command is not ready. Check the server settings, then start the server.',
+      port_in_use:
+        'The query port already answers, so a server may already be running. Check the host before you start it.',
+      state_unknown:
+        'Aegis could not check whether the server is already running. Check the host before you start it.',
+      start_failed: 'The server did not start. Check the logs, then start it from the Start tile.',
+      other: 'Aegis could not start the server. Try the Start tile to see why.',
+    },
   },
   configPathReasons: {
     installPathInvalid: 'The installation folder path is not a valid absolute path on this host.',

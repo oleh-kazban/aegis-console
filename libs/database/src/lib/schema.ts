@@ -24,6 +24,7 @@ import {
   SERVER_EXIT_REASON_VALUES,
   SERVER_STATUS,
   SERVER_STATUS_VALUES,
+  type ServerAutoStartProblemDto,
   SUPPORTED_LOCALES,
   USER_ROLE_VALUES,
 } from '@aegis/api-contracts';
@@ -111,6 +112,17 @@ export const servers = sqliteTable('servers', {
   pendingStopScheduleId: text('pending_stop_schedule_id'),
   // Daily schedule whose restart is stopping the server; null for an operator's stop or restart.
   restartScheduleId: text('restart_schedule_id'),
+  // Unattended running (DSM-00417/00418): the two switches and the crash-loop state.
+  autoRestart: integer('auto_restart', { mode: 'boolean' }).notNull().default(false),
+  startWithAegis: integer('start_with_aegis', { mode: 'boolean' }).notNull().default(false),
+  // The current run was started by Aegis on its own.
+  autoStarted: integer('auto_started', { mode: 'boolean' }).notNull().default(false),
+  autoRestartTimes: text('auto_restart_times', { mode: 'json' })
+    .$type<number[]>()
+    .notNull()
+    .default([]),
+  autoRestartDueAt: integer('auto_restart_due_at', { mode: 'timestamp_ms' }),
+  autoStartProblem: text('auto_start_problem', { mode: 'json' }).$type<ServerAutoStartProblemDto>(),
   // Keep only the latest N manual and before-restart backups; null keeps all.
   backupKeepLast: integer('backup_keep_last'),
   isDefault: integer('is_default', { mode: 'boolean' }).notNull().default(false),

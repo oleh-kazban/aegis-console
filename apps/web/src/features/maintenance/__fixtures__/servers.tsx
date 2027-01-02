@@ -46,6 +46,8 @@ export const serverDetail = (overrides: Partial<ServerDetailDto> = {}): ServerDe
   pendingStop: null,
   restartRequested: false,
   hostTimeZone: 'UTC',
+  autoRestart: false,
+  startWithAegis: false,
   ...overrides,
 });
 

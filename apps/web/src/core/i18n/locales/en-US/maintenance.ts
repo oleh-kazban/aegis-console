@@ -139,6 +139,18 @@ export const maintenanceEnUS = {
       '"Back up" takes a full backup while the server is stopped, so the restart takes longer. Each run adds one; <anchor>limit how many are kept</anchor> on the Backups page.',
     footer: 'Stopped servers are skipped. Missed runs while Aegis is offline are not replayed.',
   },
+  unattendedRunning: {
+    title: 'Unattended running',
+    subtitle: 'What Aegis does with this server without an operator.',
+    autoRestartLabel: 'Restart after a crash',
+    autoRestartDescription:
+      'Aegis starts the server again about 10 seconds after a crash, up to 3 times in 10 minutes. It does not restart a server that was stopped or shut down.',
+    startWithAegisLabel: 'Start when Aegis starts',
+    startWithAegisDescription:
+      'Aegis starts this server every time Aegis itself starts, even if an operator had stopped it.',
+    loadError: 'These settings could not be loaded.',
+    saveErrorTitle: 'Update Failed',
+  },
   playerWarnings: {
     title: 'Stop and restart notifications',
     subtitle: 'In-game RCON countdown messages sent to connected players before a stop or restart.',

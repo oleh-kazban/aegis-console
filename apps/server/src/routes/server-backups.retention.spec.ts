@@ -793,7 +793,7 @@ describe('Backup download, retention and the backup before a restart', { timeout
 
         await held.finish();
 
-        expect(held.start.mock.calls).toEqual([[serverId]]);
+        expect(held.start.mock.calls).toEqual([[serverId, 'restart']]);
         expect((await lock()).statusCode).toBe(200);
       });
 

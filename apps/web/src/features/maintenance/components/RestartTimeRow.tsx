@@ -84,7 +84,7 @@ export function RestartTimeRow({
       <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
         <Clock className="h-4 w-4 shrink-0 text-[var(--color-text-muted)]" aria-hidden="true" />
         <span
-          className={`font-mono text-sm font-semibold tabular-nums ${
+          className={`font-mono text-xs font-semibold tabular-nums ${
             slot.enabled
               ? 'text-[var(--color-text-main)]'
               : 'text-[var(--color-text-muted)] line-through'

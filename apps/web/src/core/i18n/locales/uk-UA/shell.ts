@@ -179,6 +179,14 @@ export const shellUkUA = {
     openServerSettings: 'Відкрити налаштування сервера',
   },
   serverEvents: {
+    autoRestartGaveUp: {
+      title: '«{{name}}»: автоматичні перезапуски припинено',
+      titleNoName: 'Автоматичні перезапуски припинено',
+    },
+    autoStartFailed: {
+      title: '«{{name}}»: автоматичний запуск не відбувся',
+      titleNoName: 'Автоматичний запуск не відбувся',
+    },
     restartStartFailed: {
       title: 'Сервер зупинився, але не запустився знову',
       description:

@@ -769,6 +769,20 @@ export const migrations: DsmMigration[] = [
       }
     },
   },
+  {
+    id: '0033_unattended_running',
+    name: 'Restart a crashed server and start servers with Aegis',
+    up: (sqlite: Database.Database) => {
+      addMissingServerColumns(sqlite, [
+        ['auto_restart', 'INTEGER NOT NULL DEFAULT 0'],
+        ['start_with_aegis', 'INTEGER NOT NULL DEFAULT 0'],
+        ['auto_started', 'INTEGER NOT NULL DEFAULT 0'],
+        ['auto_restart_times', "TEXT NOT NULL DEFAULT '[]'"],
+        ['auto_restart_due_at', 'INTEGER'],
+        ['auto_start_problem', 'TEXT'],
+      ]);
+    },
+  },
 ];
 
 export type SchemaState = 'current' | 'older' | 'newer';

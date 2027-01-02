@@ -61,6 +61,13 @@ Start, stop, restart and force-stop the server from the browser, with live statu
 
 You can also set daily restart times, with countdown warnings sent to players over RCON.
 
+For unattended running, the Maintenance page has two switches per server, both off by default:
+
+- **Restart after a crash.** Aegis starts the server again about 10 seconds after a crash. After 3 automatic restarts within 10 minutes it gives up, and the server's status says so until the next start. A server that was stopped, or that shut down cleanly outside Aegis (shown as "Stopped outside Aegis"), is not restarted. A process ended from outside, for example in Task Manager, counts as a crash.
+- **Start when Aegis starts.** Aegis starts the server every time Aegis itself starts, even if an operator had stopped it.
+
+Aegis does not start a server by itself while its query port already answers, or while a backup, restore, wipe, SteamCMD task or configuration edit holds it. The server's status says why.
+
 ### Players
 
 One table of connected and previously seen players, with search and filters. Kick, ban and manage the whitelist from the browser.
@@ -367,7 +374,7 @@ Uninstall stops Aegis and removes the service. Data, settings, logs and folder r
 
 ### Run it
 
-Use `Start-Service`, `Stop-Service`, `Restart-Service` and `Get-Service Aegis` in an administrator PowerShell. Stopping or uninstalling the service leaves DayZ servers running. After a crash of Aegis, Windows starts it again in 10 seconds. After a computer restart, DayZ servers are not started again.
+Use `Start-Service`, `Stop-Service`, `Restart-Service` and `Get-Service Aegis` in an administrator PowerShell. Stopping or uninstalling the service leaves DayZ servers running. After a crash of Aegis, Windows starts it again in 10 seconds. After a computer restart, Aegis starts only the DayZ servers that have "Start when Aegis starts" switched on, or have auto-restart on and were running when the computer went down without shutting down cleanly.
 
 - **A stop right after a crash does not stick.** The restart is already scheduled. Check `Get-Service Aegis` a few seconds later and stop it again.
 - **Do not run a console Aegis beside the service.** With the port taken, Windows restarts the service without limit until the port is free or you stop the service.
