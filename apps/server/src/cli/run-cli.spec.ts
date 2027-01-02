@@ -502,20 +502,100 @@ describe('the service commands (DSM-00273 AC-3)', () => {
     expect(result.commands).toHaveLength(1);
   });
 
-  it('says it is Windows only in a Linux package', async () => {
-    const result = await service(['service', 'install'], { platform: 'linux' });
+  it.each([
+    ['win32', 'Windows'],
+    ['linux', 'Linux'],
+  ] as const)('needs a package on %s', async (platform, name) => {
+    for (const action of ['install', 'uninstall']) {
+      const result = await service(['service', action], { platform, env: {} });
 
-    expect(result).toEqual({ code: 1, err: '`service` is a Windows-only command.', commands: [] });
+      expect(result).toEqual({
+        code: 1,
+        err: `\`service\` needs the ${name} package.`,
+        commands: [],
+      });
+    }
   });
 
-  it('needs a package', async () => {
-    const result = await service(['service', 'install'], { env: {} });
+  it.each(['install', 'uninstall'])('%s needs Windows or Linux', async action => {
+    const result = await service(['service', action], { platform: 'darwin' });
 
-    expect(result).toEqual({ code: 1, err: '`service` needs the Windows package.', commands: [] });
+    expect(result).toEqual({ code: 1, err: '`service` needs Windows or Linux.', commands: [] });
   });
 
+  it('shows --user in help', () => {
+    expect(run(['help']).out).toContain('service install [--user <name>]');
+  });
+
+  it.each([
+    ['--user without a name', 'linux', ['service', 'install', '--user']],
+    ['an empty name', 'linux', ['service', 'install', '--user', '']],
+    ['an option as the name', 'linux', ['service', 'install', '--user', '--now']],
+    ['--user with uninstall', 'linux', ['service', 'uninstall', '--user', 'svc']],
+    ['an unknown option', 'linux', ['service', 'install', '--group', 'svc']],
+    ['an argument after the name', 'linux', ['service', 'install', '--user', 'svc', 'now']],
+    ['--user on Windows', 'win32', ['service', 'install', '--user', 'svc']],
+  ] as const)('exits 2 with usage for %s', async (_name, platform, args) => {
+    const result = await service([...args], { platform });
+
+    expect(result.code).toBe(2);
+    expect(result.err).toContain('Usage: aegis');
+    expect(result.commands).toEqual([]);
+  });
+
+  /** The Linux service with a fake host: every command fails, so nothing goes past the account. */
+  async function linux(args: string[], uid: number) {
+    const err: string[] = [];
+    const calls: string[][] = [];
+    const code = await runCli(args, {
+      platform: 'linux',
+      env: { ...PACKAGE, SUDO_USER: 'caller' },
+      root: dir,
+      out: () => undefined,
+      err: line => err.push(line),
+      host: {
+        uid,
+        systemdDir: dir,
+        run: async (command, rest) => {
+          calls.push([command, ...rest]);
+          return { code: 1, stdout: '' };
+        },
+      },
+    });
+    return { code, err: err.join('\n'), calls };
+  }
+
+  it.each(['install', 'uninstall'])(
+    '%s runs the Linux service in a Linux package',
+    async action => {
+      const result = await linux(['service', action], 1000);
+
+      expect(result).toEqual({ code: 1, err: 'Run this command with sudo.', calls: [] });
+    },
+  );
+
+  it.each([
+    ['the account of --user', ['--user', 'svc'], 'svc'],
+    ['the sudo caller without --user', [], 'caller'],
+  ])('installs for %s', async (_name, options, account) => {
+    const result = await linux(['service', 'install', ...options], 0);
+
+    expect(result.code).toBe(1);
+    expect(result.calls).toEqual([['/usr/bin/getent', 'passwd', '--', account]]);
+  });
+
+  it('asks systemd about the unit on uninstall', async () => {
+    const result = await linux(['service', 'uninstall'], 0);
+
+    expect(result.code).toBe(1);
+    expect(result.calls[0]?.slice(0, 2)).toEqual(['/usr/bin/systemctl', 'show']);
+  });
+
+  // No package, so that a test run as root can never install anything.
   it.runIf(process.platform !== 'win32')('takes the platform of the process by default', () => {
-    expect(run(['service', 'install'], PACKAGE).err).toContain('Windows-only');
+    expect(run(['service', 'install'], {}).err).toMatch(
+      /needs (the Linux package|Windows or Linux)/,
+    );
   });
 
   it.runIf(process.platform === 'win32')('takes the platform of the process by default', () => {

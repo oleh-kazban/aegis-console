@@ -25,6 +25,7 @@ Running a DayZ server usually means juggling batch scripts, editing large config
 - [Run Aegis](#run-aegis)
 - [Configuration](#configuration)
 - [Windows service](#windows-service)
+- [Linux service](#linux-service)
 - [Upgrade and roll back](#upgrade-and-roll-back)
 - [Reset a password](#reset-a-password)
 - [Technical Stack](#technical-stack)
@@ -177,7 +178,7 @@ Below 1024 px the sidebar moves into a menu.
 
 These are planned.
 
-- Downloadable releases, installers, a Linux (systemd) service, and in-app updates. You can [build a self-contained package](#run-aegis) for Windows or Linux yourself. The Windows package can [run as a service](#windows-service)
+- Downloadable releases, installers, and in-app updates. You can [build a self-contained package](#run-aegis) for Windows or Linux yourself. The packages can run as a [Windows service](#windows-service) or a [Linux service](#linux-service)
 - More languages (Polish, German, Italian and French)
 
 Finished work is listed in the [release history](history.md).
@@ -348,7 +349,7 @@ aegis.home.arpa {
 
 ## Windows service
 
-The Windows package can run as a service that starts with Windows, with nobody signed in. Linux has no service yet. The service is named `Aegis` and runs as **LocalSystem**.
+The Windows package can run as a service that starts with Windows, with nobody signed in. The service is named `Aegis` and runs as **LocalSystem**.
 
 ### Before you install
 
@@ -387,13 +388,51 @@ Use `Start-Service`, `Stop-Service`, `Restart-Service` and `Get-Service Aegis` i
 
 ---
 
+## Linux service
+
+The Linux package can run as a systemd service, `aegis.service`, that starts at boot. It runs as an unprivileged account, never as root. Verified target: Ubuntu 22.04.
+
+### Before you install
+
+- Put the package under folders that only root owns and can write, such as `/opt/aegis`: `sudo mv <package folder> /opt/aegis`. A package in a home folder is refused. The same applies to a `DSM_DATA_DIR` outside the package, such as `/opt/aegis-data`. The account must be able to pass through these folders.
+- The package and data folders themselves must belong to root, the service account or you, and others must not write them. Run `chmod -R go-w <package folder>` if your copy left group write on.
+- Give the data folder to Aegis alone: install changes the owner and permissions of everything in it. It must not be a system folder, contain a home folder or the package, or be in the package's `app` or `bin`.
+- The package folder must hold no links. In the data folder, a link must point inside the data folder.
+- Put every setting that your shell holds, such as `STEAM_VAULT_KEY`, into `aegis.conf`. With an `aegis.conf`, the account needs a group of its own.
+- The account must own the DayZ server and SteamCMD folders outside the data folder. Install does not check or change them.
+
+### Install and remove
+
+In the package folder:
+
+```bash
+sudo ./bin/aegis.sh service install                  # runs as the user who calls sudo
+sudo ./bin/aegis.sh service install --user <name>    # runs as another existing account
+sudo ./bin/aegis.sh service uninstall
+```
+
+Run `service install` from a package you trust: until it finishes, your own account may still be able to change the files that `sudo` runs. Install makes root the owner of the package, read-only for the account, and gives the data folder to the account with no access for other users. Upgrades and changes to `aegis.conf` then need `sudo`. If the port is in use or Aegis does not answer within 60 seconds, the service stays installed and enabled but stopped: fix the cause and run `sudo systemctl start aegis`.
+
+Uninstall stops Aegis and removes the unit. Data, settings, ownership and permissions stay.
+
+### Run it
+
+Use `sudo systemctl start|stop|restart aegis`, `systemctl status aegis`, and `journalctl -u aegis` for the logs. Stopping, restarting or uninstalling the service leaves DayZ servers running. After a crash, systemd starts Aegis again in 10 seconds.
+
+- **A shutdown or reboot of the host ends DayZ servers without an RCON shutdown.** Stop them in Aegis first.
+- **A crash of Aegis can leave SteamCMD running.** End it before you start the task again. A normal stop ends it.
+- The journal reports left-over processes when Aegis starts while DayZ servers run. This is expected.
+- A service opens no firewall ports. Allow the Aegis port and the DayZ ports yourself.
+
+---
+
 ## Upgrade and roll back
 
 **Upgrade a package**
 
-1. Stop Aegis (`Stop-Service Aegis` for the service). DayZ servers keep running.
+1. Stop Aegis (`Stop-Service Aegis` or `sudo systemctl stop aegis` for the service). DayZ servers keep running.
 2. Keep the previous package: a rollback needs it, and no release publishes packages.
-3. Delete `bin/` and `app/`, then **copy** `bin/` and `app/` of the new package in their place. Do not overwrite or move: a moved folder keeps its old permissions. Keep `manager-data/`, `aegis.conf`, `logs/` and `service/`.
+3. Delete `bin/` and `app/`, then **copy** `bin/` and `app/` of the new package in their place. Do not overwrite or move: a moved folder keeps its old permissions. Keep `manager-data/`, `aegis.conf`, `logs/` and `service/`. With the Linux service, use `sudo` and then run `sudo chown -R root:root bin app && sudo chmod -R u+rwX,go+rX,go-w bin app`, so the service account cannot change the program.
 4. Start Aegis.
 
 For a source checkout: stop Aegis, check out the new release, run `pnpm install` (and `pnpm build` for production), and start it.
@@ -425,7 +464,7 @@ If the new release printed no database copy, only go back to the previous packag
 To reset a lost password of a `root` or `admin` account, run this in the package folder on the Aegis host, as the account that owns the data folder. If `DSM_DATA_DIR` is set only in the server's shell, set the same value for the command:
 
 ```text
-./bin/aegis.sh reset-password <username>       # Linux
+./bin/aegis.sh reset-password <username>       # Linux (with the service: sudo -u <account> ./bin/aegis.sh ...)
 .\bin\aegis.cmd reset-password <username>     # Windows
 ```
 

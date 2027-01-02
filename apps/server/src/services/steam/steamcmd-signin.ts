@@ -120,6 +120,38 @@ function startFailed(): ServiceError {
   return new ServiceError(409, 'STEAMCMD_START_FAILED', 'SteamCMD could not be started.');
 }
 
+/** Running SteamCMD process groups. Windows has none: its service wrapper ends the children. */
+const runningGroups = new Set<number>();
+
+/** Sends a signal to the group; false when the group is gone. */
+function signalGroup(pid: number, signal: NodeJS.Signals | 0): boolean {
+  try {
+    process.kill(-pid, signal);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Ends every running SteamCMD and returns once they are gone. A systemd stop signals Aegis only
+ * (`KillMode=process`), so nothing else would end them.
+ */
+export async function endSteamCmdProcesses(graceMs = 5_000): Promise<void> {
+  if (process.platform === 'win32') return;
+  let groups = [...runningGroups].filter(pid => signalGroup(pid, 'SIGTERM'));
+  const waitForExit = async (ms: number) => {
+    const deadline = Date.now() + ms;
+    while (groups.length > 0 && Date.now() < deadline) {
+      await new Promise(resolve => setTimeout(resolve, 100));
+      groups = groups.filter(pid => signalGroup(pid, 0));
+    }
+  };
+  await waitForExit(graceMs);
+  for (const pid of groups) signalGroup(pid, 'SIGKILL');
+  await waitForExit(2_000);
+}
+
 /**
  * Starts the SteamCMD process. Throws `STEAMCMD_START_FAILED` without the OS text, which goes to the
  * server log.
@@ -147,6 +179,12 @@ export function startSteamCmd(binaryPath: string, args: string[], cwd?: string):
   if (child.pid === undefined) {
     child.once('error', logStartError);
     throw startFailed();
+  }
+  const { pid } = child;
+  // Never group 0: `kill(-0)` signals Aegis's own group.
+  if (process.platform !== 'win32' && pid > 0) {
+    runningGroups.add(pid);
+    child.once('close', () => runningGroups.delete(pid));
   }
   return child;
 }
