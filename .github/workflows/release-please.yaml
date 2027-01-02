@@ -1,11 +1,13 @@
 name: Release Please
 
 # Keeps a release pull request open. Merging it tags the version and publishes a GitHub release.
+# With the repository variable PUBLISH_RELEASE_ARCHIVES set to `true`, the release stays a draft
+# until the signed packages are attached. Recover a failed run with "Re-run failed jobs" only.
 on:
   push:
     branches: [master]
 
-# The action uses its own token, so the workflow token needs no rights.
+# The action uses its own token. Each job asks for the rights of the workflow token that it needs.
 permissions: {}
 
 concurrency:
@@ -19,11 +21,157 @@ jobs:
     timeout-minutes: 5
     # Holds the token. The environment allows only master, so no other branch can read it.
     environment: release
+    outputs:
+      publish: ${{ steps.mode.outputs.publish }}
+      tag: ${{ steps.release.outputs.tag_name }}
+      sha: ${{ steps.release.outputs.sha }}
     steps:
-      - name: Open or update the release pull request
+      - name: Create the release
+        id: release
         uses: googleapis/release-please-action@27f1e904f8f8f51ba798e71484ab92895a74d0dc # v5.0.4
         with:
           # A token of its own: pull requests opened with GITHUB_TOKEN run no checks.
           token: ${{ secrets.RELEASE_PLEASE_TOKEN }}
           config-file: release-please-config.json
           manifest-file: .release-please-manifest.json
+          skip-github-pull-request: true
+
+      # A draft release has no tag of its own, and the next version is computed from the tag.
+      - name: Make sure the tag exists
+        if: steps.release.outputs.release_created == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_PLEASE_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ steps.release.outputs.tag_name }}
+          SHA: ${{ steps.release.outputs.sha }}
+        run: |
+          gh api "repos/$GH_REPO/git/ref/tags/$TAG" >/dev/null 2>&1 ||
+            gh api "repos/$GH_REPO/git/refs" -f ref="refs/tags/$TAG" -f sha="$SHA" >/dev/null
+          test "$(gh api "repos/$GH_REPO/git/ref/tags/$TAG" --jq .object.sha)" = "$SHA"
+
+      # Compared in the shell: `==` in a GitHub expression ignores case.
+      - name: Publish now, or keep the draft for the packages
+        id: mode
+        if: steps.release.outputs.release_created == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_PLEASE_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ steps.release.outputs.tag_name }}
+          PUBLISH: ${{ vars.PUBLISH_RELEASE_ARCHIVES }}
+        run: |
+          if [ "$PUBLISH" = true ]; then
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+          else
+            gh release edit "$TAG" --draft=false
+          fi
+
+  release-pr:
+    name: Release pull request
+    needs: release-please
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: release
+    steps:
+      - name: Open or update the release pull request
+        uses: googleapis/release-please-action@27f1e904f8f8f51ba798e71484ab92895a74d0dc # v5.0.4
+        with:
+          token: ${{ secrets.RELEASE_PLEASE_TOKEN }}
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json
+          skip-github-release: true
+
+  build:
+    name: Build the package (${{ matrix.os }})
+    needs: release-please
+    if: needs.release-please.outputs.publish == 'true'
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        # ubuntu-22.04: the oldest glibc the operator docs name.
+        os: [windows-latest, ubuntu-22.04]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - name: Checkout the release commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.release-please.outputs.sha }}
+          persist-credentials: false
+
+      # No cache: other runs write it, and the publish job signs what is built here.
+      - name: Setup workspace
+        uses: ./.github/actions/setup-workspace
+        with:
+          cache: 'false'
+
+      - name: Build the package
+        run: pnpm build:package
+
+      - name: Archive the package
+        run: node scripts/archive-package.ts
+
+      # Tests the extracted archive, which is what an operator downloads.
+      - name: Smoke test the package
+        run: pnpm smoke:package
+
+      - name: Keep the archive for the publish job
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: aegis-${{ matrix.os }}
+          path: |
+            release/aegis-*.zip
+            release/aegis-*.tar.gz
+          if-no-files-found: error
+          overwrite: true
+          compression-level: 0
+
+  # Holds the signing key: no dependency install, build tooling or cache in this job.
+  publish:
+    name: Sign and publish
+    needs: [release-please, build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: release
+    permissions:
+      contents: write
+    env:
+      TAG: ${{ needs.release-please.outputs.tag }}
+    steps:
+      - name: Checkout the release commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.release-please.outputs.sha }}
+          persist-credentials: false
+
+      - name: Setup Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+
+      - name: Download the archives
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: assets
+          pattern: aegis-*
+          merge-multiple: true
+
+      - name: Write and sign the checksums
+        env:
+          RELEASE_SIGNING_KEY: ${{ secrets.RELEASE_SIGNING_KEY }}
+        run: node scripts/sign-release.ts assets "${TAG#v}"
+
+      - name: Attach the files and publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          test "$(gh release view "$TAG" --json isDraft --jq .isDraft)" = true
+          gh release upload "$TAG" assets/* --clobber
+          version="${TAG#v}"
+          expected="$(printf '%s\n' SHA256SUMS SHA256SUMS.sig "aegis-$version-linux-x64.tar.gz" "aegis-$version-windows-x64.zip" | LC_ALL=C sort)"
+          attached="$(gh release view "$TAG" --json assets --jq '.assets[].name' | LC_ALL=C sort)"
+          test "$attached" = "$expected"
+          gh release edit "$TAG" --draft=false
