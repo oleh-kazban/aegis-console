@@ -169,6 +169,8 @@ export async function generate(root: string): Promise<void> {
       '../scripts/modules.ts',
       '../scripts/package.ts',
       '../scripts/smoke-package.ts',
+      '../scripts/archive-package.ts',
+      '../scripts/sign-release.ts',
       '../scripts/__tests__/module*.spec.ts',
       ...entries
         .filter(entry => entry.external)

@@ -109,6 +109,16 @@ export function checkNotices(packageDir: string): void {
   );
 }
 
+/** `expected` is the content of `scripts/release-key.pub`. */
+export function checkReleaseKey(packageDir: string, expected: string): void {
+  const file = path.join(packageDir, 'release-key.pub');
+  const key = existsSync(file) ? readFileSync(file, 'utf8') : '';
+  check(
+    key === expected && key.startsWith('-----BEGIN PUBLIC KEY-----'),
+    'release-key.pub is missing, is not a public key, or differs from scripts/release-key.pub.',
+  );
+}
+
 export function checkVersion(healthBody: unknown, expected: string): void {
   const version = (healthBody as { version?: unknown } | null)?.version;
   check(
@@ -191,6 +201,7 @@ async function smoke(source: string, tmp: string, servers: Server[]): Promise<vo
   const base = `http://127.0.0.1:${port}`;
 
   checkNotices(copy);
+  checkReleaseKey(copy, readFileSync(path.resolve(import.meta.dirname, 'release-key.pub'), 'utf8'));
   for (const file of ['aegis-service.exe', 'aegis-service.xml']) {
     check(
       existsSync(path.join(copy, 'service', file)) === WINDOWS,

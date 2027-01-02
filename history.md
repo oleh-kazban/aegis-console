@@ -1687,6 +1687,23 @@ Validation, field errors, tests.
 
 ---
 
+## [DSM-00276] Publish signed appliance archives to GitHub Releases
+
+- **Type**: `Story`
+- **Priority**: `P1 (High)`
+- **Status**: `DONE`
+- **Dependencies**: `DSM-00271, DSM-00272`
+
+### Summary
+
+Tagged releases build both appliances in CI and publish archives with SHA-256 checksums and signatures.
+
+### Delivered Capabilities
+
+Release workflow, checksums, signing, tests of the workflow.
+
+---
+
 ## [DSM-00275] Reset an operator password from the CLI
 
 - **Type**: `Story`

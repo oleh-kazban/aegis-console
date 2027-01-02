@@ -54,6 +54,8 @@ manager-data/
 .env
 .env.*
 !.env.example
+# Private keys, such as the release signing key
+*.key
 
 # ==============================================================================
 # General Logs & Crash Dumps

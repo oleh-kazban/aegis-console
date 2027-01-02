@@ -1,6 +1,11 @@
 name: Setup Workspace
 description: Sets up pnpm, Node.js from .nvmrc, restores Nx cache, and installs frozen workspace dependencies.
 
+inputs:
+  cache:
+    description: Restore and save the pnpm store and the Nx cache. Set 'false' for a build that gets signed.
+    default: 'true'
+
 runs:
   using: composite
   steps:
@@ -11,9 +16,11 @@ runs:
       uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
       with:
         node-version-file: '.nvmrc'
-        cache: 'pnpm'
+        cache: ${{ inputs.cache == 'true' && 'pnpm' || '' }}
+        package-manager-cache: ${{ inputs.cache }}
 
     - name: Cache Nx computation results
+      if: inputs.cache == 'true'
       uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
       with:
         path: .nx/cache
