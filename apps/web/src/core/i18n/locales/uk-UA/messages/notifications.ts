@@ -90,6 +90,10 @@ export const notificationsUkUA = {
     title: 'Час перезапуску видалено',
     description: 'Щоденний перезапуск о {{time}} видалено.',
   },
+  PLAYER_MESSAGE_SENT: {
+    title: 'Повідомлення надіслано',
+    description: 'Повідомлення надіслано на сервер.',
+  },
   PLAYER_KICKED: {
     title: 'Гравця вигнано',
     description: 'Гравця {{name}} вигнано з сервера.',

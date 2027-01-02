@@ -63,6 +63,7 @@ const ADMIN_GUARDED_ROUTES = [
   'POST /api/v1/servers/:id/mods/import',
   'POST /api/v1/servers/:id/mods/replace-real-folders',
   'POST /api/v1/servers/:id/mods/verify',
+  'POST /api/v1/servers/:id/broadcast',
   'POST /api/v1/servers/:id/players/:slot/ban',
   'POST /api/v1/servers/:id/players/:slot/kick',
   'POST /api/v1/servers/:id/restart',

@@ -78,7 +78,7 @@ function reasonText(action: string, reason: string, t: TFunction): string {
 /** The lines under Target, in a fixed order, only for values the record holds. */
 function useDetailLines(entry: AuditEntryDto, time: (iso: string) => string): string[] {
   const { t } = useTranslation();
-  const { count, removedCount, delaySec, durationMinutes, reason } = entry.details ?? {};
+  const { count, removedCount, delaySec, durationMinutes, reason, message } = entry.details ?? {};
 
   const details: string[] = [];
   if (count !== undefined) details.push(t('audit.detail.items', { count }));
@@ -102,6 +102,7 @@ function useDetailLines(entry: AuditEntryDto, time: (iso: string) => string): st
   if (reason) {
     details.push(t('audit.detail.reason', { reason: reasonText(entry.action, reason, t) }));
   }
+  if (message) details.push(t('audit.detail.message', { message }));
   if (entry.clientAddress) {
     details.push(t('audit.detail.address', { address: entry.clientAddress }));
   }

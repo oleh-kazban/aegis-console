@@ -6,6 +6,7 @@ export const AUDIT_ACTIONS = [
   'serverRestart',
   'serverStopCancel',
   'serverForceStop',
+  'serverBroadcast',
   'serverCrash',
   'serverAutoRestart',
   'serverAutoStart',
@@ -88,6 +89,8 @@ export const auditDetailsSchema = z.object({
   removedCount: z.number().int().nonnegative().optional(),
   /** Free text; a code (`wrong_password`, `unknown_user`, `disabled`, `too_many_attempts`) on a failed sign-in. */
   reason: z.string().optional(),
+  /** Text sent to all players. */
+  message: z.string().optional(),
   /** Ban length; 0 is permanent. */
   durationMinutes: z.number().int().nonnegative().optional(),
 });

@@ -98,10 +98,23 @@ export const STOP_MESSAGE_MAX_LENGTH = 120;
 /** Delays the Stop dialog offers, in seconds; 0 stops now (DSM-00171). */
 export const STOP_DELAY_PRESETS_SEC = [0, 60, 300, 600, 900, 1800] as const;
 
+/** C0, DEL, C1, line and paragraph separators, and bidi overrides, embeddings and isolates. */
+const UNSAFE_SAY_CHARS = /[\p{Cc}\u2028\u2029\u202a-\u202e\u2066-\u2069]/u;
+
+/** One line of operator text that goes into a `say -1` RCON command. */
+function sayTextSchema(label: string) {
+  return z
+    .string()
+    .trim()
+    .min(1, `${label} cannot be empty`)
+    .max(STOP_MESSAGE_MAX_LENGTH, `${label} can be at most ${STOP_MESSAGE_MAX_LENGTH} characters`)
+    .refine(val => !UNSAFE_SAY_CHARS.test(val), `${label} cannot contain control characters`);
+}
+
 /**
  * Body of `POST /servers/:id/stop` (DSM-00167). `delaySec` 0 stops now; otherwise players are
  * warned via `say -1` with a countdown and the stop runs after the delay. The message replaces the
- * first warning; it goes into an RCON command line, so control characters are rejected.
+ * first warning.
  */
 export const stopServerRequestSchema = z
   .object({
@@ -111,25 +124,20 @@ export const stopServerRequestSchema = z
       .min(0, 'Delay cannot be negative')
       .max(STOP_DELAY_MAX_SEC, `Delay can be at most ${STOP_DELAY_MAX_SEC} seconds`)
       .default(0),
-    message: z
-      .string()
-      .trim()
-      .min(1, 'Warning message cannot be empty')
-      .max(
-        STOP_MESSAGE_MAX_LENGTH,
-        `Warning message can be at most ${STOP_MESSAGE_MAX_LENGTH} characters`,
-      )
-      .refine(
-        val => !Array.from(val).some(c => c.charCodeAt(0) < 32 || c.charCodeAt(0) === 127),
-        'Warning message cannot contain control characters',
-      )
-      .optional(),
+    message: sayTextSchema('Warning message').optional(),
   })
   .strict();
 export type StopServerRequestDto = z.input<typeof stopServerRequestSchema>;
 
 /** Body of `POST /servers/:id/restart` (DSM-00168): the stop part of the restart. */
 export const restartServerRequestSchema = stopServerRequestSchema;
+
+/** Body of `POST /servers/:id/broadcast`: one message to all players (DSM-00196). */
+export const broadcastRequestSchema = z.strictObject({ message: sayTextSchema('Message') });
+export type BroadcastRequestDto = z.input<typeof broadcastRequestSchema>;
+
+export const broadcastResponseSchema = z.object({ sent: z.literal(true) });
+export type BroadcastResponseDto = z.infer<typeof broadcastResponseSchema>;
 
 /** Why Aegis did not start a server by itself, or stopped restarting it (DSM-00417/00418). */
 export const SERVER_AUTO_START_REASON_VALUES = [

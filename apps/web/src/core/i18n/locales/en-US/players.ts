@@ -8,6 +8,7 @@ export const playersEnUS = {
   updated: 'Updated {{time}}',
   tableLabel: 'Players',
   addBan: 'Add ban',
+  sendMessage: 'Send message',
   addToWhitelist: 'Add to whitelist',
   columns: {
     nickname: 'Nickname',
@@ -81,6 +82,18 @@ export const playersEnUS = {
     reasonPlaceholder: 'e.g. Cheating or griefing',
     confirm: 'Ban player',
   },
+  messageModal: {
+    title: 'Send message to players',
+    description: 'Everyone on the server receives it. One line, up to 120 characters.',
+    label: 'Message',
+    placeholder: 'e.g. Event at the airfield in 10 minutes',
+    confirm: 'Send message',
+    notRunning: 'The server is not running.',
+    noRcon: 'No usable RCON password. Set it in Server Settings while the server is stopped.',
+    loginFailed: 'BattlEye rejected the RCON password. The message was not sent.',
+    unreachable:
+      'BattlEye RCON did not answer. The message may have arrived, so sending it again can show it twice.',
+  },
   bans: {
     loadError: {
       title: 'Could not load bans',
@@ -141,6 +154,7 @@ export const playersEnUS = {
     },
   },
   validation: {
+    message: 'Enter 1–120 characters, without tabs or other control or text-direction characters.',
     banTarget: 'Enter a 32-character BattlEye GUID or an IPv4 address.',
     reason: 'Use one line of Latin letters, digits and punctuation.',
     playerId: 'Enter a 17-digit Steam64 ID or a 44-character Bohemia UID.',
@@ -148,6 +162,7 @@ export const playersEnUS = {
     bulkTooMany: 'Paste no more than 200 lines.',
   },
   errors: {
+    message: 'Could not send the message',
     kick: 'Could not kick the player',
     ban: 'Could not add the ban',
     lift: 'Could not lift the ban',

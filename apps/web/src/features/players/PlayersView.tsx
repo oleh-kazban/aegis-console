@@ -1,8 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 
 import { useQuery } from '@tanstack/react-query';
-import { Ban, RefreshCw, ShieldCheck } from 'lucide-react';
+import { Ban, Megaphone, RefreshCw, ShieldCheck } from 'lucide-react';
 
 import {
   SERVER_PLAYERS_UNAVAILABLE_REASON as REASON,
@@ -12,7 +12,7 @@ import {
   type ServerPlayersUnavailableReason,
   type ServerSummaryDto,
 } from '@aegis/api-contracts';
-import { Button, Notice, StatusTag } from '@aegis/ui';
+import { Button, Notice, StatusTag, Tooltip } from '@aegis/ui';
 import { EmptyServersState, PageContainer } from '@aegis/web/components';
 import {
   getServerStatusPresentation,
@@ -61,6 +61,15 @@ function deriveListState(server: ServerSummaryDto | null, data: ServerPlayersDto
   };
 }
 
+/** Why no message can be sent, as a locale key; other RCON failures show on send. */
+function messageBlockerKey(reason: ServerPlayersUnavailableReason | null) {
+  if (reason === REASON.NOT_RUNNING) return 'players.messageModal.notRunning';
+  if (reason === REASON.NOT_CONFIGURED || reason === REASON.SECRET_UNAVAILABLE) {
+    return 'players.messageModal.noRcon';
+  }
+  return null;
+}
+
 /**
  * The open dialog. When it closes and the control that opened it is gone with its row, focus moves
  * to the search field instead of the page body.
@@ -103,12 +112,15 @@ function PlayersPanel({ server }: { server: ServerSummaryDto | null }) {
     TRAILING_PLAYER_COLUMN_IDS,
   );
   const directWhitelist = useDirectWhitelist(serverId);
+  const blockerId = useId();
 
   const { reason, rows, queriedAt, bansAvailable, whitelistAvailable } = deriveListState(
     server,
     data,
   );
   const files = { bansAvailable, whitelistAvailable };
+  const blockerKey = messageBlockerKey(reason);
+  const blocker = blockerKey && t(blockerKey);
   const requestFailed = isError || (!data && errorUpdateCount > 0);
   const inFilter = filterPlayerRows(rows, filter, '');
   const shown = filterPlayerRows(inFilter, 'all', search);
@@ -151,6 +163,22 @@ function PlayersPanel({ server }: { server: ServerSummaryDto | null }) {
             >
               {t('common.actions.refresh')}
             </Button>
+            <Tooltip content={blocker} disabled={!blocker}>
+              <Button
+                variant="secondary"
+                leftIcon={Megaphone}
+                aria-disabled={blocker ? true : undefined}
+                aria-describedby={blocker ? blockerId : undefined}
+                onClick={blocker ? undefined : () => open({ kind: 'message' })}
+              >
+                {t('players.sendMessage')}
+              </Button>
+            </Tooltip>
+            {blocker && (
+              <span id={blockerId} className="sr-only">
+                {blocker}
+              </span>
+            )}
             <Button
               variant="secondary"
               leftIcon={ShieldCheck}

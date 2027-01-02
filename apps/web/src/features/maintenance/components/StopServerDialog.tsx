@@ -47,7 +47,8 @@ export function StopServerDialog({
   const { t } = useTranslation();
   const copy = GRACEFUL_STOP_COPY[kind];
   const isDelayed = delaySec > 0;
-  const messageError = clientError ?? fieldErrors.message;
+  const messageError =
+    (clientError ?? fieldErrors.message) ? t('maintenance.dialog.warningInvalid') : undefined;
   const delayError = fieldErrors.delaySec;
 
   const handleSubmit = (event: SubmitEvent<HTMLFormElement>) => {

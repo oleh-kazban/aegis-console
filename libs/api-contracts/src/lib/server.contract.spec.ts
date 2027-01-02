@@ -3,6 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { EMPTY_LAUNCH_OPTIONS } from './launch.contract';
 import {
   ACTIVE_SERVER_STATUSES,
+  broadcastRequestSchema,
+  broadcastResponseSchema,
   createServerResponseSchema,
   createServerSchema,
   discoveredMissionSchema,
@@ -1198,5 +1200,69 @@ describe('publicAddressSchema', () => {
     `${'abcdefghi.'.repeat(26)}com`,
   ])('refuses %j', value => {
     expect(publicAddressSchema.safeParse(value).success).toBe(false);
+  });
+});
+
+describe('in-game message text (DSM-00196)', () => {
+  const parse = (message: unknown) => broadcastRequestSchema.safeParse({ message });
+
+  it.each([
+    ['1 character', 'a'],
+    ['120 characters', 'x'.repeat(120)],
+    ['120 Ukrainian characters', 'ї'.repeat(120)],
+    ['#, quotes and -1', '#shutdown "now" \'-1\''],
+    ['emoji', 'Airdrop 🎁'],
+    ['the neighbours of the rejected ranges', 'a ~\u00a0\u2027\u202f\u2065\u206ab'],
+  ])('accepts %s unchanged', (_label, message) => {
+    expect(parse(message).data).toEqual({ message });
+  });
+
+  it('trims before counting', () => {
+    expect(parse('  ' + 'x'.repeat(120) + ' \n').data).toEqual({ message: 'x'.repeat(120) });
+  });
+
+  it.each([
+    ['empty', ''],
+    ['whitespace only', '  \t '],
+    ['121 characters', 'x'.repeat(121)],
+    ['missing', undefined],
+    ['a number', 5],
+  ])('rejects a message that is %s', (_label, message) => {
+    expect(parse(message).error?.issues[0]?.path).toEqual(['message']);
+  });
+
+  it.each([
+    ['NUL', '\u0000'],
+    ['tab', '\t'],
+    ['LF', '\n'],
+    ['CR', '\r'],
+    ['U+001F', '\u001f'],
+    ['DEL', '\u007f'],
+    ['U+0080', '\u0080'],
+    ['U+009F', '\u009f'],
+    ['U+2028', '\u2028'],
+    ['U+2029', '\u2029'],
+    ['U+202A', '\u202a'],
+    ['U+202E', '\u202e'],
+    ['U+2066', '\u2066'],
+    ['U+2069', '\u2069'],
+  ])('rejects %s inside a message, stop warning and restart warning', (_l, char) => {
+    const body = { message: 'a' + char + 'b' };
+
+    expect(broadcastRequestSchema.safeParse(body).success).toBe(false);
+    for (const schema of [stopServerRequestSchema, restartServerRequestSchema]) {
+      expect(schema.safeParse(body).error?.issues.map(i => i.message)).toEqual([
+        'Warning message cannot contain control characters',
+      ]);
+    }
+  });
+
+  it('rejects an unknown field', () => {
+    expect(broadcastRequestSchema.safeParse({ message: 'Hi', target: 1 }).success).toBe(false);
+  });
+
+  it('answers only that the message was sent', () => {
+    expect(broadcastResponseSchema.safeParse({ sent: true }).success).toBe(true);
+    expect(broadcastResponseSchema.safeParse({ sent: false }).success).toBe(false);
   });
 });
