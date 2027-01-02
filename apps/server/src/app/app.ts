@@ -67,6 +67,7 @@ import { ModService } from '../services/server/mod.service';
 import { ServerService } from '../services/server/server.service';
 import { ServerDzConfigService } from '../services/server/server-dz-config.service';
 import {
+  a2sReadinessProbe,
   type RconSessionFactory,
   type ReadinessProbe,
   ServerLifecycleService,
@@ -85,6 +86,7 @@ import { sendApiError, sendServiceFailure } from '../utils/api-error';
 import { serializeRequest } from '../utils/log-redaction';
 
 import { registerAudit } from './audit';
+import { registerAutoStart } from './auto-start';
 import { registerLogMonitor } from './log-monitor';
 import { registerModuleRoutes } from './module-routes';
 import { registerPlayerServices } from './player-services';
@@ -356,9 +358,16 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
         sseHub.broadcast(event, data);
       },
       onServerStopped: serverId => logCleanupScheduler.handleServerStopped(serverId),
+      onUnexpectedExit: serverId => autoStart.handleCrash(serverId),
     },
   );
   app.decorate('lifecycle', lifecycle);
+  const autoStart = registerAutoStart(
+    app,
+    dbInstance,
+    lifecycle,
+    options.readinessProbe ?? a2sReadinessProbe,
+  );
 
   registerRestartScheduling(app, dbInstance, lifecycle);
 
@@ -393,7 +402,8 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
     // A failed reconciliation must not keep DSM from booting (health then reports the cause).
     app.addHook('onReady', async () => {
       try {
-        await lifecycle.reconcile();
+        // Returns without waiting for the starts, so listening is not delayed.
+        autoStart.boot(await lifecycle.reconcile());
       } catch (error) {
         app.log.error(error, 'Failed to reconcile server processes on startup');
       }

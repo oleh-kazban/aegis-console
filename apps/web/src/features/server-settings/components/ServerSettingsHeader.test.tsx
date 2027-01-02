@@ -25,6 +25,8 @@ const detail: ServerDetailDto = {
   pendingStop: null,
   restartRequested: false,
   hostTimeZone: 'UTC',
+  autoRestart: false,
+  startWithAegis: false,
   maxPlayers: 60,
   rconIp: '127.0.0.1',
   publicAddress: null,

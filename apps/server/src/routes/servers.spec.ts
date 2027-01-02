@@ -2529,3 +2529,85 @@ describe('Servers Routes (/api/v1/servers)', () => {
     });
   });
 });
+
+describe('PATCH /api/v1/servers/:id unattended running switches (DSM-00417/00418)', () => {
+  const id = '77777777-7777-4777-a777-777777777777';
+  let app: FastifyInstance;
+  let db: DatabaseInstance;
+
+  const row = () => db.db.select().from(servers).get();
+  const patch = (payload: Record<string, unknown>, role: 'admin' | 'setup' = 'admin') =>
+    app.inject({
+      method: 'PATCH',
+      url: `/api/v1/servers/${id}`,
+      headers: { authorization: `Bearer ${signSession(app, { role }).accessToken}` },
+      payload,
+    });
+
+  beforeAll(async () => {
+    db = initDatabase({ dbPath: ':memory:' });
+    app = buildApp({
+      config: loadEnv({
+        SESSION_SECRET: 'test-session-secret-at-least-32-chars-long!',
+        LOG_LEVEL: 'silent',
+      }),
+      db,
+      skipLifecycleReconcile: true,
+    });
+    await app.ready();
+    const now = new Date();
+    db.db
+      .insert(servers)
+      .values({
+        id,
+        name: 'Unattended',
+        status: 'running',
+        installPath: 'C:\\DayZServer',
+        profilePath: 'profiles',
+        missionPath: 'mpmissions/dayzOffline.chernarusplus',
+        autoRestartDueAt: new Date(1_000),
+        createdAt: now,
+        updatedAt: now,
+      })
+      .run();
+  });
+
+  afterAll(async () => {
+    await app.close();
+    db.close();
+  });
+
+  it('has both switches off on a server that never set them', () => {
+    expect(row()).toMatchObject({ autoRestart: false, startWithAegis: false });
+  });
+
+  it('saves both switches while the server runs and audits the edit', async () => {
+    const response = await patch({ autoRestart: true, startWithAegis: true });
+
+    expect(response.statusCode).toBe(200);
+    expect(response.json()).toMatchObject({ autoRestart: true, startWithAegis: true });
+    expect(app.auditLog.list({ page: 1, failedSignIns: 'true' }).entries[0]).toMatchObject({
+      action: 'serverEdit',
+      serverId: id,
+    });
+  });
+
+  it('drops a waiting restart when auto-restart is switched off', async () => {
+    await patch({ autoRestart: false });
+
+    expect(row()).toMatchObject({
+      autoRestart: false,
+      startWithAegis: true,
+      autoRestartDueAt: null,
+    });
+  });
+
+  it.each(['autoRestart', 'startWithAegis'])('rejects a non-boolean %s with 400', async field => {
+    expect((await patch({ [field]: 'yes' })).statusCode).toBe(400);
+  });
+
+  it('refuses a session that is not an admin', async () => {
+    expect((await patch({ autoRestart: true }, 'setup')).statusCode).toBe(403);
+    expect(row()?.autoRestart).toBe(false);
+  });
+});

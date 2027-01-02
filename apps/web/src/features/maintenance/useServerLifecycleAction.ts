@@ -55,7 +55,12 @@ export function useServerLifecycleAction<TVariables = void>({
       queryClient.setQueryData<ServerSummaryDto[]>(serverQueryKeys.list(), servers =>
         servers?.map(item =>
           item.id === detail.id
-            ? { ...item, status: detail.status, lastExit: detail.lastExit }
+            ? {
+                ...item,
+                status: detail.status,
+                lastExit: detail.lastExit,
+                autoStartProblem: detail.autoStartProblem,
+              }
             : item,
         ),
       );

@@ -81,6 +81,7 @@ describe('ServerLifecycleService delayed stop (DSM-00167)', () => {
       lastExit: null,
       pendingStop,
       restartRequested: false,
+      autoStartProblem: null,
     },
   ];
 
@@ -158,6 +159,7 @@ describe('ServerLifecycleService delayed stop (DSM-00167)', () => {
         lastExit: null,
         pendingStop: null,
         restartRequested: false,
+        autoStartProblem: null,
       });
     });
 

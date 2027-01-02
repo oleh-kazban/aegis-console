@@ -307,3 +307,33 @@ describe('ServerSelector', () => {
     expect(screen.queryByText('No server registered')).not.toBeInTheDocument();
   });
 });
+
+describe('ServerSelector automatic start problem (DSM-00418)', () => {
+  it('shows that Aegis gave up on the active server', () => {
+    const server: ServerSummaryDto = {
+      id: '44444444-4444-4444-4444-444444444444',
+      name: 'DayZ Deathmatch',
+      status: 'failed',
+      gamePort: 2602,
+      queryPort: 27019,
+      rconPort: 2313,
+      isDefault: false,
+      lastExit: null,
+      autoStartProblem: { reason: 'gave_up', at: '2026-12-20T10:00:00.000Z' },
+      createdAt: '2026-12-20T10:00:00.000Z',
+      updatedAt: '2026-12-20T10:00:00.000Z',
+    };
+    vi.mocked(useActiveServer).mockReturnValue({
+      servers: [server],
+      activeServer: server,
+      activeServerId: server.id,
+      setActiveServerId: vi.fn(),
+      isLoading: false,
+      error: null,
+    });
+
+    render(<ServerSelector onAddServer={vi.fn()} />);
+
+    expect(screen.getAllByText(/Gave up restarting/).length).toBeGreaterThan(0);
+  });
+});

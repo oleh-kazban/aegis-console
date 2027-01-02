@@ -24,6 +24,7 @@ export function toServerSummaryDto(s: Server) {
     rconPort: s.rconPort,
     isDefault: s.isDefault,
     lastExit: toServerLastExit(s),
+    autoStartProblem: s.autoStartProblem,
     createdAt: toIso(s.createdAt),
     updatedAt: toIso(s.updatedAt),
   });
@@ -57,6 +58,9 @@ export function toServerDetailDto(s: Server, warnings?: ServerWarningDto[]) {
     runtime: toServerRuntime(s),
     pendingStop: toServerPendingStop(s),
     restartRequested: s.restartRequested,
+    autoRestart: s.autoRestart,
+    startWithAegis: s.startWithAegis,
+    autoStartProblem: s.autoStartProblem,
     hostTimeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
     lastExit: toServerLastExit(s),
     createdAt: toIso(s.createdAt),

@@ -52,6 +52,8 @@ export const SERVER_EXIT_REASON = {
   STOPPED: 'stopped',
   /** Graceful stop: the process did not exit in time after #shutdown and was force-killed. */
   SHUTDOWN_TIMEOUT: 'shutdown_timeout',
+  /** The process of a running server ended cleanly, though Aegis did not ask (DSM-00421). */
+  STOPPED_OUTSIDE: 'stopped_outside',
 } as const;
 
 export const SERVER_EXIT_REASON_VALUES = [
@@ -61,6 +63,7 @@ export const SERVER_EXIT_REASON_VALUES = [
   SERVER_EXIT_REASON.FORCE_STOPPED,
   SERVER_EXIT_REASON.STOPPED,
   SERVER_EXIT_REASON.SHUTDOWN_TIMEOUT,
+  SERVER_EXIT_REASON.STOPPED_OUTSIDE,
 ] as const;
 
 export const serverExitReasonSchema = z.enum(SERVER_EXIT_REASON_VALUES);
@@ -128,6 +131,30 @@ export type StopServerRequestDto = z.input<typeof stopServerRequestSchema>;
 /** Body of `POST /servers/:id/restart` (DSM-00168): the stop part of the restart. */
 export const restartServerRequestSchema = stopServerRequestSchema;
 
+/** Why Aegis did not start a server by itself, or stopped restarting it (DSM-00417/00418). */
+export const SERVER_AUTO_START_REASON_VALUES = [
+  'gave_up',
+  'backup',
+  'restore',
+  'wipe',
+  'unfinished_file_change',
+  'steamcmd_task',
+  'config_edit',
+  'launch_not_ready',
+  'port_in_use',
+  'state_unknown',
+  'start_failed',
+  'other',
+] as const;
+export const serverAutoStartReasonSchema = z.enum(SERVER_AUTO_START_REASON_VALUES);
+export type ServerAutoStartReason = z.infer<typeof serverAutoStartReasonSchema>;
+
+export const serverAutoStartProblemSchema = z.object({
+  reason: serverAutoStartReasonSchema,
+  at: z.iso.datetime(),
+});
+export type ServerAutoStartProblemDto = z.infer<typeof serverAutoStartProblemSchema>;
+
 export const serverSummarySchema = z.object({
   id: z.uuid(),
   name: z.string().min(1).max(64),
@@ -139,6 +166,8 @@ export const serverSummarySchema = z.object({
   isDefault: z.boolean(),
   /** Why the process last ended (DSM-00164: shown in the shell after an unexpected exit). */
   lastExit: serverLastExitSchema.nullable(),
+  /** Kept until the server is next started. */
+  autoStartProblem: serverAutoStartProblemSchema.nullable().optional(),
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime(),
 });
@@ -229,6 +258,10 @@ export const serverDetailSchema = serverSummarySchema.extend({
   pendingStop: serverPendingStopSchema.nullable(),
   /** The server starts again once the current or pending stop completes (DSM-00168). */
   restartRequested: z.boolean(),
+  /** Start the server again after a crash (DSM-00418). */
+  autoRestart: z.boolean(),
+  /** Start the server every time Aegis starts (DSM-00417). */
+  startWithAegis: z.boolean(),
   /** IANA time zone of the computer running the Aegis server process (not the browser's). */
   hostTimeZone: z.string().min(1),
 });
@@ -263,6 +296,7 @@ export const serverStatusChangedEventSchema = z.object({
   /** Also broadcast when a delayed stop is scheduled or cancelled (DSM-00167). */
   pendingStop: serverPendingStopSchema.nullable(),
   restartRequested: z.boolean(),
+  autoStartProblem: serverAutoStartProblemSchema.nullable().optional(),
 });
 export type ServerStatusChangedEventDto = z.infer<typeof serverStatusChangedEventSchema>;
 
@@ -282,6 +316,14 @@ export const serverRestartFailedEventSchema = serverStopFailedEventSchema.extend
   phase: z.enum(SERVER_RESTART_PHASE_VALUES),
 });
 export type ServerRestartFailedEventDto = z.infer<typeof serverRestartFailedEventSchema>;
+
+/** SSE `server.autostart.failed`: an automatic start did not happen, or the limit was reached. */
+export const SERVER_AUTO_START_FAILED_EVENT = 'server.autostart.failed';
+export const serverAutoStartFailedEventSchema = z.object({
+  serverId: z.uuid(),
+  reason: serverAutoStartReasonSchema,
+});
+export type ServerAutoStartFailedEventDto = z.infer<typeof serverAutoStartFailedEventSchema>;
 
 /** `POST /servers/disk-query-port`: `steamQueryPort` of an installation not yet registered. */
 export const diskQueryPortRequestSchema = z.object({ installPath: safePathSchema });
@@ -342,6 +384,8 @@ export const updateServerSchema = z
     rconPassword: rconPasswordSchema.nullable().optional(),
     launchOptions: launchOptionsSchema.optional(),
     isDefault: z.boolean().optional(),
+    autoRestart: z.boolean().optional(),
+    startWithAegis: z.boolean().optional(),
   })
   .refine(
     data => {

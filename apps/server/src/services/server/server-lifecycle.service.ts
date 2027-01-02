@@ -14,6 +14,7 @@ import {
   SERVER_STATUS,
   SERVER_STATUS_CHANGED_EVENT,
   SERVER_STOP_FAILED_EVENT,
+  type ServerAutoStartProblemDto,
   type ServerExitReason,
   type ServerLastExitDto,
   type ServerPendingStopDto,
@@ -41,7 +42,7 @@ import {
 } from '@aegis/platform';
 import { BattlEyeRconClient, type RconCommandResult, type RconLoginResult } from '@aegis/rcon';
 
-import { createInitSequenceCheck } from '../logs/server-readiness';
+import { createInitSequenceCheck, hasCleanShutdown } from '../logs/server-readiness';
 import { queryA2sInfo } from '../query/a2s-info.client';
 
 import { battlEyeConfigService } from './battleye-config.service';
@@ -57,6 +58,8 @@ const READY_PROBE_TIMEOUT_MS = 1_500;
 
 /** Default liveness poll for tracked processes (catches exits of re-adopted processes). */
 export const DEFAULT_POLL_INTERVAL_MS = 5_000;
+/** The crash-loop window: older automatic restarts no longer count (DSM-00418). */
+export const AUTO_RESTART_WINDOW_MS = 600_000;
 /**
  * Default watchdog after RCON #shutdown before the process is force-killed (DSM-00163). Long on
  * purpose: DayZ saves its persistence while shutting down, and a kill mid-save rolls it back.
@@ -78,14 +81,15 @@ const ACTIVE: ServerStatus[] = [
   SERVER_STATUS.RUNNING,
   SERVER_STATUS.STOPPING,
 ];
-const STARTABLE: ServerStatus[] = [SERVER_STATUS.STOPPED, SERVER_STATUS.FAILED];
+
+export const STARTABLE: ServerStatus[] = [SERVER_STATUS.STOPPED, SERVER_STATUS.FAILED];
 
 export type LifecycleLogger = Pick<FastifyBaseLogger, 'info' | 'warn' | 'error'>;
 
 /** Whether the game server answers on its query port; any failure means "not yet". */
 export type ReadinessProbe = (queryPort: number) => Promise<boolean>;
 
-const a2sReadinessProbe: ReadinessProbe = port =>
+export const a2sReadinessProbe: ReadinessProbe = port =>
   queryA2sInfo({ host: '127.0.0.1', port, timeoutMs: READY_PROBE_TIMEOUT_MS }).then(
     () => true,
     () => false,
@@ -109,7 +113,12 @@ export interface ServerLifecycleOptions {
   ) => void;
   /** Optional hook run after a server reaches `stopped`; never awaited by a stop or restart. */
   onServerStopped?: (serverId: string) => Promise<void>;
+  /** A crash, or a failed automatic start, after it is stored (DSM-00418). */
+  onUnexpectedExit?: (serverId: string) => void;
 }
+
+/** Who asks for a start: an operator, a restart, or Aegis on its own. */
+export type StartOrigin = 'user' | 'restart' | 'auto-restart' | 'auto-boot';
 
 export interface GracefulStopOptions {
   /** 0 (default) stops now; otherwise players are warned and the stop runs later (DSM-00167). */
@@ -118,6 +127,13 @@ export interface GracefulStopOptions {
   message?: string;
   /** Daily restart schedule that asks for the countdown; absent for an operator's request. */
   scheduleId?: string;
+}
+
+export interface ReconcileResult {
+  /** Servers whose owed start reconciliation is completing. */
+  handled: Set<string>;
+  /** Servers whose tracked process could not be checked. */
+  unchecked: Set<string>;
 }
 
 export interface EditLockGuard {
@@ -274,8 +290,8 @@ export class ServerLifecycleService {
   private readonly executingStops = new Set<string>();
   private pollTimer: ReturnType<typeof setInterval> | null = null;
   private polling = false;
-  /** Starts between the spawn and the stored pid; `close` waits for them. */
-  private readonly pendingStarts = new Set<Promise<Server>>();
+  /** Starts between the spawn and the stored pid, and exits being applied; `close` waits. */
+  private readonly inFlight = new Set<Promise<unknown>>();
   private closing = false;
   private readonly readyPollMs: number;
   private readonly readinessProbe: ReadinessProbe;
@@ -346,7 +362,7 @@ export class ServerLifecycleService {
   }
 
   /** REQ-01: validates, marks `starting`, spawns the launch command and tracks the process. */
-  async start(serverId: string): Promise<Server> {
+  async start(serverId: string, origin: StartOrigin = 'user'): Promise<Server> {
     this.assertFilesFree?.(serverId);
     this.syncConfigBeforeStart(serverId);
     const { server, command } = this.sqlite
@@ -397,18 +413,35 @@ export class ServerLifecycleService {
           });
         }
         this.saveModFolders(mods, folders.mods);
-        this.transition(serverId, STARTABLE, { status: SERVER_STATUS.STARTING });
+        this.transition(serverId, STARTABLE, {
+          status: SERVER_STATUS.STARTING,
+          autoStarted: origin === 'auto-restart' || origin === 'auto-boot',
+          autoRestartDueAt: null,
+          autoStartProblem: null,
+          autoRestartTimes: this.restartTimesAfter(current, origin),
+        });
         return { server: current, command: launch };
       })
       .immediate();
 
-    const launch = this.launch(serverId, server, command);
-    this.pendingStarts.add(launch);
+    return this.track(this.launch(serverId, server, command));
+  }
+
+  private async track<T>(work: Promise<T>): Promise<T> {
+    this.inFlight.add(work);
     try {
-      return await launch;
+      return await work;
     } finally {
-      this.pendingStarts.delete(launch);
+      this.inFlight.delete(work);
     }
+  }
+
+  /** The automatic restarts that count toward the crash-loop limit once this start runs. */
+  private restartTimesAfter(server: Server, origin: StartOrigin): number[] {
+    if (origin === 'restart') return server.autoRestartTimes;
+    if (origin !== 'auto-restart') return [];
+    const now = this.clock();
+    return [...server.autoRestartTimes.filter(at => now - at < AUTO_RESTART_WINDOW_MS), now];
   }
 
   /** Spawns the process of a server marked `starting` and stores its identity. */
@@ -495,9 +528,14 @@ export class ServerLifecycleService {
    */
   async restart(serverId: string, options: GracefulStopOptions = {}): Promise<Server> {
     const delaySec = options.delaySec ?? 0;
-    return delaySec > 0
+    const server = await (delaySec > 0
       ? this.scheduleStop(serverId, delaySec, options, true)
-      : this.shutdownNow(serverId, true, options.scheduleId);
+      : this.shutdownNow(serverId, true, options.scheduleId));
+    // An operator's restart starts the crash-loop count over; a scheduled one does not.
+    if (!options.scheduleId) {
+      this.db.update(servers).set({ autoRestartTimes: [] }).where(eq(servers.id, serverId)).run();
+    }
+    return server;
   }
 
   /** DSM-00167: cancels a pending stop and tells players (best effort, not awaited). */
@@ -720,7 +758,7 @@ export class ServerLifecycleService {
         .set({ restartRequested: false, restartScheduleId: null })
         .where(eq(servers.id, serverId))
         .run();
-      await this.start(serverId);
+      await this.start(serverId, 'restart');
     } catch (error) {
       const errorCode = errorCodeOf(error, 'SERVER_START_FAILED');
       const message = error instanceof Error ? error.message : 'Unknown start error.';
@@ -925,29 +963,45 @@ export class ServerLifecycleService {
   }
 
   /** REQ-05: aligns stored state with the OS after DSM (re)starts; adopts surviving processes. */
-  async reconcile(): Promise<void> {
+  async reconcile(): Promise<ReconcileResult> {
+    const handled = new Set<string>();
+    const unchecked = new Set<string>();
     for (const server of this.db.select().from(servers).all()) {
-      const identity = identityOf(server);
-      if (!identity) {
-        // Aegis ended between the stop of a scheduled restart and its start.
-        if (server.status === SERVER_STATUS.STOPPED && server.restartRequested) {
-          this.db
-            .update(servers)
-            .set({ restartScheduleId: null })
-            .where(eq(servers.id, server.id))
-            .run();
-          void this.restartAfterStop(server.id);
-        } else if (ACTIVE.includes(server.status)) {
-          this.transition(server.id, [server.status], { status: SERVER_STATUS.STOPPED });
-        }
-        continue;
+      try {
+        await this.reconcileServer(server, handled);
+      } catch (error) {
+        unchecked.add(server.id);
+        this.options.logger?.error(
+          { serverId: server.id, err: error },
+          'Failed to reconcile a server process',
+        );
       }
+    }
+    return { handled, unchecked };
+  }
 
-      if (await this.isAliveSafe(server.id, identity)) {
-        this.readopt(server, identity);
-      } else {
-        this.recordOfflineExit(server);
+  private async reconcileServer(server: Server, handled: Set<string>): Promise<void> {
+    const identity = identityOf(server);
+    if (!identity) {
+      // Aegis ended between the stop of a scheduled restart and its start.
+      if (server.status === SERVER_STATUS.STOPPED && server.restartRequested) {
+        this.db
+          .update(servers)
+          .set({ restartScheduleId: null })
+          .where(eq(servers.id, server.id))
+          .run();
+        handled.add(server.id);
+        void this.restartAfterStop(server.id);
+      } else if (ACTIVE.includes(server.status)) {
+        this.transition(server.id, [server.status], { status: SERVER_STATUS.STOPPED });
       }
+      return;
+    }
+
+    if (await this.isAliveSafe(server.id, identity)) {
+      this.readopt(server, identity);
+    } else {
+      await this.recordOfflineExit(server, handled);
     }
   }
 
@@ -955,19 +1009,45 @@ export class ServerLifecycleService {
    * A tracked process ended while DSM was down: a stop that was in progress completed (and a
    * requested restart starts the server again, DSM-00168); anything else is an unexpected exit.
    */
-  private recordOfflineExit(server: Server): void {
+  private async recordOfflineExit(server: Server, handled: Set<string>): Promise<void> {
     const wasStopping = server.status === SERVER_STATUS.STOPPING;
+    const wasRunning = server.status === SERVER_STATUS.RUNNING;
+    const wasStarting = server.status === SERVER_STATUS.STARTING;
+    const clean = (wasRunning || wasStarting) && (await hasCleanShutdown(server));
+    const unexpectedReason =
+      wasRunning && clean
+        ? SERVER_EXIT_REASON.STOPPED_OUTSIDE
+        : SERVER_EXIT_REASON.EXITED_WHILE_OFFLINE;
     const exited = this.transition(server.id, [server.status], {
       status: wasStopping ? SERVER_STATUS.STOPPED : SERVER_STATUS.FAILED,
       ...CLEARED_RUNTIME,
-      ...this.lastExit(
-        wasStopping ? SERVER_EXIT_REASON.STOPPED : SERVER_EXIT_REASON.EXITED_WHILE_OFFLINE,
-      ),
+      ...this.lastExit(wasStopping ? SERVER_EXIT_REASON.STOPPED : unexpectedReason),
     });
-    if (exited && wasStopping && server.restartRequested) {
+    if (!exited) return;
+    if (wasStopping && server.restartRequested) {
+      handled.add(server.id);
       void this.restartAfterStop(server.id);
-    } else if (exited && wasStopping) {
+    } else if (wasStopping) {
       void this.runPostStopHook(server.id);
+    } else if (
+      !clean &&
+      !this.stopPending(server) &&
+      (wasRunning || (wasStarting && server.autoStarted))
+    ) {
+      this.reportUnexpectedExit(server.id);
+    }
+  }
+
+  /** A delayed stop, not a restart, was waiting: the operator wants the server down. */
+  private stopPending(server: Server): boolean {
+    return server.pendingStopAt !== null && !server.restartRequested;
+  }
+
+  private reportUnexpectedExit(serverId: string): void {
+    try {
+      this.options.onUnexpectedExit?.(serverId);
+    } catch (error) {
+      this.options.logger?.error({ serverId, err: error }, 'Crash handling failed');
     }
   }
 
@@ -1027,6 +1107,24 @@ export class ServerLifecycleService {
     this.closing = true;
   }
 
+  get isClosing(): boolean {
+    return this.closing;
+  }
+
+  /** Records on the server why Aegis will not start it by itself, and drops a waiting restart. */
+  setAutoStartProblem(serverId: string, problem: ServerAutoStartProblemDto): void {
+    this.db
+      .update(servers)
+      .set({
+        autoStartProblem: problem,
+        autoRestartDueAt: null,
+        updatedAt: new Date(this.clock()),
+      })
+      .where(eq(servers.id, serverId))
+      .run();
+    this.broadcastState(serverId);
+  }
+
   /**
    * Stops timers only; tracked game servers keep running (DSM-00160 D1) and pending stops stay
    * stored, to be resumed by the next `reconcile` (DSM-00167).
@@ -1035,7 +1133,7 @@ export class ServerLifecycleService {
     this.closing = true;
     // Without this, a stop during a start could leave a live DayZ with no stored pid. Nothing
     // is awaited when no start is in flight, so the timers then stop at once.
-    if (this.pendingStarts.size > 0) await Promise.allSettled(this.pendingStarts);
+    if (this.inFlight.size > 0) await Promise.allSettled(this.inFlight);
     for (const serverId of [...this.watched.keys()]) {
       this.unwatch(serverId);
     }
@@ -1206,7 +1304,15 @@ export class ServerLifecycleService {
   }
 
   /** REQ-02/03: applies an exit only while it still describes the tracked process (GUARD-03). */
-  private async handleExit(
+  private handleExit(
+    serverId: string,
+    identity: ProcessIdentity,
+    exit: ProcessExit | null,
+  ): Promise<void> {
+    return this.track(this.applyExit(serverId, identity, exit));
+  }
+
+  private async applyExit(
     serverId: string,
     identity: ProcessIdentity,
     exit: ProcessExit | null,
@@ -1216,10 +1322,23 @@ export class ServerLifecycleService {
     }
     this.unwatch(serverId);
 
-    const server = this.db.select().from(servers).where(eq(servers.id, serverId)).get();
-    const stored = server && identityOf(server);
-    if (!server || !stored || !sameIdentity(stored, identity)) {
+    const tracked = () => {
+      const row = this.db.select().from(servers).where(eq(servers.id, serverId)).get();
+      const stored = row && identityOf(row);
+      return stored && sameIdentity(stored, identity) ? row : undefined;
+    };
+    // The row as the exit found it: a stop that fails during the log read must not change it.
+    const server = tracked();
+    if (!server) {
       return;
+    }
+    let clean = false;
+    if (server.status === SERVER_STATUS.RUNNING) {
+      clean = await hasCleanShutdown(server);
+      // A force-stop or a new start during the read wins.
+      if (!tracked()) {
+        return;
+      }
     }
 
     const outcome: Record<ServerStatus, [ServerStatus, ServerExitReason]> = {
@@ -1229,7 +1348,9 @@ export class ServerLifecycleService {
       [SERVER_STATUS.STOPPED]: [SERVER_STATUS.STOPPED, SERVER_EXIT_REASON.STOPPED],
       [SERVER_STATUS.FAILED]: [SERVER_STATUS.FAILED, SERVER_EXIT_REASON.CRASHED],
     };
-    const [status, reason] = outcome[server.status];
+    const [status, reason] = clean
+      ? [SERVER_STATUS.FAILED, SERVER_EXIT_REASON.STOPPED_OUTSIDE]
+      : outcome[server.status];
     const exited = this.transition(serverId, [server.status], {
       status,
       ...CLEARED_RUNTIME,
@@ -1244,6 +1365,12 @@ export class ServerLifecycleService {
       void this.restartAfterStop(serverId);
     } else if (exited && status === SERVER_STATUS.STOPPED) {
       void this.runPostStopHook(serverId);
+    } else if (
+      exited &&
+      ((reason === SERVER_EXIT_REASON.CRASHED && !this.stopPending(server)) ||
+        (reason === SERVER_EXIT_REASON.START_FAILED && server.autoStarted))
+    ) {
+      this.reportUnexpectedExit(serverId);
     }
   }
 
@@ -1327,6 +1454,7 @@ export class ServerLifecycleService {
       lastExit: toServerLastExit(server),
       pendingStop: toServerPendingStop(server),
       restartRequested: server.restartRequested,
+      autoStartProblem: server.autoStartProblem,
     });
   }
 

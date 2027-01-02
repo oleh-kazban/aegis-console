@@ -2,12 +2,15 @@ import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { useQuery } from '@tanstack/react-query';
+import type { TFunction } from 'i18next';
 
 import {
   AUDIT_ACTIONS,
   AUDIT_PAGE_SIZE,
   type AuditAction,
   type AuditEntryDto,
+  SERVER_AUTO_START_REASON_VALUES,
+  type ServerAutoStartReason,
 } from '@aegis/api-contracts';
 import {
   Button,
@@ -47,6 +50,9 @@ const FAILURE_KEYS = new Map([
 const isKnownAction = (action: string): action is AuditAction =>
   (AUDIT_ACTIONS as readonly string[]).includes(action);
 
+const isAutoStartReason = (reason: string): reason is ServerAutoStartReason =>
+  (SERVER_AUTO_START_REASON_VALUES as readonly string[]).includes(reason);
+
 function renderOption(option: SelectOption) {
   return <span className="min-w-0 flex-1 wrap-anywhere">{option.label}</span>;
 }
@@ -59,6 +65,14 @@ function NoValue() {
       <span className="sr-only">{t('audit.none')}</span>
     </>
   );
+}
+
+/** A stored reason code in the operator's language; other text as it is. */
+function reasonText(action: string, reason: string, t: TFunction): string {
+  const failureKey = action === 'signInFailed' ? FAILURE_KEYS.get(reason) : undefined;
+  if (failureKey) return t(failureKey);
+  const automatic = action === 'serverAutoStartFailed' || action === 'serverAutoRestartGaveUp';
+  return automatic && isAutoStartReason(reason) ? t(`serverAutoStart.reason.${reason}`) : reason;
 }
 
 /** The lines under Target, in a fixed order, only for values the record holds. */
@@ -86,9 +100,7 @@ function useDetailLines(entry: AuditEntryDto, time: (iso: string) => string): st
     );
   }
   if (reason) {
-    const failureKey = entry.action === 'signInFailed' ? FAILURE_KEYS.get(reason) : undefined;
-    const text = failureKey ? t(failureKey) : reason;
-    details.push(t('audit.detail.reason', { reason: text }));
+    details.push(t('audit.detail.reason', { reason: reasonText(entry.action, reason, t) }));
   }
   if (entry.clientAddress) {
     details.push(t('audit.detail.address', { address: entry.clientAddress }));

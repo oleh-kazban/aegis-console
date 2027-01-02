@@ -34,6 +34,12 @@ const row: Server = {
   pendingStopAt: null,
   pendingStopRequestedAt: null,
   restartRequested: false,
+  autoRestart: false,
+  startWithAegis: false,
+  autoStarted: false,
+  autoRestartTimes: [],
+  autoRestartDueAt: null,
+  autoStartProblem: null,
   isDefault: true,
   createdAt: new Date('2026-11-01T12:00:00.000Z'),
   updatedAt: new Date('2026-11-02T15:30:00.000Z'),
@@ -52,6 +58,7 @@ describe('server mapper wire JSON (R-DATE-3)', () => {
         rconPort: 2310,
         isDefault: true,
         lastExit: null,
+        autoStartProblem: null,
         createdAt: '2026-11-01T12:00:00.000Z',
         updatedAt: '2026-11-02T15:30:00.000Z',
       }),
@@ -79,5 +86,22 @@ describe('server mapper host time zone', () => {
 
     spy.mockRestore();
     expect(dto.hostTimeZone).toBe('Pacific/Kiritimati');
+  });
+});
+
+describe('server mapper unattended running (DSM-00417/00418)', () => {
+  const problem = { reason: 'gave_up', at: '2026-11-02T15:30:00.000Z' } as const;
+  const switched = { ...row, autoRestart: true, startWithAegis: true, autoStartProblem: problem };
+
+  it('sends the switches and the problem with the detail', () => {
+    expect(toServerDetailDto(switched)).toMatchObject({
+      autoRestart: true,
+      startWithAegis: true,
+      autoStartProblem: problem,
+    });
+  });
+
+  it('sends the problem with the summary', () => {
+    expect(toServerSummaryDto(switched).autoStartProblem).toEqual(problem);
   });
 });

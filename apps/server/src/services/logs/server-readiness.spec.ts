@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { Server } from '@aegis/database';
 
-import { createInitSequenceCheck } from './server-readiness';
+import { createInitSequenceCheck, hasCleanShutdown } from './server-readiness';
 
 const STARTED_AT = new Date('2026-12-26T10:00:00Z');
 const HIVE_SCRIPT = 'void main()\n{\n\tHive ce = CreateHive();\n\tce.InitOffline();\n}\n';
@@ -221,5 +221,11 @@ describe('createInitSequenceCheck (DSM-00365)', () => {
     it('when the run has no recorded start time', async () => {
       expect(await check({ processStartedAt: null })()).toBe(true);
     });
+  });
+});
+
+describe('hasCleanShutdown without a run (DSM-00421)', () => {
+  it('is false for a server whose process start time is unknown', async () => {
+    expect(await hasCleanShutdown({ processStartedAt: null } as Server)).toBe(false);
   });
 });

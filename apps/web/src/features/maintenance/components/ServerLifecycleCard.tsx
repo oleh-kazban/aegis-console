@@ -31,7 +31,7 @@ export function ServerLifecycleCard({ server }: ServerLifecycleCardProps) {
   const { t } = useTranslation();
   const detail = useQuery(serverQueries.detail(server.id));
   const status = getServerStatusPresentation(server.status);
-  const exit = getServerExitPresentation(server.status, server.lastExit);
+  const exit = getServerExitPresentation(server.status, server.lastExit, server.autoStartProblem);
   const runtime = detail.data?.runtime ?? null;
   // A deliberate stop is not an alert, so it stays out of the shell selector, but the operator
   // still needs to see how and when the last run ended (DSM-00350).
@@ -50,6 +50,9 @@ export function ServerLifecycleCard({ server }: ServerLifecycleCardProps) {
             {!runtime && exit && <span title={exit.description}>{exit.label}</span>}
             {!runtime && !exit && t('maintenance.lifecycle.noProcess')}
           </span>
+          {!runtime && exit?.body && (
+            <span className="text-[var(--color-text-secondary)]">{exit.body}</span>
+          )}
           {!runtime && lastRun && (
             <span className="text-[var(--color-text-muted)]">
               {t('maintenance.lifecycle.lastRun', { description: lastRun.description })}
