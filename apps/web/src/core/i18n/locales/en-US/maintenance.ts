@@ -166,7 +166,7 @@ export const maintenanceEnUS = {
   logRetention: {
     title: 'Log rotation & archiving',
     subtitle:
-      'Archive old DayZ logs (.RPT, .ADM, script, crash) into daily .zip bundles and prune excess .mdmp crash dumps.',
+      'Archive old DayZ logs from profiles/ and the server install folder (.RPT, .ADM, script, crash, error, warning, info, server_console.log, filesystem.log) into daily .zip bundles and prune excess .mdmp crash dumps.',
     saveButton: 'Save policy',
     runNowButton: 'Run cleanup now',
     runningButton: 'Cleaning…',
@@ -179,19 +179,23 @@ export const maintenanceEnUS = {
     runNeedsSave: 'Save the policy before you run a cleanup.',
     confirmRunTitle: 'Run log cleanup now?',
     confirmRunDescription:
-      'Applies the saved policy. Expired logs, excess crash dumps and old archives are deleted permanently.',
+      'Applies the saved policy to profiles/ and the server install folder. Expired logs, excess crash dumps and old archives are deleted permanently. server_console.log is removed at any age once no server is using its folder.',
     confirmRun: 'Run cleanup',
     policyLoadError: 'The log retention policy could not be loaded.',
     runNothingToDo: 'No files matched the cleanup policy.',
     runPartialWarning: 'Completed with {{count}} warning(s). See the last run on the card.',
     storage: {
       totalLabel: 'Total log storage',
-      hotLabel: 'Active profiles/',
+      hotLabel: 'Active logs',
       archivesLabel: 'Zip archives',
       rpt: 'RPT',
       adm: 'ADM',
       script: 'Script',
       crash: 'Crash',
+      error: 'Error',
+      warning: 'Warning',
+      info: 'Info',
+      console: 'Console/engine',
       dump: 'Dumps (.mdmp)',
       files_one: '{{count}} file',
       files_other: '{{count}} files',
@@ -200,7 +204,7 @@ export const maintenanceEnUS = {
       enabledLabel: 'Enable automated cleanup',
       enabledHint: 'Automatically run this policy on server stop and/or daily sweeps.',
       hotDaysLabel: 'Keep uncompressed logs (days)',
-      hotDaysHint: 'Logs newer than this stay uncompressed in profiles/ for live viewing.',
+      hotDaysHint: 'Logs newer than this stay uncompressed. Does not apply to server_console.log.',
       archiveEnabledLabel: 'Compress old logs into daily .zip archives',
       archiveEnabledHint: 'Stored under Aegis data dir; turn off to delete expired logs directly.',
       archiveDaysLabel: 'Keep .zip archives (days)',
@@ -208,7 +212,8 @@ export const maintenanceEnUS = {
       maxArchiveMbLabel: 'Max archive storage (MB)',
       maxArchiveMbHint: 'Oldest archives are evicted first when exceeded. Blank = unlimited.',
       maxDumpsLabel: 'Keep latest crash dumps (.mdmp)',
-      maxDumpsHint: 'Binary dumps compress poorly and are pruned by count (0 = remove all).',
+      maxDumpsHint:
+        'Counted across profiles/ and the server install folder together. 0 = remove all.',
       runOnStopLabel: 'Run when server stops or restarts',
       dailySweepLabel: 'Daily background sweep',
     },
@@ -224,9 +229,9 @@ export const maintenanceEnUS = {
       eligibleSummary:
         '{{archiveCount}} logs to archive · {{deleteCount}} logs to delete · {{dumpCount}} dumps · {{archiveDeleteCount}} expired archives · est. {{size}} reclaimed',
       liveGuardNote_one:
-        '{{count}} active file protected while the server is running (newest per log family + 10 min window).',
+        '{{count}} file is protected while a server using these folders is running.',
       liveGuardNote_other:
-        '{{count}} active files protected while the server is running (newest per log family + 10 min window).',
+        '{{count}} files are protected while a server using these folders is running.',
       lastRun: 'Last run {{time}} ({{trigger}}): reclaimed {{size}}.',
       lastRunErrors_one: 'The last run had {{count}} error',
       lastRunErrors_other: 'The last run had {{count}} errors',
@@ -250,15 +255,23 @@ export const maintenanceEnUS = {
       delete: 'Delete',
       downloadErrorTitle: 'Download Failed',
       restoreErrorTitle: 'Restore Failed',
-      restoreSuccessTitle: 'Archive restored to profiles/',
+      restoreSuccessTitle: 'Archive restored',
+      restorePartialTitle: 'Archive partly restored',
+      restorePartial:
+        'Restored {{restored}}, already present {{skipped}}, failed {{failed}}. The archive was kept intact.',
+      folders: {
+        profiles: 'profiles/',
+        install: 'the server install folder',
+        both: 'profiles/ and the server install folder',
+      },
       restoreSuccessSummary:
-        'Restored {{restored}} log file(s) ({{size}}) into profiles/ for inspection in /logs. The archive was kept intact.',
+        'Restored {{restored}} log file(s) ({{size}}) into {{folders}}. The archive was kept intact.',
       restoreSuccessWithSkipped:
-        'Restored {{restored}} log file(s) ({{size}}); skipped {{skipped}} already present in profiles/.',
-      restoreAllSkipped: 'All files from this archive are already present in profiles/.',
-      confirmRestoreTitle: 'Restore "{{fileName}}" into profiles/?',
+        'Restored {{restored}} log file(s) ({{size}}) into {{folders}}; skipped {{skipped}} already present.',
+      restoreAllSkipped: 'All files from this archive are already present.',
+      confirmRestoreTitle: 'Restore "{{fileName}}"?',
       confirmRestoreDescription:
-        'Unpacks the archived DayZ logs back into profiles/ so you can inspect them in /logs (e.g. for raid or vehicle investigations). Existing files will not be overwritten, and the .zip archive stays intact.',
+        'Unpacks each log back into the folder it came from: profiles/ or the server install folder. Existing files are not overwritten, and the .zip archive stays intact. /logs does not show every restored file; open the others on disk or download the archive.',
       confirmRestore: 'Restore logs',
       deleteErrorTitle: 'Archive Not Deleted',
       deleteSuccessTitle: 'Archive deleted',

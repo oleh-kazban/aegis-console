@@ -2,14 +2,12 @@ import { useTranslation } from 'react-i18next';
 
 import { Archive, HardDrive } from 'lucide-react';
 
-import type { LogStorageCategory, ServerLogStorageDto } from '@aegis/api-contracts';
+import { LOG_STORAGE_CATEGORY_VALUES, type ServerLogStorageDto } from '@aegis/api-contracts';
 import { formatFileSize } from '@aegis/ui';
 
 export interface LogRetentionStorageSummaryProps {
   storage: ServerLogStorageDto;
 }
-
-const CATEGORIES: readonly LogStorageCategory[] = ['rpt', 'adm', 'script', 'crash', 'dump'];
 
 export function LogRetentionStorageSummary({ storage }: LogRetentionStorageSummaryProps) {
   const { t } = useTranslation();
@@ -54,7 +52,7 @@ export function LogRetentionStorageSummary({ storage }: LogRetentionStorageSumma
       </div>
 
       <div className="mt-3 flex flex-wrap gap-2 border-t border-[var(--color-border)] pt-3">
-        {CATEGORIES.map(category => {
+        {LOG_STORAGE_CATEGORY_VALUES.map(category => {
           const bucket = storage.categories[category];
           return (
             <span

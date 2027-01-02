@@ -14,11 +14,13 @@ import {
   ESTIMATED_ZIP_SAVINGS_RATIO,
   planLogCleanup,
   resolveServerArchiveDir,
+  scanLogFolders,
   scanServerLogArchives,
   scanServerLogFiles,
 } from './server-log-inventory';
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
+const IDLE = { profiles: 'idle', install: 'idle' } as const;
 
 describe('server-log-inventory (DSM-00383)', () => {
   const tempDirs: string[] = [];
@@ -90,7 +92,7 @@ describe('server-log-inventory (DSM-00383)', () => {
       writeFileSync(path.join(archiveDir, 'notes.txt'), 'ignored');
 
       const storage = await buildServerLogStorage(
-        profilesDir,
+        { profilesDir, installDir: null },
         archiveDir,
         new Date('2026-12-17T00:00:00.000Z'),
       );
@@ -100,6 +102,10 @@ describe('server-log-inventory (DSM-00383)', () => {
         adm: { fileCount: 1, totalBytes: 50 },
         script: { fileCount: 1, totalBytes: 25 },
         crash: { fileCount: 1, totalBytes: 10 },
+        error: { fileCount: 0, totalBytes: 0 },
+        warning: { fileCount: 0, totalBytes: 0 },
+        info: { fileCount: 0, totalBytes: 0 },
+        console: { fileCount: 0, totalBytes: 0 },
         dump: { fileCount: 1, totalBytes: 500 },
       });
       expect(storage.hot).toEqual({ fileCount: 5, totalBytes: 685 });
@@ -136,7 +142,10 @@ describe('server-log-inventory (DSM-00383)', () => {
     });
 
     it('returns empty results gracefully when profilesDir or archiveDir does not exist', async () => {
-      const storage = await buildServerLogStorage(null, path.join(os.tmpdir(), 'does-not-exist-x'));
+      const storage = await buildServerLogStorage(
+        { profilesDir: null, installDir: null },
+        path.join(os.tmpdir(), 'does-not-exist-x'),
+      );
       expect(storage.hot).toEqual({ fileCount: 0, totalBytes: 0 });
       expect(storage.archives).toEqual({ fileCount: 0, totalBytes: 0 });
       expect(storage.totalBytes).toBe(0);
@@ -213,7 +222,7 @@ describe('server-log-inventory (DSM-00383)', () => {
         logs,
         archives,
         policy: basePolicy,
-        serverStopped: true,
+        activity: IDLE,
         now,
       });
 
@@ -240,7 +249,7 @@ describe('server-log-inventory (DSM-00383)', () => {
         logs,
         archives: [],
         policy: { ...basePolicy, archiveEnabled: false },
-        serverStopped: true,
+        activity: IDLE,
         now,
       });
 
@@ -263,7 +272,7 @@ describe('server-log-inventory (DSM-00383)', () => {
         logs,
         archives: [],
         policy: { ...basePolicy, maxCrashDumps: 0 },
-        serverStopped: false,
+        activity: { profiles: new Date(now.getTime()), install: 'idle' },
         now,
       });
 
@@ -271,5 +280,214 @@ describe('server-log-inventory (DSM-00383)', () => {
       expect(plan.dumpsToDelete).toEqual([]);
       expect(plan.preview.skippedActiveFiles).toBe(2);
     });
+  });
+});
+
+describe('log types and folders (DSM-00441)', () => {
+  const now = new Date('2026-12-17T12:00:00.000Z');
+  const ago = (ms: number) => new Date(now.getTime() - ms);
+  const policy: UpdateLogRetentionPolicyDto = {
+    ...LOG_RETENTION_DEFAULTS,
+    hotRetentionDays: 7,
+    archiveEnabled: true,
+    archiveRetentionDays: 30,
+    maxArchiveBytes: null,
+    maxCrashDumps: 5,
+  };
+  const roots: string[] = [];
+
+  afterEach(() => {
+    for (const dir of roots.splice(0)) {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  function makeFolders() {
+    const installDir = mkdtempSync(path.join(os.tmpdir(), 'dsm-log-types-'));
+    roots.push(installDir);
+    const profilesDir = path.join(installDir, 'profiles');
+    mkdirSync(profilesDir);
+    return { installDir, profilesDir };
+  }
+
+  function log(
+    name: string,
+    ageMs: number,
+    extra: Partial<DiscoveredLogFile> = {},
+  ): DiscoveredLogFile {
+    const category = classifyProfileLogFile(name);
+    if (!category) {
+      throw new Error(`not a log name: ${name}`);
+    }
+    return { category, name, path: name, size: 10, modifiedAt: ago(ageMs), ...extra };
+  }
+
+  const plan = (
+    logs: DiscoveredLogFile[],
+    activity: Parameters<typeof planLogCleanup>[0]['activity'],
+    rules: Partial<UpdateLogRetentionPolicyDto> = {},
+  ) => planLogCleanup({ logs, archives: [], policy: { ...policy, ...rules }, activity, now });
+  const names = (files: DiscoveredLogFile[]) => files.map(f => f.name).sort();
+
+  it.each([
+    ['error_2026-12-29_16-57-01.log', 'error'],
+    ['warning_2026-12-29_16-57-01.log', 'warning'],
+    ['INFO_2026-12-29.LOG', 'info'],
+    ['server_console.log', 'console'],
+    ['filesystem.log', 'console'],
+    ['ErrorMessage_DayZServer_x64_2026-12-29.mdmp', 'dump'],
+    ['FROZEN_DayZServer_x64_2026-12-29.mdmp', 'dump'],
+  ])('classifies %s as %s', (name, category) => {
+    expect(classifyProfileLogFile(name)).toBe(category);
+  });
+
+  it.each([
+    'information.log',
+    'error.log',
+    'error.txt',
+    'ban.txt',
+    'serverDZ.cfg',
+    'server_console.log.bak',
+    'my_filesystem.log',
+    'warning_2026-12-29.txt',
+    'install/error_2026-12-29.log',
+  ])('does not treat %s as a log', name => {
+    expect(classifyProfileLogFile(name)).toBeNull();
+  });
+
+  it('counts the top level of both folders, and nothing in subfolders or behind links', async () => {
+    const { installDir, profilesDir } = makeFolders();
+    const outside = makeFolders().installDir;
+    writeFileSync(path.join(outside, 'error_2026-12-01.log'), 'outside');
+    for (const dir of [installDir, profilesDir]) {
+      writeFileSync(path.join(dir, 'error_2026-12-01.log'), 'aa');
+      writeFileSync(path.join(dir, 'warning_2026-12-01.log'), 'bbb');
+      writeFileSync(path.join(dir, 'info_2026-12-01.log'), 'c');
+      writeFileSync(path.join(dir, 'filesystem.log'), 'dddd');
+      writeFileSync(path.join(dir, 'information.log'), 'no');
+      mkdirSync(path.join(dir, 'logs'));
+      writeFileSync(path.join(dir, 'logs', 'error_2026-12-02.log'), 'nested');
+      symlinkSync(outside, path.join(dir, 'script_linked.log'), 'junction');
+    }
+    writeFileSync(path.join(installDir, 'server_console.log'), 'eeeee');
+
+    const storage = await buildServerLogStorage(
+      { profilesDir, installDir },
+      path.join(installDir, 'no-archives'),
+    );
+
+    expect(storage.categories.error).toEqual({ fileCount: 2, totalBytes: 4 });
+    expect(storage.categories.warning).toEqual({ fileCount: 2, totalBytes: 6 });
+    expect(storage.categories.info).toEqual({ fileCount: 2, totalBytes: 2 });
+    expect(storage.categories.console).toEqual({ fileCount: 3, totalBytes: 13 });
+    expect(storage.categories.script).toEqual({ fileCount: 0, totalBytes: 0 });
+    expect(storage.hot).toEqual({ fileCount: 9, totalBytes: 25 });
+  });
+
+  it('marks install-folder files and orders both folders newest first', async () => {
+    const { installDir, profilesDir } = makeFolders();
+    const write = (dir: string, name: string, mtime: Date) => {
+      writeFileSync(path.join(dir, name), 'x');
+      utimesSync(path.join(dir, name), mtime, mtime);
+    };
+    write(profilesDir, 'a.mdmp', ago(3000));
+    write(installDir, 'b.mdmp', ago(2000));
+    write(profilesDir, 'c.mdmp', ago(1000));
+
+    const files = await scanLogFolders({ profilesDir, installDir });
+
+    expect(files.map(f => [f.name, f.inInstall])).toEqual([
+      ['c.mdmp', undefined],
+      ['b.mdmp', true],
+      ['a.mdmp', undefined],
+    ]);
+  });
+
+  it.each([
+    ['archives', {}, 1, 0],
+    ['deletes', { archiveEnabled: false }, 0, 1],
+  ])('%s a just-written server_console.log of an idle folder', (_l, rules, archived, deleted) => {
+    const result = plan([log('server_console.log', 0)], IDLE, rules);
+
+    expect(result.preview.logsToArchiveCount).toBe(archived);
+    expect(result.preview.logsToDeleteCount).toBe(deleted);
+  });
+
+  it('keeps a fresh filesystem.log: only server_console.log ignores age', () => {
+    const result = plan([log('filesystem.log', MS_PER_DAY)], IDLE);
+
+    expect(result.logsToArchive).toEqual([]);
+    expect(result.logsToDelete).toEqual([]);
+  });
+
+  it('leaves server_console.log alone while its folder is busy', () => {
+    const result = plan([log('server_console.log', 20 * MS_PER_DAY)], {
+      profiles: ago(MS_PER_DAY),
+      install: 'idle',
+    });
+
+    expect(result.logsToArchive).toEqual([]);
+    expect(result.preview.skippedActiveFiles).toBe(1);
+  });
+
+  it('cleans only what predates the writer start in a busy folder, keeping the newest per family', () => {
+    const since = ago(10 * MS_PER_DAY);
+    const logs = [
+      log('error_2026-12-08.log', 9 * MS_PER_DAY),
+      log('error_2026-12-05.log', 10 * MS_PER_DAY),
+      log('error_2026-12-01.log', 16 * MS_PER_DAY),
+      log('warning_2026-12-01.log', 16 * MS_PER_DAY),
+      log('filesystem.log', 12 * MS_PER_DAY),
+      log('server_console.log', 11 * MS_PER_DAY),
+      log('since_start.mdmp', 9 * MS_PER_DAY),
+      log('before_start.mdmp', 11 * MS_PER_DAY),
+    ];
+
+    const result = plan(logs, { profiles: since, install: 'idle' }, { maxCrashDumps: 0 });
+
+    expect(names(result.logsToArchive)).toEqual(['error_2026-12-01.log']);
+    expect(names(result.dumpsToDelete)).toEqual(['before_start.mdmp']);
+    expect(result.preview.skippedActiveFiles).toBe(6);
+    expect(result.preview.serverStopped).toBe(false);
+  });
+
+  it('keeps the newest file of a family in each folder separately', () => {
+    const logs = [
+      log('error_2026-12-02.log', 15 * MS_PER_DAY),
+      log('error_2026-12-01.log', 16 * MS_PER_DAY, { inInstall: true }),
+    ];
+
+    const result = plan(logs, { profiles: ago(0), install: ago(0) });
+
+    expect(result.logsToArchive).toEqual([]);
+  });
+
+  it('removes nothing from a folder whose writer start time is unknown, but cleans the other', () => {
+    const logs = [
+      log('error_2026-12-02.log', 15 * MS_PER_DAY, { inInstall: true }),
+      log('error_2026-12-01.log', 16 * MS_PER_DAY, { inInstall: true }),
+      log('old.mdmp', 16 * MS_PER_DAY, { inInstall: true }),
+      log('warning_2026-12-01.log', 16 * MS_PER_DAY),
+    ];
+
+    const result = plan(logs, { profiles: 'idle', install: null }, { maxCrashDumps: 0 });
+
+    expect(names(result.logsToArchive)).toEqual(['warning_2026-12-01.log']);
+    expect(result.dumpsToDelete).toEqual([]);
+    expect(result.preview.skippedActiveFiles).toBe(3);
+  });
+
+  it('keeps the newest maxCrashDumps across both folders together', () => {
+    const logs = [
+      log('p1.mdmp', 1000),
+      log('i1.mdmp', 2000, { inInstall: true }),
+      log('p2.mdmp', 3000),
+      log('i2.mdmp', 4000, { inInstall: true }),
+    ];
+
+    const result = plan(logs, IDLE, { maxCrashDumps: 2 });
+
+    expect(names(result.dumpsToDelete)).toEqual(['i2.mdmp', 'p2.mdmp']);
+    expect(result.logsToArchive).toEqual([]);
   });
 });

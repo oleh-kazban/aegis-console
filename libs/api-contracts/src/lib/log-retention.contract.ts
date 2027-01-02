@@ -1,7 +1,17 @@
 import { z } from 'zod';
 
-/** Log storage categories tracked inside `<server.profilesPath>` (DSM-00381). */
-export const LOG_STORAGE_CATEGORY_VALUES = ['rpt', 'adm', 'script', 'crash', 'dump'] as const;
+/** Log storage categories of the profiles and server install folders (DSM-00381, DSM-00441). */
+export const LOG_STORAGE_CATEGORY_VALUES = [
+  'rpt',
+  'adm',
+  'script',
+  'crash',
+  'error',
+  'warning',
+  'info',
+  'console',
+  'dump',
+] as const;
 export const logStorageCategorySchema = z.enum(LOG_STORAGE_CATEGORY_VALUES);
 export type LogStorageCategory = z.infer<typeof logStorageCategorySchema>;
 
@@ -97,6 +107,10 @@ export const serverLogStorageSchema = z.object({
     adm: logStorageBucketSchema,
     script: logStorageBucketSchema,
     crash: logStorageBucketSchema,
+    error: logStorageBucketSchema,
+    warning: logStorageBucketSchema,
+    info: logStorageBucketSchema,
+    console: logStorageBucketSchema,
     dump: logStorageBucketSchema,
   }),
   hot: logStorageBucketSchema,
@@ -152,5 +166,9 @@ export const restoreLogArchiveResponseSchema = z.object({
   restoredFiles: z.number().int().nonnegative(),
   skippedExisting: z.number().int().nonnegative(),
   restoredBytes: z.number().int().nonnegative(),
+  /** Folders that received at least one file. */
+  restoredFolders: z.array(z.enum(['profiles', 'install'])),
+  /** Entries that could not be restored. */
+  errors: z.array(z.string()),
 });
 export type RestoreLogArchiveResponseDto = z.infer<typeof restoreLogArchiveResponseSchema>;

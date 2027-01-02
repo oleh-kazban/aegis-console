@@ -329,8 +329,6 @@ describe('server log retention routes (DSM-00383)', () => {
   it.each([
     ['GET', 'logs/storage'],
     ['POST', 'logs/cleanup/preview'],
-    ['POST', 'logs/cleanup'],
-    ['POST', 'logs/archives/logs-2026-12-09.zip/restore'],
   ] as const)('refuses a profiles path outside the install: %s %s', async (method, route) => {
     db.db.update(servers).set({ profilePath: '../outside' }).where(eq(servers.id, SERVER_ID)).run();
     const res = await app.inject({
@@ -340,6 +338,115 @@ describe('server log retention routes (DSM-00383)', () => {
     });
     expect(res.statusCode).toBeGreaterThanOrEqual(400);
     expect(res.statusCode).toBeLessThan(500);
+  });
+
+  /** Points the profile path at a real folder outside the install. */
+  function useOutsideProfiles(): string {
+    const outside = path.join(dataDir, 'outside');
+    fs.mkdirSync(outside);
+    db.db
+      .update(servers)
+      .set({ profilePath: path.relative(installDir, outside) })
+      .where(eq(servers.id, SERVER_ID))
+      .run();
+    return outside;
+  }
+
+  function writeOldFile(filePath: string, content = 'x'): void {
+    fs.writeFileSync(filePath, content);
+    const mtime = new Date(Date.now() - 20 * MS_PER_DAY);
+    fs.utimesSync(filePath, mtime, mtime);
+  }
+
+  const post = (route: string) =>
+    app.inject({
+      method: 'POST',
+      url: `/api/v1/servers/${SERVER_ID}/${route}`,
+      headers: { authorization: `Bearer ${token}` },
+    });
+
+  it('runs on the install folder with an invalid profiles path, answering 200 with errors', async () => {
+    const outside = useOutsideProfiles();
+    writeOldFile(path.join(outside, 'keep.RPT'));
+    writeOldFile(path.join(installDir, 'server_console.log'), 'passwordAdmin=hunter2');
+
+    const res = await post('logs/cleanup');
+
+    expect(res.statusCode).toBe(200);
+    const summary = logCleanupSummarySchema.parse(res.json());
+    expect(summary.archivedFiles).toBe(1);
+    expect(summary.errors).toHaveLength(1);
+    expect(fs.readdirSync(outside)).toEqual(['keep.RPT']);
+    expect(res.body).not.toContain('hunter2');
+  });
+
+  it('answers 200 to a restore with an invalid profiles path, failing its entries', async () => {
+    const outside = useOutsideProfiles();
+    writeArchive(
+      'logs-2026-12-09.zip',
+      zipSync({
+        'a.ADM': new TextEncoder().encode('x'),
+        'install/b.ADM': new TextEncoder().encode('y'),
+      }),
+    );
+
+    const res = await post('logs/archives/logs-2026-12-09.zip/restore');
+
+    expect(res.statusCode).toBe(200);
+    const body = restoreLogArchiveResponseSchema.parse(res.json());
+    expect(body.restoredFolders).toEqual(['install']);
+    expect(body.errors).toHaveLength(1);
+    expect(fs.readdirSync(outside)).toEqual([]);
+    expect(fs.existsSync(path.join(installDir, 'b.ADM'))).toBe(true);
+    expect(fs.existsSync(path.join(installDir, 'profiles', 'a.ADM'))).toBe(false);
+  });
+
+  it('counts and previews both folders, also for a second server on the same install', async () => {
+    const otherId = '88888888-8888-4888-a888-888888888888';
+    const [row] = db.db.select().from(servers).all();
+    db.db
+      .insert(servers)
+      .values({ ...row, id: otherId, name: 'Neighbour', profilePath: 'neighbour' })
+      .run();
+    writeOldFile(path.join(installDir, 'error_2026-12-01.log'), 'abc');
+    writeProfileFile('warning_2026-12-01.log', 'de', 20);
+
+    const storage = async (id: string) => {
+      const res = await app.inject({
+        method: 'GET',
+        url: `/api/v1/servers/${id}/logs/storage`,
+        headers: { authorization: `Bearer ${token}` },
+      });
+      return serverLogStorageSchema.parse(res.json());
+    };
+    const preview = logCleanupPreviewSchema.parse((await post('logs/cleanup/preview')).json());
+
+    expect((await storage(SERVER_ID)).hot).toEqual({ fileCount: 2, totalBytes: 5 });
+    expect((await storage(otherId)).hot).toEqual({ fileCount: 1, totalBytes: 3 });
+    expect(preview).toMatchObject({ logsToArchiveCount: 2, serverStopped: true });
+  });
+
+  it('previews install files as protected while a neighbour on the install runs', async () => {
+    const [row] = db.db.select().from(servers).all();
+    db.db
+      .insert(servers)
+      .values({
+        ...row,
+        id: '88888888-8888-4888-a888-888888888888',
+        name: 'Neighbour',
+        profilePath: 'neighbour',
+        status: 'running',
+      })
+      .run();
+    writeOldFile(path.join(installDir, 'server_console.log'));
+
+    const preview = logCleanupPreviewSchema.parse((await post('logs/cleanup/preview')).json());
+
+    expect(preview).toMatchObject({
+      serverStopped: false,
+      logsToArchiveCount: 0,
+      skippedActiveFiles: 1,
+    });
   });
 
   it('rejects an invalid retention update with 400 and keeps the saved policy', async () => {
