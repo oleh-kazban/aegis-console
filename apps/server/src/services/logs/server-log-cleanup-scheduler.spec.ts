@@ -96,6 +96,8 @@ describe('ServerLogCleanupScheduler (DSM-00386)', () => {
   it('runs daily sweep once per 24h cadence and protects active logs on running servers', async () => {
     const { db, serverId, profilesDir, archivesRoot, now } = setupServer('running');
     try {
+      // Without a known start time a busy folder keeps everything.
+      db.db.update(servers).set({ processStartedAt: now }).run();
       let currentMs = now.getTime();
       writeOldLog(profilesDir, 'newest-still-open.RPT', now, 9);
       writeOldLog(profilesDir, 'older-closed.RPT', now, 10);
@@ -232,6 +234,27 @@ describe('ServerLogCleanupScheduler (DSM-00386)', () => {
         db.db.update(servers).set({ profilePath: '../outside' }).run();
         await trigger(scheduler, serverId);
         expect(getLogRetentionPolicy(db.db, serverId).lastRunSummary?.errors).toHaveLength(1);
+      } finally {
+        db.close();
+      }
+    },
+  );
+
+  it.each(triggers)(
+    'cleans the install folder when profiles/ does not exist at %s',
+    async (_label, trigger) => {
+      const { db, serverId, installDir, profilesDir, now, scheduler } = setupScheduler();
+      try {
+        rmSync(profilesDir, { recursive: true });
+        writeOldLog(installDir, 'error_2026-12-01.log', now, 10);
+
+        await trigger(scheduler, serverId);
+
+        expect(readdirSync(installDir)).toEqual([]);
+        expect(getLogRetentionPolicy(db.db, serverId).lastRunSummary).toMatchObject({
+          archivedFiles: 1,
+          errors: [],
+        });
       } finally {
         db.close();
       }

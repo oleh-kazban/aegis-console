@@ -15,6 +15,7 @@ import {
 import { isPathContainedWithin, safeRealpath } from '../server/server-path-safety';
 
 import { isPlainLogFileName, LOG_KIND_CONFIG } from './server-log';
+import type { FolderActivity } from './server-log-folders';
 
 export const CRASH_DUMP_PATTERN = /\.mdmp$/i;
 export const ACTIVE_LOG_SAFETY_WINDOW_MS = 10 * 60 * 1000;
@@ -23,6 +24,15 @@ export const ESTIMATED_ZIP_SAVINGS_RATIO = 0.9;
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
 const ARCHIVE_DATE_PATTERN = /^logs-(\d{4}-\d{2}-\d{2})(?:-\d+)?\.zip$/;
 const TEXT_LOG_KINDS: readonly ServerLogKind[] = ['rpt', 'adm', 'script', 'crash'];
+// Cleanup-only types, kept out of `LOG_KIND_CONFIG` so the `/logs` viewer does not change.
+const CLEANUP_ONLY_PATTERNS = [
+  ['error', /^error_\d{4}-\d{2}-\d{2}.*\.log$/i],
+  ['warning', /^warning_\d{4}-\d{2}-\d{2}.*\.log$/i],
+  ['info', /^info_\d{4}-\d{2}-\d{2}.*\.log$/i],
+  ['console', /^(?:server_console|filesystem)\.log$/i],
+] as const;
+/** Appended across runs, so it never ages out: cleaned at any age once its folder is idle. */
+const APPENDED_LOG_NAME = 'server_console.log';
 
 export interface DiscoveredLogFile {
   category: LogStorageCategory;
@@ -30,6 +40,21 @@ export interface DiscoveredLogFile {
   path: string;
   size: number;
   modifiedAt: Date;
+  /** Set for files of the install folder; the rest belong to the profiles folder. */
+  inInstall?: true;
+}
+
+export interface LogFolderPaths {
+  profilesDir: string | null;
+  installDir: string | null;
+}
+
+/** Archive entry prefix that marks an install-folder file. */
+export const INSTALL_ENTRY_PREFIX = 'install/';
+
+/** Name inside a day archive: the prefix records the origin folder. */
+export function archiveEntryName(file: Pick<DiscoveredLogFile, 'name' | 'inInstall'>): string {
+  return file.inInstall ? `${INSTALL_ENTRY_PREFIX}${file.name}` : file.name;
 }
 
 export interface DiscoveredArchiveFile extends Omit<LogArchiveItemDto, 'fileCount'> {
@@ -45,11 +70,16 @@ export interface LogCleanupPlan {
   preview: LogCleanupPreviewDto;
 }
 
-/** Classifies a flat filename inside `profiles/` into a DayZ log category, or `null` if unrelated. */
+/** Classifies a flat filename of a log folder into a DayZ log category, or `null` if unrelated. */
 export function classifyProfileLogFile(name: string): LogStorageCategory | null {
   for (const kind of TEXT_LOG_KINDS) {
     if (isPlainLogFileName(name, LOG_KIND_CONFIG[kind].pattern)) {
       return kind;
+    }
+  }
+  for (const [category, pattern] of CLEANUP_ONLY_PATTERNS) {
+    if (isPlainLogFileName(name, pattern)) {
+      return category;
     }
   }
   if (isPlainLogFileName(name, CRASH_DUMP_PATTERN)) {
@@ -72,26 +102,50 @@ export function resolveServerArchiveDir(logArchivesRoot: string, serverId: strin
   return path.join(logArchivesRoot, serverId);
 }
 
+/** Size and time of a regular file, or `null` for a link, another type or a failed `lstat`. */
+async function statLogEntry(
+  filePath: string,
+  name: string,
+  onError?: (message: string) => void,
+): Promise<Pick<DiscoveredLogFile, 'size' | 'modifiedAt'> | null> {
+  try {
+    const info = await lstat(filePath);
+    return !info.isSymbolicLink() && info.isFile()
+      ? { size: info.size, modifiedAt: info.mtime }
+      : null;
+  } catch (err) {
+    // A file that disappeared between readdir and lstat is not an error.
+    if ((err as NodeJS.ErrnoException).code !== 'ENOENT') {
+      onError?.(`Failed to read '${name}': ${(err as Error).message}`);
+    }
+    return null;
+  }
+}
+
 /**
- * Scans the flat `<server.profilesPath>` root for DayZ logs and crash dumps, newest first.
- * Rejects symlinks/junctions and enforces resolved-path containment inside `profilesDir`.
+ * Scans the top level of one log folder for DayZ logs and crash dumps, newest first.
+ * Rejects symlinks/junctions and enforces resolved-path containment inside `logDir`.
  */
 export async function scanServerLogFiles(
-  profilesDir: string | null,
+  logDir: string | null,
   platform: NodeJS.Platform = process.platform,
+  onError?: (message: string) => void,
 ): Promise<DiscoveredLogFile[]> {
-  if (!profilesDir) {
+  if (!logDir) {
     return [];
   }
-  const profilesReal = safeRealpath(profilesDir);
-  if (!profilesReal) {
+  const dirReal = safeRealpath(logDir);
+  if (!dirReal) {
     return [];
   }
 
   let entries;
   try {
-    entries = await readdir(profilesReal, { withFileTypes: true });
-  } catch {
+    entries = await readdir(dirReal, { withFileTypes: true });
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code !== 'ENOENT') {
+      onError?.(`Failed to read a log folder: ${(err as Error).message}`);
+    }
     return [];
   }
 
@@ -104,31 +158,36 @@ export async function scanServerLogFiles(
     if (!category) {
       continue;
     }
-    const candidatePath = path.join(profilesReal, entry.name);
-    if (!isPathContainedWithin(candidatePath, profilesReal, platform)) {
+    const candidatePath = path.join(dirReal, entry.name);
+    if (!isPathContainedWithin(candidatePath, dirReal, platform)) {
       continue;
     }
-    try {
-      const info = await lstat(candidatePath);
-      if (info.isSymbolicLink() || !info.isFile()) {
-        continue;
-      }
-      files.push({
-        category,
-        name: entry.name,
-        path: candidatePath,
-        size: info.size,
-        modifiedAt: info.mtime,
-      });
-    } catch {
-      // File disappeared or became unreadable between readdir and lstat.
+    const info = await statLogEntry(candidatePath, entry.name, onError);
+    if (info) {
+      files.push({ category, name: entry.name, path: candidatePath, ...info });
     }
   }
 
-  files.sort(
-    (a, b) => b.modifiedAt.getTime() - a.modifiedAt.getTime() || (b.name > a.name ? 1 : -1),
+  return files.sort(newestFirst);
+}
+
+function newestFirst(a: DiscoveredLogFile, b: DiscoveredLogFile): number {
+  return b.modifiedAt.getTime() - a.modifiedAt.getTime() || (b.name > a.name ? 1 : -1);
+}
+
+/** Both log folders as one newest-first list (the dump limit counts them together). */
+export async function scanLogFolders(
+  { profilesDir, installDir }: LogFolderPaths,
+  platform: NodeJS.Platform = process.platform,
+  onError?: (message: string) => void,
+): Promise<DiscoveredLogFile[]> {
+  const [profiles, install] = await Promise.all([
+    scanServerLogFiles(profilesDir, platform, onError),
+    scanServerLogFiles(installDir, platform, onError),
+  ]);
+  return [...profiles, ...install.map(file => ({ ...file, inInstall: true as const }))].sort(
+    newestFirst,
   );
-  return files;
 }
 
 /**
@@ -196,13 +255,13 @@ function emptyBucket(): LogStorageBucketDto {
 }
 
 export async function buildServerLogStorage(
-  profilesDir: string | null,
+  folders: LogFolderPaths,
   archiveDir: string,
   now = new Date(),
   platform: NodeJS.Platform = process.platform,
 ): Promise<ServerLogStorageDto> {
   const [logs, archives] = await Promise.all([
-    scanServerLogFiles(profilesDir, platform),
+    scanLogFolders(folders, platform),
     scanServerLogArchives(archiveDir, platform),
   ]);
 
@@ -211,6 +270,10 @@ export async function buildServerLogStorage(
     adm: emptyBucket(),
     script: emptyBucket(),
     crash: emptyBucket(),
+    error: emptyBucket(),
+    warning: emptyBucket(),
+    info: emptyBucket(),
+    console: emptyBucket(),
     dump: emptyBucket(),
   };
 
@@ -261,34 +324,50 @@ function isPastArchiveRetention(
   );
 }
 
-// Unless stopped, keep each family's newest log and recent files (open handles: inodes, EBUSY).
-function liveFileGuard(
-  logs: readonly DiscoveredLogFile[],
-  serverStopped: boolean,
-  nowMs: number,
-): (file: DiscoveredLogFile) => boolean {
-  if (serverStopped) {
-    return () => false;
-  }
-  const newestText = new Map<LogStorageCategory, string>();
-  for (const file of logs) {
-    if (file.category !== 'dump' && !newestText.has(file.category)) {
-      newestText.set(file.category, file.name);
-    }
-  }
-  return file =>
-    file.modifiedAt.getTime() >= nowMs - ACTIVE_LOG_SAFETY_WINDOW_MS ||
-    newestText.get(file.category) === file.name;
+type LogFolderActivities = Readonly<Record<'profiles' | 'install', FolderActivity>>;
+
+// One newest log is kept per folder and family; `console` files are each their own family.
+function familyKey(file: DiscoveredLogFile): string {
+  const family = file.category === 'console' ? file.name.toLowerCase() : file.category;
+  return `${file.inInstall ? 'install' : 'profiles'}:${family}`;
 }
 
-function planProfileFiles(
+// In a busy folder keep what was written since the earliest running writer started, each
+// family's newest log and recent files (open handles: inodes, EBUSY).
+function liveFileGuard(
+  logs: readonly DiscoveredLogFile[],
+  activity: LogFolderActivities,
+  nowMs: number,
+): (file: DiscoveredLogFile) => boolean {
+  const newestText = new Map<string, string>();
+  for (const file of logs) {
+    if (file.category !== 'dump' && !newestText.has(familyKey(file))) {
+      newestText.set(familyKey(file), file.name);
+    }
+  }
+  return file => {
+    const since = file.inInstall ? activity.install : activity.profiles;
+    if (since === 'idle') {
+      return false;
+    }
+    // An unknown start time protects everything.
+    return (
+      since === null ||
+      file.modifiedAt >= since ||
+      file.modifiedAt.getTime() >= nowMs - ACTIVE_LOG_SAFETY_WINDOW_MS ||
+      newestText.get(familyKey(file)) === file.name
+    );
+  };
+}
+
+function planLogFiles(
   logs: readonly DiscoveredLogFile[],
   rules: LogRetentionRules,
-  serverStopped: boolean,
+  activity: LogFolderActivities,
   nowMs: number,
 ) {
   const hotCutoffMs = nowMs - rules.hotRetentionDays * MS_PER_DAY;
-  const isProtected = liveFileGuard(logs, serverStopped, nowMs);
+  const isProtected = liveFileGuard(logs, activity, nowMs);
   const logsToArchive: DiscoveredLogFile[] = [];
   const logsToDelete: DiscoveredLogFile[] = [];
   const dumpsToDelete: DiscoveredLogFile[] = [];
@@ -301,7 +380,7 @@ function planProfileFiles(
       seenDumps += 1;
       return seenDumps > rules.maxCrashDumps ? dumpsToDelete : null;
     }
-    if (file.modifiedAt.getTime() >= hotCutoffMs) {
+    if (file.modifiedAt.getTime() >= hotCutoffMs && file.name.toLowerCase() !== APPENDED_LOG_NAME) {
       return null;
     }
     const date = file.modifiedAt.toISOString().slice(0, 10);
@@ -356,14 +435,14 @@ export function planLogCleanup(params: {
   logs: readonly DiscoveredLogFile[];
   archives: readonly DiscoveredArchiveFile[];
   policy: UpdateLogRetentionPolicyDto;
-  serverStopped: boolean;
+  activity: LogFolderActivities;
   now?: Date;
 }): LogCleanupPlan {
   const nowMs = (params.now ?? new Date()).getTime();
-  const { logsToArchive, logsToDelete, dumpsToDelete, skippedActiveFiles } = planProfileFiles(
+  const { logsToArchive, logsToDelete, dumpsToDelete, skippedActiveFiles } = planLogFiles(
     params.logs,
     params.policy,
-    params.serverStopped,
+    params.activity,
     nowMs,
   );
   const archivesToDelete = planArchiveEviction(params.archives, params.policy, nowMs);
@@ -384,7 +463,7 @@ export function planLogCleanup(params: {
     dumpsToDelete,
     archivesToDelete,
     preview: {
-      serverStopped: params.serverStopped,
+      serverStopped: params.activity.profiles === 'idle' && params.activity.install === 'idle',
       logsToArchiveCount: logsToArchive.length,
       logsToArchiveBytes,
       logsToDeleteCount: logsToDelete.length,

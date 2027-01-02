@@ -25,13 +25,43 @@ function restoreDescription(t: TFunction, result: RestoreLogArchiveResponseDto):
   if (result.restoredFiles === 0) {
     return t('maintenance.logRetention.archives.restoreAllSkipped');
   }
-  const counts = { restored: result.restoredFiles, size: formatFileSize(result.restoredBytes) };
+  const [first, second] = result.restoredFolders;
+  const folder = second ? 'both' : (first ?? 'profiles');
+  const counts = {
+    restored: result.restoredFiles,
+    size: formatFileSize(result.restoredBytes),
+    folders: t(`maintenance.logRetention.archives.folders.${folder}`),
+  };
   return result.skippedExisting > 0
     ? t('maintenance.logRetention.archives.restoreSuccessWithSkipped', {
         ...counts,
         skipped: result.skippedExisting,
       })
     : t('maintenance.logRetention.archives.restoreSuccessSummary', counts);
+}
+
+function showRestoreResult(t: TFunction, result: RestoreLogArchiveResponseDto): void {
+  const failed = result.errors.length;
+  if (failed === 0) {
+    showToast({
+      type: 'success',
+      title: t('maintenance.logRetention.archives.restoreSuccessTitle'),
+      description: restoreDescription(t, result),
+    });
+    return;
+  }
+  const nothingRestored = result.restoredFiles === 0 && result.skippedExisting === 0;
+  showToast({
+    type: nothingRestored ? 'danger' : 'warning',
+    title: nothingRestored
+      ? t('maintenance.logRetention.archives.restoreErrorTitle')
+      : t('maintenance.logRetention.archives.restorePartialTitle'),
+    description: t('maintenance.logRetention.archives.restorePartial', {
+      restored: result.restoredFiles,
+      skipped: result.skippedExisting,
+      failed,
+    }),
+  });
 }
 
 export function LogArchivesPanel({ serverId, archives }: LogArchivesPanelProps) {
@@ -56,11 +86,7 @@ export function LogArchivesPanel({ serverId, archives }: LogArchivesPanelProps) 
         });
       }
 
-      showToast({
-        type: 'success',
-        title: t('maintenance.logRetention.archives.restoreSuccessTitle'),
-        description: restoreDescription(t, result),
-      });
+      showRestoreResult(t, result);
     },
     onError: err => {
       notifyApiError(err, t('maintenance.logRetention.archives.restoreErrorTitle'));

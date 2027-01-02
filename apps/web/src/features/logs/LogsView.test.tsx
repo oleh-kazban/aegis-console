@@ -159,7 +159,17 @@ describe('LogsView (DSM-00117)', () => {
   const storage = (hot: number, archives: number) => {
     const empty = { fileCount: 0, totalBytes: 0 };
     return {
-      categories: { rpt: empty, adm: empty, script: empty, crash: empty, dump: empty },
+      categories: {
+        rpt: empty,
+        adm: empty,
+        script: empty,
+        crash: empty,
+        error: empty,
+        warning: empty,
+        info: empty,
+        console: empty,
+        dump: empty,
+      },
       hot: { fileCount: hot, totalBytes: 1024 },
       archives: { fileCount: archives, totalBytes: 1024 },
       totalBytes: 2048,

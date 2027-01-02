@@ -5,9 +5,11 @@ import {
   LOG_ARCHIVE_FILE_PATTERN,
   LOG_MAX_ARCHIVE_MIN_BYTES,
   LOG_RETENTION_DEFAULTS,
+  LOG_STORAGE_CATEGORY_VALUES,
   logArchiveItemSchema,
   logCleanupPreviewSchema,
   logRetentionPolicySchema,
+  restoreLogArchiveResponseSchema,
   serverLogArchivesResponseSchema,
   serverLogStorageSchema,
   updateLogRetentionPolicySchema,
@@ -75,6 +77,10 @@ describe('log-retention contracts (DSM-00382)', () => {
         adm: { fileCount: 8, totalBytes: 20_000 },
         script: { fileCount: 10, totalBytes: 10_000 },
         crash: { fileCount: 1, totalBytes: 5_000 },
+        error: { fileCount: 0, totalBytes: 0 },
+        warning: { fileCount: 0, totalBytes: 0 },
+        info: { fileCount: 0, totalBytes: 0 },
+        console: { fileCount: 0, totalBytes: 0 },
         dump: { fileCount: 2, totalBytes: 200_000_000 },
       },
       hot: { fileCount: 31, totalBytes: 200_085_000 },
@@ -98,6 +104,46 @@ describe('log-retention contracts (DSM-00382)', () => {
       skippedActiveFiles: 0,
     });
     expect(preview.estimatedReclaimableBytes).toBe(100_036_000);
+  });
+
+  it('requires every category bucket of both folders (DSM-00441)', () => {
+    const bucket = { fileCount: 0, totalBytes: 0 };
+    const categories = Object.fromEntries(LOG_STORAGE_CATEGORY_VALUES.map(c => [c, bucket]));
+
+    expect(LOG_STORAGE_CATEGORY_VALUES).toEqual([
+      'rpt',
+      'adm',
+      'script',
+      'crash',
+      'error',
+      'warning',
+      'info',
+      'console',
+      'dump',
+    ]);
+    for (const category of ['error', 'warning', 'info', 'console']) {
+      const rest = Object.fromEntries(
+        Object.entries(categories).filter(([key]) => key !== category),
+      );
+      expect(serverLogStorageSchema.shape.categories.safeParse(rest).success).toBe(false);
+    }
+  });
+
+  it('requires the restored folders and errors of a restore, and no other folder name', () => {
+    const result = {
+      fileName: 'logs-2026-12-16.zip',
+      restoredFiles: 1,
+      skippedExisting: 0,
+      restoredBytes: 1,
+      restoredFolders: ['profiles', 'install'],
+      errors: ['x'],
+    };
+    const parses = (value: object) => restoreLogArchiveResponseSchema.safeParse(value).success;
+
+    expect(parses(result)).toBe(true);
+    expect(parses({ ...result, restoredFolders: ['mpmissions'] })).toBe(false);
+    expect(parses({ ...result, restoredFolders: undefined })).toBe(false);
+    expect(parses({ ...result, errors: undefined })).toBe(false);
   });
 
   it('enforces strict plain archive filenames and rejects path traversal', () => {

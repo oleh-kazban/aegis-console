@@ -4,6 +4,23 @@ This document records all completed product backlog items and operational featur
 
 ---
 
+## [DSM-00441] Log cleanup misses error, warning and info logs
+
+- **Type**: `Bug`
+- **Priority**: `P1 (High)`
+- **Status**: `DONE`
+- **Dependencies**: `None`
+
+### Summary
+
+Log rotation and archiving covers every DayZ log type, in both the profiles folder and the server install folder: `.RPT`, `.ADM`, `script`, `crash`, `error`, `warning`, `info`, `server_console.log`, `filesystem.log` and `.mdmp` dumps (`ErrorMessage_*` and `FROZEN_*` are dumps). The same rules apply as today, and the storage totals count them. A file a running server still writes is never touched. One exception to the age rule: `server_console.log` is appended across runs, so it is archived or removed at any age once no server is using its folder. A crashed server counts as stopped. Restore puts each file back into the folder it came from.
+
+### Delivered Capabilities
+
+Retention, inventory totals, archive restore, texts, tests.
+
+---
+
 ## [DSM-00440] Steam sign-in returns a raw 500 when SteamCMD cannot be started
 
 - **Type**: `Bug`

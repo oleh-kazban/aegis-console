@@ -11,6 +11,9 @@ import {
 } from '@aegis/api-contracts';
 import { UiMessagesProvider } from '@aegis/ui';
 
+import { maintenanceEnUS } from '../../../core/i18n/locales/en-US/maintenance';
+import { maintenanceUkUA } from '../../../core/i18n/locales/uk-UA/maintenance';
+
 import { LogRetentionCard } from './LogRetentionCard';
 
 const toast = vi.hoisted(() => Object.assign(vi.fn(), { error: vi.fn() }));
@@ -50,6 +53,7 @@ function renderCard() {
 
 describe('LogRetentionCard (DSM-00387)', () => {
   beforeEach(() => {
+    toast.mockClear();
     vi.spyOn(apiClient.servers, 'getLogRetention').mockResolvedValue(BASE_POLICY);
     vi.spyOn(apiClient.servers, 'getLogStorage').mockResolvedValue({
       categories: {
@@ -57,6 +61,10 @@ describe('LogRetentionCard (DSM-00387)', () => {
         adm: { fileCount: 2, totalBytes: 10_000 },
         script: { fileCount: 1, totalBytes: 5_000 },
         crash: { fileCount: 0, totalBytes: 0 },
+        error: { fileCount: 3, totalBytes: 100 },
+        warning: { fileCount: 2, totalBytes: 200 },
+        info: { fileCount: 1, totalBytes: 300 },
+        console: { fileCount: 2, totalBytes: 400 },
         dump: { fileCount: 1, totalBytes: 50_000_000 },
       },
       hot: { fileCount: 8, totalBytes: 50_035_000 },
@@ -145,6 +153,8 @@ describe('LogRetentionCard (DSM-00387)', () => {
       restoredFiles: 2,
       skippedExisting: 0,
       restoredBytes: 50_000,
+      restoredFolders: ['profiles'],
+      errors: [],
     });
 
     renderCard();
@@ -442,7 +452,9 @@ describe('LogRetentionCard (DSM-00387)', () => {
     renderCard();
 
     expect(await screen.findByText(/no files are currently eligible/i)).toBeInTheDocument();
-    expect(screen.getByText(/2 active files protected/i)).toBeInTheDocument();
+    expect(
+      screen.getByText(/2 files are protected while a server using these folders is running/),
+    ).toBeInTheDocument();
   });
 
   it('does not restore or delete when the confirmation is cancelled', async () => {
@@ -478,6 +490,8 @@ describe('LogRetentionCard (DSM-00387)', () => {
         restoredFiles: restored,
         skippedExisting: skipped,
         restoredBytes: 10,
+        restoredFolders: restored ? ['profiles'] : [],
+        errors: [],
       });
       renderCard();
       await openArchives(user);
@@ -492,6 +506,161 @@ describe('LogRetentionCard (DSM-00387)', () => {
       );
     },
   );
+
+  it.each(['Error', 'Warning', 'Info', 'Console/engine'])(
+    'shows a %s chip with count and size',
+    async label => {
+      renderCard();
+
+      expect((await screen.findByText(label)).parentElement).toHaveTextContent(/[1-3] · \d+ B/);
+    },
+  );
+
+  it('orders the chips from RPT to dumps', async () => {
+    renderCard();
+    const chips = (await screen.findByText('Console/engine')).parentElement?.parentElement;
+
+    expect(chips).toHaveTextContent(
+      /RPT.*ADM.*Script.*Crash.*Error.*Warning.*Info.*Console\/engine.*Dumps/,
+    );
+  });
+
+  it('keeps all nine chips at zero when neither folder holds a log', async () => {
+    const empty = { fileCount: 0, totalBytes: 0 };
+    vi.spyOn(apiClient.servers, 'getLogStorage').mockResolvedValue({
+      categories: {
+        rpt: empty,
+        adm: empty,
+        script: empty,
+        crash: empty,
+        error: empty,
+        warning: empty,
+        info: empty,
+        console: empty,
+        dump: empty,
+      },
+      hot: empty,
+      archives: empty,
+      totalBytes: 0,
+      scannedAt: '2026-12-17T00:00:00.000Z',
+    });
+    renderCard();
+
+    const chips = (await screen.findByText('Console/engine')).parentElement?.parentElement;
+
+    expect(chips?.children).toHaveLength(9);
+    for (const chip of chips?.children ?? []) {
+      expect(chip).toHaveTextContent('0 · 0 B');
+    }
+  });
+
+  it('names both folders and the new log types, not only profiles/', async () => {
+    renderCard();
+
+    expect(
+      await screen.findByText(
+        /from profiles\/ and the server install folder \(.*error, warning, info, server_console\.log, filesystem\.log\)/,
+      ),
+    ).toBeInTheDocument();
+    expect(await screen.findByText('Active logs')).toBeInTheDocument();
+    expect(screen.queryByText(/active profiles/i)).not.toBeInTheDocument();
+    expect(screen.getByText(/does not apply to server_console\.log/i)).toBeInTheDocument();
+    expect(
+      screen.getByText(/counted across profiles\/ and the server install/i),
+    ).toBeInTheDocument();
+  });
+
+  it('says in the run confirmation that server_console.log ignores age', async () => {
+    const user = userEvent.setup();
+    renderCard();
+
+    await user.click(await findButton(/run cleanup now/i));
+
+    expect(
+      await screen.findByText(/server_console\.log is removed at any age/),
+    ).toBeInTheDocument();
+  });
+
+  it('says protected files belong to any server using the folders', async () => {
+    const preview = await apiClient.servers.previewLogCleanup(SERVER_ID);
+    vi.spyOn(apiClient.servers, 'previewLogCleanup').mockResolvedValue({
+      ...preview,
+      serverStopped: false,
+      skippedActiveFiles: 2,
+    });
+    renderCard();
+
+    expect(
+      await screen.findByText(/while a server using these folders is running/),
+    ).toBeInTheDocument();
+  });
+
+  async function restoreWith(
+    result: Partial<Awaited<ReturnType<typeof apiClient.servers.restoreLogArchive>>>,
+  ) {
+    const user = userEvent.setup();
+    vi.spyOn(apiClient.servers, 'restoreLogArchive').mockResolvedValue({
+      fileName: 'logs-2026-12-10.zip',
+      restoredFiles: 0,
+      skippedExisting: 0,
+      restoredBytes: 0,
+      restoredFolders: [],
+      errors: [],
+      ...result,
+    });
+    renderCard();
+    await openArchives(user);
+    await user.click(button(/^restore$/i));
+    expect(
+      await screen.findByText(
+        /back into the folder it came from: profiles\/ or the server install/,
+      ),
+    ).toBeInTheDocument();
+    await user.click(button(/restore logs/i));
+    await waitFor(() => expect(toast).toHaveBeenCalledTimes(1));
+  }
+
+  it.each([
+    [['profiles'], /into profiles\/\./],
+    [['install'], /into the server install folder\./],
+    [['install', 'profiles'], /into profiles\/ and the server install folder\./],
+  ] as const)('names the folders restored to: %j', async (folders, text) => {
+    await restoreWith({ restoredFiles: 2, restoredFolders: [...folders] });
+
+    expect(toast).toHaveBeenCalledWith(
+      expect.objectContaining({ type: 'success', description: expect.stringMatching(text) }),
+    );
+    expect(toast).not.toHaveBeenCalledWith(
+      expect.objectContaining({ description: expect.stringContaining('/logs') }),
+    );
+  });
+
+  it.each([
+    [1, 0, 'Restored 1, already present 0, failed 2.'],
+    [0, 3, 'Restored 0, already present 3, failed 2.'],
+  ])(
+    'warns about a partly failed restore (%i restored, %i present)',
+    async (restored, skipped, counts) => {
+      await restoreWith({
+        restoredFiles: restored,
+        skippedExisting: skipped,
+        errors: ['a', 'b'],
+      });
+
+      expect(toast).toHaveBeenCalledWith({
+        type: 'warning',
+        title: 'Archive partly restored',
+        description: expect.stringContaining(counts),
+      });
+    },
+  );
+
+  it('raises a red toast when nothing was restored because of errors', async () => {
+    await restoreWith({ errors: ['a'] });
+
+    expect(toast).toHaveBeenCalledWith(expect.objectContaining({ type: 'danger' }));
+    expect(screen.queryByText(/^Restore "/)).not.toBeInTheDocument();
+  });
 
   it.each([
     ['restoreLogArchive', /^restore$/i, /restore logs/i],
@@ -650,5 +819,21 @@ describe('LogRetentionCard (DSM-00387)', () => {
       expect(scroll).toHaveBeenCalledTimes(1);
       expect(toggle()).not.toHaveFocus();
     });
+  });
+});
+
+describe('log retention texts (DSM-00441)', () => {
+  // Plural forms differ per language, so the suffix is not part of the key.
+  const keys = (node: object, prefix = ''): string[] =>
+    Object.entries(node).flatMap(([key, value]) =>
+      typeof value === 'object'
+        ? keys(value, `${prefix}${key}.`)
+        : [`${prefix}${key.replace(/_(one|few|many|other)$/, '')}`],
+    );
+
+  it('has the same keys in uk-UA as in en-US', () => {
+    expect(new Set(keys(maintenanceUkUA.logRetention))).toEqual(
+      new Set(keys(maintenanceEnUS.logRetention)),
+    );
   });
 });
