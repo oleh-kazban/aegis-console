@@ -203,3 +203,30 @@ describe('MaintenanceView', () => {
     expect(navigate).toHaveBeenCalledWith({ to: '/settings/server' });
   });
 });
+
+describe('MaintenanceView unattended running (DSM-00417/00418)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(apiClient.servers.getLaunchCommand).mockReturnValue(new Promise(() => undefined));
+    vi.mocked(apiClient.restartSchedules.list).mockResolvedValue(listResponse());
+  });
+
+  it('shows the card and why a server was not started', async () => {
+    const failed = serverSummary({
+      status: 'failed',
+      autoStartProblem: { reason: 'port_in_use', at: AT },
+    });
+    vi.mocked(apiClient.servers.get).mockResolvedValue(serverDetail({ ...failed }));
+    activeServer({ servers: [failed], activeServer: failed, activeServerId: ID });
+
+    renderView();
+
+    expect(
+      screen.getByText('Not started automatically: the query port already answers'),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/Check the host before you start it/)).toBeInTheDocument();
+    expect(
+      await screen.findByRole('switch', { name: /^Restart after a crash/ }),
+    ).toBeInTheDocument();
+  });
+});

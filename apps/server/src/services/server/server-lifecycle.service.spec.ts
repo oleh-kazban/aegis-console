@@ -111,6 +111,7 @@ describe('ServerLifecycleService', () => {
         lastExit: null,
         pendingStop: null,
         restartRequested: false,
+        autoStartProblem: null,
       });
       expect(service.watchedCount).toBe(1);
 

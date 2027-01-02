@@ -28,6 +28,8 @@ describe('Servers Endpoint', () => {
     playerWarningMinutes: [30, 20, 15, 10, 5, 4, 3, 2],
     rconPassword: null,
     hostTimeZone: 'UTC',
+    autoRestart: false,
+    startWithAegis: false,
   };
 
   it('lists servers and parses response', async () => {

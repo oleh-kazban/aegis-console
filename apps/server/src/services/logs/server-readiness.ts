@@ -16,6 +16,8 @@ const NEWLINE = 0x0a;
 const OPEN_FLAGS = constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK;
 // Anchored after the timestamp, so chat or player names quoting the text do not count.
 const INIT_FINISHED = /^ *[\d:.]+ +\[CE\]\[Hive\] :: Init sequence finished\./m;
+// The last line DayZ writes when it shuts down cleanly. Seen on Windows only (DSM-00421).
+const CLEAN_SHUTDOWN = /(?:^|\n) *[\d:.]+ +--- Termination successfully completed ---\s*$/;
 // The command line in the RPT header tells apart servers that share a profiles folder.
 const HEADER_PORT = /^==.*?[\s"]-port=(\d+)/m;
 
@@ -72,6 +74,32 @@ async function findRunRpt(dir: string, since: Date, gamePort: number): Promise<s
     }
   }
   return null;
+}
+
+/**
+ * DSM-00421: whether this run's RPT ends with DayZ's clean shutdown line. Call it with the row of
+ * the run, before its process columns are cleared. Anything unreadable counts as not clean.
+ */
+export async function hasCleanShutdown(server: Server): Promise<boolean> {
+  const since = server.processStartedAt;
+  if (!since) return false;
+  try {
+    const dir = resolveProfileDirectory(server);
+    const file = dir ? await findRunRpt(dir, since, server.gamePort) : null;
+    if (!file) return false;
+    const handle = await open(file, OPEN_FLAGS);
+    try {
+      const info = await handle.stat();
+      if (!info.isFile()) return false;
+      const buffer = Buffer.alloc(Math.min(info.size, CHUNK_BYTES));
+      const { bytesRead } = await handle.read(buffer, 0, buffer.length, info.size - buffer.length);
+      return CLEAN_SHUTDOWN.test(buffer.toString('utf8', 0, bytesRead));
+    } finally {
+      await handle.close();
+    }
+  } catch {
+    return false;
+  }
 }
 
 /**

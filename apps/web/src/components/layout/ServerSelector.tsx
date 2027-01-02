@@ -62,7 +62,11 @@ export function ServerSelector({ onAddServer }: ServerSelectorProps) {
   const activeBadge = activeServer ? getServerStatusPresentation(activeServer.status) : null;
   // Live via the shared SSE subscription (DSM-00173), which updates the server list cache.
   const activeExit = activeServer
-    ? getServerExitPresentation(activeServer.status, activeServer.lastExit)
+    ? getServerExitPresentation(
+        activeServer.status,
+        activeServer.lastExit,
+        activeServer.autoStartProblem,
+      )
     : null;
 
   return (

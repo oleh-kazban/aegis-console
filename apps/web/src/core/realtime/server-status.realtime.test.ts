@@ -45,6 +45,8 @@ const detail = (status: ServerDetailDto['status']): ServerDetailDto => ({
   pendingStop: null,
   restartRequested: false,
   hostTimeZone: 'UTC',
+  autoRestart: false,
+  startWithAegis: false,
   lastExit: null,
 });
 
@@ -201,5 +203,31 @@ describe('applyServerStatusChanged', () => {
     const before = queryClient.getQueryData(serverQueryKeys.list());
     applyServerStatusChanged(queryClient, payload);
     expect(queryClient.getQueryData(serverQueryKeys.list())).toBe(before);
+  });
+});
+
+describe('applyServerStatusChanged automatic start problem (DSM-00418)', () => {
+  it('copies the problem into the list and the detail', () => {
+    const id = '22222222-2222-4222-8222-222222222222';
+    const problem = { reason: 'gave_up', at: '2026-12-20T10:00:00.000Z' };
+    const client = new QueryClient();
+    client.setQueryData(serverQueryKeys.list(), [{ id }]);
+    client.setQueryData(serverQueryKeys.detail(id), { id });
+
+    applyServerStatusChanged(client, {
+      serverId: id,
+      status: 'failed',
+      lastExit: null,
+      pendingStop: null,
+      restartRequested: false,
+      autoStartProblem: problem,
+    });
+
+    expect(client.getQueryData(serverQueryKeys.list())).toMatchObject([
+      { autoStartProblem: problem },
+    ]);
+    expect(client.getQueryData(serverQueryKeys.detail(id))).toMatchObject({
+      autoStartProblem: problem,
+    });
   });
 });

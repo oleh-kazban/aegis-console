@@ -176,6 +176,14 @@ export const shellEnUS = {
     openServerSettings: 'Open Server settings',
   },
   serverEvents: {
+    autoRestartGaveUp: {
+      title: '"{{name}}": automatic restarts stopped',
+      titleNoName: 'Automatic restarts stopped',
+    },
+    autoStartFailed: {
+      title: '"{{name}}": automatic start did not happen',
+      titleNoName: 'Automatic start did not happen',
+    },
     restartStartFailed: {
       title: 'The server stopped but did not start again',
       description: '{{message}} Check the launch settings, then start it from the Start tile.',

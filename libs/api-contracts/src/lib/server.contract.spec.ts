@@ -317,6 +317,8 @@ describe('Server Contracts (@aegis/api-contracts)', () => {
       playerWarningMinutes: [30, 20, 15, 10, 5, 4, 3, 2],
       rconPassword: 'secretPassword123',
       hostTimeZone: 'UTC',
+      autoRestart: false,
+      startWithAegis: false,
     };
 
     it('validates a complete detail object', () => {
@@ -929,6 +931,7 @@ describe('server runtime contracts (DSM-00162)', () => {
       'force_stopped',
       'stopped',
       'shutdown_timeout',
+      'stopped_outside',
     ]);
     for (const reason of SERVER_EXIT_REASON_VALUES) {
       expect(
@@ -1095,6 +1098,8 @@ describe('create server response contracts', () => {
     playerWarningMinutes: [30, 20, 15, 10, 5, 4, 3, 2],
     rconPassword: null,
     hostTimeZone: 'UTC',
+    autoRestart: false,
+    startWithAegis: false,
   };
 
   it('names the two warning codes', () => {

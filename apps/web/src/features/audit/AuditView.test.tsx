@@ -410,3 +410,53 @@ describe('AuditView', () => {
     });
   });
 });
+
+describe('AuditView unattended running records (DSM-00417/00418)', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it.each([
+    ['serverCrash', 'Server crashed', null, null],
+    ['serverAutoRestart', 'Restarted server after a crash', null, null],
+    ['serverAutoStart', 'Started server with Aegis', null, null],
+    [
+      'serverAutoRestartGaveUp',
+      'Gave up restarting server',
+      'gave_up',
+      'the restart limit was reached',
+    ],
+    [
+      'serverAutoStartFailed',
+      'Automatic start did not happen',
+      'port_in_use',
+      'the query port already answers',
+    ],
+    [
+      'serverAutoStartFailed',
+      'Automatic start did not happen',
+      'start_failed',
+      'the server did not start',
+    ],
+    ['serverAutoStartFailed', 'Automatic start did not happen', 'new_code', 'new_code'],
+  ] as const)('shows %s as "%s" with its reason', async (action, label, reason, text) => {
+    vi.spyOn(apiClient.audit, 'filters').mockResolvedValue({ operators: [], servers: [] });
+    listSpy(() =>
+      page([
+        entry({
+          action,
+          actorType: 'system',
+          actor: null,
+          details: reason ? { reason } : null,
+        }),
+      ]),
+    );
+    renderView();
+
+    const [row] = await rows();
+
+    expect(within(row).getByText(label)).toBeInTheDocument();
+    expect(within(row).getByText('Aegis')).toBeInTheDocument();
+    if (text) expect(within(row).getByText(`Reason: ${text}`)).toBeInTheDocument();
+  });
+});

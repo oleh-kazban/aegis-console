@@ -21,11 +21,14 @@ export function applyServerStatusChanged(queryClient: QueryClient, data: unknown
   if (!parsed.success) {
     return;
   }
-  const { serverId, status, lastExit, pendingStop, restartRequested } = parsed.data;
+  const { serverId, status, lastExit, pendingStop, restartRequested, autoStartProblem } =
+    parsed.data;
   const processGone = status === SERVER_STATUS.STOPPED || status === SERVER_STATUS.FAILED;
 
   queryClient.setQueryData<ServerSummaryDto[]>(serverQueryKeys.list(), servers =>
-    servers?.map(server => (server.id === serverId ? { ...server, status, lastExit } : server)),
+    servers?.map(server =>
+      server.id === serverId ? { ...server, status, lastExit, autoStartProblem } : server,
+    ),
   );
 
   const detailKey = serverQueryKeys.detail(serverId);
@@ -37,6 +40,7 @@ export function applyServerStatusChanged(queryClient: QueryClient, data: unknown
           lastExit,
           pendingStop,
           restartRequested,
+          autoStartProblem,
           runtime: processGone ? null : detail.runtime,
         }
       : detail,

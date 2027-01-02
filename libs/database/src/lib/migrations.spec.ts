@@ -709,6 +709,7 @@ describe('Database Migrations — 0007_server_config_editor', () => {
           '0030_audit_log',
           '0031_server_backup_retention',
           '0032_scheduled_restart_backup',
+          '0033_unattended_running',
         ]);
 
         expect(

@@ -187,6 +187,8 @@ function buildServerDetail(overrides: Partial<ServerDetailDto> = {}): ServerDeta
     pendingStop: null,
     restartRequested: false,
     hostTimeZone: 'UTC',
+    autoRestart: false,
+    startWithAegis: false,
     lastExit: null,
     maxPlayers: 60,
     rconIp: '127.0.0.1',

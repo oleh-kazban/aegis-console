@@ -335,6 +335,10 @@ export class ServerService {
           rconPasswordEncrypted: secretOutcome.rconPasswordEncrypted,
           launchOptions: data.launchOptions ?? readLaunchOptions(existing),
           isDefault: data.isDefault !== undefined ? data.isDefault : existing.isDefault,
+          autoRestart: data.autoRestart,
+          startWithAegis: data.startWithAegis,
+          // Off and on again must not bring back a restart that was waiting.
+          ...(data.autoRestart === false ? { autoRestartDueAt: null } : {}),
           updatedAt: new Date(),
         })
         .where(eq(servers.id, id))

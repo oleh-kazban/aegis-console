@@ -1,6 +1,7 @@
 import {
   isServerActiveStatus,
   SERVER_STATUS,
+  type ServerAutoStartProblemDto,
   type ServerLastExitDto,
   type ServerStatus,
 } from '@aegis/api-contracts';
@@ -60,6 +61,8 @@ export interface ServerExitPresentation {
   label: string;
   /** Full sentence for tooltips and screen readers, including the time. */
   description: string;
+  /** What to do about an automatic start that did not happen (DSM-00418). */
+  body?: string;
 }
 
 function exitDetail(lastExit: ServerLastExitDto): string | null {
@@ -71,14 +74,31 @@ function exitDetail(lastExit: ServerLastExitDto): string | null {
     : i18n.t('shell.serverExit.exitCode', { code: lastExit.exitCode });
 }
 
+function describeAutoStartProblem(problem: ServerAutoStartProblemDto): ServerExitPresentation {
+  const label =
+    problem.reason === 'gave_up'
+      ? i18n.t('serverAutoStart.gaveUp')
+      : i18n.t('serverAutoStart.notStarted', {
+          reason: i18n.t(`serverAutoStart.reason.${problem.reason}`),
+        });
+  const body = i18n.t(`serverAutoStart.body.${problem.reason}`);
+  const at = new Date(problem.at).toLocaleString(i18n.language);
+  return { label, body, description: i18n.t('serverAutoStart.description', { label, body, at }) };
+}
+
 /**
  * Why the server is `failed` (DSM-00164): only unexpected exits are explained in the shell, so
- * this returns `null` for any other status or when no exit was recorded.
+ * this returns `null` for any other status or when no exit was recorded. An automatic start
+ * problem of a `failed` or `stopped` server wins over the exit.
  */
 export function getServerExitPresentation(
   status: ServerStatus,
   lastExit: ServerLastExitDto | null,
+  problem?: ServerAutoStartProblemDto | null,
 ): ServerExitPresentation | null {
+  if (problem && (status === SERVER_STATUS.FAILED || status === SERVER_STATUS.STOPPED)) {
+    return describeAutoStartProblem(problem);
+  }
   if (status !== SERVER_STATUS.FAILED || !lastExit) {
     return null;
   }

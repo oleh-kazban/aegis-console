@@ -189,3 +189,40 @@ describe('Server Status Model & Presentation', () => {
     );
   });
 });
+
+describe('stopped outside and automatic start problems (DSM-00421/00418)', () => {
+  const at = '2026-12-20T10:00:00.000Z';
+  const exit = { reason: 'crashed', exitCode: 1, signal: null, at } as const;
+
+  it('labels a clean external shutdown', () => {
+    expect(
+      getServerExitPresentation('failed', { ...exit, reason: 'stopped_outside', exitCode: null })
+        ?.label,
+    ).toBe('Stopped outside Aegis');
+  });
+
+  it('reads gave up on a failed server instead of the crash', () => {
+    const shown = getServerExitPresentation('failed', exit, { reason: 'gave_up', at });
+
+    expect(shown?.label).toBe('Gave up restarting');
+    expect(shown?.body).toMatch(/after 3 automatic restarts within 10 minutes/);
+    expect(shown?.description).toContain(new Date(at).toLocaleString('en-US'));
+  });
+
+  it('gives the reason of a refused start on a stopped server', () => {
+    expect(getServerExitPresentation('stopped', null, { reason: 'backup', at })?.label).toBe(
+      'Not started automatically: a backup was in progress',
+    );
+  });
+
+  it('says that the server did not start', () => {
+    const shown = getServerExitPresentation('failed', exit, { reason: 'start_failed', at });
+
+    expect(shown?.label).toBe('Not started automatically: the server did not start');
+    expect(shown?.body).toMatch(/^The server did not start\. Check the logs/);
+  });
+
+  it('does not show a problem while the server is running', () => {
+    expect(getServerExitPresentation('running', null, { reason: 'gave_up', at })).toBeNull();
+  });
+});
