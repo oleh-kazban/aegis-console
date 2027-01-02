@@ -1,6 +1,7 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { i18n } from '@aegis/web/core/i18n';
 import {
   restoreEnglish,
   switchToUkrainianTestBundle,
@@ -27,10 +28,16 @@ function renderDialog(props: Partial<StopServerDialogProps> = {}) {
 const preset = (label: string) => screen.getByRole('radio', { name: label });
 const messageField = () => screen.getByLabelText('In-game warning (optional)');
 const submit = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
+const WARNING_INVALID = 'Remove tabs and other control or text-direction characters.';
 
 describe('StopServerDialog', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+  });
+
+  afterEach(async () => {
+    cleanup();
+    await i18n.changeLanguage('en-US');
   });
 
   it('defaults to stopping now, without a warning field', () => {
@@ -114,14 +121,32 @@ describe('StopServerDialog', () => {
     submit('Schedule stop');
 
     expect(onSubmit).not.toHaveBeenCalled();
-    expect(messageField()).toHaveAccessibleDescription(
-      'Warning message cannot contain control characters',
-    );
+    expect(messageField()).toHaveAccessibleDescription(WARNING_INVALID);
     expect(messageField()).toHaveFocus();
 
     fireEvent.change(messageField(), { target: { value: 'Bye' } });
     expect(messageField()).not.toHaveAccessibleDescription();
   });
+
+  it.each(['stop', 'restart'] as const)(
+    'refuses a text-direction character in the %s warning, in Ukrainian',
+    async kind => {
+      await act(async () => {
+        await i18n.changeLanguage('uk-UA');
+      });
+      renderDialog({ kind });
+      fireEvent.click(screen.getByRole('radio', { name: '5 хв' }));
+      const field = screen.getByRole('textbox');
+      fireEvent.change(field, { target: { value: 'a\u202eb' } });
+
+      fireEvent.submit(field.closest('form') as HTMLFormElement);
+
+      expect(onSubmit).not.toHaveBeenCalled();
+      expect(field).toHaveAccessibleDescription(
+        'Приберіть табуляцію, інші керівні символи й символи напрямку тексту.',
+      );
+    },
+  );
 
   it('clears a client error when another preset is chosen', () => {
     renderDialog();
@@ -137,7 +162,8 @@ describe('StopServerDialog', () => {
       fieldErrors: { message: 'Too long for BattlEye.', delaySec: 'Delay is out of range.' },
     });
     fireEvent.click(preset('5 min'));
-    expect(messageField()).toHaveAccessibleDescription('Too long for BattlEye.');
+    expect(messageField()).toHaveAccessibleDescription(WARNING_INVALID);
+    expect(screen.queryByText('Too long for BattlEye.')).not.toBeInTheDocument();
     expect(screen.getByText('Delay is out of range.')).toHaveAttribute('role', 'alert');
   });
 

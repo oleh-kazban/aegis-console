@@ -4,6 +4,7 @@ import type { FastifyInstance, FastifyPluginAsync, FastifyReply } from 'fastify'
 import {
   addWhitelistEntriesRequestSchema,
   banPlayerRequestSchema,
+  broadcastRequestSchema,
   createServerBanRequestSchema,
   kickPlayerRequestSchema,
   playerSlotParamsSchema,
@@ -62,6 +63,27 @@ export const registerServerPlayersRoutes: FastifyPluginAsync = async fastify => 
           whitelist: fastify.playerWhitelist,
         }),
       );
+    },
+  );
+
+  // POST /api/v1/servers/:id/broadcast - Send a message to all players (DSM-00196)
+  fastify.post<{ Params: { id: string } }>(
+    '/:id/broadcast',
+    { onRequest: [fastify.authenticate, requireAdmin], config: { audit: 'serverBroadcast' } },
+    async (request, reply) => {
+      const server = resolveServerByIdOrSendError(fastify, request.params, reply);
+      if (!server) return;
+      const body = parseOrSend(reply, broadcastRequestSchema, request.body ?? {});
+      if (!body) return;
+
+      request.auditNote = { details: { message: body.message } };
+
+      try {
+        await fastify.playerModeration.broadcast(server, body.message);
+        return reply.send({ sent: true });
+      } catch (err) {
+        return sendModerationError(reply, err);
+      }
     },
   );
 

@@ -1,4 +1,7 @@
+import type { ReactNode } from 'react';
+
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ApiError } from '@aegis/api-client';
@@ -28,11 +31,17 @@ import {
   row,
   STEAM64,
   UID,
+  unavailable,
 } from './__fixtures__/players';
 
 vi.mock('@aegis/web/core', async importOriginal => ({
   ...(await importOriginal<typeof import('@aegis/web/core')>()),
   useActiveServer: vi.fn(),
+}));
+// The page's notices link to Server Settings; there is no router here.
+vi.mock('@tanstack/react-router', async importOriginal => ({
+  ...(await importOriginal<typeof import('@tanstack/react-router')>()),
+  Link: ({ to, children }: { to: string; children: ReactNode }) => <a href={to}>{children}</a>,
 }));
 
 let api: ReturnType<typeof mockApi>['api'];
@@ -270,5 +279,104 @@ describe('PlayersView focus and header actions (AC-14)', () => {
     await waitFor(() => expect(searchBox()).toHaveFocus());
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
     expect(toast.error).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('PlayersView send message button (DSM-00196)', () => {
+  const button = () => screen.getByRole('button', { name: 'Send message' });
+  const NOT_RUNNING = 'The server is not running.';
+  const NO_RCON = 'No usable RCON password. Set it in Server Settings while the server is stopped.';
+
+  async function expectInert(reason: string) {
+    const user = userEvent.setup();
+    await waitFor(() => expect(button()).toHaveAttribute('aria-disabled', 'true'));
+    expect(button()).toBeEnabled();
+    expect(button()).toHaveAccessibleDescription(reason);
+
+    await user.click(button());
+    button().focus();
+    await user.keyboard('{Enter} ');
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(api.broadcast).not.toHaveBeenCalled();
+  }
+
+  it('sits between Refresh and Add to whitelist', async () => {
+    await show(ALPHA);
+
+    const names = screen.getAllByRole('button').map(b => b.textContent);
+    const from = names.indexOf('Refresh');
+
+    expect(names.slice(from, from + 4)).toEqual([
+      'Refresh',
+      'Send message',
+      'Add to whitelist',
+      'Add ban',
+    ]);
+  });
+
+  it.each(['stopped', 'starting'] as const)(
+    'is inert and says why on a %s server',
+    async status => {
+      api.getPlayers.mockResolvedValue(unavailable('not-running'));
+      renderPage(status);
+
+      await expectInert(NOT_RUNNING);
+    },
+  );
+
+  it.each(['not-configured', 'secret-unavailable'] as const)(
+    'is inert and says why when the reason is %s',
+    async reason => {
+      api.getPlayers.mockResolvedValue(unavailable(reason));
+      renderPage();
+
+      await expectInert(NO_RCON);
+    },
+  );
+
+  it('shows the reason in a tooltip on keyboard focus', async () => {
+    api.getPlayers.mockResolvedValue(unavailable('not-running'));
+    renderPage('stopped');
+    await waitFor(() => expect(button()).toHaveAttribute('aria-disabled', 'true'));
+
+    fireEvent.focus(button());
+
+    expect(await screen.findByRole('tooltip')).toHaveTextContent(NOT_RUNNING);
+  });
+
+  it.each(['login-failed', 'unreachable', 'timeout'] as const)(
+    'stays enabled when the reason is %s',
+    async reason => {
+      api.getPlayers.mockResolvedValue(unavailable(reason));
+      renderPage();
+      await screen.findByText('Bravo');
+
+      expect(button()).not.toHaveAttribute('aria-disabled');
+    },
+  );
+
+  it('is enabled while the first player list is loading', () => {
+    api.getPlayers.mockImplementation(() => new Promise(() => undefined));
+    renderPage();
+
+    expect(button()).not.toHaveAttribute('aria-disabled');
+  });
+
+  it('opens the dialog with no players, sends, and returns focus to the button', async () => {
+    const user = userEvent.setup();
+    api.getPlayers.mockResolvedValue(list([]));
+    renderPage();
+    await waitFor(() => expect(api.getPlayers).toHaveBeenCalled());
+
+    await user.click(button());
+    const dialog = screen.getByRole('dialog');
+    fill(dialog, 'Message', 'Hi');
+    press(dialog, 'Send message');
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(api.broadcast).toHaveBeenCalledWith(SERVER_ID, { message: 'Hi' });
+    expect(toast.success).toHaveBeenCalledTimes(1);
+    expect(button()).toHaveFocus();
   });
 });

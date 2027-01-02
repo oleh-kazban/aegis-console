@@ -304,6 +304,7 @@ describe('PlayersView filters and search (AC-3, AC-4)', () => {
     await loaded();
     const stops = [
       screen.getByRole('button', { name: /refresh/i }),
+      screen.getByRole('button', { name: 'Send message' }),
       screen.getByRole('button', { name: 'Add to whitelist' }),
       screen.getByRole('button', { name: 'Add ban' }),
       searchBox(),

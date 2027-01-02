@@ -70,7 +70,7 @@ Aegis does not start a server by itself while its query port already answers, or
 
 ### Players
 
-One table of connected and previously seen players, with search and filters. Kick, ban and manage the whitelist from the browser.
+One table of connected and previously seen players, with search and filters. Send a message to all players, kick, ban and manage the whitelist from the browser.
 
 ### Server logs
 

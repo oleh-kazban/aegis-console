@@ -237,6 +237,33 @@ describe('one record per accepted action (AC-1)', () => {
     });
   });
 
+  it('records a sent message with its trimmed text and no target', async () => {
+    const h = await createHarness();
+
+    const res = await running(h, 'POST', 'broadcast', { message: '  Привіт #1  ' });
+
+    expect(res.statusCode).toBe(200);
+    expect(takeOne(h)).toMatchObject({
+      action: 'serverBroadcast',
+      actor: ADMIN,
+      server_id: RUNNING_ID,
+      server_name: 'Running',
+      target: null,
+      details: { message: 'Привіт #1' },
+    });
+  });
+
+  it('records nothing for a rejected or failed message', async () => {
+    const h = await createHarness();
+
+    const rejected = await running(h, 'POST', 'broadcast', { message: '' });
+    h.players.loginResult = { ok: false, error: 'unreachable', message: 'x' };
+    const failed = await running(h, 'POST', 'broadcast', { message: 'Hi' });
+
+    expect([rejected.statusCode, failed.statusCode]).toEqual([400, 502]);
+    expect(rows(h)).toEqual([]);
+  });
+
   it('records an offline ban, the unban, and whitelist changes by their target', async () => {
     const h = await createHarness();
 

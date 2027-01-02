@@ -185,7 +185,7 @@ describe('StopServerTile', () => {
 
     await waitFor(() => expect(showToast.error).toHaveBeenCalled());
     expect(screen.getByLabelText('In-game warning (optional)')).toHaveAccessibleDescription(
-      'Warning message can be at most 120 characters',
+      'Remove tabs and other control or text-direction characters.',
     );
   });
 

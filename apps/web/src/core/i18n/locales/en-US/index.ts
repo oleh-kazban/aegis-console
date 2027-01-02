@@ -73,6 +73,7 @@ export type NotificationCode =
   | 'RESTART_SCHEDULE_BACKUP_ENABLED'
   | 'RESTART_SCHEDULE_BACKUP_DISABLED'
   | 'RESTART_SCHEDULE_DELETED'
+  | 'PLAYER_MESSAGE_SENT'
   | 'PLAYER_KICKED'
   | 'PLAYER_BANNED'
   | 'BAN_SAVED_RELOADED'
@@ -826,6 +827,10 @@ export const enUSTranslations: TranslationCatalog = {
     RESTART_SCHEDULE_DELETED: {
       title: 'Restart Time Removed',
       description: 'The daily restart at {{time}} has been removed.',
+    },
+    PLAYER_MESSAGE_SENT: {
+      title: 'Message Sent',
+      description: 'The message was sent to the server.',
     },
     PLAYER_KICKED: {
       title: 'Player Kicked',

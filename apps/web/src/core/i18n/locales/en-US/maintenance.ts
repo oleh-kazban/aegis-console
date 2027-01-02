@@ -81,6 +81,7 @@ export const maintenanceEnUS = {
     warningLabel: 'In-game warning (optional)',
     delayNow: 'Now',
     delayMinutes: '{{minutes}} min',
+    warningInvalid: 'Remove tabs and other control or text-direction characters.',
   },
   delay: {
     minutes_one: '{{count}} minute',

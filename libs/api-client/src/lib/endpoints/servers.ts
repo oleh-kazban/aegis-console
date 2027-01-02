@@ -7,6 +7,9 @@ import {
   type BanPlayerRequestDto,
   type BanPlayerResponseDto,
   banPlayerResponseSchema,
+  type BroadcastRequestDto,
+  type BroadcastResponseDto,
+  broadcastResponseSchema,
   type CreateServerBanRequestDto,
   type CreateServerBanResponseDto,
   createServerBanResponseSchema,
@@ -341,6 +344,10 @@ export function createServersEndpoint(client: HttpClient) {
     /** Players connected to a running server, or why the list is unavailable (DSM-00194). */
     getPlayers: (id: string): Promise<ServerPlayersDto> =>
       client.get(`/api/v1/servers/${id}/players`, serverPlayersSchema),
+
+    /** Sends a message to all players over RCON (DSM-00196). */
+    broadcast: (id: string, dto: BroadcastRequestDto): Promise<BroadcastResponseDto> =>
+      client.post(`/api/v1/servers/${id}/broadcast`, broadcastResponseSchema, dto),
 
     /** Kicks a connected player by RCON slot (DSM-00197). */
     kickPlayer: (

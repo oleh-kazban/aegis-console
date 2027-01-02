@@ -19,6 +19,7 @@ import { list } from './players';
 export function mockApi() {
   const servers = apiClient.servers;
   const api = {
+    broadcast: vi.spyOn(servers, 'broadcast').mockResolvedValue({ sent: true }),
     getPlayers: vi.spyOn(servers, 'getPlayers').mockResolvedValue(list()),
     kickPlayer: vi
       .spyOn(servers, 'kickPlayer')
