@@ -82,6 +82,7 @@ export const maintenanceUkUA = {
     warningLabel: 'Попередження в грі (необов’язково)',
     delayNow: 'Зараз',
     delayMinutes: '{{minutes}} хв',
+    warningInvalid: 'Приберіть табуляцію, інші керівні символи й символи напрямку тексту.',
   },
   delay: {
     minutes_one: '{{count}} хвилину',

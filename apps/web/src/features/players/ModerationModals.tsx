@@ -2,20 +2,23 @@ import { type ReactNode, type SyntheticEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Ban, UserMinus } from 'lucide-react';
+import { Ban, Megaphone, UserMinus } from 'lucide-react';
 
 import { apiClient, ApiError } from '@aegis/api-client';
 import {
   BAN_DURATION_PRESET,
   type BanReloadDto,
   banTargetSchema,
+  broadcastRequestSchema,
   MODERATION_REASON_MAX_LENGTH,
   moderationReasonSchema,
+  STOP_MESSAGE_MAX_LENGTH,
 } from '@aegis/api-contracts';
 import { Button, Confirmation, Input, Modal, Select } from '@aegis/ui';
 import {
   type NotificationCode,
   notifyApiError,
+  notifyError,
   notifySuccess,
   notifyWarning,
   serverQueryKeys,
@@ -23,6 +26,17 @@ import {
 } from '@aegis/web/core';
 
 const DURATION_OPTIONS = ['60', '1440', '10080', '0'] as const;
+
+const BROADCAST_ERROR_KEYS = {
+  SERVER_NOT_RUNNING: 'players.messageModal.notRunning',
+  SERVER_RCON_NOT_CONFIGURED: 'players.messageModal.noRcon',
+  SERVER_RCON_LOGIN_FAILED: 'players.messageModal.loginFailed',
+  SERVER_RCON_UNREACHABLE: 'players.messageModal.unreachable',
+} as const;
+
+function isBroadcastErrorCode(code: unknown): code is keyof typeof BROADCAST_ERROR_KEYS {
+  return typeof code === 'string' && Object.hasOwn(BROADCAST_ERROR_KEYS, code);
+}
 
 const BAN_SAVED_CODES: Record<BanReloadDto, NotificationCode> = {
   reloaded: 'BAN_SAVED_RELOADED',
@@ -62,6 +76,7 @@ function ModerationDialog({
   icon,
   role = 'alertdialog',
   confirmLabel,
+  destructive = true,
   isPending,
   onCancel,
   registerForm,
@@ -74,6 +89,7 @@ function ModerationDialog({
   icon: ReactNode;
   role?: 'dialog' | 'alertdialog';
   confirmLabel: string;
+  destructive?: boolean;
   isPending: boolean;
   onCancel: () => void;
   registerForm: (form: HTMLFormElement | null) => void;
@@ -95,7 +111,13 @@ function ModerationDialog({
           <Button variant="secondary" onClick={onCancel} disabled={isPending}>
             {t('common.actions.cancel')}
           </Button>
-          <Button type="submit" form={formId} variant="primary" destructive isLoading={isPending}>
+          <Button
+            type="submit"
+            form={formId}
+            variant="primary"
+            destructive={destructive}
+            isLoading={isPending}
+          >
             {confirmLabel}
           </Button>
         </>
@@ -170,6 +192,66 @@ export function KickPlayerModal({
         placeholder={t('players.kickModal.reasonPlaceholder')}
         onChange={e => setReason(e.target.value)}
         disabled={mutation.isPending}
+      />
+    </ModerationDialog>
+  );
+}
+
+export function BroadcastModal({ serverId, onClose }: { serverId: string; onClose: () => void }) {
+  const { t } = useTranslation();
+  const invalidate = useInvalidatePlayers(serverId);
+  const [message, setMessage] = useState('');
+
+  const mutation = useMutation({
+    mutationFn: () => apiClient.servers.broadcast(serverId, { message }),
+    onSuccess: () => {
+      notifySuccess('PLAYER_MESSAGE_SENT');
+      onClose();
+    },
+    onError: error => {
+      if (form.reportServerErrors(error)) return;
+      if (error instanceof ApiError && error.status === 409) invalidate();
+      const code = error instanceof ApiError ? error.errorCode : undefined;
+      if (isBroadcastErrorCode(code)) {
+        notifyError(t('players.errors.message'), t(BROADCAST_ERROR_KEYS[code]));
+      } else {
+        notifyApiError(error, t('players.errors.message'));
+      }
+    },
+  });
+  const form = useEditableForm({
+    values: { message },
+    baseline: null,
+    validate: values =>
+      broadcastRequestSchema.safeParse(values).success
+        ? {}
+        : { message: t('players.validation.message') },
+    isPending: mutation.isPending,
+  });
+
+  return (
+    <ModerationDialog
+      formId="broadcast-form"
+      title={t('players.messageModal.title')}
+      description={t('players.messageModal.description')}
+      icon={<Megaphone className="w-5 h-5 text-[var(--color-primary)]" />}
+      role="dialog"
+      destructive={false}
+      confirmLabel={t('players.messageModal.confirm')}
+      isPending={mutation.isPending}
+      onCancel={() => form.confirmDiscard(onClose)}
+      registerForm={form.registerForm}
+      onSubmit={event => form.handleSubmit(event, () => mutation.mutate())}
+    >
+      <Input
+        id="broadcast-message"
+        label={t('players.messageModal.label')}
+        error={form.errors.message && t('players.validation.message')}
+        value={message}
+        maxLength={STOP_MESSAGE_MAX_LENGTH}
+        placeholder={t('players.messageModal.placeholder')}
+        onChange={e => setMessage(e.target.value)}
+        readOnly={mutation.isPending}
       />
     </ModerationDialog>
   );

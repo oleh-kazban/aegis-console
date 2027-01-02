@@ -53,6 +53,17 @@ describe('players endpoints', () => {
     await expect(servers.getPlayers(SERVER_ID)).rejects.toBeInstanceOf(ValidationError);
   });
 
+  it('posts a message to all players', async () => {
+    const spy = answer({ sent: true });
+
+    await expect(servers.broadcast(SERVER_ID, { message: 'Hi' })).resolves.toEqual({ sent: true });
+    expect(sent(spy)).toEqual({
+      url: `${BASE}/broadcast`,
+      method: 'POST',
+      body: { message: 'Hi' },
+    });
+  });
+
   it('sends the GUID it showed with a kick', async () => {
     const spy = answer({ kicked: true, slot: 2, reason: '' });
 

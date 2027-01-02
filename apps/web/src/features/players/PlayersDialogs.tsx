@@ -1,6 +1,7 @@
 import { AddWhitelistModal } from './AddWhitelistModal';
 import {
   BanModal,
+  BroadcastModal,
   KickPlayerModal,
   LiftBanConfirmation,
   RemoveWhitelistConfirmation,
@@ -18,6 +19,8 @@ export function PlayersDialogs({
   onClose: () => void;
 }) {
   switch (dialog.kind) {
+    case 'message':
+      return <BroadcastModal serverId={serverId} onClose={onClose} />;
     case 'addBan':
       return <BanModal serverId={serverId} onClose={onClose} />;
     case 'addWhitelist':

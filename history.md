@@ -2078,6 +2078,23 @@ Endpoint, confirmation dialog, toasts, tests.
 
 ---
 
+## [DSM-00196] Broadcast a global in-game message
+
+- **Type**: `Story`
+- **Priority**: `P1 (High)`
+- **Status**: `DONE`
+- **Dependencies**: `DSM-00165, DSM-00195`
+
+### Summary
+
+Operators send a message to all players (`say -1`) from `/players`; results toast per the feedback contract.
+
+### Delivered Capabilities
+
+Endpoint, message dialog with length limit, toasts, tests.
+
+---
+
 ## [DSM-00195] Players page: read-only table of connected players
 
 - **Type**: `Story`

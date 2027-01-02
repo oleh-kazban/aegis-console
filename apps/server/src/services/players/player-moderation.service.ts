@@ -32,6 +32,7 @@ import {
 } from '../server/battleye-config.service';
 import { writeFileAtomically } from '../server/config-atomic-writer';
 import { appendToGameFile, decodeGameText, readGameFile } from '../server/game-file';
+import { RCON_SAY_ALL_COMMAND } from '../server/server-lifecycle.service';
 
 import type { PlayerListService } from './player-list.service';
 
@@ -116,6 +117,11 @@ export class PlayerModerationService {
     this.backupRootDir = options.backupRootDir;
     this.platform = options.platform ?? process.platform;
     this.now = options.now ?? Date.now;
+  }
+
+  /** `message` is already validated: one line, no control characters. */
+  async broadcast(server: Server, message: string): Promise<void> {
+    await this.runCommand(server, `${RCON_SAY_ALL_COMMAND} ${message}`);
   }
 
   async kickPlayer(

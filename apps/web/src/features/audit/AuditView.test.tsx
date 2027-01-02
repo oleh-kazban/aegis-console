@@ -85,7 +85,10 @@ describe('AuditView', () => {
     ] as Awaited<ReturnType<typeof apiClient.servers.list>>);
   });
 
-  afterEach(() => vi.restoreAllMocks());
+  afterEach(async () => {
+    vi.restoreAllMocks();
+    await i18n.changeLanguage('en-US');
+  });
 
   describe('table (AC-11)', () => {
     it('shows time, operator, action, server and target in that order', async () => {
@@ -215,6 +218,23 @@ describe('AuditView', () => {
       } finally {
         await i18n.changeLanguage('en-US');
       }
+    });
+
+    it.each([
+      ['en-US', 'Sent message to players', 'Message: <b>Hi</b> #1', /Reason/],
+      ['uk-UA', 'Надіслано повідомлення гравцям', 'Повідомлення: <b>Hi</b> #1', /Причина/],
+    ])('shows a sent message in %s, not as a reason', async (language, label, line, reason) => {
+      await i18n.changeLanguage(language);
+      listSpy(() =>
+        page([entry({ action: 'serverBroadcast', details: { message: '<b>Hi</b> #1' } })]),
+      );
+      renderView();
+
+      const cell = await screen.findByText(line);
+
+      const row = cell.closest('tr') as HTMLElement;
+      expect(within(row).getByText(label)).toBeInTheDocument();
+      expect(within(row).queryByText(reason)).not.toBeInTheDocument();
     });
 
     it('shows markup in stored text literally (NFR-3)', async () => {

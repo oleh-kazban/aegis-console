@@ -6,6 +6,7 @@ export type PlayerAction = 'addToWhitelist' | 'removeFromWhitelist' | 'kick' | '
 
 export type PlayerDialog =
   | { kind: 'addBan' }
+  | { kind: 'message' }
   | { kind: 'addWhitelist'; player?: { label: string; nickname: string } }
   | { kind: 'kick'; player: { slot: number; guid: string; name: string } }
   | { kind: 'ban'; player: { name: string; guid: string; slot: number | null } }
