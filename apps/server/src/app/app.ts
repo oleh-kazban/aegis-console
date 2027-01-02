@@ -79,7 +79,7 @@ import { ServerUpdateService } from '../services/steam/server-update.service';
 import { SteamHealthService } from '../services/steam/steam-health.service';
 import { SteamSettingsService } from '../services/steam/steam-settings.service';
 import { steamWorkshopService } from '../services/steam/steam-workshop.service';
-import { setSteamCmdStartLogger } from '../services/steam/steamcmd-signin';
+import { endSteamCmdProcesses, setSteamCmdStartLogger } from '../services/steam/steamcmd-signin';
 import { BackgroundTaskRegistry, LOCK_ERRORS } from '../services/tasks/task-registry.service';
 import { ServerTelemetryService } from '../services/telemetry/server-telemetry.service';
 import { sendApiError, sendServiceFailure } from '../utils/api-error';
@@ -393,7 +393,6 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
     }
   });
   app.addHook('onClose', async () => {
-    taskRegistry.close();
     logCleanupScheduler.close();
     telemetry.close();
   });
@@ -413,6 +412,12 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
   app.addHook('preClose', async () => sseHub.closeAll());
   // Before `onClose` aborts a running backup, so the restart waiting for it leaves its start owed.
   app.addHook('preClose', async () => lifecycle.beginClose());
+  // Not `onClose`: that waits for open requests, and one of them may be waiting for SteamCMD.
+  app.addHook('preClose', async () => {
+    // First, so a running task ends as cancelled, not failed.
+    taskRegistry.close();
+    await endSteamCmdProcesses();
+  });
   // Only timers stop; DayZ processes keep running across DSM restarts (DSM-00160 D1).
   app.addHook('onClose', async () => {
     sseHub.setSessionCheck(null);

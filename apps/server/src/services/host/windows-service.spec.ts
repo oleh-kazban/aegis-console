@@ -4,12 +4,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import {
-  hostServiceDeps,
-  installService,
-  type ServiceDeps,
-  uninstallService,
-} from './windows-service';
+import { hostServiceDeps, type ServiceDeps } from './service-common';
+import { installService, uninstallService } from './windows-service';
 
 // Every system tool is a fake: no test runs icacls, PowerShell or WinSW.
 

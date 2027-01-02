@@ -1704,6 +1704,23 @@ CLI command, session revocation, tests.
 
 ---
 
+## [DSM-00274] Install and remove DSM as a systemd service
+
+- **Type**: `Story`
+- **Priority**: `P1 (High)`
+- **Status**: `DONE`
+- **Dependencies**: `DSM-00272`
+
+### Summary
+
+`aegis service install|uninstall` generates a systemd unit with `KillMode=process` so game servers survive DSM restarts. The service runs as the `sudo` caller or `--user`, never root; install sets folder ownership and permissions; a normal stop ends SteamCMD.
+
+### Delivered Capabilities
+
+Unit generation, CLI commands, live verification.
+
+---
+
 ## [DSM-00273] Install and remove DSM as a Windows service
 
 - **Type**: `Story`
