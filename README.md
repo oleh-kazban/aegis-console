@@ -178,7 +178,7 @@ Below 1024 px the sidebar moves into a menu.
 
 These are planned.
 
-- Downloadable releases, installers, and in-app updates. You can [build a self-contained package](#run-aegis) for Windows or Linux yourself. The packages can run as a [Windows service](#windows-service) or a [Linux service](#linux-service)
+- Installers and in-app updates. You can [download or build a self-contained package](#run-aegis) for Windows or Linux. The packages can run as a [Windows service](#windows-service) or a [Linux service](#linux-service)
 - More languages (Polish, German, Italian and French)
 
 Finished work is listed in the [release history](history.md).
@@ -268,8 +268,8 @@ Aegis is a standalone, self-hosted application that runs on the same machine (or
 
 Aegis runs from a package: one folder that needs no Node.js, pnpm or source checkout. Packages exist for Windows x64 and x86_64 Linux with glibc (Ubuntu 22.04 or later). Other distributions, Alpine and a clean Windows without the Visual C++ runtime are not verified.
 
-1. **Build.** No release publishes packages yet. On a source checkout with the [prerequisites](#prerequisites), stop `pnpm start` and run `pnpm build:package` on the operating system you want the package for. It prints the folder under `release/`.
-2. **Install.** Copy the folder to where Aegis should live, outside `release/`. On Linux keep the file modes (`cp -a`). Restrict the folder to the account that runs Aegis: it holds `manager-data/` with keys and the database.
+1. **Get a package.** [Download and verify](#download-and-verify) it from a release that lists the package files. Otherwise, on a source checkout with the [prerequisites](#prerequisites), stop `pnpm start` and run `pnpm build:package` on the operating system you want the package for. It prints the folder under `release/`.
+2. **Install.** Extract the archive (`tar -xzf aegis-X.Y.Z-linux-x64.tar.gz` on Linux, **Extract All** or `Expand-Archive` on Windows) and move the `aegis-X.Y.Z-<platform>-x64` folder to where Aegis should live. Copy a package that you built out of `release/`. On Linux keep the file modes (`cp -a`). Restrict the folder to the account that runs Aegis: it holds `manager-data/` with keys and the database.
 3. **Start** from a terminal in the package folder: `./bin/aegis.sh` on Linux, `.\bin\aegis.cmd` on Windows.
 4. **Sign in** at `http://localhost:5000`. The first start writes the username and password of a temporary setup account to `manager-data/setup-credentials.txt`. They last 60 minutes; restart Aegis for new ones. You then create the root account.
 
@@ -278,6 +278,47 @@ Aegis runs from a package: one folder that needs no Node.js, pnpm or source chec
 Aegis listens on `0.0.0.0` by default: put [HTTPS](#https) in front of it.
 
 To run a source checkout in production instead, run `pnpm build`, set `NODE_ENV=production` and run `node dist/apps/server/main.js`. The built server reads no `.env` file.
+
+### Download and verify
+
+A release with packages lists four files:
+
+- `aegis-X.Y.Z-windows-x64.zip` and `aegis-X.Y.Z-linux-x64.tar.gz`: the packages.
+- `SHA256SUMS`: the checksum of each package.
+- `SHA256SUMS.sig`: the Ed25519 signature of `SHA256SUMS`.
+
+Download your package, `SHA256SUMS` and `SHA256SUMS.sig` into one folder. Take the public key [`release-key.pub`](scripts/release-key.pub) from this repository, not from the downloaded archive, and put it in the same folder.
+
+**1. Signature.** With OpenSSL 3 on Linux:
+
+```bash
+openssl pkeyutl -verify -pubin -inkey release-key.pub -rawin -in SHA256SUMS -sigfile SHA256SUMS.sig
+```
+
+With Node.js, on Windows or Linux:
+
+```text
+node -e "const c=require('crypto'),f=require('fs');const ok=c.verify(null,f.readFileSync('SHA256SUMS'),f.readFileSync('release-key.pub'),f.readFileSync('SHA256SUMS.sig'));console.log(ok?'Signature OK':'BAD SIGNATURE');process.exitCode=ok?0:1"
+```
+
+On Windows without Node.js or OpenSSL, only the checksum check is practical.
+
+**2. Checksum.** On Linux:
+
+```bash
+sha256sum -c --ignore-missing SHA256SUMS
+```
+
+In PowerShell on Windows, `True` means that the file matches:
+
+```powershell
+$file = 'aegis-X.Y.Z-windows-x64.zip'
+(Get-FileHash ".\$file").Hash -eq (-split (Select-String -Path SHA256SUMS -SimpleMatch $file).Line)[0]
+```
+
+Do not use a file that fails a check. The signature shows that the files come from the release pipeline of this project. It does not show that they are free of defects.
+
+The Windows files are not code-signed, so Windows SmartScreen can warn on the first run. Verify the download first, then choose **More info** and **Run anyway**.
 
 ---
 
@@ -431,8 +472,8 @@ Use `sudo systemctl start|stop|restart aegis`, `systemctl status aegis`, and `jo
 **Upgrade a package**
 
 1. Stop Aegis (`Stop-Service Aegis` or `sudo systemctl stop aegis` for the service). DayZ servers keep running.
-2. Keep the previous package: a rollback needs it, and no release publishes packages.
-3. Delete `bin/` and `app/`, then **copy** `bin/` and `app/` of the new package in their place. Do not overwrite or move: a moved folder keeps its old permissions. Keep `manager-data/`, `aegis.conf`, `logs/` and `service/`. With the Linux service, use `sudo` and then run `sudo chown -R root:root bin app && sudo chmod -R u+rwX,go+rX,go-w bin app`, so the service account cannot change the program.
+2. Keep the previous package: a rollback needs it, and not every release has package files.
+3. Delete `bin/` and `app/`, then **copy** `bin/`, `app/` and `release-key.pub` of the new package in their place. Do not overwrite or move: a moved folder keeps its old permissions. Keep `manager-data/`, `aegis.conf`, `logs/` and `service/`. With the Linux service, use `sudo` and then run `sudo chown -R root:root bin app release-key.pub && sudo chmod -R u+rwX,go+rX,go-w bin app release-key.pub`, so the service account cannot change the program.
 4. Start Aegis.
 
 For a source checkout: stop Aegis, check out the new release, run `pnpm install` (and `pnpm build` for production), and start it.

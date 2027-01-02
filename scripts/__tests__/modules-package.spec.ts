@@ -260,6 +260,32 @@ describe('checkNodeModules', () => {
     await expect(check(TARGET)).rejects.toThrow('hold a link');
   });
 
+  it.each(['modules/zod/caf\u00e9.js', 'modules/zod/\u00fcber/index.js', 'modules/zod/a\u007f.js'])(
+    'fails on the non-ASCII name in %j, which Windows tar cannot pack',
+    async file => {
+      await install(TARGET);
+      await put(file);
+
+      await expect(check(TARGET)).rejects.toThrow('hold a non-ASCII name');
+    },
+  );
+
+  it('accepts every printable ASCII character up to the last one, space and tilde', async () => {
+    await install(TARGET);
+    await put('modules/zod/a b~(1)[x]&%$.js');
+
+    await expect(check(TARGET)).resolves.toBeUndefined();
+  });
+
+  it('looks at the names inside the folder, not at the path above it', async () => {
+    await install(TARGET);
+    await rename(at('modules'), at('caf\u00e9-modules'));
+
+    await expect(
+      checkNodeModules([at('caf\u00e9-modules')], TARGET, ROOT_ONLY),
+    ).resolves.toBeUndefined();
+  });
+
   it('fails without the better-sqlite3 prebuild of the target', async () => {
     await install(TARGET);
     await rm(at(PREBUILD));

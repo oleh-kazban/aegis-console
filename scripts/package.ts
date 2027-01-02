@@ -97,11 +97,8 @@ export async function downloadVerified(
   await writeFile(file, body);
 }
 
-export async function checkNodeModules(
-  dirs: string[],
-  target: Target,
-  rootOnly: string[],
-): Promise<void> {
+/** Refuses a dependency entry that the package cannot hold. */
+async function checkEntries(dirs: string[]): Promise<void> {
   for (const dir of dirs) {
     for (const entry of await readdir(dir, { recursive: true, withFileTypes: true })) {
       // A junction is reported as a symbolic link too.
@@ -110,8 +107,22 @@ export async function checkNodeModules(
           `Package dependencies hold a link: ${path.join(entry.parentPath, entry.name)}`,
         );
       }
+      // Windows' tar crashes on such a name, both when it archives and when it extracts.
+      if (/[^\x20-\x7e]/.test(entry.name)) {
+        throw new Error(
+          `Package dependencies hold a non-ASCII name: ${path.join(entry.parentPath, entry.name)}`,
+        );
+      }
     }
   }
+}
+
+export async function checkNodeModules(
+  dirs: string[],
+  target: Target,
+  rootOnly: string[],
+): Promise<void> {
+  await checkEntries(dirs);
   const has = (file: string) => dirs.some(dir => existsSync(path.join(dir, file)));
   const server = readJson<Manifest>(path.join(repoRoot, 'apps/server/package.json'));
   const missing = Object.keys(server.dependencies ?? {}).filter(
@@ -134,12 +145,19 @@ export async function checkNodeModules(
   }
 }
 
-function run(command: string, args: string[], cwd: string, env = process.env): void {
+export function run(command: string, args: string[], cwd: string, env = process.env): void {
   const result = spawnSync(command, args, { cwd, env, stdio: 'inherit' });
   if (result.error) throw result.error;
   if (result.status !== 0) {
     throw new Error(`${path.basename(command)} ${args.join(' ')} failed (${result.status}).`);
   }
+}
+
+/** Windows' own tar handles zip; the GNU tar that Git puts on PATH does not. */
+export function tarCommand(): string {
+  return process.platform === 'win32'
+    ? path.join(process.env.SystemRoot ?? String.raw`C:\Windows`, 'System32', 'tar.exe')
+    : 'tar';
 }
 
 /** Installs the server's production dependencies from the lockfile into `<stage>/deploy`. */
@@ -192,11 +210,7 @@ async function addNodeRuntime(stage: string, bin: string, target: Target): Promi
   await downloadVerified(`https://nodejs.org/dist/v${version}/${archive}`, sha256[platform], file);
 
   const executable = windows ? 'node.exe' : 'bin/node';
-  // Windows' own tar reads zip; the GNU tar that Git puts on PATH does not.
-  const tar = windows
-    ? path.join(process.env.SystemRoot ?? String.raw`C:\Windows`, 'System32', 'tar.exe')
-    : 'tar';
-  run(tar, ['-xf', file, '-C', dir, `${name}/${executable}`, `${name}/LICENSE`], dir);
+  run(tarCommand(), ['-xf', file, '-C', dir, `${name}/${executable}`, `${name}/LICENSE`], dir);
 
   const node = path.join(bin, path.basename(executable));
   await cp(path.join(dir, name, executable), node);
@@ -250,9 +264,12 @@ async function assemble(root: string, stage: string, target: Target): Promise<st
 
   const modules = path.join(app, 'node_modules');
   // Dot entries are pnpm's own (`.bin`, `.pnpm`, `.modules.yaml`) and hold build paths.
+  // Upstream tests that the published package ships, with a non-ASCII folder name.
+  const skipped = path.join(installed, '@fastify/send/test');
   await cp(installed, modules, {
     recursive: true,
-    filter: source => source === installed || !path.basename(source).startsWith('.'),
+    filter: source =>
+      source === installed || (source !== skipped && !path.basename(source).startsWith('.')),
   });
   const manifest = readJson<Manifest>(path.join(root, 'package.json'));
   const server = readJson<Manifest>(path.join(root, 'apps/server/package.json'));
@@ -273,6 +290,8 @@ async function assemble(root: string, stage: string, target: Target): Promise<st
   await cp(path.join(root, 'dist/apps/server/main.js'), path.join(app, 'server/main.js'));
   await cp(path.join(root, 'dist/apps/web'), path.join(app, 'web'), { recursive: true });
   await cp(path.join(root, 'LICENSE'), path.join(pkg, 'LICENSE'));
+  // Outside `app/`, so an updater that replaces `app/` keeps its trust anchor.
+  await cp(path.join(root, 'scripts/release-key.pub'), path.join(pkg, 'release-key.pub'));
   const node = readJson<NodeRuntime>(path.join(repoRoot, 'scripts/node-runtime.json'));
   await writeNotices({
     root,
